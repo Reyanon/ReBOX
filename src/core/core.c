@@ -606,7 +606,7 @@ static void io_slow(uint32_t len)
 }
 
 // zips of the set and its parents, in lookup order
-#define MAX_ZIPS 4
+#define MAX_ZIPS 8
 static rbx_zip *s_zips[MAX_ZIPS];
 static int s_nzips;
 
@@ -1628,6 +1628,20 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 	if (!s_nzips) {
 		rbx_fail("%s.zip not found", g->set);
 		return -1;
+	}
+	// a MAME device's own ROM (split and merged sets keep it in the device's zip, not the game's: qsound.zip's
+	// dl-1425.bin for CPS1.5 / CPS2, issue #19): the device's zip at the chain's end when the game loads that file. The
+	// list: every MAME ROM_START that is no set of ours with a CRC in our tables (MAME 0.289 src, all of it)
+	static const struct { const char *set; uint32_t crc; } dev_zips[] = {
+		{ "qsound", 0xd6cf5ef5 }, { "qsound_hle", 0xd6cf5ef5 }, { "bsmt2000", 0xc2a265af }, { "nmk004", 0x8ae61a09 },
+	};
+	for (size_t d = 0; d < sizeof(dev_zips) / sizeof(dev_zips[0]) && s_nzips < MAX_ZIPS; d++) {
+		int uses = 0;
+		for (const rbx_rom_load *l = g->loads; l->op != RBX_ROM_END && !uses; l++)
+			uses = l->op == RBX_ROM_LOAD && l->crc == dev_zips[d].crc;
+		rbx_zip *z = uses ? open_set_zip(dev_zips[d].set) : NULL;
+		if (z)
+			s_zips[s_nzips++] = z;
 	}
 	s_nreg = 0;
 	s_fail_sticky = 0;
