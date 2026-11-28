@@ -12,6 +12,7 @@
 typedef struct {
 	const char *rom, *title, *board, *publisher, *year, *genre;
 	const char *rompath, *marquee, *snap, *video, *description;   // (NULL: not given)
+	const char *parent;   // a user's set: the built-in game it is made from (ADR-235: rbx_user_game_add), else NULL
 	const char *port;   // a game of a board not ported yet: its MAME driver (shown greyed, not started), else NULL
 	int tab;
 	int seq;   // (load order: of two entries of the same set the ported one is kept, then the earlier one)

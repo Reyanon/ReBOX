@@ -23,6 +23,11 @@ const char *rbx_game_board(int i);    // "Taito B System" ...: game list tab
 int rbx_game_rot(int i);              // 0 / 90 / 180 / 270 (clockwise, MAME ROTx)
 int rbx_game_flags(int i);            // RBX_GF_* (rbx.h)
 int rbx_game_find(const char *set);   // index or -1
+// a user's set (the game list's "parent", ADR-235): the parent's game (its board, ROM table, inputs) under another name,
+// its own zip read first: a file of the table found there by name is used whatever its CRC (a hack that changes files
+// of the parent's layout), the rest from the parent's zips. title NULL or "": "<parent's title> [<set>]". Returns its
+// index (after the built-in games), or -1 (set already a game, parent unknown, too many)
+int rbx_user_game_add(const char *set, const char *parent, const char *title);
 int rbx_game_players(int i);          // players with controls
 int rbx_game_buttons(int i);          // buttons of player 1
 int rbx_game_has_test(int i);         // the game has a test switch (MAME IPT_SERVICE: the board's test menu)

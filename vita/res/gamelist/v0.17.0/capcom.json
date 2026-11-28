@@ -1,0 +1,30 @@
+{
+"name":"Capcom",
+"order":9,
+"games":[
+{
+"rompath":"/roms/xmvsf3v3.zip",
+"title":"X-Men Vs. Street Fighter 3v3 + DHC (hack, two players)",
+"board":"CPS2",
+"publisher":"Hack",
+"year":"1996",
+"genre":"Fighter",
+"marquee":"/marquee/xmvsf3v3.png",
+"snap":"/snap/xmvsf3v3.png",
+"video":"/video/xmvsf3v3.mp4",
+"description":null
+},
+{
+"rompath":"/roms/xmvsf6pd.zip",
+"title":"X-Men Vs. Street Fighter 3v3 + DHC (hack, six players)",
+"board":"CPS2",
+"publisher":"Hack",
+"year":"1996",
+"genre":"Fighter",
+"marquee":"/marquee/xmvsf6pd.png",
+"snap":"/snap/xmvsf6pd.png",
+"video":"/video/xmvsf6pd.mp4",
+"description":null
+}
+]
+}

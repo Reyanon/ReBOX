@@ -45,6 +45,8 @@ const char *rbx_core_game_parent(int i);
 const char *rbx_core_game_title(int i);
 const char *rbx_core_game_board(int i);
 int rbx_core_game_count(void);
+int rbx_core_game_find(const char *set);
+int rbx_core_user_game_add(const char *set, const char *parent, const char *title);   // (ADR-235)
 const char *rbx_core_game_name(void);   // running game
 const char *rbx_core_set_name(void);
 int rbx_core_button_count(void);

@@ -67,6 +67,8 @@ const char *rbx_core_game_parent(int i) { return rbx_game_parent(i); }
 const char *rbx_core_game_title(int i) { return rbx_game_title(i); }
 const char *rbx_core_game_board(int i) { return rbx_game_board(i); }
 int rbx_core_game_count(void) { return rbx_game_count(); }
+int rbx_core_game_find(const char *set) { return rbx_game_find(set); }
+int rbx_core_user_game_add(const char *set, const char *parent, const char *title) { return rbx_user_game_add(set, parent, title); }
 const char *rbx_core_game_name(void) { int g = rbx_running_game(); return g >= 0 ? rbx_game_title(g) : ""; }
 const char *rbx_core_set_name(void) { int g = rbx_running_game(); return g >= 0 ? rbx_game_set(g) : ""; }
 const char *rbx_core_button_label(int b)

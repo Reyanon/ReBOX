@@ -325,6 +325,62 @@ game's title). The game lists' paths do not need to change.
   - Lists with the same tab name are merged.
   - ReBOX adds the lists it ships when they are missing and never overwrites a list already there.
 
+### ROM hacks and your own sets
+
+ReBOX runs official MAME sets. A few well-known hacks are built in, and you can add more yourself through a game list.
+
+**Built-in hacks.** Put the hack's zip next to the original game's zip (the parent) in `ux0:data/rebox/roms/`.
+
+| Set | Game | What to put in `roms/` |
+|---|---|---|
+| `kof98ae` | The King of Fighters '98 Anniversary Edition | `kof98ae.zip` next to `kof98.zip` |
+| `xmvsf3v3` | X-Men Vs. Street Fighter 3v3 + DHC, two players | the Fightcade package's `fightcade/xmvsf.zip`, renamed to `xmvsf3v3.zip`, next to `xmvsf.zip` |
+| `xmvsf6pd` | X-Men Vs. Street Fighter 3v3 + DHC, six players | the RetroArch 6P package's `system/standard/fbneo/patched/xmvsf6pd.zip`, as `xmvsf6pd.zip`, next to `xmvsf.zip` |
+
+- XMvsSF 3v3 + DHC: both packages patch your own `xmvsf.zip` (Europe 961004).
+  - The `roms/xmvsf6pd.zip` the 6P package makes only holds the unchanged files: use the one from `system/standard/`.
+  - On the Vita, player 1 plays the whole left team and player 2 the right team.
+  - The wide (16:9) version is not supported.
+
+**Adding a hack yourself.** You can add a hack that only changes the contents of some of the original game's files,
+such as a colour hack or a rebalance. It takes three steps:
+
+1. Find the original game (the parent) in ReBOX's list and note its set name, for example `xmvsf`.
+2. Make a zip with the hack's files, named as you like, for example `myhack.zip`, and put it in `ux0:data/rebox/roms/`
+   next to the parent's zip. The hack's zip only needs the changed files: the rest comes from the parent's zip.
+3. Add a game list file, for example `ux0:data/rebox/gamelist/my/hacks.json`:
+
+```json
+{"name":"Capcom","games":[
+ {"rompath":"/roms/myhack.zip","parent":"xmvsf","title":"My XMvsSF hack","publisher":"Hack","year":"1996"}
+]}
+```
+
+- `"name"` is the tab the game goes in (an existing tab such as `Capcom` or `SNK`, or a new one).
+- `"parent"` is the original game's set name. ReBOX runs the hack on the original game's board.
+- `"title"` is the name shown in the list. Without it the list shows the parent's title with the set name, for example
+  `X-Men Vs. Street Fighter (Europe 961004) [myhack]`.
+- Restart ReBOX and the game appears in the list.
+- One file can hold any number of games.
+
+**When a hack does not work.** A hack works only if it keeps the original game's files as they are, apart from their
+contents. Check these first:
+
+- **File names.** The files in the hack's zip must have the same names as the original's.
+  - A file with another name is not used, and the original file is used in its place: the game then runs without
+    the hack.
+  - Many hacks rename their files. Renaming them back to the original names often makes them work.
+- **File sizes.** Each file must be the size of the original file. A hack with bigger or extra files (more memory,
+  new graphics banks) will not load correctly or will crash.
+- **Different layout.** A hack whose files differ in number or arrangement cannot be added this way.
+- **Encrypted boards (CPS2, some Neo Geo games).** The hack must be encrypted like the original. Hacks shared as
+  decrypted files will not run.
+- **New hardware.** A hack that needs something the real board does not have (a wide screen, more players) needs
+  ReBOX itself to change. The XMvsSF six-player hack is built in for that reason.
+- **Saves.** A hack shares its saved settings (high scores, EEPROM, NVRAM) with the original game.
+
+If a hack you want does not work this way, ask for it with the "Hack ROM request" form on the Issues page.
+
 ### Cheats
 
 ReBOX reads MAME's cheat files (the XML format of MAME's `cheat.7z`) for every board: the cheats act on the main CPU

@@ -185,8 +185,29 @@ static const rbx_module *const s_modules[] = {
 };
 #define NMODULES ((int)(sizeof(s_modules) / sizeof(s_modules[0])))
 
+// the users' sets (rbx_user_game_add): after the built-in games, each the game of its base (a built-in index)
+#define MAX_USER_GAMES 512
+static struct { char set[32], parent[32], title[192]; int base; } s_user[MAX_USER_GAMES];
+static int s_nuser;
+static int s_builtin = -1;   // (the built-in games' count, counted once)
+static const char *s_user_zip;   // (the running user's set: its zip read first, load_roms)
+
+static int builtin_count(void)
+{
+	if (s_builtin < 0) {
+		int n = 0;
+		for (int m = 0; m < NMODULES; m++)
+			for (int b = 0; b < s_modules[m]->nboards; b++)
+				n += s_modules[m]->boards[b].count;
+		s_builtin = n;
+	}
+	return s_builtin;
+}
+
 static const rbx_game *game_at_mod(int i, const rbx_driver **drv, int *mod)
 {
+	if (i >= builtin_count() && i - builtin_count() < s_nuser)
+		i = s_user[i - builtin_count()].base;
 	for (int m = 0; m < NMODULES; m++)
 		for (int b = 0; b < s_modules[m]->nboards; b++) {
 			const rbx_board_tab *t = &s_modules[m]->boards[b];
@@ -203,13 +224,30 @@ static const rbx_game *game_at_mod(int i, const rbx_driver **drv, int *mod)
 }
 static const rbx_game *game_at(int i, const rbx_driver **drv) { return game_at_mod(i, drv, NULL); }
 
-int rbx_game_count(void)
+int rbx_game_count(void) { return builtin_count() + s_nuser; }
+
+static int user_of(int i) { return i >= builtin_count() && i - builtin_count() < s_nuser ? i - builtin_count() : -1; }
+
+int rbx_user_game_add(const char *set, const char *parent, const char *title)
 {
-	int n = 0;
-	for (int m = 0; m < NMODULES; m++)
-		for (int b = 0; b < s_modules[m]->nboards; b++)
-			n += s_modules[m]->boards[b].count;
-	return n;
+	if (!set || !set[0] || !parent || strlen(set) >= sizeof(s_user[0].set) || strlen(parent) >= sizeof(s_user[0].parent) ||
+	    s_nuser >= MAX_USER_GAMES || rbx_game_find(set) >= 0)
+		return -1;
+	int base = rbx_game_find(parent);
+	if (base < 0)
+		return -1;
+	if (user_of(base) >= 0)   // (a user's set made from another: the same built-in game)
+		base = s_user[user_of(base)].base;
+	const int u = s_nuser;
+	snprintf(s_user[u].set, sizeof(s_user[u].set), "%s", set);
+	snprintf(s_user[u].parent, sizeof(s_user[u].parent), "%s", parent);
+	if (title && title[0])
+		snprintf(s_user[u].title, sizeof(s_user[u].title), "%s", title);
+	else
+		snprintf(s_user[u].title, sizeof(s_user[u].title), "%s [%s]", rbx_game_title(rbx_game_find(parent)), set);
+	s_user[u].base = base;
+	s_nuser++;
+	return builtin_count() + u;
 }
 
 int rbx_module_count(void) { return NMODULES; }
@@ -243,9 +281,27 @@ int rbx_board_order(const char *board)
 	}
 	return 10000 * NMODULES + 1000;
 }
-const char *rbx_game_set(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->set : NULL; }
-const char *rbx_game_parent(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->parent : NULL; }
-const char *rbx_game_title(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->title : NULL; }
+const char *rbx_game_set(int i)
+{
+	if (user_of(i) >= 0)
+		return s_user[user_of(i)].set;
+	const rbx_game *g = game_at(i, NULL);
+	return g ? g->set : NULL;
+}
+const char *rbx_game_parent(int i)
+{
+	if (user_of(i) >= 0)
+		return s_user[user_of(i)].parent;
+	const rbx_game *g = game_at(i, NULL);
+	return g ? g->parent : NULL;
+}
+const char *rbx_game_title(int i)
+{
+	if (user_of(i) >= 0)
+		return s_user[user_of(i)].title;
+	const rbx_game *g = game_at(i, NULL);
+	return g ? g->title : NULL;
+}
 const char *rbx_game_year(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->year : NULL; }
 const char *rbx_game_maker(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->maker : NULL; }
 const char *rbx_game_board(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->board : NULL; }
@@ -1552,6 +1608,14 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 	// zips: the set, then its parent chain; a parent that is no game of ours is a BIOS set (neogeo, pgm): its zip too,
 	// the chain's end (split sets: the BIOS files only there, issue #9)
 	s_nzips = 0;
+	if (s_user_zip) {   // (a user's set: its own zip first, a must; a file of the table there by name: rom_find)
+		rbx_zip *z = open_set_zip(s_user_zip);
+		if (!z) {
+			rbx_fail("%s.zip not found", s_user_zip);
+			return -1;
+		}
+		s_zips[s_nzips++] = z;
+	}
 	for (const rbx_game *p = g; p && s_nzips < MAX_ZIPS;) {
 		rbx_zip *z = open_set_zip(p->set);
 		if (z)
@@ -2770,6 +2834,7 @@ int rbx_init(const rbx_config *cfg)
 	const rbx_driver *drv;
 	const rbx_game *g = game_at(idx, &drv);
 	s_game = g;
+	s_user_zip = user_of(idx) >= 0 ? s_user[user_of(idx)].set : NULL;
 	const uint64_t tl0 = rbx_clock_us();
 	if (early_make(g, drv) || load_roms(g, drv)) {
 		release();

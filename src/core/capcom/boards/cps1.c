@@ -121,6 +121,16 @@ static struct {
 	int32_t rirq_at;            // (this line's raster IRQ: the cycles into the line, -1 none)
 	uint8_t state_end;
 } c2;
+// The XMvsSF 3v3 + DHC six-player hack (xmvsf6pd, machine "cps2xm6p", ADR-234): not CPS2 hardware but the hack's own
+// virtual board, written here from its published interface description (the window's layout and semantics; no code of
+// the hack's emulator): a read-only window of six players' switches at 0x808000 (0x400 bytes, big-endian words,
+// sampled once a frame before the 68000 runs: held, pressed, released, previous held, and a 16-record history) and
+// 64 KB of work RAM at 0x810000, zero at reset.
+#define XM6_BASE 0x808000
+#define XM6_WORDS 0x200
+static int s_xm6p;
+static uint16_t s_xm6[XM6_WORDS];   // the window (saved)
+static uint8_t *s_xm6ram;           // 0x810000 .. 0x81ffff (saved)
 static uint16_t s_c2obj[0x1000];   // (the object RAM latched at the vblank; saved too)
 static uint16_t *s_c2out;          // the output registers (the dead boards': in the RAM at 0xfffff0)
 static uint16_t *s_c2op;           // the opcodes decrypted
@@ -462,6 +472,8 @@ static uint16_t c2_r16(uint32_t a)
 		return c2.objram[(c2.objbank ^ 1) & 1][(a & 0x1fff) >> 1];
 	if (s_cps2_dead && a >= 0xfffff0 && a < 0xfffffc)
 		return s_c2out[(a - 0xfffff0) >> 1];
+	if (s_xm6p && a >= XM6_BASE && a < XM6_BASE + XM6_WORDS * 2)
+		return s_xm6[(a - XM6_BASE) >> 1];
 	if (a >= 0x800140 && a < 0x800180)
 		return c2_cps_b_r((int)((a - 0x800140) >> 1));
 	if (a >= 0x804140 && a < 0x804180)
@@ -1163,9 +1175,68 @@ static void qsound_line(void)
 }
 
 // CPS2: raster_scanline (the counters, IRQ 4 at the third counter's pixel), the vblank at line 240
+static void xm6_clear(void)
+{
+	memset(s_xm6, 0, sizeof(s_xm6));
+	s_xm6[0] = 0x584d;   // "XM"
+	s_xm6[1] = 0x3650;   // "6P"
+	s_xm6[2] = 1;        // the interface version
+	s_xm6[3] = 6;        // players
+	s_xm6[6] = 0x1f7f;   // the switches used
+	s_xm6[7] = 16;       // the history's depth
+	s_xm6[0x4c / 2] = 1; // the capabilities: bit 0 the work RAM at 0x810000
+	if (s_xm6ram)
+		memset(s_xm6ram, 0, 0x10000);
+}
+// A seat's switches: bits 0-3 right, left, down, up (opposites together: neither), 4-6 LP MP HP, 8-10 LK MK HK, 11
+// start, 12 coin. The Vita has the players of a side (P1 P2 P3 left, P4 P5 P6 right): its player 1 holds the left
+// team's three seats and player 2 the right's, so a side plays as in the two-player game (the hack reads only the
+// owner of the fighter on point; menus: P1 and P4, the stock inputs)
+static uint16_t xm6_seat(int seat)
+{
+	const uint32_t in = rbx_input(seat < 3 ? 1 : 2);
+	uint16_t w = 0;
+	if ((in & (RBX_IN_LEFT | RBX_IN_RIGHT)) == RBX_IN_RIGHT) w |= 1;
+	if ((in & (RBX_IN_LEFT | RBX_IN_RIGHT)) == RBX_IN_LEFT) w |= 2;
+	if ((in & (RBX_IN_UP | RBX_IN_DOWN)) == RBX_IN_DOWN) w |= 4;
+	if ((in & (RBX_IN_UP | RBX_IN_DOWN)) == RBX_IN_UP) w |= 8;
+	if (in & RBX_IN_B1) w |= 0x10;
+	if (in & RBX_IN_B2) w |= 0x20;
+	if (in & RBX_IN_B3) w |= 0x40;
+	if (in & RBX_IN_B4) w |= 0x100;
+	if (in & RBX_IN_B5) w |= 0x200;
+	if (in & RBX_IN_B6) w |= 0x400;
+	if (in & RBX_IN_START) w |= 0x800;
+	if (in & RBX_IN_COIN) w |= 0x1000;
+	return w;
+}
+static void xm6_sample(void)
+{
+	const uint32_t seq = ((uint32_t)s_xm6[4] << 16 | s_xm6[5]) + 1;
+	s_xm6[4] = (uint16_t)(seq >> 16);
+	s_xm6[5] = (uint16_t)seq;
+	uint16_t *r = &s_xm6[0x100 / 2 + (seq % 16) * 20];
+	r[0] = (uint16_t)(seq >> 16);
+	r[1] = (uint16_t)seq;
+	for (int p = 0; p < 6; p++) {
+		const uint16_t old = s_xm6[8 + p], now = xm6_seat(p);
+		s_xm6[0x40 / 2 + p] = old;
+		s_xm6[8 + p] = now;
+		s_xm6[16 + p] = now & (uint16_t)~old;
+		s_xm6[24 + p] = old & (uint16_t)~now;
+		r[2 + p] = now;
+		r[8 + p] = s_xm6[16 + p];
+		r[14 + p] = s_xm6[24 + p];
+	}
+	if (s_xm6[0x50 / 2] < 16)
+		s_xm6[0x50 / 2]++;
+}
+
 static void cps2_frame(void)
 {
 	rbx_audio.frame_mhz = FRAME_MHZ;
+	if (s_xm6p)
+		xm6_sample();
 	for (int line = 0; line < LINES; line++) {
 		int pending = 0;
 		for (int i = 0; i < 2; i++) {
@@ -1239,6 +1310,8 @@ static void cps1_reset(void)
 	m68k_bus_irq_reset();
 	if (s_cps2)
 		rbx_m68k_int_hook = c2_int_taken;
+	if (s_xm6p)
+		xm6_clear();
 	m68k_pulse_reset();
 }
 
@@ -1250,6 +1323,8 @@ static void cps1_exit(void)
 	s_zop = NULL;
 	free(s_c2op);
 	s_c2op = NULL;
+	free(s_xm6ram);
+	s_xm6ram = NULL;
 	rbx_ym_exit(0);
 	free(s_mix);
 	s_mix = NULL;
@@ -1264,7 +1339,7 @@ static int cps1_supported(const char *machine)
 	return !strcmp(machine, "cps1_10MHz") || !strcmp(machine, "cps1_12MHz") || !strcmp(machine, "forgottn") ||
 	       !strcmp(machine, "qsound") || !strcmp(machine, "pang3") || !strcmp(machine, "cps2") ||
 	       !strcmp(machine, "cps2comm") || !strcmp(machine, "dead_cps2") || !strcmp(machine, "dead_cps2comm") ||
-	       !strcmp(machine, "cps2wide");
+	       !strcmp(machine, "cps2wide") || !strcmp(machine, "cps2xm6p");
 }
 
 static void c2_unshuffle(uint64_t *buf, int len)
@@ -1322,8 +1397,9 @@ static int cps1_init(const rbx_game *g)
 		return -1;
 	}
 	s_cps2_wide = !strcmp(g->machine, "cps2wide");
+	s_xm6p = !strcmp(g->machine, "cps2xm6p");
 	s_cps2 = !strcmp(g->machine, "cps2") || !strcmp(g->machine, "cps2comm") || !strncmp(g->machine, "dead_cps2", 9) ||
-	         s_cps2_wide;
+	         s_cps2_wide || s_xm6p;
 	s_cps2_dead = !strncmp(g->machine, "dead_cps2", 9);
 	s_cfg = NULL;
 	for (const struct CPS1config *c = cps1_config_table; c->name; c++)
@@ -1440,6 +1516,14 @@ static int cps1_init(const rbx_game *g)
 		m68k_bus_map(0x660000, 0x663fff, c2.ram66, 0x4000, 1, 1);
 		s_c2out = s_cps2_dead ? &b.ram[0x7ff8] : c2.output;
 		s_cps2_vol = !strcmp(g->set, "mvscjsing") ? 0xd000 : 0;   // (init_singbrd: no digital volume)
+		if (s_xm6p) {
+			if (!(s_xm6ram = (uint8_t *)calloc(1, 0x10000))) {
+				rbx_fail("%s: out of memory", g->set);
+				cps1_exit();
+				return -1;
+			}
+			m68k_bus_map(0x810000, 0x81ffff, s_xm6ram, 0x10000, 1, 1);
+		}
 	}
 	s_port_in0 = rbx_port_find("IN0");
 	s_port_in1 = rbx_port_find("IN1");
@@ -1510,6 +1594,10 @@ static int cps1_state(void *ctx, int load)
 	if (s_cps2) {
 		rc |= rbx_state_io(ctx, "cps2", &c2, (uint32_t)offsetof(__typeof__(c2), state_end));
 		rc |= rbx_state_io(ctx, "cps2obj", s_c2obj, sizeof(s_c2obj));
+	}
+	if (s_xm6p) {
+		rc |= rbx_state_io(ctx, "xm6p", s_xm6, sizeof(s_xm6));
+		rc |= rbx_state_io(ctx, "xm6pram", s_xm6ram, 0x10000);
 	}
 	if (s_upd)
 		rc |= rbx_state_io(ctx, "upd4701", &s_ud, sizeof(s_ud));

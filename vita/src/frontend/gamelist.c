@@ -13,6 +13,7 @@
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
 
+#include "frontend/core_api.h"
 #include "frontend/settings.h"
 #include "platform/log.h"
 
@@ -173,6 +174,7 @@ static void parse(char *p)
 				else if (!strcmp(k, "year")) e.year = v;
 				else if (!strcmp(k, "genre")) e.genre = v;
 				else if (!strcmp(k, "port")) e.port = v;
+				else if (!strcmp(k, "parent")) e.parent = v;
 			} else {
 				if (!in_games && !strcmp(k, "order"))
 					order = atoi(p);
@@ -377,7 +379,17 @@ int rbx_gamelist_load(void)
 			s_e[m++] = s_e[i];
 	const int dup = s_n - m;
 	s_n = m;
-	RBX_LOG("gamelist: %d games, %d tabs (%d duplicates dropped)", s_n, s_ntab, dup);
+	// the users' sets (ADR-235): an entry with "parent" whose set is no game of the core becomes one, made from the
+	// parent's game (its table, read from its own zip first by the files' names: a hack of the parent's layout)
+	int nuser = 0;
+	for (int i = 0; i < s_n; i++)
+		if (s_e[i].parent && s_e[i].parent[0] && !s_e[i].port && rbx_core_game_find(s_e[i].rom) < 0) {
+			if (rbx_core_user_game_add(s_e[i].rom, s_e[i].parent, s_e[i].title) >= 0)
+				nuser++;
+			else
+				RBX_LOG("gamelist: %s: parent %s is no game", s_e[i].rom, s_e[i].parent);
+		}
+	RBX_LOG("gamelist: %d games, %d tabs (%d duplicates dropped, %d user sets)", s_n, s_ntab, dup, nuser);
 	return s_n;
 }
 
