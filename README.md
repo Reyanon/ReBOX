@@ -9,8 +9,15 @@
   MAME drivers ported to C &middot; 22 makers, about 90 boards, 4454 sets
 </p>
 
+<div align="center">
+  
+  <a href="https://ko-fi.com/reyanon"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
+</div>
+
 ---
 
+Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a>
+  
 ## Table of Contents
 
 1. [Introduction](#1-introduction)
