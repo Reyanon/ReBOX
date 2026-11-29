@@ -25,7 +25,7 @@ typedef struct {
 } folder_list;
 static folder_list s_fl[RBX_FOLDER_KINDS];
 static int s_rom_changed;
-static const char *const k_key[RBX_FOLDER_KINDS] = { "rom", "snap", "marquee" };
+static const char *const k_key[RBX_FOLDER_KINDS] = { "rom", "snap", "marquee", "boxart" };
 
 // a folder ends in "/" (as the ROM folders), or is a device ("ux0:")
 static void folder_norm(char *out, const char *path)

@@ -150,11 +150,13 @@ typedef struct {
 	char last_game[16];                 // set name of the last game played (game list cursor)
 	int list_filter;                    // game list filter: RBX_LIST_*
 	int list_group;                     // game list grouping: RBX_GROUP_*
+	int group_hide;                     // the groups not shown (Settings > Group tabs: every game in one list)
 	int show_list;                      // show the list next start even with one game (options screen Select game)
 	int rotate;                         // RBX_ROT_*
 	int touch_keys;                     // the touch screen buttons press their keys
 	int touch_show;                     // the touch buttons are drawn over the game
 	int theme;                          // RBX_THEME_* (global only)
+	char layout[32];                    // the game list's layout theme (ltheme.h: its folder's name; "" = default)
 	int neon[7];                        // the neon corridor's knobs, RBX_NEON_* (neon.h; global only)
 	int neon_list[7];                   // the game list's corridor (user 11-22: set apart from the games' one)
 	int neon_list_gap;                  // its walls' distance (px, the middle of the screen between them)

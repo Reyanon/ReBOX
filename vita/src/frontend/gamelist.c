@@ -166,6 +166,7 @@ static void parse(char *p)
 				else if (!strcmp(k, "rompath")) e.rompath = v;
 				else if (!strcmp(k, "marquee")) e.marquee = v;
 				else if (!strcmp(k, "snap")) e.snap = v;
+				else if (!strcmp(k, "boxart")) e.boxart = v;
 				else if (!strcmp(k, "video")) e.video = v;
 				else if (!strcmp(k, "description")) e.description = v;
 				else if (!strcmp(k, "title")) e.title = v;
@@ -527,15 +528,16 @@ static int folder_media(int kind, const char *set, const char *title, char *out,
 
 const char *rbx_gamelist_media(const char *set, int kind, char *out, int size)
 {
-	static const char *const dir[3] = { "marquee", "snap", "video" }, *const ext[3] = { "png", "png", "mp4" };
-	if (!set || !set[0] || kind < 0 || kind > 2) {
+	static const char *const dir[4] = { "marquee", "snap", "video", "boxart" }, *const ext[4] = { "png", "png", "mp4", "png" };
+	static const int folder[4] = { RBX_FOLDER_MARQUEE, RBX_FOLDER_SNAP, -1, RBX_FOLDER_BOXART };
+	if (!set || !set[0] || kind < 0 || kind > 3) {
 		out[0] = 0;
 		return NULL;
 	}
 	const rbx_list_entry *e = rbx_gamelist_find(set);
-	if (kind < 2 && folder_media(kind ? RBX_FOLDER_SNAP : RBX_FOLDER_MARQUEE, set, e ? e->title : NULL, out, size))
+	if (folder[kind] >= 0 && folder_media(folder[kind], set, e ? e->title : NULL, out, size))
 		return out;
-	const char *p = !e ? NULL : kind == 0 ? e->marquee : kind == 1 ? e->snap : e->video;
+	const char *p = !e ? NULL : kind == 0 ? e->marquee : kind == 1 ? e->snap : kind == 2 ? e->video : e->boxart;
 	if (p && p[0])
 		return rbx_gamelist_path(p, out, size);
 	snprintf(out, (size_t)size, RBX_DATA_DIR "%s/%s.%s", dir[kind], set, ext[kind]);

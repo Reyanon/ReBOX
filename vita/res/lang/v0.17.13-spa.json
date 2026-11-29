@@ -1,0 +1,23 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Layout": "Diseño",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "El diseño de la lista de juegos (temas en ux0:data/rebox/themes/, ver THEMES.md)",
+  "Box art folders  >": "Carpetas de carátulas  >",
+  "BOX ART FOLDERS": "CARPETAS DE CARÁTULAS",
+  "Box art folder": "Carpeta de carátulas",
+  "Add box art folder": "Añadir carpeta de carátulas",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Carpetas de carátulas (temas de diseño), en su orden: <set>.png / .jpg, o los nombres Named_Boxarts de RetroArch",
+  "Default": "Predeterminado",
+  "Snap First": "Snap primero",
+  "Modern Text": "Texto moderno",
+  "Menu colors": "Colores del menú",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "El tema de la lista de juegos (temas en ux0:data/rebox/themes/, ver THEMES.md)",
+  "Group tabs": "Pestañas de grupo",
+  "Show": "Mostrar",
+  "Hide": "Ocultar",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Mostrar los grupos de la lista (sistemas, años ...); Ocultar: todos los juegos en una lista"
+ }
+}

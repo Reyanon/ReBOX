@@ -8,6 +8,8 @@
 #include "frontend/neon.h"
 #include "frontend/ime.h"
 #include "frontend/gamelist.h"
+#include "frontend/ltheme.h"
+#include "frontend/bgm.h"
 
 #include <psp2/appmgr.h>
 #include <psp2/ctrl.h>
@@ -56,7 +58,14 @@ static char s_devtext[RE_PAD_SRC_COUNT][40];
 #define PANEL_W  640
 #define LINE_H   40 // menu rows (pages taller than the screen scroll)
 #define ABOUT_LH 30 // About text lines
-#define GL_LINE  44 // game list rows (the list scrolls)
+// the game list's layout theme (ltheme.h, THEMES.md): the same struct always, its values read again when the
+// theme chosen changes (rbx_lt at each list frame)
+static const rbx_ltheme *s_lt;
+static inline const rbx_ltheme *lt_get(void) { if (!s_lt) s_lt = rbx_lt(); return s_lt; }
+#define LT (lt_get())
+#define GL_LINE  (LT->row_h) // game list rows (the list scrolls; 44 the default)
+#define GL_SC    (LT->row_scale) // their text
+#define GL_TY_SC ((int)((GL_SC - 1.0f) * 8.0f + 0.5f)) // (the text's baseline lower with a bigger text)
 #define TITLE_H  56
 #define FOOT_H   48
 #define VALUE_X  330 // from panel left edge to the value column
@@ -87,10 +96,21 @@ static uint32_t mix(const uint8_t *a, const uint8_t *b, int t, unsigned al) // a
 {
 	return UI_RGBA(a[0] + ((b[0] - a[0]) * t >> 8), a[1] + ((b[1] - a[1]) * t >> 8), a[2] + ((b[2] - a[2]) * t >> 8), al);
 }
+static int s_theme_lgen = -1;   // (the layout theme the colours were made with: its own palette)
 static void theme_make(int k)
 {
 	static const uint8_t white[3] = { 0xFF, 0xFF, 0xFF }, black[3] = { 0, 0, 0 };
-	const ThemeDef *d = &s_theme_def[k];
+	ThemeDef own;
+	if (k >= RBX_THEME_COUNT) {   // (the layout theme's palette: top, bottom, panel, accent, dim, item, edge)
+		memcpy(own.top, LT->pal[0], 3);
+		memcpy(own.bot, LT->pal[1], 3);
+		memcpy(own.panel, LT->pal[2], 3);
+		memcpy(own.sel, LT->pal[3], 3);
+		memcpy(own.dim, LT->pal[4], 3);
+		memcpy(own.item, LT->pal[5], 3);
+		memcpy(own.edge, LT->pal[6], 3);
+	}
+	const ThemeDef *d = k >= RBX_THEME_COUNT ? &own : &s_theme_def[k];
 	Theme *t = &s_th;
 	t->bg = mix(d->top, black, 180, 0xC0);
 	t->panel = rgb(d->panel, 0xFF); // opaque: filled without reading what is under it (fast)
@@ -123,9 +143,15 @@ static void theme_make(int k)
 }
 static const Theme *theme(void)
 {
-	const int k = g_settings.theme >= 0 && g_settings.theme < RBX_THEME_COUNT ? g_settings.theme : RBX_THEME_PINK;
-	if (k != s_theme_cur)
+	// (a layout theme's palette, built-in or its own, in place of Display > Theme)
+	const int lp = LT->palette;
+	const int k = lp >= 0 && lp <= RBX_THEME_COUNT ? lp :
+		g_settings.theme >= 0 && g_settings.theme < RBX_THEME_COUNT ? g_settings.theme : RBX_THEME_PINK;
+	const int lg = rbx_lt_gen();
+	if (k != s_theme_cur || lg != s_theme_lgen) {   // (another layout: everything kept is drawn again, s_theme_gen)
+		s_theme_lgen = lg;
 		theme_make(k);
+	}
 	return &s_th;
 }
 uint32_t rbx_menu_accent(void) { return theme()->edge; }
@@ -496,10 +522,11 @@ enum { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_CONTROLS, PAGE_DIPS, PAGE_CHEA
 enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // the Settings page (user 11-22) and its sub-pages (user 11-25): Folders (ROM, snap, marquee: 11-24), BIOS (Neo Geo: its
 // list of BIOSes)
-enum { SET_LANG, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
+enum { SET_LANG, SET_THEME, SET_GROUPS, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };   // (SET_THEME: the layout theme,
+// user 11-29; SET_GROUPS: the groups shown, as the systems column or a theme's group bar)
 // Folders (user 11-28: any number of each): a row for each kind (FD_ROM .. FD_MARQ = RBX_FOLDER_ROM .. MARQUEE), each
 // opening its list (PAGE_FOLDER_LIST: the folders in their order, Add folder, Back)
-enum { FD_ROM, FD_SNAP, FD_MARQ, FD_BACK, FD_COUNT };
+enum { FD_ROM, FD_SNAP, FD_MARQ, FD_BOX, FD_BACK, FD_COUNT };
 static int s_fd_kind;   // (the list page's kind)
 static int fl_count(void) { return rbx_folder_count(s_fd_kind); }   // (list rows: the folders, then Add, then Back)
 #define FL_ADD  (fl_count())
@@ -557,7 +584,7 @@ static int main_kind(int row)
 enum { S_SLOT, S_SAVE, S_LOAD, S_BACK, S_COUNT };
 
 #define D_NEON_N 7   // (user 11-22: the list's corridor knobs, in the list's options for now; the games' stay fixed)
-enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_THEME, D_NEON,
+enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_THEME, D_LAYOUT, D_NEON,
 	D_NEONGAP = D_NEON + D_NEON_N, D_BACK, D_COUNT };   // (D_NEONGAP: the list corridor's walls apart, user 11-22)
 // the rows shown: Border color only with a border that shows it (Color, Marquee); the list's neon only in builds with
 // the logger (user 11-23: fixed, debug only)
@@ -570,7 +597,8 @@ static int disp_list(int *k)
 {
 	int n = 0;
 	for (int d = 0; d < D_COUNT; d++)
-		if ((d != D_BORDER_COL || g_settings.border == RBX_BORDER_COLOR || g_settings.border == RBX_BORDER_MARQUEE) &&
+		if (d != D_LAYOUT &&   // (the layout theme: Settings > Theme, user 11-29)
+			(d != D_BORDER_COL || g_settings.border == RBX_BORDER_COLOR || g_settings.border == RBX_BORDER_MARQUEE) &&
 			(d < D_NEON || d > D_NEONGAP || NEON_ROWS))
 			k[n++] = d;
 	return n;
@@ -1014,6 +1042,7 @@ static const char *page_row_help(void)
 		case D_BORDER: return "Beside the game picture (4:3, Integer): black, a graphic, a color, or the marquee on a color";
 		case D_BORDER_COL: return "The border color (Border: Color, Marquee)";
 		case D_THEME: return "The colors of the menus";
+		case D_LAYOUT: return "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)";
 		}
 		if (disp_kind(s_sel) == D_NEONGAP)
 			return "How far apart the list's neon walls are (the middle of the screen between them)";
@@ -1025,6 +1054,10 @@ static const char *page_row_help(void)
 			return "Other folders for ROMs, snaps and marquees (e.g. RetroArch's)";
 		if (s_sel == SET_BIOS)
 			return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
+		if (s_sel == SET_THEME)
+			return "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)";
+		if (s_sel == SET_GROUPS)
+			return "Show the list's groups (systems, years ...); Hide: every game in one list";
 		return s_sel == SET_LANG ? "The language of the menus and messages" : NULL;
 	case PAGE_FOLDERS:
 		if (s_sel == FD_ROM)
@@ -1033,6 +1066,8 @@ static const char *page_row_help(void)
 			return "Folders where snaps are looked for first, in their order: <set>.png / .jpg, or RetroArch's thumbnail names";
 		if (s_sel == FD_MARQ)
 			return "Folders where marquees are looked for first, in their order: <set>.png / .jpg, or RetroArch's thumbnail names";
+		if (s_sel == FD_BOX)
+			return "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names";
 		return NULL;
 	case PAGE_FOLDER_LIST:
 		if (s_sel < fl_count())
@@ -1576,6 +1611,31 @@ static int combo_pick(int i)
 	return -1;
 }
 static int s_choice_kind; // the last item_choices() listed (drawn that way)
+// the layout themes' names (the folders read once a run) and the one in use
+static int lt_names(const char **out, int *cur);
+static void lt_step(int dir)   // the next layout theme (Settings > Theme)
+{
+	const char *lv[RBX_LT_MAX];
+	int cur;
+	const int n = lt_names(lv, &cur);
+	const int k = wrap(cur + dir, n);
+	snprintf(g_settings.layout, sizeof(g_settings.layout), "%s", k ? rbx_lt_id(k) : "");
+	s_lt = rbx_lt();
+	s_drawn_h = 0; // (its colours too)
+}
+static int lt_names(const char **out, int *cur)
+{
+	static int n;
+	if (!n)
+		n = rbx_lt_list();
+	*cur = 0;
+	for (int i = 0; i < n; i++) {
+		out[i] = rbx_lt_name(i);
+		if (i && !strcasecmp(rbx_lt_id(i), g_settings.layout))
+			*cur = i;
+	}
+	return n;
+}
 
 static int folder_browse(int kind, int i);   // (folderbrowse.inc: the Settings' folder rows)
 static int item_choices(const char **out, int *cur, const char **title)
@@ -1603,7 +1663,14 @@ static int item_choices(const char **out, int *cur, const char **title)
 		case D_SCAN_STR: v = scan_str; n = RBX_SCAN_STRENGTH_COUNT; *cur = g_settings.scan_strength; *title = "Scanline strength"; break;
 		case D_BORDER: v = border; n = RBX_BORDER_COUNT; *cur = g_settings.border; *title = "Border"; break;
 		case D_BORDER_COL: v = border_col; n = RBX_BCOL_COUNT; *cur = g_settings.border_color; *title = "Border color"; break;
-		case D_THEME: v = s_theme_name; n = RBX_THEME_COUNT; *cur = g_settings.theme; *title = "Theme"; break;
+		case D_THEME: v = s_theme_name; n = RBX_THEME_COUNT; *cur = g_settings.theme; *title = "Menu colors"; break;
+		case D_LAYOUT: {
+			static const char *lv[RBX_LT_MAX];
+			n = lt_names(lv, cur);
+			v = lv;
+			*title = "Layout";
+			break;
+		}
 		default: return 0;
 		}
 		for (int i = 0; i < n; i++)
@@ -1683,6 +1750,12 @@ static int item_choices(const char **out, int *cur, const char **title)
 			out[i] = rbx_bios_desc(i);
 		*cur = rbx_bios_get();
 		*title = "Neo Geo BIOS";
+	} else if (s_page == PAGE_SETTINGS && s_sel == SET_THEME) {
+		static const char *lv[RBX_LT_MAX];
+		n = lt_names(lv, cur);
+		for (int i = 0; i < n && i < MAX_CHOICES; i++)
+			out[i] = lv[i];
+		*title = "Theme";
 	} else if (s_page == PAGE_SETTINGS && s_sel == SET_LANG && rbx_lang_count() > 0) {
 		// the languages by their own names (user 11-23: the row's choice window, as the other rows)
 		n = rbx_lang_count() < MAX_CHOICES ? rbx_lang_count() : MAX_CHOICES;
@@ -1856,6 +1929,7 @@ static void change(int dir)
 			g_settings.theme = wrap(g_settings.theme + dir, RBX_THEME_COUNT);
 			s_drawn_h = 0; // (every colour changes: the whole screen again)
 			break;
+		case D_LAYOUT: lt_step(dir); break;
 		default: {
 			const int dk = disp_kind(s_sel);
 			if (dk == D_NEONGAP) {
@@ -1944,6 +2018,14 @@ static void change(int dir)
 		}
 		break;
 	case PAGE_SETTINGS:
+		if (s_sel == SET_THEME) {
+			lt_step(dir);
+			s_changed = 1;
+		}
+		if (s_sel == SET_GROUPS) {
+			g_settings.group_hide = !g_settings.group_hide;
+			s_changed = 1;
+		}
 		if (s_sel == SET_LANG && rbx_lang_count() > 0) {   // (the next language: every text drawn again in it)
 			int i = rbx_lang_index(g_settings.language);
 			i = wrap((i < 0 ? 0 : i) + dir, rbx_lang_count());
@@ -3684,7 +3766,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		title = "FOLDERS";
 		break;
 	case PAGE_FOLDER_LIST: {
-		static const char *const t[RBX_FOLDER_KINDS] = { "ROM FOLDERS", "SNAP FOLDERS", "MARQUEE FOLDERS" };
+		static const char *const t[RBX_FOLDER_KINDS] = { "ROM FOLDERS", "SNAP FOLDERS", "MARQUEE FOLDERS", "BOX ART FOLDERS" };
 		title = t[s_fd_kind];
 		break;
 	}
@@ -3791,7 +3873,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		}
 		case PAGE_DISPLAY: {
 			static const char *const names[D_NEON] = { "Show FPS", "Frame buffer", "Screen", "Rotate", "Filter", "Scanlines",
-				"Scanline strength", "Border (4:3 / 2x)", "Border color", "Theme" };
+				"Scanline strength", "Border (4:3 / 2x)", "Border color", "Menu colors", "Layout" };
 			const int d = disp_kind(i);
 			static char nn[48];
 			if (d == D_NEONGAP)
@@ -3818,6 +3900,13 @@ static void menu_paint(UiCanvas *c, int overlay)
 			case D_BORDER: v = border[g_settings.border]; break;
 			case D_BORDER_COL: v = border_col[g_settings.border_color]; break;
 			case D_THEME: v = s_theme_name[g_settings.theme]; break;
+			case D_LAYOUT: {
+				const char *lv[RBX_LT_MAX];
+				int cur;
+				lt_names(lv, &cur);
+				v = lv[cur];
+				break;
+			}
 			}
 			item(c, px, ty, i, s_sel, name, v);
 			break;
@@ -3994,6 +4083,14 @@ static void menu_paint(UiCanvas *c, int overlay)
 			const int li = rbx_lang_index(g_settings.language);
 			if (i == SET_LANG)
 				item(c, px, ty, i, s_sel, "Language", li >= 0 ? rbx_lang_at(li)->name : "English");
+			else if (i == SET_THEME) {
+				const char *lv[RBX_LT_MAX];
+				int cur;
+				lt_names(lv, &cur);
+				item(c, px, ty, i, s_sel, "Theme", lv[cur]);
+			}
+			else if (i == SET_GROUPS)
+				item(c, px, ty, i, s_sel, "Group tabs", g_settings.group_hide ? "Hide" : "Show");
 			else if (i == SET_FOLDERS)
 				item(c, px, ty, i, s_sel, "Folders  >", NULL);
 			else if (i == SET_BIOS)
@@ -4032,7 +4129,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Back", NULL);
 			break;
 		case PAGE_FOLDERS: {
-			static const char *const fname[RBX_FOLDER_KINDS] = { "ROM folders  >", "Snap folders  >", "Marquee folders  >" };
+			static const char *const fname[RBX_FOLDER_KINDS] = { "ROM folders  >", "Snap folders  >", "Marquee folders  >", "Box art folders  >" };
 			if (i < FD_BACK) {   // (how many the kind has, not a "< >" value)
 				const int fc = rbx_folder_count(i);
 				char v[32];
@@ -4840,7 +4937,22 @@ static const char *s_gl_key[3][RBX_GAMES_MAX];   // machine, genre, publisher
 #define MAX_PUBS 512
 static char s_pub[MAX_PUBS][28];
 static int s_npub;
-static int gl_all(void) { return g_settings.list_group == RBX_GROUP_ALL; }
+// the grouping in use: a layout theme without the systems column has every game of the maker in one list (as All)
+// (user 11-29: a theme without the systems column groups too: its group in a bar over the rows, Left / Right another
+// group; Settings > Group tabs: Hide = every game in one list, in any theme)
+static int gl_group(void) { return g_settings.group_hide ? RBX_GROUP_ALL : g_settings.list_group; }
+static int s_gl_nmk;   // (the maker tabs' count: below)
+// the maker tabs' row: more than one maker, and the theme shows it ("tabs": false, e.g. a picture there; L / R still work)
+static int gl_tabs(void) { return s_gl_nmk > 1 && LT->tabs; }
+static int gl_bar(void) { return !LT->systems && gl_group() != RBX_GROUP_ALL; }
+// no systems column (the list from the theme's x): All, or a theme without the column
+static int gl_all(void) { return gl_group() == RBX_GROUP_ALL || !LT->systems; }
+#define GB_H 36   // (the group bar's height at the band's top, when the theme does not place it)
+// the rows' band: the layout theme's, else from under the header (and the maker tabs, tab_h) to the footer; the group
+// bar at its top
+static int lt_la0(int tab_h) { return LT->list_h ? LT->list_y : TITLE_H + tab_h; }
+static int lt_la(int tab_h) { return lt_la0(tab_h) + (gl_bar() && !LT->gb_h ? GB_H + 6 : 0); }
+static int lt_lb(void) { return LT->list_h ? LT->list_y + LT->list_h : SCREEN_H - LIST_FOOT_H; }
 // the board's name without the maker's in front ("Konami TMNT": "TMNT"); Seta's boards have only their maker's name
 static const char *board_name(int game)
 {
@@ -4881,7 +4993,7 @@ static const char *gl_board(int i)
 {
 	if (s_search[0])
 		return gl_unported(i) ? rbx_gamelist_tab(s_gl_e[i]->tab) : rbx_module_name(rbx_game_module(s_found[i].game));
-	switch (g_settings.list_group) {
+	switch (gl_group()) {
 	case RBX_GROUP_YEAR: return s_gl_e[i] && s_gl_e[i]->year ? s_gl_e[i]->year : gl_unported(i) ? "" : rbx_game_year(s_found[i].game);
 	case RBX_GROUP_GENRE: return s_gl_key[1][i];
 	case RBX_GROUP_PUBLISHER: return s_gl_key[2][i];
@@ -4893,7 +5005,7 @@ static int gl_maker(int i)
 {
 	if (s_search[0])
 		return -1;
-	if (g_settings.list_group != RBX_GROUP_MACHINE)
+	if (gl_group() != RBX_GROUP_MACHINE)
 		return -3;
 	return s_gl_e[i] ? s_gl_e[i]->tab : rbx_game_module(s_found[i].game);
 }
@@ -4924,7 +5036,7 @@ static int gl_search_match(int i)
 // The list (as RetroArch's): the makers as tabs (L/R), their systems in the left column, the system's games on the
 // right; Left / Right move the focus between the two columns (s_gl_col)
 #define MAX_MAKERS 64
-static int s_gl_mk[MAX_MAKERS], s_gl_nmk, s_gl_mkc;   // the tabs (module index; -1: the search results), the current one
+static int s_gl_mk[MAX_MAKERS], s_gl_mkc;   // the tabs (module index; -1: the search results), the current one
 static int s_gl_ntabs, s_gl_tab, s_gl_nvis;           // the systems of the current maker (s_gl_tabs), the current one
 static int s_gl_col = 1;                              // focus: 0 the systems, 1 the games
 static int s_tab_x0[MAX_MAKERS], s_tab_x1[MAX_MAKERS];   // the maker tabs on the screen (touch)
@@ -4936,7 +5048,7 @@ static int s_tab_last = -1;
 static const char *maker_label(int m)
 {
 	if (m == -3)
-		return s_group_name[g_settings.list_group];
+		return s_group_name[gl_group()];
 	return m < 0 ? s_search_tab : rbx_gamelist_tabs() ? rbx_gamelist_tab(m) : rbx_module_name(m);
 }
 // the game last chosen in each system (back there: at it again)
@@ -5062,7 +5174,7 @@ static int gl_build(int *idx, int want, int *sel)
 		if (y && y < y0s[t]) y0s[t] = y;
 		if (y > y1s[t]) y1s[t] = y;
 	}
-	if (g_settings.list_group == RBX_GROUP_GENRE || g_settings.list_group == RBX_GROUP_PUBLISHER) {   // (names: in order)
+	if (gl_group() == RBX_GROUP_GENRE || gl_group() == RBX_GROUP_PUBLISHER) {   // (names: in order)
 		for (int a = 1; a < s_gl_ntabs; a++)
 			for (int b = a; b > 0 && strcmp(s_gl_tabs[b], s_gl_tabs[b - 1]) < 0; b--) {
 				const char *nm = s_gl_tabs[b];
@@ -5171,16 +5283,67 @@ static void gl_row(UiCanvas *c, int px, int w, int ty, int g, int selected, int 
 	}
 	if (rbx_fav_is(gl_set(g)))
 		star(c, (float)(px + 36), (float)(ty - 7), 7.0f, COL_STAR);
-	ui_text_clip(c, px + 48 - off, ty, col, 1.0f, gl_title(g), px + 48, px + w - 24);
+	ui_text_clip(c, px + 48 - off, ty + GL_TY_SC, col, GL_SC, gl_title(g), px + 48, px + w - 24);
 }
 
-#define ROW_H 48      // row texture (games and systems): the bar, its shadow and the text
-#define ROW_TY 28     // text baseline in it
-// the columns: the systems at the left (SYS_W), the games right of them up to the scroll bar (GL_X .. GL_X + GL_W)
+#define ROW_H (GL_LINE + 4)        // row texture (games and systems): the bar, its shadow and the text (48)
+#define ROW_TY (GL_LINE / 2 + 6)   // text baseline in it (28)
+// the columns: the systems at the left (SYS_W), the games right of them up to the scroll bar (GL_X .. GL_X + GL_W); a
+// layout theme moves and narrows the games' column (its list x and width, with no systems column)
 #define SYS_W    232
-#define GL_X     (gl_all() ? 0 : SYS_W)
-#define GL_W     (SCREEN_W - 16 - GL_X)
-#define BAR_X    (SCREEN_W - 16)
+#define GL_X     (gl_all() ? LT->list_x : SYS_W)
+#define GL_W     (LT->list_w && GL_X + LT->list_w <= SCREEN_W - 16 ? LT->list_w : SCREEN_W - 16 - GL_X)
+#define BAR_X    (GL_X + GL_W)
+// the group bar (gl_bar): the theme's place, else the band's top over the games' column
+static void gb_rect(int tab_h, int r[4])
+{
+	if (LT->gb_h) {
+		r[0] = LT->gb_x; r[1] = LT->gb_y; r[2] = LT->gb_w; r[3] = LT->gb_h;
+	} else {
+		r[0] = GL_X + 8; r[1] = lt_la0(tab_h) + 4; r[2] = GL_W - 16; r[3] = GB_H;
+	}
+}
+static int gb_hit(int tab_h, int x, int y)
+{
+	int r[4];
+	gb_rect(tab_h, r);
+	return x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
+}
+// the group's name between arrows, its place among the groups at the right
+static void gl_groupbar(UiCanvas *c, int tab_h)
+{
+	int r[4];
+	gb_rect(tab_h, r);
+	if (!s_gl_ntabs)
+		return;
+	rrect(c, r[0], r[1], r[2], r[3], r[3] / 2, UI_RGBA(0, 0, 0, 0x60));
+	rrect_outline(c, r[0], r[1], r[2], r[3], r[3] / 2, 1, COL_EDGE);
+	char pos[24];
+	snprintf(pos, sizeof(pos), "%d/%d", s_gl_tab + 1, s_gl_ntabs);
+	const float sc = r[3] >= 34 ? 0.9f : 0.75f;
+	const int by = r[1] + r[3] / 2 + (int)(8.0f * sc), pw = ui_text_width(0.7f, pos);
+	ui_text(c, r[0] + 14, by, COL_BRAND, sc, "<");
+	ui_text(c, r[0] + r[2] - 14 - ui_text_width(sc, ">"), by, COL_BRAND, sc, ">");
+	ui_text(c, r[0] + r[2] - 34 - pw, by - 1, COL_DIM, 0.7f, pos);
+	char nb[96];
+	const int room = r[2] - 2 * 40 - pw - 10;
+	const char *nm = fit_text(s_gl_tabs[s_gl_tab], sc, room, nb, sizeof(nb));
+	ui_text(c, r[0] + 36 + (room - ui_text_width(sc, nm)) / 2, by, COL_TEXT, sc, nm);
+}
+// a strip canvas at least w x h (the layout theme may want bigger rows than those made: a new one then, the smaller kept
+// as the texture pool frees nothing; a smaller row is drawn in the bigger canvas, the rest left clear)
+static UiCanvas *cv_fit(UiCanvas *cv, int *cw, int *ch, int w, int h)
+{
+	if (cv && *cw >= w && *ch >= h)
+		return cv;
+	const int nw = w > *cw ? w : *cw, nh = h > *ch ? h : *ch;
+	UiCanvas *n = ui_canvas(-1, 0, 0, nw, nh);
+	if (!n)
+		return cv && *cw >= w && *ch >= h ? cv : NULL;
+	*cw = nw;
+	*ch = nh;
+	return n;
+}
 // the settings button at the footer's right (touch; START too)
 #define GEAR_CX  (SCREEN_W - 32)
 #define GEAR_CY  (SCREEN_H - LIST_FOOT_H / 2)
@@ -5277,7 +5440,7 @@ static void gl_systems(UiCanvas *c, int la, int lb, int rows_too)
 }
 // a system row's texture (cached as the game rows')
 #define SYS_CACHE 24
-static struct { UiCanvas *cv; const char *name; int var, gen; unsigned used; } s_sysc[SYS_CACHE];
+static struct { UiCanvas *cv; const char *name; int var, gen, cw, ch; unsigned used; } s_sysc[SYS_CACHE];
 static unsigned s_sys_frame;
 static const ReiTex *sys_tex(int t)
 {
@@ -5298,8 +5461,7 @@ static const ReiTex *sys_tex(int t)
 		}
 		if (k < 0)
 			return NULL;
-		if (!s_sysc[k].cv)
-			s_sysc[k].cv = ui_canvas(-1, 0, 0, SYS_W, ROW_H);
+		s_sysc[k].cv = cv_fit(s_sysc[k].cv, &s_sysc[k].cw, &s_sysc[k].ch, SYS_W, ROW_H);
 		if (!s_sysc[k].cv)
 			return NULL;
 		ui_clear(s_sysc[k].cv);
@@ -5317,7 +5479,7 @@ static const ReiTex *sys_tex(int t)
 // GPU places the rows (rbx_video_strips) as the list scrolls. Redrawing and copying the whole 960x544 canvas every
 // frame took ~40 ms (the CPU reaches main memory at ~200 MB/s), so the list scrolled at 25 fps
 #define ROW_CACHE 16  // more than the rows on screen at once
-static struct { UiCanvas *cv; int g, var, off, fav, gen; unsigned used; } s_rowc_w[2][ROW_CACHE];
+static struct { UiCanvas *cv; int g, var, off, fav, gen, cw, ch; unsigned used; } s_rowc_w[2][ROW_CACHE];
 #define s_rowc s_rowc_w[gl_all()]   // (All: the rows are wider, canvases of their own)
 static unsigned s_row_frame;
 static const ReiTex *row_tex(int g, int var, int off, int w)
@@ -5325,7 +5487,7 @@ static const ReiTex *row_tex(int g, int var, int off, int w)
 	const int fav = rbx_fav_is(gl_set(g)), gen = s_theme_gen;
 	int k = -1;
 	for (int i = 0; i < ROW_CACHE && k < 0; i++)
-		if (s_rowc[i].cv && s_rowc[i].g == g && s_rowc[i].var == var)
+		if (s_rowc[i].cv && s_rowc[i].g == g && s_rowc[i].var == var && s_rowc[i].cw >= w && s_rowc[i].ch >= ROW_H)
 			k = i;
 	if (k < 0) { // a free entry, else the one shown longest ago (never one shown this frame)
 		for (int i = 0; i < ROW_CACHE; i++) {
@@ -5338,13 +5500,16 @@ static const ReiTex *row_tex(int g, int var, int off, int w)
 		}
 		if (k < 0)
 			return NULL;
-		if (!s_rowc[k].cv)
-			s_rowc[k].cv = ui_canvas(-1, 0, 0, w, ROW_H);
+		s_rowc[k].cv = cv_fit(s_rowc[k].cv, &s_rowc[k].cw, &s_rowc[k].ch, w, ROW_H);
 		if (!s_rowc[k].cv)
 			return NULL;
 		s_rowc[k].g = g;
 		s_rowc[k].var = var;
 		s_rowc[k].gen = -1; // (drawn below)
+	}
+	if (s_rowc[k].cw < w || s_rowc[k].ch < ROW_H) {   // (made for smaller rows: a bigger one)
+		s_rowc[k].cv = cv_fit(s_rowc[k].cv, &s_rowc[k].cw, &s_rowc[k].ch, w, ROW_H);
+		s_rowc[k].gen = -1;
 	}
 	if (s_rowc[k].off != off || s_rowc[k].fav != fav || s_rowc[k].gen != gen) {
 		ui_clear(s_rowc[k].cv);
@@ -5363,7 +5528,7 @@ static void gl_scrollbar(UiCanvas *c, int n, float scr, float rows_f, int la, in
 {
 	if (!n)
 		return;
-	const int tx = SCREEN_W - 14 - ox, ty0 = la + 8 - oy, th = lb - la - 16;
+	const int tx = BAR_X + 2 - ox, ty0 = la + 8 - oy, th = lb - la - 16;
 	const float vis = rows_f < (float)n ? rows_f : (float)n;
 	int bh = (int)(th * vis / n), by = ty0 + (int)(th * scr / n);
 	if (bh < 16) bh = 16;
@@ -5421,7 +5586,7 @@ static void gl_header(UiCanvas *c, int n, int sel)
 	const char *bd = s_gl_ntabs ? s_gl_tabs[s_gl_tab] : NULL;
 	if (s_search[0])
 		snprintf(title, sizeof(title), " (" RBX_VERSION ") - Search : %s (%d/%d)", s_search, n ? sel + 1 : 0, n);
-	else if (gl_all())
+	else if (gl_group() == RBX_GROUP_ALL)
 		snprintf(title, sizeof(title), " (" RBX_VERSION ") - All games (%d/%d)", n ? sel + 1 : 0, n);
 	else if (mk && bd && !strncasecmp(bd, mk, strlen(mk)))   // (a tab named with its maker: "Seta 1", once)
 		snprintf(title, sizeof(title), " (" RBX_VERSION ") - %s (%d/%d)", bd, n ? sel + 1 : 0, n);
@@ -5646,23 +5811,25 @@ static void card_draw(UiCanvas *c, int px, int w, int ty, int g, int selected, i
 	const int tyc = ty + (ext > FOC_EXT2 ? (ext - FOC_EXT2) / 2 : 0);
 	if (fav)
 		star(c, star_x, (float)(tyc - 7), 7.0f, COL_STAR);
-	ui_text_clip(c, tx - off, tyc, col, 1.0f, gl_title(g), tx, px + w - 24);
+	ui_text_clip(c, tx - off, tyc + GL_TY_SC, col, GL_SC, gl_title(g), tx, px + w - 24);
 	if (ext > 4) {   // (the second line comes in with the growth: publisher, year, board)
 		const unsigned al = ext >= FOC_EXT2 ? 255u : (unsigned)(ext * 255 / FOC_EXT2);
 		char l2[200];
 		const char *pb = gl_pub(g), *yr = gl_year(g), *bd = gl_board_name(g);
 		snprintf(l2, sizeof(l2), "%s%s%s%s%s", pb, pb[0] && yr[0] ? "   " : "", yr, (pb[0] || yr[0]) && bd[0] ? "   " : "", bd);
-		ui_text_clip(c, tx, tyc + 30, (COL_DIM & 0xFFFFFFu) | (al << 24), 0.85f, l2, tx, px + w - 24);
+		ui_text_clip(c, tx, tyc + 30 + GL_TY_SC, (COL_DIM & 0xFFFFFFu) | (al << 24), 0.85f, l2, tx, px + w - 24);
 	}
 }
 // the focused row's texture for the strips (one, redrawn when it changes)
 static const ReiTex *card_tex(int g, int var, int off, int w, int ext, float shift)
 {
 	static UiCanvas *cv;
-	static int kg = -1, kvar, koff, kext, kshift, kgen, kfav, kw;
+	static int kg = -1, kvar, koff, kext, kshift, kgen, kfav, kw, cw, ch;
 	const int sh = (int)(shift * 100.0f + 0.5f), fav = rbx_fav_is(gl_set(g));
-	if (!cv || kw != w) {
-		cv = ui_canvas(-1, 0, 0, w, ROW_H + FOC_EXT3 + 8);
+	if (!cv || kw != w || ch < ROW_H + FOC_EXT3 + 8) {
+		UiCanvas *n = cv_fit(cv, &cw, &ch, w, ROW_H + FOC_EXT3 + 8);
+		if (n != cv)
+			cv = n;
 		kw = w;
 		kg = -1;
 	}
@@ -5765,6 +5932,165 @@ static int info_overflow(int lb)
 	return need > space ? need - space : 0;
 }
 
+// ---- the layout theme's own elements (ltheme.h): its boxes, then its texts bound to the game at the cursor. Drawn in
+// the list's canvas: with the list in full, and over their area alone when the cursor moves (the rows are strips)
+static uint32_t lt_col(rbx_lt_color c)
+{
+	switch (c.kind) {
+	case RBX_LT_C_TEXT: return COL_TEXT;
+	case RBX_LT_C_ITEM: return COL_ITEM;
+	case RBX_LT_C_DIM: return COL_DIM;
+	case RBX_LT_C_ACCENT: return COL_SEL;
+	case RBX_LT_C_EDGE: return COL_EDGE;
+	case RBX_LT_C_PANEL: return (COL_PANEL & 0xFFFFFFu) | 0xB0000000u;
+	default: return c.rgba;
+	}
+}
+static const char *lt_value(const rbx_lt_text *e, int g, char *buf, int n)
+{
+	if (e->bind == RBX_LT_B_TEXT)
+		return e->text;
+	if (g < 0)
+		return "";
+	const rbx_list_entry *le = s_gl_e[g];
+	switch (e->bind) {
+	case RBX_LT_B_TITLE: return gl_title(g);
+	case RBX_LT_B_YEAR: return gl_year(g);
+	case RBX_LT_B_PUBLISHER: return gl_pub(g);
+	case RBX_LT_B_BOARD: return gl_board_name(g);
+	case RBX_LT_B_GENRE: return le && le->genre ? le->genre : "";
+	case RBX_LT_B_SET: return gl_set(g);
+	case RBX_LT_B_DESC: return le && le->description ? le->description : "";
+	case RBX_LT_B_ROM: {
+		const char *b = le && le->rompath ? le->rompath : NULL;
+		for (const char *q = b; q && *q; q++)
+			if (*q == '/' || *q == ':')
+				b = q + 1;
+		if (b)
+			snprintf(buf, (size_t)n, "%s", b);
+		else
+			snprintf(buf, (size_t)n, "%s.zip", gl_set(g));
+		return buf;
+	}
+	case RBX_LT_B_META: {
+		const char *yr = gl_year(g), *pb = gl_pub(g);
+		snprintf(buf, (size_t)n, "%s%s%s", yr, yr[0] && pb[0] ? "  \xC2\xB7  " : "", pb);
+		return buf;
+	}
+	}
+	return "";
+}
+// one line of s that fits in w at scale sc (broken at a space when it can; a word longer than the line cut at a letter)
+static int lt_line(const char *s, float sc, int w, char *line, int size)
+{
+	int take = 0, last_sp = -1;
+	while (s[take] && s[take] != '\n' && take < size - 1) {
+		line[take] = s[take];
+		line[take + 1] = 0;
+		if (s[take] == ' ')
+			last_sp = take;
+		if (ui_text_width(sc, line) > w) {
+			if (last_sp > 0)
+				take = last_sp;
+			else
+				while (take > 1 && ((unsigned char)s[take] & 0xC0) == 0x80)
+					take--;
+			break;
+		}
+		take++;
+	}
+	if (take < 1 && s[0] && s[0] != '\n')
+		take = 1;
+	snprintf(line, (size_t)size, "%.*s", take, s);
+	return take;
+}
+// the text's lines drawn from top (its y, or under the text before); returns the bottom of what it drew (top: nothing)
+static int lt_text_draw(UiCanvas *c, const rbx_lt_text *e, int g, int top)
+{
+	char buf[200], up[512], line[200];
+	const char *s = lt_value(e, g, buf, sizeof(buf));
+	if (!s || !s[0])
+		return top;
+	if (e->upper) {
+		snprintf(up, sizeof(up), "%s", s);
+		for (char *q = up; *q; q++)
+			if (*q >= 'a' && *q <= 'z')
+				*q = (char)(*q - 32);
+		s = up;
+	}
+	const uint32_t col = lt_col(e->color);
+	const int lh = (int)(26.0f * e->scale + 0.5f), asc = (int)(19.0f * e->scale + 0.5f);
+	const int maxl = e->h > 0 ? (e->h / lh > 0 ? e->h / lh : 1) : e->lines;
+	int y = top + asc;
+	for (int ln = 0; *s && ln < maxl && ln < e->lines; ln++) {
+		const int take = lt_line(s, e->scale, e->w, line, sizeof(line));
+		const char *rest = s + take;
+		while (*rest == ' ')
+			rest++;
+		if (*rest == '\n')
+			rest++;
+		if (ln == maxl - 1 && *rest && take > 3) {   // (the last line that fits, more to come: "...")
+			int l = (int)strlen(line);
+			while (l > 0 && ui_text_width(e->scale, line) + ui_text_width(e->scale, "...") > e->w) {
+				l--;
+				while (l > 0 && ((unsigned char)line[l] & 0xC0) == 0x80)
+					l--;
+				line[l] = 0;
+			}
+			snprintf(line + l, sizeof(line) - (size_t)l, "...");
+		}
+		const int tw = ui_text_width(e->scale, line);
+		const int x = e->align == RBX_LT_CENTER ? e->x + (e->w - tw) / 2 : e->align == RBX_LT_RIGHT ? e->x + e->w - tw : e->x;
+		ui_text_clip(c, x, y, col, e->scale, line, e->x, e->x + e->w);
+		y += lh;
+		s = rest;
+	}
+	return y - asc;
+}
+// the elements' area (the boxes and texts, within the rows' band la..lb): filled with the background rows bg first when
+// fill (the cursor moved: the old texts go)
+static void lt_panel(UiCanvas *c, const uint32_t *bg, int la, int lb, int g, int fill)
+{
+	const rbx_ltheme *t = LT;
+	if (!t->nbox && !t->ntext)
+		return;
+	if (fill) {
+		int x0 = SCREEN_W, y0 = lb, x1 = 0, y1 = la, fy = 0;
+		for (int i = 0; i < t->nbox + t->ntext; i++) {
+			int x, y, w, h;
+			if (i < t->nbox) {
+				x = t->box[i].x; y = t->box[i].y; w = t->box[i].w; h = t->box[i].h;
+			} else {   // (a text under the one before: as low as that one may reach)
+				const rbx_lt_text *e = &t->text[i - t->nbox];
+				x = e->x; y = e->follow ? fy + e->y : e->y; w = e->w;
+				h = e->h > 0 ? e->h : (int)(26.0f * e->scale + 0.5f) * e->lines + 8;
+				fy = y + h;
+			}
+			if (x < x0) x0 = x;
+			if (y < y0) y0 = y;
+			if (x + w > x1) x1 = x + w;
+			if (y + h > y1) y1 = y + h;
+		}
+		if (y0 < la) y0 = la;
+		if (y1 > lb) y1 = lb;
+		if (x1 > SCREEN_W) x1 = SCREEN_W;
+		if (x1 > x0 && y1 > y0)
+			ui_fill_rows(c, bg, x0, y0, x1 - x0, y1 - y0);
+	}
+	ui_clip_y(c, la, lb);
+	for (int i = 0; i < t->nbox; i++) {
+		const rbx_lt_box *b = &t->box[i];
+		rrect(c, b->x, b->y, b->w, b->h, b->radius, lt_col(b->fill));
+		if (b->border_w)
+			rrect_outline(c, b->x, b->y, b->w, b->h, b->radius, b->border_w, lt_col(b->border));
+	}
+	for (int i = 0, bot = 0; i < t->ntext; i++) {
+		const rbx_lt_text *e = &t->text[i];
+		bot = lt_text_draw(c, e, g, e->follow ? bot + e->y : e->y);
+	}
+	ui_clip_y(c, 0, SCREEN_H);
+}
+
 const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const char *rom_dir, const char *notice)
 {
 	ensure_canvases();
@@ -5796,7 +6122,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	if (want >= 0 && gl_playable(want) && !gl_visible(want))
 		g_settings.list_filter = RBX_LIST_PLAYABLE; // (the cursor goes to the last game, so it must be on screen)
 	static int idx[RBX_GAMES_MAX];
-	int sel = 0, dirty = 1, upd = 0, group0 = g_settings.list_group;
+	int sel = 0, dirty = 1, upd = 0, group0 = gl_group(), lgen0 = rbx_lt_gen();
+	rbx_snap_media(LT->pv_media, LT->pv_nmedia, LT->in_media, LT->in_nmedia);
 	int info_on = 0, info_g = -1, info_t = 0;   // the Info shown: its game, frames since it opened
 	float info_scr = 0.0f, info_from[4] = { 0 };   // (the description's scroll; the snap's box it grows from)
 	int foc_g = -1, foc_t = 0, foc_req = 0;      // the focused row: its game, frames it rested there, its snap asked for
@@ -5820,6 +6147,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	static uint32_t *under; // the dimmed list under the options window
 	int under_ok = 0;
 	int mq_sel = -1, mq_t = 0, mq_tw = 0; // scrolling title of the selected row (marquee)
+	int pn_g = -2;   // (the game the layout theme's texts show)
+	int img_gen = -1;   // (the layout theme whose pictures are loaded: none yet this time in the list)
 	int fast_ok = 0, fast_key[14] = { 0 }, hdr_sel = -1, hdr_bat = -2, bar_n = -1, sync_left = 0; // rows as strips
 	float bar_scr = -1;
 	s_gl_ntabs = s_gl_tab = 0;
@@ -5831,8 +6160,35 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		snprintf(msg, sizeof(msg), "%s", notice);
 	uint32_t prev = 0xffffffffu; // ignore until released once, so the press that launched the app does not pick right away
 	for (;;) {
-		rbx_video_list_neon(1);   // (the list's background: the neon corridor, user 11-22; its moving parts on CPU1)
-		rbx_neon_kick(NEON_LIST_Y, NEON_LIST_H, rbx_menu_accent());   // (the corridor turned: walls at the top and bottom)
+		s_lt = rbx_lt();   // (the layout theme: read again when another was chosen in the options)
+		{	// its pictures under the list (loaded when it changed) and its music (held while a preview video plays its own)
+			if (img_gen != rbx_lt_gen()) {
+				img_gen = rbx_lt_gen();
+				static char pbuf[RBX_LT_IMAGES][200];
+				const char *paths[RBX_LT_IMAGES];
+				const unsigned char *pngs[RBX_LT_IMAGES];
+				int lens[RBX_LT_IMAGES], rects[RBX_LT_IMAGES][4];
+				for (int k = 0; k < LT->nimage; k++) {
+					pngs[k] = LT->image[k].png;
+					lens[k] = LT->image[k].png_len;
+					snprintf(pbuf[k], sizeof(pbuf[k]), "%s%s", LT->dir, LT->image[k].path);
+					paths[k] = pbuf[k];
+					rects[k][0] = LT->image[k].x;
+					rects[k][1] = LT->image[k].y;
+					rects[k][2] = LT->image[k].w;
+					rects[k][3] = LT->image[k].h;
+				}
+				rbx_video_list_images(paths, pngs, lens, (const int (*)[4])rects, LT->dir[0] ? LT->nimage : 0);
+			}
+			char mp[200] = "";
+			if (LT->music[0] && LT->dir[0])
+				snprintf(mp, sizeof(mp), "%s%s", LT->dir, LT->music);
+			const int sv = g_settings.snd_volume > 100 ? 100 : g_settings.snd_volume;
+			rbx_bgm_set(mp, LT->music_volume * sv / 100, rbx_snap_kind() == RBX_SNAP_VIDEO);
+		}
+		rbx_video_list_neon(LT->background == RBX_LT_BG_NEON);   // (the list's background: the neon corridor, user 11-22; its moving parts on CPU1)
+		if (LT->background == RBX_LT_BG_NEON)
+			rbx_neon_kick(NEON_LIST_Y, NEON_LIST_H, rbx_menu_accent());   // (the corridor turned: walls at the top and bottom)
 #ifdef RBX_ENABLE_LOG
 		const uint64_t lf_t0 = rbx_time_us();   // (a slow frame's parts, logged)
 		const int lf_sel = sel;
@@ -5876,7 +6232,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			int tx[6], ty[6];
 			const int tn = touch_read(tx, ty);
 			touch_fx(tn, tx[0], ty[0]);
-			const int la_t = TITLE_H + (s_gl_nmk > 1 ? 40 : 0), lb_t = SCREEN_H - LIST_FOOT_H, idle = !upd && !s_list_mode && !msg[0] && !info_on;
+			// (la_t..lb_t: the rows' band, a layout theme's own; fb_t: the footer's top)
+			const int la_t = lt_la(gl_tabs() ? 40 : 0), lb_t = lt_lb(), fb_t = SCREEN_H - LIST_FOOT_H;
+			const int idle = !upd && !s_list_mode && !msg[0] && !info_on;
 			if (tn && !t_down) {
 				t_down = 1;
 				t_x0 = tx[0];
@@ -5888,8 +6246,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_sys_vel = 0;
 				s_sys_fling = 0;
 				t_idle = idle; // (a finger that closed the options is not a tap on the list)
-				t_list = idle && tx[0] >= GL_X && ty[0] >= la_t && ty[0] < lb_t;
-				t_tab = idle && s_gl_nmk > 1 && ty[0] >= TITLE_H && ty[0] < la_t;
+				t_list = idle && tx[0] >= GL_X && tx[0] < BAR_X + 16 && ty[0] >= la_t && ty[0] < lb_t;
+				t_tab = idle && gl_tabs() && ty[0] >= TITLE_H && ty[0] < la_t;
 				t_lastx = tx[0];
 				t_sys = idle && !gl_all() && tx[0] < SYS_W && ty[0] >= la_t && ty[0] < lb_t;
 			} else if (tn) {
@@ -5937,7 +6295,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					; // (it only stopped the list)
 				else if (!t_moved && msg[0])
 					pressed |= ok;   // (closes it)
-				else if (!t_moved && info_on && t_y0 >= lb_t) {   // (the Info's footer buttons and the settings button)
+				else if (!t_moved && info_on && t_y0 >= fb_t) {   // (the Info's footer buttons and the settings button)
 					const int gdx = t_x0 - GEAR_CX, gdy = t_y0 - GEAR_CY;
 					if (gdx * gdx + gdy * gdy < 30 * 30)
 						pressed |= SCE_CTRL_START;
@@ -5951,11 +6309,11 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						pressed |= SCE_CTRL_START;
 					else if (y < TITLE_H)
 						; // (the header: the battery now; the filter is the footer's SELECT pill)
-					else if (y >= lb_t) { // the footer's buttons
+					else if (y >= fb_t) { // the footer's buttons
 						for (int k = 0; k < s_ft_n; k++)
 							if (x >= s_ft_x0[k] && x < s_ft_x1[k])
 								pressed |= s_ft_key[k];
-					} else if (y < la_t) {   // a maker tab
+					} else if (y < la_t && gl_tabs() && !(gl_bar() && gb_hit(40, x, y))) {   // a maker tab
 						for (int t = 0; t < s_gl_nmk; t++)
 							if (x >= s_tab_x0[t] && x < s_tab_x1[t] && t != s_gl_mkc) {
 								if (n)
@@ -5963,6 +6321,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 								n = gl_goto(idx, &sel, t, 0);
 								scr = -1;
 							}
+					} else if (gl_bar() && s_gl_ntabs > 1 && gb_hit(gl_tabs() ? 40 : 0, x, y)) {   // the group bar: a side
+						if (n)
+							gl_last_set(idx[sel]);
+						int r[4];
+						gb_rect(gl_tabs() ? 40 : 0, r);
+						n = gl_goto(idx, &sel, s_gl_mkc, wrap(s_gl_tab + (x < r[0] + r[2] / 2 ? -1 : 1), s_gl_ntabs));
+						scr = -1;
 					} else if (y >= la_t && y < lb_t && x < SYS_W && !gl_all()) {   // a system
 						const int t = (int)floorf((float)(y - la_t - GL_LPAD) / GL_LINE + s_sys_scr);
 						if (t >= 0 && t < s_gl_ntabs) {
@@ -5974,7 +6339,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 							}
 							s_gl_col = 0;
 						}
-					} else if (y >= la_t && y < lb_t && n) {   // a game
+					} else if (y < fb_t && n && LT->panel && x >= LT->pv_x && x < LT->pv_x + LT->pv_w &&
+					           y >= LT->pv_y && y < LT->pv_y + LT->pv_h) {   // (the layout theme's preview: the Info)
+						pressed |= FT_INFO;
+					} else if (y >= la_t && y < lb_t && n && x >= GL_X && x < BAR_X + 16) {   // a game
 						// (the rows under the focused one sit lower by its growth)
 						const int fx = (int)(foc_ext + 0.5f), ytop = la_t + 18 + (int)floorf(((float)sel - scr) * GL_LINE + 0.5f);
 						int i = (int)floorf((float)(y - la_t - 18) / GL_LINE + scr);
@@ -6131,8 +6499,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_list_mode = 0;
 				s_page = PAGE_MAIN;
 				ui_clear(c);
-				if (g_settings.list_group != group0) {   // (another grouping: the same game, in its group)
-					group0 = g_settings.list_group;
+				if (gl_group() != group0 || rbx_lt_gen() != lgen0) {   // (another grouping or layout: the same game, in its group)
+					group0 = gl_group();
+					lgen0 = rbx_lt_gen();
+					rbx_snap_media(LT->pv_media, LT->pv_nmedia, LT->in_media, LT->in_nmedia);
 					s_gl_tab = s_gl_mkc = 0;
 					n = gl_build(idx, n ? idx[sel] : -1, &sel);
 					scr = -1;
@@ -6194,7 +6564,14 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			} else {
 				if (n && (pressed & SCE_CTRL_UP)) sel = wrap(sel - 1, n);
 				if (n && (pressed & SCE_CTRL_DOWN)) sel = wrap(sel + 1, n);
-				if (gl_all()) {   // (no groups: Left / Right a page)
+				if (gl_bar()) {   // (a theme's group bar: Left / Right another group)
+					if (s_gl_ntabs > 1 && (pressed & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT))) {
+						if (n)
+							gl_last_set(idx[sel]);
+						n = gl_goto(idx, &sel, s_gl_mkc, wrap(s_gl_tab + ((pressed & SCE_CTRL_LEFT) ? -1 : 1), s_gl_ntabs));
+						scr = -1;
+					}
+				} else if (gl_all()) {   // (no groups: Left / Right a page)
 					if (n && (pressed & SCE_CTRL_LEFT)) sel = sel >= 9 ? sel - 9 : 0;
 					if (n && (pressed & SCE_CTRL_RIGHT)) sel = sel + 9 < n ? sel + 9 : n - 1;
 				} else if (pressed & (SCE_CTRL_LEFT | back))
@@ -6343,7 +6720,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			dirty = 1;
 		}
 		// the list scrolls smoothly and fades out at its top and bottom edges; rows need not fit
-		const int tab_h = s_gl_nmk > 1 ? 40 : 0, la = TITLE_H + tab_h, lb = SCREEN_H - LIST_FOOT_H, lpad = 18, fade = 20;
+		const int tab_h = gl_tabs() ? 40 : 0, la = lt_la(tab_h), lb = lt_lb(), lpad = 18, fade = 20;
+		const int pa = TITLE_H + tab_h, pb = SCREEN_H - LIST_FOOT_H;   // (the band between the header and the footer)
 		const float rows_f = (float)(lb - la - 2 * lpad) / GL_LINE;
 		const float foc_rows = foc_ext / (float)GL_LINE;   // (the focused row's growth, in rows)
 		{
@@ -6416,12 +6794,16 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				const int scrolling = (t_down && t_moved && t_list) || (drag && vel != 0.0f);
 				if (foc_t < 100000 && !scrolling)
 					foc_t++;
-				if (foc_t == FOC_LOAD && !foc_req) {   // (0.6 s: a video opened for every row passed broke the decoder)
+				// (a layout theme's preview panel: asked for after its delay, shown there, not in the row; a row that only
+				// grows to two lines or stays a bar asks for nothing without a panel)
+				const int load_at = LT->panel ? LT->pv_delay * 60 / 1000 : FOC_LOAD;
+				const int wants = LT->panel || LT->focus == RBX_LT_FOCUS_GROW;
+				if (foc_t >= load_at && !foc_req && wants) {   // (0.6 s: a video opened for every row passed broke the decoder)
 					rbx_video_set_preview(gl_set(cur), gl_unported(cur) ? NULL : rbx_core_game_parent(s_found[cur].game));
 					foc_req = 1;
 				}
-				const int has = foc_t >= FOC_SNAP && rbx_snap_kind() != RBX_SNAP_NONE;
-				const float ext_t = foc_t < FOC_WAIT ? 0.0f : has ? (float)FOC_EXT3 : (float)FOC_EXT2;
+				const int has = foc_t >= FOC_SNAP && rbx_snap_kind() != RBX_SNAP_NONE && !LT->panel && LT->focus == RBX_LT_FOCUS_GROW;
+				const float ext_t = foc_t < FOC_WAIT || LT->focus == RBX_LT_FOCUS_BAR ? 0.0f : has ? (float)FOC_EXT3 : (float)FOC_EXT2;
 				const float sh_t = has ? 1.0f : 0.0f;
 				const float e0 = foc_ext, s0 = foc_shift;
 				foc_ext += (ext_t - foc_ext) * 0.22f;
@@ -6432,6 +6814,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					foc_shift = sh_t;
 				if (has && foc_ext >= (float)FOC_EXT3 - 0.5f && foc_snap < 1.0f)
 					foc_snap = foc_snap + 1.0f / 12.0f > 1.0f ? 1.0f : foc_snap + 1.0f / 12.0f;
+				if (LT->panel && foc_req && rbx_snap_kind() != RBX_SNAP_NONE && foc_snap < 1.0f) {   // (the panel's fade in)
+					foc_snap = foc_snap + 1.0f / 12.0f > 1.0f ? 1.0f : foc_snap + 1.0f / 12.0f;
+					dirty = 1;
+				}
 				if (e0 != foc_ext || s0 != foc_shift)
 					dirty = 1;
 			}
@@ -6446,6 +6832,14 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			foc_box[1] = by + byo;
 			foc_box[2] = bw;
 			foc_box[3] = bh;
+			if (LT->panel) {   // (the layout theme's panel: the Info grows from it)
+				foc_box[0] = LT->pv_x;
+				foc_box[1] = LT->pv_y;
+				foc_box[2] = LT->pv_w;
+				foc_box[3] = LT->pv_h;
+			}
+			rbx_video_snap_inset(LT->panel && LT->in_nmedia ? LT->in_size : 0.0f, LT->in_anchor, LT->in_dx, LT->in_dy, LT->in_wide);
+			rbx_video_snap_border(!LT->panel || LT->pv_border);
 			if (info_on) {   // (0.4 s, eased in and out; the zoom of the row's box let go as it grows)
 				float k = info_t >= 24 ? 1.0f : (float)info_t / 24.0f;
 				k = k < 0.5f ? 4.0f * k * k * k : 1.0f - 4.0f * (1.0f - k) * (1.0f - k) * (1.0f - k);
@@ -6454,7 +6848,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				for (int q = 0; q < 4; q++)
 					r[q] = info_from[q] + (to[q] - info_from[q]) * k;
 				rbx_video_snap_box(r[0], r[1], r[2], r[3], 1.0f, 1.0f - k, TITLE_H, lb);
-			} else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd)
+			} else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd && LT->panel)
+				rbx_video_snap_box((float)LT->pv_x, (float)LT->pv_y, (float)LT->pv_w, (float)LT->pv_h, foc_snap,
+					LT->pv_cover ? 1.0f : 0.0f, pa, pb);
+			else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd)
 				rbx_video_snap_box((float)foc_box[0], (float)foc_box[1], (float)bw, (float)bh, foc_snap, 1.0f, la, lb);
 			else
 				rbx_video_snap_box(0, 0, 0, 0, 0, 0, 0, 0);
@@ -6471,7 +6868,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		if (fast) {
 			theme();
 			const int key[14] = { s_theme_gen, s_gl_tab, s_gl_ntabs, g_settings.list_filter, s_gl_nvis, n, o_ok, s_gl_col,
-				s_gl_mkc, s_gl_nmk, g_settings.list_group, (int)floorf(s_tab_cur + 0.5f), see, info_on };   // (the Info's footer)   // (the tab row's slide too)
+				s_gl_mkc, s_gl_nmk, gl_group(), (int)floorf(s_tab_cur + 0.5f), see, info_on };   // (the Info's footer)   // (the tab row's slide too)
 			if (!fast_ok || memcmp(key, fast_key, sizeof(key))) {
 				memcpy(fast_key, key, sizeof(key));
 				fast_ok = 1;
@@ -6519,6 +6916,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				}
 				ui_fill_rows(c, bgf, 0, 0, SCREEN_W, la); // rows that scrolled past the edges
 				ui_fill_rows(c, bgf, 0, lb, SCREEN_W, SCREEN_H - lb);
+				lt_panel(c, bgf, pa, pb, n ? idx[sel] : -1, 0);   // (the layout theme's boxes and texts)
+				if (gl_bar())
+					gl_groupbar(c, tab_h);
+				pn_g = n ? idx[sel] : -1;
 				if (!fast && !info_on)
 					gl_scrollbar(c, n, scr, rows_f, la, lb, 0, 0);
 				gl_header(c, n, sel);
@@ -6551,7 +6952,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					if (cur < 0.0f) cur = 0.0f;
 					const int off = (int)floorf(cur + 0.5f);
 					int tbx = left - off;
-					for (int t = 0; s_gl_nmk > 1 && t < s_gl_nmk; t++) {
+					for (int t = 0; gl_tabs() && t < s_gl_nmk; t++) {
 						const char *tn = maker_label(s_gl_mk[t]);
 						const int tw = tws[t];
 						const int vis = tbx + tw > left && tbx < left + avail;   // (at least partly in view: clipped)
@@ -6570,7 +6971,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						tbx += tw + 6;
 					}
 					// fades at the ends that have more tabs: the background over the row, opaque at the edge
-					if (s_gl_nmk > 1 && (off > 0 || (float)off < maxoff)) {
+					if (gl_tabs() && (off > 0 || (float)off < maxoff)) {
 						const int ty0 = py + TITLE_H, ty1 = py + TITLE_H + 40;
 						for (int y = ty0; y < ty1; y++) {
 							const uint32_t rgb = bgr[y] & 0xFFFFFFu;
@@ -6680,6 +7081,11 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			const int rw = GL_W;
 			const uint32_t *bgr = theme_rows(1);
 			int drawn = full;
+			if (!full && pn_g != (n ? idx[sel] : -1)) {   // the layout theme's texts: the game at the cursor's
+				pn_g = n ? idx[sel] : -1;
+				lt_panel(c, see ? theme_rows_see() : bgr, pa, pb, pn_g, 1);
+				drawn = 1;
+			}
 			if (!full && (hdr_sel != sel || hdr_bat != bat)) { // the position or the battery in the header
 				ui_fill_rows(c, see ? theme_rows_see() : bgr, 0, 0, SCREEN_W, TITLE_H - 8);   // (see is in the key: as drawn)
 				gl_header(c, n, sel);
@@ -6687,7 +7093,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			}
 			static UiCanvas *bar_cv; // the scroll bar: a strip of its own (with the header in the canvas, one copy spanned both)
 			if (!bar_cv)
-				bar_cv = ui_canvas(-1, 0, 0, SCREEN_W - BAR_X, lb - TITLE_H);   // (the tabs may be hidden)
+				bar_cv = ui_canvas(-1, 0, 0, 16, lb - TITLE_H);   // (the tabs may be hidden)
 			if (bar_cv && (full || bar_scr != scr || bar_n != n)) {
 				ui_clear(bar_cv);
 				gl_scrollbar(bar_cv, n, scr, rows_f, la, lb, BAR_X, la);
@@ -6699,14 +7105,17 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			bar_n = n;
 			// the fade bands at the top and bottom of the rows: the background over them, opaque at the edge
 			static UiCanvas *fade_w[2][2], *fade_sys[2];   // (the games' column, the systems')
+			static int fade_cw[2][2], fade_ch[2][2], fsys_cw[2], fsys_ch[2];
 #define fade_cv fade_w[gl_all()]
-			static int fade_gen = -1;
-			if (fade_gen != s_theme_gen) {
+			static int fade_gen = -1, fade_rw = -1;
+			if (fade_gen != s_theme_gen || fade_rw != rw) {
+				fade_rw = rw;
 				for (int e = 0; e < 4; e++) {
 					UiCanvas **fc = e < 2 ? &fade_cv[e] : &fade_sys[e - 2];
 					const int fw = e < 2 ? rw : SYS_W - 4, top = !(e & 1);
-					if (!*fc)
-						*fc = ui_canvas(-1, 0, 0, fw, fade);
+					// (as wide as the column at least: a layout theme's narrower list draws its part, the rest clear)
+					*fc = e < 2 ? cv_fit(*fc, &fade_cw[gl_all()][e], &fade_ch[gl_all()][e], fw, fade)
+					            : cv_fit(*fc, &fsys_cw[e - 2], &fsys_ch[e - 2], fw, fade);
 					if (!*fc)
 						continue;
 					ui_clear(*fc);
@@ -6745,7 +7154,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					if (mq_sel != idx[i]) {
 						mq_sel = idx[i];
 						mq_t = 0;
-						mq_tw = ui_text_width(1.0f, gl_title(idx[i]));
+						mq_tw = ui_text_width(GL_SC, gl_title(idx[i]));
 					}
 					const int avail = rw - 72, over = mq_tw - avail, hold = 60;
 					if (over > 0) { // 1 s pause -> 60 px/s to the end -> 1 s pause -> from the start

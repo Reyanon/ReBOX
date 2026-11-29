@@ -1,0 +1,23 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Layout": "Layout",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "Spellistans layout (teman i ux0:data/rebox/themes/, se THEMES.md)",
+  "Box art folders  >": "Mappar för omslag  >",
+  "BOX ART FOLDERS": "MAPPAR FÖR OMSLAG",
+  "Box art folder": "Mapp för omslag",
+  "Add box art folder": "Lägg till mapp för omslag",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Mappar med omslag (layoutteman), i sin ordning: <set>.png / .jpg, eller RetroArchs Named_Boxarts-namn",
+  "Default": "Standard",
+  "Snap First": "Snap först",
+  "Modern Text": "Modern text",
+  "Menu colors": "Menyfärger",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Spellistans tema (teman i ux0:data/rebox/themes/, se THEMES.md)",
+  "Group tabs": "Gruppflikar",
+  "Show": "Visa",
+  "Hide": "Dölj",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Visa listans grupper (system, år ...); Dölj: alla spel i en lista"
+ }
+}

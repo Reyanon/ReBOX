@@ -1,0 +1,6 @@
+// ReBOX layout theme: the built-in game list (THEMES.md). Every key left out keeps the built-in layout, so this
+// file only names it. Copy the folder, rename it and change what you want.
+{
+  "name": "Default",
+  "author": "ReBOX"
+}

@@ -107,6 +107,16 @@ void rbx_video_splash(void);
 // the game list's snap in a box (screen px), a its opacity, zoom 1 filling the box / 0 all of it shown, cut to rows
 // clip_y0..clip_y1; w <= 0: none
 void rbx_video_snap_box(float x, float y, float w, float h, float a, float zoom, int clip_y0, int clip_y1);
+// the inset over the snap's picture (layout themes: a box art on its corner): its width of the picture's (0: none), the
+// corner (0 bottom-right, 1 bottom-left, 2 top-right, 3 top-left), moved out of the picture by dx, dy px
+void rbx_video_snap_inset(float size, int anchor, int dx, int dy, float wide);
+// a black edge round the snap's picture (on: a video or a snap only; box art and marquees are always drawn bare)
+void rbx_video_snap_border(int on);
+// the layout theme's pictures under the game list (PNG files, each scaled to its box; drawn under the list's see-through
+// canvas, over the neon or the gradient); a picture is read from its file, or from pngs[i] (lens[i] bytes) when that is not
+// NULL. n 0: none (their memory freed: a game is starting)
+void rbx_video_list_images(const char *const *paths, const unsigned char *const *pngs, const int *lens, const int (*rects)[4],
+	int n);
 // the game list's Info: texture t (full screen) shown between rows y0 and y1 at opacity a over everything, the snap's box
 // over it; t NULL or a 0: none
 void rbx_video_info_overlay(const ReiTex *t, int y0, int y1, float a);

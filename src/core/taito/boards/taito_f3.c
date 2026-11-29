@@ -85,6 +85,7 @@ static uint8_t (*s_pivot_hp)[0x10000];
 static uint16_t s_ctrl0[8], s_ctrl1[8];
 static uint32_t s_coin_word[2];
 static int s_dial[2];
+static int s_dial_q[2], s_dial_held[2];   // (dial_frame: quarters left over, frames the d-pad held)
 static f3v_t *s_v;
 static eeprom93c46_t s_eeprom;
 static char s_nv_path[512];
@@ -252,6 +253,8 @@ static void machine_reset(int hard)
 		memset(s_ctrl0, 0, sizeof(s_ctrl0));
 		memset(s_ctrl1, 0, sizeof(s_ctrl1));
 		s_coin_word[0] = s_coin_word[1] = 0;
+		memset(s_dial_q, 0, sizeof(s_dial_q));
+		memset(s_dial_held, 0, sizeof(s_dial_held));
 		rbx_video_wait_idle();
 		f3v_reset(s_v);
 	}
@@ -1576,11 +1579,38 @@ static void run_main(int cycles)
 #endif
 }
 
+// the dials (MAME DIAL.0 / DIAL.1, 12 bits: Puchi Carat, Arkanoid Returns). MAME's keys turn them by key delta 25 x
+// sensitivity 25% = 6 counts a frame, and a count moves Puchi Carat's paddle about 3.5 pixels (Arkanoid Returns' Vaus
+// 1.7): Puchi Carat's field crossed in six frames (issue #21). Counted here in quarters: the left stick by how far it is
+// pushed (2 .. 18 quarters a frame), else the d-pad a count a frame, two after DIAL_RAMP1 frames held, four after
+// DIAL_RAMP2 (fine steps, then across the field); nothing held, nothing left over (no drift)
+#define DIAL_RAMP1 8
+#define DIAL_RAMP2 20
+static void dial_frame(void)
+{
+	for (int i = 0; i < 2; i++) {
+		int q = rbx_analog(i + 1, RBX_IPT_DIAL) * 2;
+		if (q)
+			s_dial_held[i] = 0;
+		else {
+			const int k = rbx_analog_dpad(i + 1, RBX_IPT_DIAL, 1);
+			s_dial_held[i] = k ? (s_dial_held[i] < DIAL_RAMP2 ? s_dial_held[i] + 1 : DIAL_RAMP2) : 0;
+			q = k * (s_dial_held[i] >= DIAL_RAMP2 ? 16 : s_dial_held[i] > DIAL_RAMP1 ? 8 : 4);
+		}
+		if (!q) {
+			s_dial_q[i] = 0;
+			continue;
+		}
+		s_dial_q[i] += q;
+		s_dial[i] += s_dial_q[i] / 4;   // (the remainder keeps its sign)
+		s_dial_q[i] %= 4;
+	}
+}
+
 static void f3_frame(void)
 {
 	int vblank = s_m->vis_y1 + 1;
-	for (int i = 0; i < 2; i++)
-		s_dial[i] += rbx_analog_dpad(i + 1, RBX_IPT_DIAL, 6);   // (d-pad: key delta 25 x sensitivity 25%)
+	dial_frame();
 	rbx_audio.frame_mhz = FRAME_MHZ;   // (58.94 Hz: its sound is played in 60 Hz frames, as its picture)
 	ten_frame_begin();
 	for (int line = 0; line < LINES; line++) {

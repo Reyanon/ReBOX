@@ -1,0 +1,23 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Layout": "Layout",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "Spillistens layout (temaer i ux0:data/rebox/themes/, se THEMES.md)",
+  "Box art folders  >": "Mapper til omslag  >",
+  "BOX ART FOLDERS": "MAPPER TIL OMSLAG",
+  "Box art folder": "Mappe til omslag",
+  "Add box art folder": "Tilføj mappe til omslag",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Mapper med omslag (layouttemaer), i deres rækkefølge: <set>.png / .jpg, eller RetroArchs Named_Boxarts-navne",
+  "Default": "Standard",
+  "Snap First": "Snap først",
+  "Modern Text": "Moderne tekst",
+  "Menu colors": "Menufarver",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Spillistens tema (temaer i ux0:data/rebox/themes/, se THEMES.md)",
+  "Group tabs": "Gruppefaner",
+  "Show": "Vis",
+  "Hide": "Skjul",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Vis listens grupper (systemer, år ...); Skjul: alle spil i én liste"
+ }
+}

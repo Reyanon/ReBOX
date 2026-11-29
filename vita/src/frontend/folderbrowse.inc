@@ -234,8 +234,8 @@ static void fb_paint(UiCanvas *c, const char *title, const char *path, int n, in
 static int folder_browse(int kind, int i)
 {
 	static const char *const zips[] = { "zip", "7z", NULL }, *const pics[] = { "png", "jpg", "jpeg", NULL };
-	static const char *const titles[RBX_FOLDER_KINDS] = { "ROM folder", "Snap folder", "Marquee folder" };
-	static const char *const add_titles[RBX_FOLDER_KINDS] = { "Add ROM folder", "Add snap folder", "Add marquee folder" };
+	static const char *const titles[RBX_FOLDER_KINDS] = { "ROM folder", "Snap folder", "Marquee folder", "Box art folder" };
+	static const char *const add_titles[RBX_FOLDER_KINDS] = { "Add ROM folder", "Add snap folder", "Add marquee folder", "Add box art folder" };
 	if (kind < 0 || kind >= RBX_FOLDER_KINDS || i < 0 || i > rbx_folder_count(kind))
 		return -2;
 	const int adding = i == rbx_folder_count(kind);

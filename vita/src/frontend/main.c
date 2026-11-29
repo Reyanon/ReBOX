@@ -19,6 +19,8 @@
 #include <psp2/kernel/threadmgr.h>
 #include <vita2d.h>
 
+#include "frontend/ltheme.h"
+#include "frontend/bgm.h"
 #include "frontend/lang.h"
 #include "frontend/audio.h"
 #include "frontend/resample.h"
@@ -346,7 +348,10 @@ static const rbx_game_found *choose_game(const char *notice)
 		}
 	}
 #endif
-	return rbx_game_select(k_rom_dirs, ROM_DIRS, ROM_DIR, notice);
+	const rbx_game_found *g = rbx_game_select(k_rom_dirs, ROM_DIRS, ROM_DIR, notice);
+	rbx_bgm_stop();   // (the list's music and the layout theme's pictures: not while a game runs)
+	rbx_video_list_images(NULL, NULL, NULL, NULL, 0);
+	return g;
 }
 
 // core configuration and how the frontend runs it (threads: none yet, the core does the frame in rbx_run_frame)
@@ -1154,6 +1159,7 @@ int main(int argc, char *argv[])
 	RBX_LOG("input engine: %s, RePad %s", re_pad_engine_name(g_settings.input_engine), re_pad_plugin() ? "running" : "not running");
 	rbx_gamelist_load();   // (the lists' ROM folders join the scan)
 	rbx_folders_load();
+	rbx_lt_install();   // (the shipped layout themes: examples in ux0:data/rebox/themes/)
 	rbx_rom_dirs_refresh(NULL);
 	rbx_menu_init();
 	rbx_loading_prepare(); // (the loading screen's background, decoded once now rather than when a game is chosen)

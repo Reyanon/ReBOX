@@ -1,0 +1,22 @@
+// ReBOX layout theme "Modern Text" (THEMES.md): no pictures, large type. Every game in one list at the left, the
+// game's title, year, maker, board, and genre at the right (the description: in the Info), in colours of its own.
+{
+  "name": "Modern Text",
+  "author": "ReBOX",
+  "palette": {
+    "top": "#0E1620", "bottom": "#22303E", "panel": "#16202A", "accent": "#5EE6D0",
+    "dim": "#8E9BA8", "item": "#D8DEE4", "edge": "#40505E"
+  },
+  "background": "gradient",
+  "systems": false,
+  "list": { "x": 0, "width": 520, "row_height": 50, "text_scale": 1.15, "focus": "bar" },
+  "boxes": [
+    { "x": 536, "y": 100, "width": 416, "height": 400, "color": "#FFFFFF0C", "radius": 12, "border": "#FFFFFF18", "border_width": 1 }
+  ],
+  "texts": [
+    { "bind": "title", "x": 556, "y": 116, "width": 376, "scale": 1.45, "lines": 3, "color": "text" },
+    { "bind": "meta", "follow": true, "y": 10, "x": 556, "width": 376, "scale": 0.9, "color": "accent" },
+    { "bind": "board", "follow": true, "y": 2, "x": 556, "width": 376, "scale": 0.85, "color": "dim" },
+    { "bind": "genre", "follow": true, "y": 0, "x": 556, "width": 376, "scale": 0.85, "color": "dim" }
+  ]
+}

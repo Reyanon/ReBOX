@@ -3,6 +3,7 @@
 // ours, so the GPU never reads one the player is writing. GPL-2.0-or-later.
 #include "frontend/gamelist.h"
 #include "frontend/avsnap.h"
+#include "frontend/ltheme.h"
 
 #include <malloc.h>
 #include <stdio.h>
@@ -55,7 +56,9 @@ static void bad_note(const char *path)
 	}
 }
 static volatile int s_kind;           // RBX_SNAP_*: what is shown now
+static volatile int s_got = -1;       // RBX_MEDIA_*: which of the media it is (-1 none)
 static vita2d_texture *volatile s_img;
+static vita2d_texture *volatile s_inset;   // (rbx_snap_media: a second picture over the first one's corner)
 static vita2d_texture s_tex;          // the video's picture
 static void *s_buf[2];
 static int s_cur, s_have, s_fade_n;
@@ -292,6 +295,10 @@ static void close_all(void)
 		vita2d_free_texture(s_img);
 		s_img = NULL;
 	}
+	if (s_inset) {
+		vita2d_free_texture(s_inset);
+		s_inset = NULL;
+	}
 	s_have = 0;
 	s_fade_n = 0;
 }
@@ -311,35 +318,73 @@ static vita2d_texture *load_any(const char *path)
 	return t;
 }
 
-static vita2d_texture *load_image(const char *name)
+static vita2d_texture *load_image(const char *name, int kind)
 {
 	char path[256];
-	vita2d_texture *t = rbx_gamelist_media(name, 1, path, sizeof(path)) ? load_any(path) : NULL;
+	vita2d_texture *t = rbx_gamelist_media(name, kind, path, sizeof(path)) ? load_any(path) : NULL;
 	if (t)
 		vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
 	return t;
 }
 
+// the media looked for (rbx_snap_media): the picture's in their order, the inset's; the thread's copy taken per request
+static int s_media[RBX_MEDIA_COUNT] = { RBX_MEDIA_VIDEO, RBX_MEDIA_SNAP }, s_nmedia = 2;
+static int s_imedia[RBX_MEDIA_COUNT], s_nimedia;
+void rbx_snap_media(const int *main, int nmain, const int *inset, int ninset)
+{
+	s_nmedia = s_nimedia = 0;
+	for (int i = 0; i < nmain && s_nmedia < RBX_MEDIA_COUNT; i++)
+		if (main[i] >= 0 && main[i] < RBX_MEDIA_COUNT)
+			s_media[s_nmedia++] = main[i];
+	for (int i = 0; i < ninset && s_nimedia < RBX_MEDIA_COUNT; i++)
+		if (inset[i] >= 0 && inset[i] < RBX_MEDIA_COUNT && inset[i] != RBX_MEDIA_VIDEO)
+			s_imedia[s_nimedia++] = inset[i];
+	if (!s_nmedia) {   // (none: the list's own)
+		s_media[0] = RBX_MEDIA_VIDEO;
+		s_media[1] = RBX_MEDIA_SNAP;
+		s_nmedia = 2;
+	}
+}
+static int open_media(const char *const names[2], int m)
+{
+	for (int k = 0; k < 2; k++) {   // (the set's, else its parent's)
+		if (!names[k][0])
+			continue;
+		if (m == RBX_MEDIA_VIDEO) {   // (the list's "video", else video/<set>.mp4)
+			char path[256];
+			SceIoStat st;
+			if (!rbx_gamelist_media(names[k], RBX_MEDIA_VIDEO, path, sizeof(path)))
+				continue;
+			if (sceIoGetstat(path, &st) < 0)   // (where the videos were before 11-22: snap/<set>.mp4)
+				snprintf(path, sizeof(path), RBX_DATA_DIR "snap/%s.mp4", names[k]);
+			if (sceIoGetstat(path, &st) >= 0 && !is_bad(path) && open_video(path)) {
+				s_kind = RBX_SNAP_VIDEO;
+				return 1;
+			}
+		} else if ((s_img = load_image(names[k], m)) != NULL) {
+			s_kind = RBX_SNAP_IMAGE;
+			return 1;
+		}
+	}
+	return 0;
+}
 static void open_game(const char *game, const char *parent)
 {
 	const char *names[2] = { game, parent };
-	for (int k = 0; k < 2; k++) {   // (a video first, the set's or else its parent's: the list's "video", else video/<set>.mp4)
-		char path[256];
-		SceIoStat st;
-		if (!names[k][0] || !rbx_gamelist_media(names[k], 2, path, sizeof(path)))
-			continue;
-		if (sceIoGetstat(path, &st) < 0)   // (where the videos were before 11-22: snap/<set>.mp4)
-			snprintf(path, sizeof(path), RBX_DATA_DIR "snap/%s.mp4", names[k]);
-		if (sceIoGetstat(path, &st) >= 0 && !is_bad(path) && open_video(path)) {
-			s_kind = RBX_SNAP_VIDEO;
-			return;
-		}
-	}
-	for (int k = 0; k < 2; k++)
-		if (names[k][0] && (s_img = load_image(names[k])) != NULL) {
-			s_kind = RBX_SNAP_IMAGE;
-			return;
-		}
+	int media[RBX_MEDIA_COUNT], imedia[RBX_MEDIA_COUNT];
+	const int nm = s_nmedia, ni = s_nimedia;
+	memcpy(media, s_media, sizeof(media));
+	memcpy(imedia, s_imedia, sizeof(imedia));
+	int got = -1;
+	for (int i = 0; i < nm && got < 0; i++)
+		if (open_media(names, media[i]))
+			got = media[i];
+	s_got = got;
+	// the inset: on a video or a snap only (a box art shown as the picture has none), not the picture's own kind
+	for (int i = 0; got >= 0 && (got == RBX_MEDIA_VIDEO || got == RBX_MEDIA_SNAP) && i < ni && !s_inset; i++)
+		for (int k = 0; k < 2 && !s_inset && imedia[i] != got; k++)
+			if (names[k][0])
+				s_inset = load_image(names[k], imedia[i]);
 }
 
 // its sound at full volume, at its own speed: this is also what keeps the player's clock right
@@ -416,7 +461,9 @@ void rbx_snap_request(const char *game, const char *parent)
 }
 
 int rbx_snap_kind(void) { return s_have ? s_kind : RBX_SNAP_NONE; }
+int rbx_snap_got(void) { return s_have && s_kind != RBX_SNAP_NONE ? s_got : -1; }
 float rbx_snap_fade(void) { return (float)s_fade_n / FADE_FRAMES; }
+vita2d_texture *rbx_snap_inset(void) { return s_have && s_kind != RBX_SNAP_NONE ? s_inset : NULL; }
 
 vita2d_texture *rbx_snap_frame(void)
 {

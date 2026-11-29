@@ -1,0 +1,23 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Layout": "Asettelu",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "Pelilistan asettelu (teemat kansiossa ux0:data/rebox/themes/, katso THEMES.md)",
+  "Box art folders  >": "Kansikuvakansiot  >",
+  "BOX ART FOLDERS": "KANSIKUVAKANSIOT",
+  "Box art folder": "Kansikuvakansio",
+  "Add box art folder": "Lisää kansikuvakansio",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Kansikuvien kansiot (asetteluteemat) järjestyksessään: <set>.png / .jpg, tai RetroArchin Named_Boxarts-nimet",
+  "Default": "Oletus",
+  "Snap First": "Snap ensin",
+  "Modern Text": "Moderni teksti",
+  "Menu colors": "Valikon värit",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Pelilistan teema (teemat kansiossa ux0:data/rebox/themes/, katso THEMES.md)",
+  "Group tabs": "Ryhmävälilehdet",
+  "Show": "Näytä",
+  "Hide": "Piilota",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Näytä listan ryhmät (järjestelmät, vuodet ...); Piilota: kaikki pelit yhdessä listassa"
+ }
+}

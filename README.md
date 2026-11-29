@@ -300,10 +300,12 @@ used.
 | Snaps shown in the game list | `ux0:data/rebox/snap/<set>.png` (or `.jpg`) |
 | Videos shown in the game list | `ux0:data/rebox/video/<set>.mp4` |
 | Marquees (*Marquee* border) | `ux0:data/rebox/marquee/<set>.png` (or `.jpg`) |
+| Box art (layout themes) | `ux0:data/rebox/boxart/<set>.png` (or `.jpg`) |
+| Layout themes | `ux0:data/rebox/themes/<name>/theme.json` or `<name>.json` (see [Layout themes](#layout-themes)) |
 | MAME cheats | `ux0:data/rebox/cheats/cheat.zip`, or `ux0:data/rebox/cheats/<set>.xml` (see [Cheats](#cheats)) |
 
-**Other folders.** Settings > Folders has a list each for ROM folders (for example RetroArch's), snap folders and
-marquee folders: add as many as you like, change or remove them (Square). They are searched in their order, ROM folders
+**Other folders.** Settings > Folders has a list each for ROM folders (for example RetroArch's), snap folders,
+marquee folders and box art folders: add as many as you like, change or remove them (Square). They are searched in their order, ROM folders
 after `roms/`. Pictures there are found by set name (`<set>.png` / `.jpg`) or by RetroArch's thumbnail names (the
 game's title). The game lists' paths do not need to change.
 
@@ -324,6 +326,20 @@ game's title). The game lists' paths do not need to change.
   - Every `.json` in `gamelist/` and in its folders is read.
   - Lists with the same tab name are merged.
   - ReBOX adds the lists it ships when they are missing and never overwrites a list already there.
+
+### Layout themes
+
+The game list's look can be changed with a layout theme: **Settings > Theme** in the list's options. Three come with
+ReBOX:
+
+- **Default**: the usual list, with the systems at the left.
+- **Snap First**: the list at the left, a big picture at the right, the box art on the snap's corner.
+- **Modern Text**: large text and the game's details at the right, no pictures.
+
+A theme is a small JSON file you can copy and edit, with pictures of its own (an arcade cabinet around the list, for
+example) and music if you like. [THEMES.md](THEMES.md) explains how to write one.
+The [theme editor](https://reyanon.github.io/ReBOX/editor/) makes one in a web browser, on a 1:1 copy of the Vita's
+screen; save it as `ux0:data/rebox/themes/<name>.json`. **Settings > Group tabs** shows or hides the list's groups.
 
 ### ROM hacks and your own sets
 

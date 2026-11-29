@@ -59,6 +59,8 @@ add_executable(${PROJECT_NAME}
   src/frontend/touch.c
   src/frontend/ime.c
   src/frontend/gamelist.c
+  src/frontend/ltheme.c
+  src/frontend/bgm.c
   src/frontend/folders.c
   src/frontend/avsnap.c
   src/common/re_pad.c
@@ -206,6 +208,13 @@ file(GLOB_RECURSE RBX_GAMELISTS CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}/
 foreach(n ${RBX_GAMELISTS})
   set(f "${CMAKE_SOURCE_DIR}/res/gamelist/${n}")
   list(APPEND RBX_VPK_ADD_ARGS -a "${f}=gamelist/${n}")
+  list(APPEND RBX_VPK_DEPS "${f}")
+endforeach()
+# the layout themes (THEMES.md): app0:themes/<id>/, copied to ux0:data/rebox/themes/ when missing
+file(GLOB_RECURSE RBX_THEMES CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}/res/themes" "${CMAKE_SOURCE_DIR}/res/themes/*")
+foreach(n ${RBX_THEMES})
+  set(f "${CMAKE_SOURCE_DIR}/res/themes/${n}")
+  list(APPEND RBX_VPK_ADD_ARGS -a "${f}=themes/${n}")
   list(APPEND RBX_VPK_DEPS "${f}")
 endforeach()
 foreach(f ${RBX_SCE_SYS_FILES})

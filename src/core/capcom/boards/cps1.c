@@ -106,6 +106,17 @@ static uint8_t *s_zop;           // the opcodes decrypted (64 KB, 0x0000 .. 0x7f
 static const uint8_t *s_araw;    // audiorom_raw (slammast's protection), 0x8000
 static uint32_t s_araw_size;
 
+// CPS2 spinners (cps2.cpp init_pzloop2 / init_ecofghtr, joy_or_paddle_r / joy_or_paddle_ecofghtr_r): 0x804000 reads
+// IN0 or the two dials, chosen by an output bit (readpaddle: Puzz Loop 2 the coin counter 2 bit, Eco Fighters the
+// EEPROM port's bit 8). Eco Fighters' "Use Spinners" (IN1 0x10 = 0, MAME's default) also puts each dial's last
+// direction at IN0's button 2 bit. The dials turn with the right stick's left / right by how far it is pushed, or its
+// keys (the d-pad is the joystick). Eco Fighters' arm follows the dial's low byte, 256 counts a turn: MAME's key delta
+// 20 a frame spins it past control (issue #21), so 4 here (half a turn in about half a second); Puzz Loop 2 MAME's 15
+static int s_c2dial;             // 1 Puzz Loop 2, 2 Eco Fighters
+static struct { int32_t dial[2], last[2], dir[2], readpaddle; } s_c2d;
+#define C2DIAL_ECO_STEP 4
+#define C2DIAL_PZL_STEP 15
+
 // ---- CPS2 ----
 #define CPS2_CLOCK 11800000      // (16 MHz x 0.7375: MAME's clock scale for the wait states not emulated)
 static int s_cps2, s_cps2_dead, s_cps2_vol;
@@ -456,6 +467,34 @@ static const uint16_t c2_vol_states[40] = {
 	0xe050, 0xe048, 0xe044, 0xe042, 0xe041, 0xe030, 0xe028, 0xe024, 0xe022, 0xe021
 };
 
+// joy_or_paddle_r (Puzz Loop 2) / joy_or_paddle_ecofghtr_r
+static uint16_t c2_joy_or_paddle(void)
+{
+	const uint16_t in0 = s_port_in0 >= 0 ? (uint16_t)rbx_port_read(s_port_in0) : 0xffff;
+	if (s_c2dial == 1)
+		return s_c2d.readpaddle ? in0 : (uint16_t)((s_c2d.dial[0] & 0xff) | (s_c2d.dial[1] & 0xff) << 8);
+	const int spin = s_port_in1 < 0 || !(rbx_port_read(s_port_in1) & 0x10);   // ("Use Spinners": yes)
+	if (!s_c2d.readpaddle || !spin) {
+		if (!spin)
+			return in0;
+		return (uint16_t)((in0 & 0xdfdf) | s_c2d.dir[1] << 13 | s_c2d.dir[0] << 5);
+	}
+	int dial[2];
+	for (int i = 0; i < 2; i++)
+		dial[i] = s_c2d.dial[i] & 0xfff;   // (the 12-bit field, wrapping)
+	for (int i = 0; i < 2; i++) {
+		const int last = s_c2d.last[i];
+		if ((dial[i] & 0x800) == (last & 0x800))
+			s_c2d.dir[i] = dial[i] > last;
+		else if ((dial[i] & 0x800) > (last & 0x800))   // (gone from 0x000 to 0xfff)
+			s_c2d.dir[i] = 0;
+		else   // (gone from 0xfff to 0x000)
+			s_c2d.dir[i] = 1;
+		s_c2d.last[i] = dial[i];
+	}
+	return (uint16_t)((dial[0] & 0xff) | (dial[1] & 0xff) << 8);
+}
+
 // cps2_map (cps2_base_map)
 static uint16_t c2_r16(uint32_t a)
 {
@@ -479,7 +518,10 @@ static uint16_t c2_r16(uint32_t a)
 	if (a >= 0x804140 && a < 0x804180)
 		return c2_cps_b_r((int)((a - 0x804140) >> 1));
 	switch (a) {
-	case 0x804000: return s_port_in0 >= 0 ? (uint16_t)rbx_port_read(s_port_in0) : 0xffff;
+	case 0x804000:
+		if (s_c2dial)
+			return c2_joy_or_paddle();
+		return s_port_in0 >= 0 ? (uint16_t)rbx_port_read(s_port_in0) : 0xffff;
 	case 0x804010: return s_port_in1 >= 0 ? (uint16_t)rbx_port_read(s_port_in1) : 0xffff;
 	case 0x804020:   // IN2, bit 0 the EEPROM's DO
 		if (s_port_in2 < 0)
@@ -536,7 +578,11 @@ static void c2_w16m(uint32_t a, uint16_t v, uint16_t mask)
 			eepser_di_write(&s_eeprom, (v >> 12) & 1);
 			eepser_clk_write(&s_eeprom, (v >> 13) & 1, t);
 			eepser_cs_write(&s_eeprom, (v >> 14) & 1, t);
+			if (s_c2dial == 2)   // (Eco Fighters: bit 8 reads the spinners)
+				s_c2d.readpaddle = (v >> 8) & 1;
 		}
+		if ((mask & 0xff) && s_c2dial == 1)   // (Puzz Loop 2: the coin counter 2 bit reads the joysticks)
+			s_c2d.readpaddle = (v >> 1) & 1;
 		if (mask & 0xff) {   // bit 3: the Z80 out of reset
 			const int held = !((v >> 3) & 1);
 			if (held && !c2.zreset)
@@ -1090,6 +1136,11 @@ static void sound_line(void)
 
 static void qsound_frame(void);
 static void cps2_frame(void);
+static void c2dial_frame(void)   // (the spinners turned this frame: the right stick by how far, else its keys)
+{
+	for (int p = 0; p < 2; p++)
+		s_c2d.dial[p] += rbx_dial(p + 1, s_c2dial == 2 ? C2DIAL_ECO_STEP : C2DIAL_PZL_STEP, 0);
+}
 static void upd_frame(void)   // (upd4701_device::update: the dials' movement this frame counted)
 {
 	for (int p = 0; p < 2; p++)   // (the right stick by how far it is pushed, else its keys at the full step)
@@ -1100,6 +1151,8 @@ static void cps1_frame(void)
 {
 	if (s_upd)
 		upd_frame();
+	if (s_c2dial)
+		c2dial_frame();
 	if (s_cps2) {
 		cps2_frame();
 		return;
@@ -1417,7 +1470,9 @@ static int cps1_init(const rbx_game *g)
 	s_pang3 = !strcmp(g->machine, "pang3");
 	s_upd = !strcmp(g->machine, "forgottn");
 	memset(&s_ud, 0, sizeof(s_ud));
-	rbx_set_rstick_dial(s_upd);
+	s_c2dial = !s_cps2 ? 0 : rbx_port_find("DIAL0") >= 0 ? 2 : rbx_port_find("PADDLE1") >= 0 ? 1 : 0;
+	memset(&s_c2d, 0, sizeof(s_c2d));
+	rbx_set_rstick_dial(s_upd || s_c2dial);
 	s_rom = rbx_region("maincpu", &s_rom_size);
 	s_zrom = rbx_region("audiocpu", &s_zrom_size);
 	s_gfx = rbx_region("gfx", &s_gfx_size);
@@ -1601,6 +1656,8 @@ static int cps1_state(void *ctx, int load)
 	}
 	if (s_upd)
 		rc |= rbx_state_io(ctx, "upd4701", &s_ud, sizeof(s_ud));
+	if (s_c2dial)
+		rc |= rbx_state_io(ctx, "cps2dial", &s_c2d, sizeof(s_c2d));
 	if (s_pang3) {
 		rc |= rbx_state_io(ctx, "mcyc", &q.mcyc, sizeof(q.mcyc));
 		rc |= eepser_state(&s_eeprom, ctx, load, "eeprom");

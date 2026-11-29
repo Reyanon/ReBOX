@@ -604,6 +604,7 @@ void rbx_settings_load(void)
 		else if (!strcmp(key, "menu_confirm")) g_settings.menu_confirm = clampi(val, 0, RBX_CONFIRM_COUNT - 1);
 		else if (!strcmp(key, "last_game")) snprintf(g_settings.last_game, sizeof(g_settings.last_game), "%s", sval);
 		else if (!strcmp(key, "language")) snprintf(g_settings.language, sizeof(g_settings.language), "%s", sval);
+		else if (!strcmp(key, "layout")) snprintf(g_settings.layout, sizeof(g_settings.layout), "%s", sval);
 		else if (!strcmp(key, "bios_neogeo")) snprintf(g_settings.bios_neogeo, sizeof(g_settings.bios_neogeo), "%s", sval);
 		else if (!strcmp(key, "show_list")) g_settings.show_list = val != 0;
 #ifdef RBX_ENABLE_LOG
@@ -614,6 +615,7 @@ void rbx_settings_load(void)
 #endif
 		else if (!strcmp(key, "list_filter")) g_settings.list_filter = clampi(val, 0, RBX_LIST_FILTER_COUNT - 1);
 		else if (!strcmp(key, "list_group")) g_settings.list_group = clampi(val, 0, RBX_GROUP_COUNT - 1);
+		else if (!strcmp(key, "group_hide")) g_settings.group_hide = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
 		else if (!strcmp(key, "theme")) g_settings.theme = clampi(val, 0, RBX_THEME_COUNT - 1);
 		else if (!strcmp(key, "snd_normalize")) g_settings.snd_normalize = val != 0;
@@ -714,6 +716,10 @@ void rbx_settings_save(void)
 	fprintf(f, "language=%s\n", g_settings.language);
 	if (g_settings.bios_neogeo[0])
 		fprintf(f, "bios_neogeo=%s\n", g_settings.bios_neogeo);
+	if (g_settings.layout[0])
+		fprintf(f, "layout=%s\n", g_settings.layout);
+	if (g_settings.group_hide)
+		fprintf(f, "group_hide=1\n");
 	fprintf(f, "pad_p1=%d\npad_p2=%d\ninput_engine=%d\n", g_settings.pad_src[0], g_settings.pad_src[1], g_settings.input_engine);
 	fprintf(f, "pad_p2_added=%d\n", g_settings.p2_added);
 	write_gen(f);

@@ -1314,12 +1314,16 @@ static void run_band(int w, int b)
 		s_band_us[b] = (uint32_t)(rbx_clock_us() - t0);
 }
 
-// a helper's bands (1: the emulation thread waiting for the drawing, 2: the frontend's helper core; 0x100: one band)
+// a helper's bands (1: the emulation thread waiting for the drawing, 2: the frontend's helper core; 0x100: one band).
+// Each helper number is one worker's state (pens, clip rows, tile cache): two threads must never draw as the same one.
+// help_worker_only: the idle sound worker as helper 2 (rbx_aux_set_idle_help(2)) and the emulation thread's one band
+// after its frame as helper 1 (the Vita main loop); both once drew as helper 1 at the same time, each moving the
+// other's band rows and pens: bands left from an older frame or at the wrong contrast (issue #20, tbyahhoo, fantjour)
 int gx_render_help(int helper)
 {
 	const int one = helper & 0x100;
 	helper &= 0xff;
-	if (helper < 1 || helper > 2 || (gx.help_worker_only && !(one && helper == 1)) ||
+	if (helper < 1 || helper > 2 || (gx.help_worker_only && !one) ||
 	    !__atomic_load_n(&s_band_active, __ATOMIC_SEQ_CST))
 		return 0;
 	__atomic_add_fetch(&s_band_helpers, 1, __ATOMIC_SEQ_CST);

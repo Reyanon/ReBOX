@@ -1,0 +1,23 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Layout": "레이아웃",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "게임 목록의 레이아웃 (테마는 ux0:data/rebox/themes/, THEMES.md 참고)",
+  "Box art folders  >": "박스 아트 폴더  >",
+  "BOX ART FOLDERS": "박스 아트 폴더",
+  "Box art folder": "박스 아트 폴더",
+  "Add box art folder": "박스 아트 폴더 추가",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "박스 아트를 찾는 폴더들 (레이아웃 테마, 적은 순서대로): <셋>.png / .jpg, 또는 RetroArch Named_Boxarts 이름",
+  "Default": "기본",
+  "Snap First": "스냅 우선",
+  "Modern Text": "모던 텍스트",
+  "Menu colors": "메뉴 색",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "게임 목록의 테마 (테마는 ux0:data/rebox/themes/, THEMES.md 참고)",
+  "Group tabs": "그룹 탭",
+  "Show": "보이기",
+  "Hide": "숨기기",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "목록의 그룹(시스템, 연도 ...)을 보입니다. 숨기기: 모든 게임을 한 목록에"
+ }
+}

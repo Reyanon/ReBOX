@@ -1,0 +1,23 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Layout": "Indeling",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "De indeling van de spellenlijst (thema's in ux0:data/rebox/themes/, zie THEMES.md)",
+  "Box art folders  >": "Box-art-mappen  >",
+  "BOX ART FOLDERS": "BOX-ART-MAPPEN",
+  "Box art folder": "Box-art-map",
+  "Add box art folder": "Box-art-map toevoegen",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Mappen met box art (indelingsthema's), in hun volgorde: <set>.png / .jpg, of de Named_Boxarts-namen van RetroArch",
+  "Default": "Standaard",
+  "Snap First": "Snap eerst",
+  "Modern Text": "Moderne tekst",
+  "Menu colors": "Menukleuren",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Het thema van de spellenlijst (thema's in ux0:data/rebox/themes/, zie THEMES.md)",
+  "Group tabs": "Groepstabbladen",
+  "Show": "Tonen",
+  "Hide": "Verbergen",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "De groepen van de lijst tonen (systemen, jaren ...); Verbergen: alle spellen in één lijst"
+ }
+}

@@ -84,8 +84,9 @@ typedef struct {
 	                 const uint32_t *pens, int colorbase, int blend, int alpha);   // (band: the rows it may write)
 	int bands;   // (the mixer's frame in this many bands drawn by the render thread and its helpers: gx_render_help)
 	int pre_bands;   // (the pre-GX RGB drawing in this many bands, the board's draw recorded and replayed: moo)
-	int help_worker_only;   // (the bands' helper only the idle first worker (rbx_aux_set_idle_help): not the busy
-	                        // emulation thread nor CPU3's frontend helper, the DASP's core)
+	int help_worker_only;   // (the bands' helpers only one band at a time: the idle first worker (rbx_aux_set_idle_help,
+	                        // helper 2) and the emulation thread after its frame (helper 1); not the emulation thread
+	                        // waiting nor CPU3's frontend helper, the DASP's core)
 } gx_t;
 extern gx_t gx;
 

@@ -1,0 +1,23 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Layout": "Disposition",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "La disposition de la liste des jeux (thèmes dans ux0:data/rebox/themes/, voir THEMES.md)",
+  "Box art folders  >": "Dossiers de jaquettes  >",
+  "BOX ART FOLDERS": "DOSSIERS DE JAQUETTES",
+  "Box art folder": "Dossier de jaquettes",
+  "Add box art folder": "Ajouter un dossier de jaquettes",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Dossiers des jaquettes (thèmes de disposition), dans leur ordre : <set>.png / .jpg, ou les noms Named_Boxarts de RetroArch",
+  "Default": "Par défaut",
+  "Snap First": "Snap d'abord",
+  "Modern Text": "Texte moderne",
+  "Menu colors": "Couleurs des menus",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Le thème de la liste des jeux (thèmes dans ux0:data/rebox/themes/, voir THEMES.md)",
+  "Group tabs": "Onglets de groupe",
+  "Show": "Afficher",
+  "Hide": "Masquer",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Afficher les groupes de la liste (systèmes, années ...) ; Masquer : tous les jeux dans une liste"
+ }
+}

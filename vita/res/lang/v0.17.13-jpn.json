@@ -1,0 +1,23 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Layout": "レイアウト",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "ゲームリストのレイアウト (テーマは ux0:data/rebox/themes/、THEMES.md を参照)",
+  "Box art folders  >": "ボックスアートフォルダ  >",
+  "BOX ART FOLDERS": "ボックスアートフォルダ",
+  "Box art folder": "ボックスアートフォルダ",
+  "Add box art folder": "ボックスアートフォルダを追加",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "ボックスアートを探すフォルダ (レイアウトテーマ、順番に): <セット>.png / .jpg、または RetroArch の Named_Boxarts の名前",
+  "Default": "デフォルト",
+  "Snap First": "スナップ優先",
+  "Modern Text": "モダンテキスト",
+  "Menu colors": "メニューの色",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "ゲームリストのテーマ (テーマは ux0:data/rebox/themes/、THEMES.md を参照)",
+  "Group tabs": "グループタブ",
+  "Show": "表示",
+  "Hide": "非表示",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "リストのグループ (システム、年 ...) を表示。非表示: すべてのゲームを1つのリストに"
+ }
+}

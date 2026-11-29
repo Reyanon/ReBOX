@@ -1,0 +1,23 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Layout": "Layout",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "Das Layout der Spieleliste (Themes in ux0:data/rebox/themes/, siehe THEMES.md)",
+  "Box art folders  >": "Box-Art-Ordner  >",
+  "BOX ART FOLDERS": "BOX-ART-ORDNER",
+  "Box art folder": "Box-Art-Ordner",
+  "Add box art folder": "Box-Art-Ordner hinzufügen",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Ordner mit Box-Art (Layout-Themes), in ihrer Reihenfolge: <set>.png / .jpg oder die Namen von RetroArchs Named_Boxarts",
+  "Default": "Standard",
+  "Snap First": "Snap zuerst",
+  "Modern Text": "Moderner Text",
+  "Menu colors": "Menüfarben",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Das Theme der Spieleliste (Themes in ux0:data/rebox/themes/, siehe THEMES.md)",
+  "Group tabs": "Gruppen-Tabs",
+  "Show": "Anzeigen",
+  "Hide": "Ausblenden",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Die Gruppen der Liste zeigen (Systeme, Jahre ...); Ausblenden: alle Spiele in einer Liste"
+ }
+}

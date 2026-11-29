@@ -689,7 +689,7 @@ static int gx_init(const rbx_game *g)
 	}
 	gxs_set_gains(g->set);
 	gxs_start();
-	rbx_aux_set_idle_help(1);   // (the sound worker draws bands between its jobs)
+	rbx_aux_set_idle_help(2);   // (the sound worker draws bands between its jobs: helper 2, the emulation thread is 1)
 	if (s_special == SP_TKMMPZDM && s_rom_size > 0x21cbac) {   // (MAME's hack: the checksum fixed, planes B, C, D on)
 		s_rom[0x2043c7] &= (uint8_t)~1;   // (rom32[0x810f1] &= ~1: the dword's lowest byte, big-endian bytes here)
 		s_rom[0x21cba9] |= 0x0e;          // (rom32[0x872ea] |= 0xe0000)

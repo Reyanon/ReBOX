@@ -1,0 +1,23 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Layout": "Layout",
+  "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)": "Il layout dell'elenco dei giochi (temi in ux0:data/rebox/themes/, vedi THEMES.md)",
+  "Box art folders  >": "Cartelle delle copertine  >",
+  "BOX ART FOLDERS": "CARTELLE DELLE COPERTINE",
+  "Box art folder": "Cartella delle copertine",
+  "Add box art folder": "Aggiungi cartella delle copertine",
+  "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names": "Cartelle delle copertine (temi di layout), nel loro ordine: <set>.png / .jpg, o i nomi Named_Boxarts di RetroArch",
+  "Default": "Predefinito",
+  "Snap First": "Prima lo snap",
+  "Modern Text": "Testo moderno",
+  "Menu colors": "Colori dei menu",
+  "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)": "Il tema dell'elenco dei giochi (temi in ux0:data/rebox/themes/, vedi THEMES.md)",
+  "Group tabs": "Schede dei gruppi",
+  "Show": "Mostra",
+  "Hide": "Nascondi",
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Mostra i gruppi dell'elenco (sistemi, anni ...); Nascondi: tutti i giochi in un elenco"
+ }
+}

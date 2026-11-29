@@ -1,0 +1,1618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReBOX Theme Editor</title>
+<meta name="description" content="Edit ReBOX layout themes (theme.json) for the PS Vita on a 960x544 stage.">
+<style>
+:root {
+  --bg: #0f1116; --bg2: #161a22; --bg3: #1d222c; --line: #2a303c; --line2: #384050;
+  --fg: #e4e8ef; --dim: #8d96a6; --acc: #ff7cc4; --acc2: #5ee6d0; --warn: #ffc040; --err: #ff6b6b;
+  --r: 8px; --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+button, select, input, textarea { font: inherit; color: var(--fg); }
+button { background: var(--bg3); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--acc); }
+button.pri { background: #4a1d38; border-color: var(--acc); }
+button.sm { padding: 1px 6px; font-size: 12px; }
+button:disabled { opacity: .4; cursor: default; border-color: var(--line2); }
+select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--line2); border-radius: 5px; padding: 3px 6px; min-width: 0; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--acc); }
+input[type=number] { width: 100%; }
+input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line2); border-radius: 4px; background: none; flex: none; }
+input[type=checkbox] { accent-color: var(--acc); }
+header.top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 7px 10px; background: var(--bg2); border-bottom: 1px solid var(--line); }
+header.top .brand { font-weight: 700; letter-spacing: .5px; margin-right: 8px; }
+header.top .brand b { color: var(--acc); }
+header.top .sep { width: 1px; height: 22px; background: var(--line2); margin: 0 4px; }
+header.top label { display: inline-flex; gap: 4px; align-items: center; color: var(--dim); }
+main { display: grid; grid-template-columns: 230px 1fr 320px; min-height: 0; }
+aside { background: var(--bg2); overflow: auto; min-height: 0; }
+aside.left { border-right: 1px solid var(--line); padding: 8px; }
+aside.right { border-left: 1px solid var(--line); padding: 8px 10px 30px; }
+h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 12px 0 6px; font-weight: 600; }
+h3:first-child { margin-top: 2px; }
+.layers { display: flex; flex-direction: column; gap: 2px; }
+.layer { display: flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+.layer:hover { background: var(--bg3); }
+.layer.on { background: #3a1a30; border-color: var(--acc); }
+.layer .k { font-size: 10px; color: var(--dim); width: 38px; flex: none; text-transform: uppercase; }
+.layer .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer.grp { color: var(--dim); cursor: default; padding-top: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+.layer.grp:hover { background: none; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.stagebar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg2); color: var(--dim); }
+.stagebar label { display: inline-flex; gap: 4px; align-items: center; }
+.stagebar .xy { font-family: var(--mono); color: var(--fg); min-width: 110px; }
+#wrap { flex: 1; overflow: auto; min-height: 0; padding: 24px; background:
+  repeating-conic-gradient(#14171d 0 25%, #11141a 0 50%) 0 0 / 24px 24px; position: relative; }
+#wrap.drop { outline: 2px dashed var(--acc); outline-offset: -6px; }
+#stage { display: block; margin: 0 auto; box-shadow: 0 0 0 1px #000, 0 10px 40px rgba(0,0,0,.6); cursor: default; image-rendering: pixelated; }
+#warnings { padding: 6px 10px; border-top: 1px solid var(--line); background: var(--bg2); max-height: 110px; overflow: auto; font-size: 12px; }
+#warnings .w { color: var(--warn); }
+#warnings .e { color: var(--err); }
+#warnings .ok { color: var(--dim); }
+.prop { display: grid; grid-template-columns: 96px 1fr; gap: 4px 8px; align-items: center; margin-bottom: 4px; }
+.prop > label { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop .ctl { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.prop .ctl > input[type=text], .prop .ctl > select { flex: 1; width: 100%; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.grid2 .prop { grid-template-columns: 46px 1fr; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chip { display: inline-flex; gap: 2px; align-items: center; background: var(--bg3); border: 1px solid var(--line2); border-radius: 12px; padding: 1px 4px 1px 8px; font-size: 12px; }
+.chip button { border: none; background: none; padding: 0 3px; color: var(--dim); }
+.chip button:hover { color: var(--acc); }
+.note { color: var(--dim); font-size: 12px; margin: 4px 0 8px; }
+.hint { color: var(--dim); font-size: 11px; }
+details { background: var(--bg3); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; margin-top: 10px; }
+details summary { cursor: pointer; font-weight: 600; }
+details p, details li { color: #c8cfdb; font-size: 12px; }
+details code, .note code { font-family: var(--mono); font-size: 11.5px; color: var(--acc2); }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
+.modal.on { display: flex; }
+.modal .box { background: var(--bg2); border: 1px solid var(--line2); border-radius: 10px; padding: 14px; width: min(720px, 92vw); }
+.modal textarea { width: 100%; height: 50vh; font-family: var(--mono); font-size: 12px; }
+#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #2b1a28; border: 1px solid var(--acc); padding: 7px 14px; border-radius: 8px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20; }
+#toast.on { opacity: 1; }
+.swatches { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; }
+.swatches .prop { grid-template-columns: 50px 1fr; margin: 0; }
+.thumb { max-width: 100%; max-height: 90px; display: block; margin: 4px 0; border: 1px solid var(--line2); background: repeating-conic-gradient(#333 0 25%, #222 0 50%) 0 0/12px 12px; }
+@media (max-width: 980px) {
+  body { overflow: auto; }
+  main { grid-template-columns: 1fr; }
+  aside.left, aside.right { border: none; border-top: 1px solid var(--line); }
+  #wrap { min-height: 360px; padding: 12px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">Re<b>BOX</b> Theme Editor</span>
+  <select id="tpl" title="Start from a template">
+    <option value="">New from template...</option>
+    <option value="default">Default</option>
+    <option value="snap">Snap First</option>
+    <option value="modern">Modern Text</option>
+  </select>
+  <button id="bOpen" title="Open a theme .json file">Open .json</button>
+  <button id="bPaste" title="Paste theme JSON text">Paste JSON</button>
+  <span class="sep"></span>
+  <button id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+  <button id="bRedo" title="Redo (Ctrl+Y)">Redo</button>
+  <span class="sep"></span>
+  <label>id <input type="text" id="themeId" value="mytheme" style="width:100px" title="The theme's id: its file or folder name on the Vita"></label>
+  <button id="bExport" class="pri" title="Download theme.json">Download theme.json</button>
+  <button id="bExportId" title="Download as a loose <id>.json file">Download &lt;id&gt;.json</button>
+  <button id="bCopy" title="Copy the theme JSON to the clipboard">Copy JSON</button>
+  <button id="bView" title="Show the exported JSON">View JSON</button>
+  <input type="file" id="fJson" accept=".json,application/json,text/plain" hidden>
+  <input type="file" id="fPng" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  <input type="file" id="fSample" accept="image/*" hidden>
+</header>
+<main>
+  <aside class="left">
+    <h3>Layers</h3>
+    <div class="layers" id="layers"></div>
+    <h3>Add</h3>
+    <div class="btnrow">
+      <button id="aBox">+ Box</button>
+      <button id="aText">+ Text</button>
+      <button id="aImage">+ Image</button>
+      <button id="aGroup">+ Group bar</button>
+      <button id="aPreview">+ Preview</button>
+    </div>
+    <h3>Selected</h3>
+    <div class="btnrow">
+      <button id="sUp" title="Move earlier (drawn lower)">Up</button>
+      <button id="sDown" title="Move later (drawn higher)">Down</button>
+      <button id="sDup" title="Duplicate (Ctrl+D)">Duplicate</button>
+      <button id="sDel" title="Delete (Del)">Delete</button>
+    </div>
+    <h3>Mock data</h3>
+    <div class="prop"><label>Maker tabs</label><div class="ctl"><input type="checkbox" id="mTabs" checked><span class="hint">several makers</span></div></div>
+    <div class="prop"><label>Group list</label><div class="ctl"><input type="checkbox" id="mGroup"><span class="hint">no systems column</span></div></div>
+    <div class="prop"><label>Has media</label><div class="ctl chips" id="mMedia"></div></div>
+    <div class="prop"><label>Palette as</label><div class="ctl"><select id="mPal" title="Colours shown when the theme uses the user's own Menu colors"></select></div></div>
+    <div class="prop"><label>Outlines</label><div class="ctl"><input type="checkbox" id="mOutl" checked><span class="hint">of all elements</span></div></div>
+    <h3>Sample pictures</h3>
+    <div class="note">Preview only, not exported.</div>
+    <div class="btnrow">
+      <button class="sm" data-sample="snap">Snap...</button>
+      <button class="sm" data-sample="boxart">Box art...</button>
+      <button class="sm" data-sample="marquee">Marquee...</button>
+      <button class="sm" id="sampleClr">Clear</button>
+    </div>
+    <details>
+      <summary>Help</summary>
+      <p><b>Put the theme on the Vita.</b> Download the file and copy it to the memory card as one of:</p>
+      <ul>
+        <li><code>ux0:data/rebox/themes/&lt;id&gt;.json</code> (one loose file), or</li>
+        <li><code>ux0:data/rebox/themes/&lt;id&gt;/theme.json</code> (a folder of its own, with a music WAV beside it if the theme has one).</li>
+      </ul>
+      <p>Restart ReBOX, open the options (START) and choose it in <b>Settings &gt; Theme</b>.</p>
+      <p>Pictures you add here are stored inside the file (base64 PNG), so the theme stays one file. The file may be up to 16 MB, but keep the pictures small: above about 4 MB the theme is slow to load.</p>
+      <p><b>Group bar.</b> With <code>"systems": false</code>, the list's grouping (Machine, Year, Genre, Publisher) and <b>Settings &gt; Group tabs</b> (Show / Hide) decide whether the group bar is shown. Without a <code>group_bar</code> it is a pill at the top of the list band and the rows start 42 px lower.</p>
+      <p><b>Maker tabs.</b> <code>"tabs": false</code> hides the maker tabs' row (56..96); L/R still switch makers.</p>
+      <p><b>Stage.</b> The canvas is the Vita screen 1:1 (960 x 544). Click to select, drag to move, drag the square handles to resize. Arrow keys nudge 1 px (Shift: 10 px). Alt+click picks the element under the selected one. Drop PNG files on the stage to add them as images.</p>
+      <p><b>Keys.</b> Ctrl+Z undo, Ctrl+Y (or Ctrl+Shift+Z) redo, Ctrl+D duplicate, Del delete, Esc select the theme settings.</p>
+      <p>The header (0..56, and the maker tabs to 96) and the button bar (504..544) cover what is placed there; the editor warns about it.</p>
+      <p>The full format is described in THEMES.md in the ReBOX repository.</p>
+    </details>
+  </aside>
+  <section class="center">
+    <div class="stagebar">
+      <label>Zoom <input type="range" id="zoom" min="50" max="200" step="5" value="100"> <span id="zoomv" style="width:38px">100%</span></label>
+      <button class="sm" id="zFit">Fit</button>
+      <button class="sm" id="z100">1:1</button>
+      <label><input type="checkbox" id="snapOn"> Snap</label>
+      <label>Grid <input type="number" id="gridSz" value="8" min="1" max="100" style="width:56px"></label>
+      <label><input type="checkbox" id="gridShow"> Show grid</label>
+      <span class="xy" id="xy">x -, y -</span>
+      <span id="selInfo"></span>
+    </div>
+    <div id="wrap"><canvas id="stage" width="960" height="544"></canvas></div>
+    <div id="warnings"></div>
+  </section>
+  <aside class="right" id="props"></aside>
+</main>
+<div class="modal" id="modal"><div class="box">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="mTitle">Paste JSON</b><span class="hint" id="mHint"></span></div>
+  <textarea id="mText" spellcheck="false"></textarea>
+  <div class="btnrow" style="justify-content:flex-end"><button id="mCancel">Close</button><button id="mOk" class="pri">Load</button></div>
+</div></div>
+<div id="toast"></div>
+<script>
+'use strict';
+// ReBOX layout theme editor. This file is part of ReBOX. GPL-2.0-or-later.
+// The theme's rules (ranges, defaults) follow vita/src/frontend/ltheme.c rbx_lt_parse; the mock of the list follows menu.c.
+
+const W = 960, H = 544, TITLE_H = 56, TABS_H = 40, FOOT_H = 40, SYS_W = 232, LPAD = 18;
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const PAL_NAMES = ['Red', 'Blue', 'Green', 'Purple', 'Orange', 'Graphite', 'Pink'];
+// top, bottom, panel, accent, dim, item, edge (menu.c s_theme_def)
+const PALS = [
+  [[70,6,14],[180,22,40],[0x46,0x0A,0x12],[0xFF,0x7C,0x7C],[0xD8,0xA4,0xAC],[0xFA,0xDC,0xE0],[0xE0,0x4C,0x5C]],
+  [[6,22,70],[20,86,180],[0x0A,0x1C,0x46],[0x6C,0xD0,0xFF],[0x9C,0xB0,0xD4],[0xD6,0xE2,0xFA],[0x4C,0x8C,0xE0]],
+  [[6,50,24],[20,136,66],[0x0A,0x36,0x1C],[0x7C,0xF0,0xA0],[0xA0,0xCC,0xAC],[0xDA,0xF6,0xE0],[0x4C,0xC0,0x78]],
+  [[40,8,70],[110,40,180],[0x2C,0x0E,0x4A],[0xD0,0x9C,0xFF],[0xC0,0xA8,0xD8],[0xEC,0xDE,0xFA],[0xA0,0x6C,0xE0]],
+  [[70,30,4],[186,88,20],[0x48,0x22,0x08],[0xFF,0xC4,0x6C],[0xDC,0xBC,0x9C],[0xFA,0xEA,0xD6],[0xE8,0x96,0x40]],
+  [[24,24,28],[70,72,82],[0x26,0x28,0x2E],[0xE0,0xE6,0xF0],[0xA8,0xAC,0xB4],[0xE2,0xE4,0xE8],[0x90,0x94,0xA0]],
+  [[72,8,46],[196,46,120],[0x48,0x0C,0x30],[0xFF,0x8C,0xC8],[0xE0,0xA8,0xC8],[0xFC,0xE0,0xF0],[0xF0,0x5C,0xA8]],
+];
+const PAL_KEYS = ['top', 'bottom', 'panel', 'accent', 'dim', 'item', 'edge'];
+const COLOR_NAMES = ['text', 'item', 'dim', 'accent', 'edge', 'panel'];
+const MEDIA = ['video', 'snap', 'boxart', 'marquee'];
+const BINDS = ['title', 'year', 'publisher', 'meta', 'board', 'genre', 'description', 'rom', 'set'];
+const ANCHORS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
+const MAX = { boxes: 16, texts: 16, images: 4 };
+const FILE_LIMIT = 16 * 1048576, FILE_SLOW = 4 * 1048576;   // (ltheme.c read_file; bigger files load slowly)
+function tabsOn() { return mock.tabs && E.tabs; }
+
+const TEMPLATES = {
+  default: { name: 'Default', author: 'ReBOX' },
+  snap: {
+    name: 'Snap First', author: 'ReBOX', systems: false, tabs: false,
+    list: { x: 8, width: 440, row_height: 40, text_scale: 0.85, focus: 'bar' },
+    preview: { x: 476, y: 72, width: 464, height: 336, media: ['video', 'snap', 'boxart', 'marquee'], delay_ms: 400, fit: 'contain',
+      inset: { media: ['boxart', 'marquee'], size: 0.32, wide_size: 0.86, anchor: 'bottom-right', offset: [8, 8] } },
+    boxes: [
+      { x: 462, y: 64, width: 490, height: 434, color: '#00000060', radius: 12, border: 'edge', border_width: 1 } ],
+    texts: [
+      { bind: 'title', x: 484, y: 418, width: 448, scale: 0.82, lines: 2, color: 'text' },
+      { bind: 'meta', follow: true, y: 6, x: 484, width: 448, scale: 0.7, color: 'accent' },
+      { bind: 'board', follow: true, y: 4, x: 484, width: 448, scale: 0.66, color: 'dim' } ],
+  },
+  modern: {
+    name: 'Modern Text', author: 'ReBOX',
+    palette: { top: '#0E1620', bottom: '#22303E', panel: '#16202A', accent: '#5EE6D0', dim: '#8E9BA8', item: '#D8DEE4', edge: '#40505E' },
+    background: 'gradient', systems: false,
+    list: { x: 0, width: 520, row_height: 50, text_scale: 1.15, focus: 'bar' },
+    boxes: [ { x: 536, y: 100, width: 416, height: 400, color: '#FFFFFF0C', radius: 12, border: '#FFFFFF18', border_width: 1 } ],
+    texts: [
+      { bind: 'title', x: 556, y: 116, width: 376, scale: 1.45, lines: 3, color: 'text' },
+      { bind: 'meta', follow: true, y: 10, x: 556, width: 376, scale: 0.9, color: 'accent' },
+      { bind: 'board', follow: true, y: 2, x: 556, width: 376, scale: 0.85, color: 'dim' },
+      { bind: 'genre', follow: true, y: 0, x: 556, width: 376, scale: 0.85, color: 'dim' } ],
+  },
+};
+
+const GAME = {
+  title: 'Aliens (World set 1)', year: '1990', publisher: 'Konami', board: 'Konami GX', genre: 'Shooter / Run and gun',
+  description: 'Ripley returns to LV-426 with a squad of marines to fight the aliens. Run through the colony, the hive and the ' +
+    'queen\'s nest, firing a pulse rifle, a flamethrower and more. Two players can play together, and some stages are seen ' +
+    'from behind or from above. The cabinet has a joystick and two buttons for each player.',
+  rom: 'aliens.zip', set: 'aliens',
+};
+const LIST_NAMES = [['Akuu Gallet', '1996', 'Taito'], ['Alien Syndrome', '1987', 'Sega'], [GAME.title, GAME.year, GAME.publisher],
+  ['Arkanoid', '1986', 'Taito'], ['Asuka & Asuka', '1988', 'Taito'], ['Bonze Adventure', '1988', 'Taito'], ['Bubble Bobble', '1986', 'Taito'],
+  ['Cadash', '1989', 'Taito'], ['Chase H.Q.', '1988', 'Taito'], ['Darius', '1986', 'Taito'], ['Dino Rex', '1992', 'Taito'],
+  ['Elevator Action Returns', '1994', 'Taito'], ['Gun Frontier', '1990', 'Taito'], ['Kaiser Knuckle', '1994', 'Taito'],
+  ['Metal Black', '1991', 'Taito'], ['The Ninja Warriors', '1987', 'Taito'], ['Puzzle Bobble', '1994', 'Taito'],
+  ['Rainbow Islands', '1987', 'Taito'], ['Rastan', '1987', 'Taito'], ['Space Invaders DX', '1994', 'Taito'], ['Twin Cobra', '1987', 'Toaplan']];
+const SYS_NAMES = ['All games', 'B System', 'F2 System', 'H System', 'L System', 'O System', 'X System', 'Z System', 'Classic', 'Standalone'];
+const FOCUS_ROW = 2;
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const num = v => typeof v === 'number' && isFinite(v);
+function cround(v) { return v < 0 ? Math.ceil(v - 0.5) : Math.floor(v + 0.5); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function mix(a, b, t) { return [0, 1, 2].map(k => a[k] + (((b[k] - a[k]) * t) >> 8)); }
+function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${(a === undefined ? 255 : a) / 255})`; }
+function parseHex(s) {
+  if (typeof s !== 'string' || s[0] !== '#' || !/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s)) return null;
+  const v = k => parseInt(s.substr(1 + 2 * k, 2), 16);
+  return { rgb: [v(0), v(1), v(2)], a: s.length === 9 ? v(3) : 255 };
+}
+function hex2(n) { return n.toString(16).padStart(2, '0').toUpperCase(); }
+
+// '//' and '/* */' comments taken out (outside strings), as ltheme.c skip_ws allows them
+function stripComments(t) {
+  let o = '', i = 0, inS = false;
+  while (i < t.length) {
+    const c = t[i];
+    if (inS) {
+      o += c;
+      if (c === '\\' && i + 1 < t.length) { o += t[i + 1]; i += 2; continue; }
+      if (c === '"') inS = false;
+      i++;
+    } else if (c === '"') { inS = true; o += c; i++; }
+    else if (c === '/' && t[i + 1] === '/') { while (i < t.length && t[i] !== '\n') i++; }
+    else if (c === '/' && t[i + 1] === '*') { i += 2; while (i < t.length && !(t[i] === '*' && t[i + 1] === '/')) i++; i += 2; }
+    else { o += c; i++; }
+  }
+  return o.replace(/,(\s*[}\]])/g, '$1');   // (the device's reader skips a trailing comma too)
+}
+
+// ---------- the parser's view (ltheme.c rbx_lt_parse, with the newer keys) ----------
+function jInt(o, k, def, lo, hi) {
+  if (!isObj(o)) return def;
+  let v = o[k];
+  if (typeof v === 'boolean') v = v ? 1 : 0;
+  if (!num(v)) return def;
+  return v < lo ? lo : v > hi ? hi : cround(v);
+}
+function jFloat(o, k, def, lo, hi) {
+  if (!isObj(o) || !num(o[k])) return def;
+  const v = o[k];
+  return v < lo ? lo : v > hi ? hi : v;
+}
+function jBool(o, k, def) {
+  if (!isObj(o)) return def;
+  const v = o[k];
+  return typeof v === 'boolean' ? v : num(v) ? v !== 0 : def;
+}
+function jStr(o, k) { return isObj(o) && typeof o[k] === 'string' ? o[k] : null; }
+function pick(s, names, def) {
+  if (typeof s !== 'string') return def;
+  const i = names.findIndex(n => n.toLowerCase() === s.toLowerCase());
+  return i >= 0 ? names[i] : def;
+}
+function readRect(o, dw, dh) {
+  const x = jInt(o, 'x', 0, 0, W - 8), y = jInt(o, 'y', 0, 0, H - 8);
+  return { x, y, w: jInt(o, 'width', dw, 0, W - x), h: jInt(o, 'height', dh, 0, H - y) };
+}
+function mediaList(v) {
+  const out = [];
+  const arr = typeof v === 'string' ? [v] : Array.isArray(v) ? v : [];
+  for (const s of arr) {
+    if (out.length >= 4) break;
+    const m = pick(s, MEDIA, null);
+    if (m && !out.includes(m)) out.push(m);
+  }
+  return out;
+}
+function colorOf(s, def) {
+  if (typeof s !== 'string') return { name: def };
+  const n = pick(s, COLOR_NAMES, null);
+  if (n) return { name: n };
+  const h = parseHex(s);
+  return h ? { rgb: h.rgb, a: h.a } : { name: def, bad: s };
+}
+function validImg(g) {
+  if (!isObj(g)) return false;
+  if (typeof g.data === 'string' && /^data:image\/png;base64,/i.test(g.data)) return true;
+  const p = g.path;
+  return typeof p === 'string' && p.length > 0 && !p.includes('..') && !p.includes(':');
+}
+
+function evalTheme(d) {
+  const t = { palette: -1, pal: null, background: 'neon', systems: true, tabs: true,list_x: 0, list_w: 0, list_y: 0, list_h: 0, row_h: 44, row_scale: 1,
+    focus: 'grow', panel: false, pv: null, images: [], boxes: [], texts: [], group: null, music: '', music_volume: 70, badColors: [] };
+  if (!isObj(d)) return t;
+  const p = d.palette;
+  if (typeof p === 'string') t.palette = PAL_NAMES.indexOf(pick(p, PAL_NAMES, null));
+  else if (isObj(p)) {
+    t.pal = clone(PALS[5]);
+    PAL_KEYS.forEach((k, i) => { const h = parseHex(p[k]); if (h) t.pal[i] = h.rgb; else if (p[k] !== undefined) t.badColors.push('palette ' + k); });
+    t.palette = 7;
+  }
+  t.background = pick(jStr(d, 'background'), ['neon', 'gradient'], 'neon');
+  t.systems = jBool(d, 'systems', true);
+  t.tabs = jBool(d, 'tabs', true);
+  const l = d.list;
+  if (isObj(l)) {
+    t.list_x = jInt(l, 'x', 0, 0, W - 200);
+    t.list_w = jInt(l, 'width', 0, 0, W - 16 - t.list_x);
+    if (t.list_w && t.list_w < 200) t.list_w = 200;
+    t.row_h = jInt(l, 'row_height', 44, 36, 72);
+    t.row_scale = jFloat(l, 'text_scale', 1, 0.7, 1.6);
+    t.focus = pick(jStr(l, 'focus'), ['grow', 'two-line', 'bar'], 'grow');
+    t.list_h = jInt(l, 'height', 0, 0, H);
+    if (t.list_h) {
+      t.list_y = jInt(l, 'y', 96, 0, H - 100);
+      if (t.list_h < 100) t.list_h = 100;
+      if (t.list_y + t.list_h > H) t.list_h = H - t.list_y;
+    }
+  }
+  (Array.isArray(d.images) ? d.images : []).forEach((g, i) => {
+    if (t.images.length >= MAX.images || !validImg(g)) return;
+    const r = readRect(g, W, H);
+    if (r.w > 0 && r.h > 0) t.images.push(Object.assign(r, { src: i, data: typeof g.data === 'string' ? g.data : null, path: g.path || '' }));
+  });
+  const m = jStr(d, 'music');
+  if (m && !m.includes('..') && !m.includes(':')) t.music = m;
+  t.music_volume = jInt(d, 'music_volume', 70, 0, 100);
+  const pv = d.preview;
+  if (isObj(pv)) {
+    const r = readRect(pv, 400, 300);
+    const v = { r, delay: jInt(pv, 'delay_ms', 600, 300, 5000), fit: pick(jStr(pv, 'fit'), ['contain', 'cover'], 'contain'),
+      media: ['video', 'snap'], border: jBool(pv, 'border', true), inset: null };
+    if (pv.media !== undefined) { const ml = mediaList(pv.media); if (ml.length) v.media = ml; }
+    if (isObj(pv.inset)) {
+      const n = pv.inset, off = Array.isArray(n.offset) ? n.offset : [];
+      v.inset = { media: mediaList(n.media), size: jFloat(n, 'size', 0.36, 0.1, 0.8), wide: jFloat(n, 'wide_size', 0.8, 0.1, 1.0),
+        anchor: pick(jStr(n, 'anchor'), ANCHORS, 'bottom-right'),
+        dx: num(off[0]) ? Math.trunc(off[0]) : 0, dy: num(off[1]) ? Math.trunc(off[1]) : 0 };
+    }
+    t.panel = r.w >= 32 && r.h >= 24;
+    t.pv = v;
+  }
+  (Array.isArray(d.boxes) ? d.boxes : []).forEach((b, i) => {
+    if (t.boxes.length >= MAX.boxes || !isObj(b)) return;
+    const r = readRect(b, 100, 100);
+    if (r.w <= 0 || r.h <= 0) return;
+    const hasB = typeof b.border === 'string';
+    t.boxes.push(Object.assign(r, { src: i, radius: jInt(b, 'radius', 0, 0, 40), fill: colorOf(b.color, 'panel'),
+      bw: jInt(b, 'border_width', hasB ? 2 : 0, 0, 8), border: colorOf(b.border, 'edge') }));
+  });
+  (Array.isArray(d.texts) ? d.texts : []).forEach((e, i) => {
+    if (t.texts.length >= MAX.texts || !isObj(e)) return;
+    const lit = jStr(e, 'text');
+    const bind = pick(jStr(e, 'bind'), BINDS.concat(['text']), lit !== null ? 'text' : 'title');
+    const r = readRect(e, 300, 0);
+    if (r.w < 16) return;
+    const x = { src: i, bind, text: lit || '', x: r.x, y: r.y, w: r.w, h: r.h, scale: jFloat(e, 'scale', 1, 0.5, 3),
+      color: colorOf(e.color, bind === 'title' || bind === 'description' ? 'text' : 'dim'),
+      align: pick(jStr(e, 'align'), ['left', 'center', 'right'], 'left'),
+      lines: jInt(e, 'lines', bind === 'description' ? 30 : 1, 1, 60), upper: jBool(e, 'uppercase', false),
+      follow: t.texts.length > 0 && jBool(e, 'follow', false) };
+    if (x.follow) x.y = jInt(e, 'y', 4, 0, 200);
+    t.texts.push(x);
+  });
+  if (isObj(d.group_bar)) t.group = readRect(d.group_bar, W, t.row_h);
+  return t;
+}
+
+// ---------- state ----------
+let doc = clone(TEMPLATES.snap);
+let sel = { k: 'theme', i: -1 };
+let hist = [], hpos = -1;
+let zoom = 1;
+const mock = { tabs: true, group: false, media: { video: false, snap: true, boxart: true, marquee: true }, pal: 5, outlines: true };
+const samples = { snap: null, boxart: null, marquee: null };
+const imgCache = new Map();
+const LS_KEY = 'rebox-theme-editor-v1';
+
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+
+function commit() {
+  const s = JSON.stringify(doc);
+  if (hpos >= 0 && hist[hpos] === s) return;
+  hist = hist.slice(0, hpos + 1);
+  hist.push(s);
+  if (hist.length > 200) hist.shift();
+  hpos = hist.length - 1;
+  if (!lsSet(LS_KEY, JSON.stringify({ doc, id: $('themeId').value }))) warnStore = true; else warnStore = false;
+  updUndo();
+}
+let warnStore = false;
+function updUndo() { $('bUndo').disabled = hpos <= 0; $('bRedo').disabled = hpos >= hist.length - 1; }
+function undo() { if (hpos > 0) { hpos--; doc = JSON.parse(hist[hpos]); fixSel(); refresh(); lsSet(LS_KEY, JSON.stringify({ doc, id: $('themeId').value })); } updUndo(); }
+function redo() { if (hpos < hist.length - 1) { hpos++; doc = JSON.parse(hist[hpos]); fixSel(); refresh(); lsSet(LS_KEY, JSON.stringify({ doc, id: $('themeId').value })); } updUndo(); }
+function fixSel() {
+  const arr = { box: 'boxes', text: 'texts', image: 'images' }[sel.k];
+  if (arr && !(Array.isArray(doc[arr]) && doc[arr][sel.i])) sel = { k: 'theme', i: -1 };
+  if (sel.k === 'preview' && !isObj(doc.preview)) sel = { k: 'theme', i: -1 };
+  if (sel.k === 'group' && !isObj(doc.group_bar)) sel = { k: 'theme', i: -1 };
+}
+function loadDoc(d, msg) {
+  if (!isObj(d)) { toast('Not a JSON object'); return; }
+  doc = d; sel = { k: 'theme', i: -1 }; commit(); refresh(); if (msg) toast(msg);
+}
+
+// the raw object an element is edited in
+function selObj(s, create) {
+  s = s || sel;
+  switch (s.k) {
+    case 'box': return doc.boxes[s.i];
+    case 'text': return doc.texts[s.i];
+    case 'image': return doc.images[s.i];
+    case 'group': return doc.group_bar;
+    case 'preview': return doc.preview;
+    case 'list': if (!isObj(doc.list) && create) doc.list = {}; return doc.list;
+    default: return doc;
+  }
+}
+
+// ---------- drawing ----------
+const cv = $('stage'), ctx = cv.getContext('2d');
+let E = evalTheme(doc), P = null, rects = [];   // (effective theme, palette colours, element rects of the last draw)
+
+function palette(t) {
+  const d = t.palette === 7 ? t.pal : PALS[t.palette >= 0 ? t.palette : mock.pal];
+  const [top, bot, panel, sel, dim, item, edge] = d;
+  const white = [255, 255, 255], black = [0, 0, 0];
+  return { top, bot, panel, sel, dim, item, edge, white,
+    bg: mix(top, black, 180), band: mix(top, black, 170), hilite: mix(sel, white, 40), sep: mix(edge, white, 60),
+    track: mix(panel, black, 80), thumb: mix(sel, white, 50), bright: mix(sel, white, 190) };
+}
+function colCss(c) {
+  if (c.name) {
+    switch (c.name) {
+      case 'text': return '#fff';
+      case 'item': return rgba(P.item);
+      case 'dim': return rgba(P.dim);
+      case 'accent': return rgba(P.sel);
+      case 'edge': return rgba(P.edge);
+      case 'panel': return rgba(P.panel, 0xB0);
+    }
+  }
+  return rgba(c.rgb, c.a);
+}
+function rr(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+}
+function font(sc, bold) { ctx.font = `${bold ? '600 ' : ''}${Math.max(6, Math.round(21 * sc))}px ${FONT}`; }
+
+function drawBackground() {
+  if (E.background === 'gradient') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, rgba(P.top)); g.addColorStop(1, rgba(P.bot));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  ctx.fillStyle = rgba(P.bg); ctx.fillRect(0, 0, W, H);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 560);
+  vg.addColorStop(0, rgba(mix(P.top, [0, 0, 0], 60), 0x90)); vg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // a corridor of faint glowing frames and the lines to its far end
+  ctx.save();
+  ctx.lineWidth = 1; ctx.shadowColor = rgba(P.sel, 0x80); ctx.shadowBlur = 6;
+  const cx = W / 2, cy = H / 2 + 10;
+  for (let k = 1; k <= 4; k++) {
+    const f = Math.pow(0.55, k), w = W * 1.05 * f, h = H * 1.05 * f;
+    ctx.strokeStyle = rgba(mix(P.sel, [255, 255, 255], 80), 0x38 - k * 0x06);
+    ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
+  }
+  ctx.strokeStyle = rgba(mix(P.edge, [255, 255, 255], 80), 0x30);
+  for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H], [W * 0.25, H], [W * 0.75, H], [0, H * 0.3], [W, H * 0.7]]) {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx + (x - cx) * 0.06, cy + (y - cy) * 0.06); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function imgFor(src) {
+  if (!src) return null;
+  let im = imgCache.get(src);
+  if (!im) { im = new Image(); im.onload = () => draw(); im.src = src; imgCache.set(src, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+
+function hatch(x, y, w, h, label, col) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = col || 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+  for (let k = -h; k < w; k += 14) { ctx.beginPath(); ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); ctx.stroke(); }
+  if (label) { font(0.7); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + 6); ctx.textAlign = 'left'; }
+  ctx.restore();
+}
+
+function drawImages() {
+  for (const g of E.images) {
+    const im = g.data ? imgFor(g.data) : null;
+    if (im) ctx.drawImage(im, g.x, g.y, g.w, g.h);
+    else hatch(g.x, g.y, g.w, g.h, g.data ? 'loading...' : 'image file: ' + g.path + ' (not embedded)');
+    rects.push({ k: 'image', i: g.src, x: g.x, y: g.y, w: g.w, h: g.h });
+  }
+}
+
+// a placeholder picture of the kind, drawn into the box (its own aspect)
+const KIND_AR = { video: 4 / 3, snap: 4 / 3, boxart: 3 / 4, marquee: 4 };
+function drawPicture(kind, x, y, w, h) {
+  const s = samples[kind === 'video' ? 'snap' : kind];
+  const im = s ? imgFor(s) : null;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  if (im) ctx.drawImage(im, x, y, w, h);
+  else {
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    const c = { video: ['#1c3d7a', '#c2307a'], snap: ['#204a6c', '#7a3fb0'], boxart: ['#7a2a1a', '#d8a030'], marquee: ['#101010', '#c03050'] }[kind];
+    g.addColorStop(0, c[0]); g.addColorStop(1, c[1]);
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    for (let k = 0; k < 6; k++) ctx.fillRect(x, y + h * (k + 0.5) / 6, w, 1);
+    font(Math.max(0.5, Math.min(1.2, h / 120)), true);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'center';
+    ctx.fillText(kind.toUpperCase(), x + w / 2, y + h / 2 + 7);
+    ctx.textAlign = 'left';
+  }
+  ctx.restore();
+}
+function picAspect(kind) {
+  const s = samples[kind === 'video' ? 'snap' : kind];
+  const im = s ? imgFor(s) : null;
+  return im ? im.naturalWidth / im.naturalHeight : KIND_AR[kind];
+}
+// contain or cover a picture of aspect ar in the box; returns its drawn rect and the clip
+function fitRect(ar, r, cover) {
+  let w = r.w, h = w / ar;
+  if (cover ? h < r.h : h > r.h) { h = r.h; w = h * ar; }
+  return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
+}
+function drawPreview() {
+  if (!E.pv) return;
+  const v = E.pv, r = v.r;
+  if (!E.panel) { rects.push({ k: 'preview', i: -1, x: r.x, y: r.y, w: Math.max(r.w, 4), h: Math.max(r.h, 4) }); return; }
+  const main = v.media.find(m => mock.media[m]);
+  if (main) {
+    const f = fitRect(picAspect(main), r, v.fit === 'cover');
+    ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    drawPicture(main, f.x, f.y, f.w, f.h);
+    ctx.restore();
+    const shown = { x: Math.max(f.x, r.x), y: Math.max(f.y, r.y), w: Math.min(f.w, r.w), h: Math.min(f.h, r.h) };
+    const still = main === 'video' || main === 'snap';
+    if (still && v.border) { ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(shown.x - 1, shown.y - 1, shown.w + 2, shown.h + 2); }
+    if (still && v.inset && v.inset.media.length) {
+      const n = v.inset, ik = n.media.find(m => mock.media[m] && m !== 'video');
+      if (ik) {
+        const ar = picAspect(ik), iw = shown.w * (ar > 2 ? n.wide : n.size), ih = iw / ar;
+        const right = n.anchor.endsWith('right'), bottom = n.anchor.startsWith('bottom');
+        const ix = right ? shown.x + shown.w - iw + n.dx : shown.x - n.dx;
+        const iy = bottom ? shown.y + shown.h - ih + n.dy : shown.y - n.dy;
+        drawPicture(ik, ix, iy, iw, ih);
+      }
+    }
+  } else {
+    font(0.8); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.textAlign = 'center';
+    ctx.fillText('no picture for this game', r.x + r.w / 2, r.y + r.h / 2); ctx.textAlign = 'left';
+  }
+  rects.push({ k: 'preview', i: -1, x: r.x, y: r.y, w: r.w, h: r.h });
+}
+
+function drawBoxes() {
+  for (const b of E.boxes) {
+    rr(b.x, b.y, b.w, b.h, b.radius); ctx.fillStyle = colCss(b.fill); ctx.fill();
+    if (b.bw > 0) {
+      const t = b.bw;
+      rr(b.x + t / 2, b.y + t / 2, b.w - t, b.h - t, Math.max(0, b.radius - t / 2));
+      ctx.strokeStyle = colCss(b.border); ctx.lineWidth = t; ctx.stroke();
+    }
+    rects.push({ k: 'box', i: b.src, x: b.x, y: b.y, w: b.w, h: b.h });
+  }
+}
+
+function textValue(e) {
+  switch (e.bind) {
+    case 'text': return e.text;
+    case 'meta': return GAME.year + '  ·  ' + GAME.publisher;
+    default: return GAME[e.bind] || '';
+  }
+}
+// one line of s that fits in w (menu.c lt_line: broken at a space, a long word at a letter)
+function lineOf(s, w) {
+  let take = 0, lastSp = -1;
+  while (take < s.length && s[take] !== '\n') {
+    if (s[take] === ' ') lastSp = take;
+    if (ctx.measureText(s.slice(0, take + 1)).width > w) { if (lastSp > 0) take = lastSp; break; }
+    take++;
+  }
+  if (take < 1 && s.length && s[0] !== '\n') take = 1;
+  return take;
+}
+function drawText(e, top) {
+  let s = textValue(e);
+  if (!s) return { bottom: top, n: 0 };
+  if (e.upper) s = s.toUpperCase();
+  font(e.scale);
+  const lh = Math.round(26 * e.scale), asc = Math.round(19 * e.scale);
+  const maxl = e.h > 0 ? Math.max(1, Math.floor(e.h / lh)) : e.lines;
+  let y = top + asc, n = 0;
+  ctx.save(); ctx.beginPath(); ctx.rect(e.x, 0, e.w, H); ctx.clip();
+  ctx.fillStyle = colCss(e.color);
+  for (let ln = 0; s.length && ln < maxl && ln < e.lines; ln++) {
+    const take = lineOf(s, e.w);
+    let line = s.slice(0, take), rest = s.slice(take).replace(/^ +/, '');
+    if (rest[0] === '\n') rest = rest.slice(1);
+    if (ln === maxl - 1 && rest.length && take > 3) {
+      while (line.length && ctx.measureText(line + '...').width > e.w) line = line.slice(0, -1);
+      line += '...';
+    }
+    const tw = ctx.measureText(line).width;
+    const x = e.align === 'center' ? e.x + (e.w - tw) / 2 : e.align === 'right' ? e.x + e.w - tw : e.x;
+    ctx.fillText(line, x, y);
+    y += lh; n++; s = rest;
+  }
+  ctx.restore();
+  return { bottom: y - asc, n };
+}
+function drawTexts() {
+  let fy = 0;
+  for (const e of E.texts) {
+    const top = e.follow ? fy + e.y : e.y;
+    const res = drawText(e, top);
+    const lh = Math.round(26 * e.scale);
+    const h = e.h > 0 ? e.h : Math.max(lh, res.bottom - top);
+    rects.push({ k: 'text', i: e.src, x: e.x, y: top, w: e.w, h, follow: e.follow });
+    fy = res.bottom;
+  }
+}
+
+function listGeom() {
+  const all = !E.systems || false;
+  const gx = all ? E.list_x : SYS_W;
+  const gw = E.list_w && gx + E.list_w <= W - 16 ? E.list_w : W - 16 - gx;
+  const la = E.list_h ? E.list_y : TITLE_H + (tabsOn() ? TABS_H : 0);
+  const lb = E.list_h ? E.list_y + E.list_h : H - FOOT_H;
+  return { gx, gw, la, lb, bar: gx + gw };
+}
+function drawRow(x, y, w, h, name, focus, meta, snap) {
+  if (focus) {   // (the row at the cursor: a lighter bar with a bright outline)
+    rr(x + 4, y + 2, w - 8, h - 4, 8); ctx.fillStyle = rgba(mix(P.panel, P.sel, 60), 0xC8); ctx.fill();
+    rr(x + 5, y + 3, w - 10, h - 6, 7); ctx.strokeStyle = rgba(P.bright); ctx.lineWidth = 2; ctx.stroke();
+  }
+  const sc = E.row_scale, rh = E.row_h;
+  let tx = x + 48, ty = y + Math.floor(rh / 2) + 6 + Math.round((sc - 1) * 8);
+  if (snap) {
+    drawPicture(mock.media.snap ? 'snap' : 'boxart', x + 10, y + 8, snap.w, snap.h);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(x + 9, y + 7, snap.w + 2, snap.h + 2);
+    tx = x + 10 + snap.w + 14; ty = y + h / 2 - 2;
+  }
+  font(sc);
+  ctx.fillStyle = focus ? '#fff' : rgba(P.item);
+  ctx.save(); ctx.beginPath(); ctx.rect(tx, y, Math.max(0, x + w - 24 - tx), h); ctx.clip();
+  ctx.fillText(name, tx, ty);
+  if (meta) { font(0.8 * sc); ctx.fillStyle = rgba(P.dim); ctx.fillText(meta, tx, ty + Math.round(30 * sc)); }
+  ctx.restore();
+}
+function drawList() {
+  const g = listGeom(), rh = E.row_h;
+  if (E.systems) {   // the systems column
+    ctx.save(); ctx.beginPath(); ctx.rect(0, g.la, SYS_W, g.lb - g.la); ctx.clip();
+    let y = g.la + LPAD;
+    SYS_NAMES.forEach((n, i) => {
+      if (i === 0) { rr(12, y + 2, SYS_W - 28, rh - 4, 6); ctx.fillStyle = rgba(mix(P.panel, [255, 255, 255], 70), 0xD0); ctx.fill(); }
+      font(E.row_scale); ctx.fillStyle = i === 0 ? '#fff' : rgba(P.item);
+      ctx.fillText(n, 28, y + Math.floor(rh / 2) + 6 + Math.round((E.row_scale - 1) * 8));
+      y += rh;
+    });
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.094)'; ctx.fillRect(SYS_W - 2, g.la + 8, 1, g.lb - g.la - 16);
+  }
+  let la = g.la;
+  const grouped = !E.systems && mock.group;
+  if (grouped) {   // the current group's name: in the group bar, or the list band's top row
+    // (menu.c: without a group_bar, a pill at the band's top and the rows 42 lower)
+    const r = E.group || { x: g.gx + 8, y: g.la + 4, w: g.gw - 16, h: 36 };
+    if (r.w > 8 && r.h > 8) {
+      ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+      rr(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, r.h / 2); ctx.fillStyle = '#00000060'; ctx.fill();
+      ctx.strokeStyle = rgba(P.edge); ctx.lineWidth = 1; ctx.stroke();
+      const cy = r.y + r.h / 2 + 7 * 0.9;
+      font(0.9); ctx.fillStyle = rgba(P.sel);
+      ctx.fillText('<', r.x + r.h / 2, cy);
+      ctx.textAlign = 'right'; ctx.fillText('>', r.x + r.w - r.h / 2, cy);
+      const gt = ctx.measureText('>').width;
+      font(0.7); ctx.fillStyle = rgba(P.dim); ctx.fillText('3/40', r.x + r.w - r.h / 2 - gt - 12, r.y + r.h / 2 + 5);
+      font(0.9); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('Capcom', r.x + r.w / 2, cy);
+      ctx.restore(); ctx.textAlign = 'left';
+    }
+    if (!E.group) la = g.la + 42;
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(g.gx, la, g.gw, g.lb - la); ctx.clip();
+  let y = la + LPAD;
+  for (let i = 0; i < LIST_NAMES.length && y < g.lb; i++) {
+    const [n, yr, pb] = LIST_NAMES[i];
+    const f = i === FOCUS_ROW;
+    let h = rh, meta = null, snap = null;
+    if (f && E.focus !== 'bar') {
+      meta = pb + '    ' + yr + '    Konami GX';
+      h = rh + Math.round(30 * E.row_scale);
+      if (E.focus === 'grow' && !E.panel) { h = Math.max(h, 116); snap = { w: Math.round((h - 16) * 4 / 3), h: h - 16 }; }
+    }
+    drawRow(g.gx, y, g.gw, h, n, f, meta, snap);
+    y += h;
+  }
+  ctx.restore();
+  // the scroll bar
+  const tx = g.bar + 5, t0 = la + LPAD, th = g.lb - la - 2 * LPAD;
+  if (th > 10) {
+    rr(tx, t0, 5, th, 2); ctx.fillStyle = rgba(P.track, 0xE0); ctx.fill();
+    rr(tx, t0 + th * 0.05, 5, Math.max(16, th * 0.18), 2); ctx.fillStyle = rgba(P.thumb, 0xB0); ctx.fill();
+  }
+  rects.push({ k: 'list', i: -1, x: g.gx, y: g.la, w: g.gw, h: g.lb - g.la });
+  if (E.group && !E.systems) rects.push({ k: 'group', i: -1, x: E.group.x, y: E.group.y, w: E.group.w, h: E.group.h });
+}
+
+function drawChrome() {
+  // the header: the title, the battery
+  ctx.fillStyle = rgba(P.band, 0xE8); ctx.fillRect(0, 0, W, 48);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 48, W, 1);
+  font(1.0); ctx.fillStyle = '#fff'; ctx.fillText('Re', 24, 32);
+  const rw = ctx.measureText('Re').width;
+  ctx.fillStyle = E.palette === 5 || (E.palette < 0 && mock.pal === 5) ? '#FFCC33' : E.palette === 6 || (E.palette < 0 && mock.pal === 6) ? '#D83CB0' : rgba(P.edge);
+  ctx.fillText('BOX', 24 + rw, 32);
+  ctx.fillStyle = '#fff'; ctx.fillText(' (v0.17) - All games (41/2312)', 24 + ctx.measureText('ReBOX').width, 32);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(863, 18, 22, 11); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(885, 21, 2, 5); ctx.fillRect(865, 20, 15, 7);
+  font(0.85); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText('89%', 895, 30);
+  if (tabsOn()) {   // the maker tabs (when there is more than one maker, and the theme shows them)
+    let x = 24;
+    ['Capcom', 'Irem', 'Kaneko', 'Konami', 'Namco', 'Sega', 'Taito', 'Toaplan'].forEach((n, i) => {
+      font(0.95); const w = ctx.measureText(n).width;
+      const on = n === 'Taito';
+      ctx.fillStyle = on ? '#fff' : 'rgba(255,255,255,0.6)'; ctx.fillText(n, x, 77);
+      if (on) { ctx.fillStyle = '#fff'; ctx.fillRect(x, 84, w, 3); }
+      x += w + 22;
+    });
+  }
+  // the footer: the button hints, the settings button
+  ctx.fillStyle = rgba(P.band, 0xE8); ctx.fillRect(0, H - FOOT_H, W, FOOT_H);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, H - FOOT_H, W, 1);
+  font(0.75); let x = 16;
+  const sym = (k, cx, cy) => {
+    ctx.lineWidth = 2; ctx.beginPath();
+    if (k === 'o') { ctx.strokeStyle = '#ff6a6a'; ctx.arc(cx, cy, 7, 0, Math.PI * 2); }
+    else if (k === 's') { ctx.strokeStyle = '#ff8ad8'; ctx.rect(cx - 6, cy - 6, 12, 12); }
+    else if (k === 't') { ctx.strokeStyle = '#5ee6a0'; ctx.moveTo(cx, cy - 8); ctx.lineTo(cx + 8, cy + 6); ctx.lineTo(cx - 8, cy + 6); ctx.closePath(); }
+    else { ctx.strokeStyle = '#7cb8ff'; ctx.moveTo(cx - 6, cy - 6); ctx.lineTo(cx + 6, cy + 6); ctx.moveTo(cx + 6, cy - 6); ctx.lineTo(cx - 6, cy + 6); }
+    ctx.stroke();
+  };
+  for (const [k, t] of [['o', 'Play'], ['s', 'Favourite'], ['t', 'Search'], ['SELECT', 'Playable'], ['', 'Info'], ['', 'About']]) {
+    const kw = k.length > 1 ? ctx.measureText(k).width + 8 : k ? 22 : 0, tw = ctx.measureText(t).width, pw = 12 + kw + tw + 12;
+    rr(x, H - 32, pw, 26, 13); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+    if (k.length > 1) { ctx.fillStyle = '#fff'; ctx.fillText(k, x + 12, H - 13); } else if (k) sym(k, x + 20, H - 19);
+    ctx.fillStyle = '#fff'; ctx.fillText(t, x + 12 + kw, H - 13);
+    x += pw + 8;
+  }
+  const gx = W - 32, gy = H - 19;
+  rr(gx - 22, H - 32, 44, 26, 13); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(gx, gy, 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 3; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(gx + Math.cos(a) * 6, gy + Math.sin(a) * 6); ctx.lineTo(gx + Math.cos(a) * 9, gy + Math.sin(a) * 9); ctx.stroke(); }
+}
+
+function sameSel(r) { return r.k === sel.k && (r.i === sel.i || r.i < 0); }
+function drawOverlay() {
+  const z = zoom, px = 1 / z;
+  if ($('gridShow').checked) {
+    const gs = Math.max(2, +$('gridSz').value || 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    for (let x = 0; x < W; x += gs) ctx.fillRect(x, 0, px, H);
+    for (let y = 0; y < H; y += gs) ctx.fillRect(0, y, W, px);
+  }
+  ctx.save();
+  ctx.lineWidth = px;
+  if (mock.outlines) {
+    ctx.setLineDash([4 * px, 3 * px]);
+    for (const r of rects) {
+      if (sameSel(r)) continue;
+      ctx.strokeStyle = r.k === 'image' ? 'rgba(120,200,255,0.45)' : r.k === 'list' || r.k === 'group' ? 'rgba(94,230,208,0.45)' : 'rgba(255,255,255,0.35)';
+      ctx.strokeRect(r.x + px / 2, r.y + px / 2, r.w - px, r.h - px);
+    }
+  }
+  const r = rects.find(sameSel) || (sel.k === 'group' && E.group ? { x: E.group.x, y: E.group.y, w: E.group.w, h: E.group.h } : null);
+  if (r) {
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#ff7cc4'; ctx.lineWidth = 2 * px;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    if (sel.k !== 'theme') {
+      const hs = 8 * px;
+      for (const h of handles(r)) { ctx.fillStyle = '#fff'; ctx.fillRect(h.x - hs / 2, h.y - hs / 2, hs, hs); ctx.strokeStyle = '#ff2f9a'; ctx.lineWidth = px; ctx.strokeRect(h.x - hs / 2, h.y - hs / 2, hs, hs); }
+    }
+    font(0.6 / 1); ctx.font = `${Math.round(11 * px)}px ${FONT}`;
+    const lab = `${r.x},${r.y}  ${r.w}x${r.h}`;
+    const tw = ctx.measureText(lab).width + 8 * px, ly = r.y > 16 * px ? r.y - 15 * px : r.y + r.h + 2 * px;
+    ctx.fillStyle = '#ff2f9a'; ctx.fillRect(r.x, ly, tw, 14 * px); ctx.fillStyle = '#fff'; ctx.fillText(lab, r.x + 4 * px, ly + 11 * px);
+  }
+  ctx.restore();
+}
+function handles(r) {
+  const xs = [r.x, r.x + r.w / 2, r.x + r.w], ys = [r.y, r.y + r.h / 2, r.y + r.h], out = [];
+  const names = [['nw', 'n', 'ne'], ['w', '', 'e'], ['sw', 's', 'se']];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (names[j][i]) out.push({ x: xs[i], y: ys[j], d: names[j][i] });
+  return out;
+}
+
+function draw() {
+  E = evalTheme(doc); P = palette(E); rects = [];
+  ctx.save(); ctx.clearRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic';
+  drawBackground();
+  drawImages();
+  drawList();
+  drawBoxes();
+  drawPreview();
+  drawTexts();
+  drawChrome();
+  ctx.restore();
+  drawOverlay();
+  updWarnings();
+}
+
+// ---------- warnings ----------
+function rectOf(s) { return rects.find(r => r.k === s.k && r.i === s.i); }
+function updWarnings() {
+  const out = [], top = TITLE_H + (tabsOn() ? TABS_H : 0);
+  const name = r => ({ box: 'Box', text: 'Text', image: 'Image', list: 'List', preview: 'Preview', group: 'Group bar' }[r.k]) + (r.i >= 0 ? ' ' + (r.i + 1) : '');
+  for (const r of rects) {
+    if (r.k === 'image') continue;
+    if (r.y < top && r.y + r.h > 0) out.push(['w', `${name(r)} reaches into the header (y ${r.y} < ${top}): that part is covered.`]);
+    if (r.y + r.h > H - FOOT_H) out.push(['w', `${name(r)} reaches into the button bar (bottom ${r.y + r.h} > ${H - FOOT_H}): that part is covered.`]);
+  }
+  const cnt = (k, a) => (Array.isArray(doc[k]) ? doc[k].length : 0);
+  for (const k of ['boxes', 'texts', 'images']) if (cnt(k) > MAX[k]) out.push(['e', `${cnt(k)} ${k}: only the first ${MAX[k]} are used.`]);
+  if (Array.isArray(doc.boxes)) doc.boxes.forEach((b, i) => { if (!E.boxes.some(x => x.src === i)) out.push(['e', `Box ${i + 1} is skipped (no width or height).`]); });
+  if (Array.isArray(doc.texts)) doc.texts.forEach((b, i) => { if (!E.texts.some(x => x.src === i) && i < MAX.texts) out.push(['e', `Text ${i + 1} is skipped (width under 16).`]); });
+  if (Array.isArray(doc.images)) doc.images.forEach((g, i) => { if (i < MAX.images && !E.images.some(x => x.src === i)) out.push(['e', `Image ${i + 1} is skipped (no PNG data or path, or no size).`]); else if (isObj(g) && !g.data) out.push(['w', `Image ${i + 1} is a file name only ("${g.path}"): put that PNG next to theme.json, or load the PNG here to embed it.`]); });
+  if (E.pv && !E.panel) out.push(['e', 'The preview is under 32x24: the picture is shown in the row instead.']);
+  if (E.badColors.length) out.push(['w', 'Not a colour: ' + E.badColors.join(', ')]);
+  for (const b of E.boxes) for (const c of [b.fill, b.border]) if (c.bad) out.push(['w', `Box ${b.src + 1}: "${c.bad}" is not a colour name or #RRGGBB[AA].`]);
+  for (const t of E.texts) if (t.color.bad) out.push(['w', `Text ${t.src + 1}: "${t.color.bad}" is not a colour name or #RRGGBB[AA].`]);
+  if (isObj(doc.group_bar) && E.systems) out.push(['w', 'The group bar is used only with "systems": false.']);
+  if (isObj(doc.list) && E.systems && doc.list.x !== undefined && doc.list.x !== 0) out.push(['w', 'list.x is used only with "systems": false.']);
+  const size = new Blob([exportText()]).size;
+  if (size > FILE_LIMIT) out.push(['e', `The file is ${(size / 1048576).toFixed(1)} MB: over the 16 MB a theme file may have. Make the pictures smaller.`]);
+  else if (size > FILE_SLOW) out.push(['w', `The file is ${(size / 1048576).toFixed(1)} MB: big pictures make the theme slow to load. Smaller pictures load faster.`]);
+  if (warnStore) out.push(['w', 'Autosave failed (browser storage full or blocked): download the theme to keep it.']);
+  $('warnings').innerHTML = (out.length ? out.map(([c, t]) => `<div class="${c}">${c === 'e' ? 'Error' : 'Warning'}: ${esc(t)}</div>`).join('') :
+    '<div class="ok">No warnings.</div>') + `<div class="ok">File size ${size < 1048576 ? (size / 1024).toFixed(1) + ' KB' : (size / 1048576).toFixed(2) + ' MB'} (at most 16 MB).</div>`;
+}
+
+// ---------- export ----------
+function r3(v) { return Math.round(v * 1000) / 1000; }
+function cleanTheme(d) {
+  const o = {};
+  const put = (dst, src, k, def) => { if (src[k] !== undefined && src[k] !== null && src[k] !== '' && src[k] !== def) dst[k] = typeof src[k] === 'number' ? r3(src[k]) : src[k]; };
+  put(o, d, 'name'); put(o, d, 'author');
+  if (typeof d.palette === 'string') o.palette = d.palette;
+  else if (isObj(d.palette)) { o.palette = {}; PAL_KEYS.forEach(k => put(o.palette, d.palette, k)); }
+  put(o, d, 'background', 'neon');
+  if (d.systems === false) o.systems = false;
+  if (d.tabs === false) o.tabs = false;
+  if (isObj(d.list)) {
+    const l = {}, s = d.list;
+    put(l, s, 'x'); put(l, s, 'y'); put(l, s, 'width'); put(l, s, 'height');
+    put(l, s, 'row_height', 44); put(l, s, 'text_scale', 1); put(l, s, 'focus', 'grow');
+    if (Object.keys(l).length) o.list = l;
+  }
+  if (isObj(d.preview)) {
+    const p = {}, s = d.preview;
+    ['x', 'y', 'width', 'height'].forEach(k => put(p, s, k));
+    if (Array.isArray(s.media) && JSON.stringify(s.media) !== '["video","snap"]') p.media = s.media.slice();
+    put(p, s, 'fit', 'contain'); put(p, s, 'delay_ms', 600);
+    if (s.border === false) p.border = false;
+    if (isObj(s.inset)) {
+      const n = {}, si = s.inset;
+      if (Array.isArray(si.media)) n.media = si.media.slice();
+      put(n, si, 'size', 0.36); put(n, si, 'wide_size', 0.8); put(n, si, 'anchor', 'bottom-right');
+      if (Array.isArray(si.offset) && (si.offset[0] || si.offset[1])) n.offset = [si.offset[0] | 0, si.offset[1] | 0];
+      p.inset = n;
+    }
+    o.preview = p;
+  }
+  if (isObj(d.group_bar)) { const g = {}; ['x', 'y', 'width', 'height'].forEach(k => put(g, d.group_bar, k)); o.group_bar = g; }
+  if (Array.isArray(d.images) && d.images.length) o.images = d.images.filter(isObj).map(s => {
+    const g = {};
+    if (s.data) g.data = s.data; else put(g, s, 'path');
+    ['x', 'y', 'width', 'height'].forEach(k => put(g, s, k));
+    return g;
+  });
+  if (Array.isArray(d.boxes) && d.boxes.length) o.boxes = d.boxes.filter(isObj).map(s => {
+    const b = {};
+    ['x', 'y', 'width', 'height'].forEach(k => put(b, s, k));
+    put(b, s, 'color', 'panel'); put(b, s, 'radius', 0); put(b, s, 'border');
+    if (s.border) put(b, s, 'border_width', 2);
+    return b;
+  });
+  if (Array.isArray(d.texts) && d.texts.length) o.texts = d.texts.filter(isObj).map(s => {
+    const t = {};
+    if (typeof s.text === 'string' && s.text !== '' && (!s.bind || s.bind === 'text')) t.text = s.text;
+    else put(t, s, 'bind');
+    if (s.follow) t.follow = true;
+    ['x', 'y', 'width', 'height'].forEach(k => put(t, s, k));
+    put(t, s, 'lines'); put(t, s, 'scale', 1); put(t, s, 'color'); put(t, s, 'align', 'left');
+    if (s.uppercase) t.uppercase = true;
+    return t;
+  });
+  put(o, d, 'music');
+  if (o.music) put(o, d, 'music_volume', 70);
+  return o;
+}
+function inline(v) {
+  if (Array.isArray(v)) return '[' + v.map(inline).join(', ') + ']';
+  if (isObj(v)) { const k = Object.keys(v); return k.length ? '{ ' + k.map(x => JSON.stringify(x) + ': ' + inline(v[x])).join(', ') + ' }' : '{}'; }
+  return JSON.stringify(v);
+}
+function pretty(v, ind) {
+  const pad = '  '.repeat(ind + 1), end = '  '.repeat(ind);
+  if (Array.isArray(v)) {
+    if (v.every(x => !isObj(x) && !Array.isArray(x))) return inline(v);
+    return '[\n' + v.map(x => pad + inline(x)).join(',\n') + '\n' + end + ']';
+  }
+  if (isObj(v)) {
+    const keys = Object.keys(v);
+    if (ind > 0 && inline(v).length <= 120) return inline(v);
+    return '{\n' + keys.map(k => pad + JSON.stringify(k) + ': ' + pretty(v[k], ind + 1)).join(',\n') + '\n' + end + '}';
+  }
+  return JSON.stringify(v);
+}
+function exportText() {
+  const o = cleanTheme(doc);
+  return '// ReBOX layout theme' + (o.name ? ' "' + String(o.name).replace(/[\r\n]/g, ' ') + '"' : '') + ' (THEMES.md), made with the ReBOX theme editor.\n' + pretty(o, 0) + '\n';
+}
+function download(name) {
+  const blob = new Blob([exportText()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function themeId() { return ($('themeId').value || 'mytheme').trim().replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 31) || 'mytheme'; }
+async function copyText(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = s; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } ta.remove(); return ok;
+  }
+}
+
+// ---------- layers ----------
+function layerList() {
+  const L = [{ k: 'theme', i: -1, t: 'Theme settings', c: 'top' }, { k: 'list', i: -1, t: 'Game list', c: 'list' }];
+  if (isObj(doc.preview)) L.push({ k: 'preview', i: -1, t: 'Preview panel', c: 'pic' });
+  if (isObj(doc.group_bar)) L.push({ k: 'group', i: -1, t: 'Group bar', c: 'bar' });
+  const grp = (t) => L.push({ grp: t });
+  if (Array.isArray(doc.images) && doc.images.length) { grp('Images (under the list)'); doc.images.forEach((g, i) => L.push({ k: 'image', i, t: (g && g.path) || 'embedded PNG', c: 'img ' + (i + 1) })); }
+  if (Array.isArray(doc.boxes) && doc.boxes.length) { grp('Boxes'); doc.boxes.forEach((b, i) => L.push({ k: 'box', i, t: `${b.x | 0},${b.y | 0} ${b.width === undefined ? 100 : b.width}x${b.height === undefined ? 100 : b.height}`, c: 'box ' + (i + 1) })); }
+  if (Array.isArray(doc.texts) && doc.texts.length) { grp('Texts'); doc.texts.forEach((e, i) => L.push({ k: 'text', i, t: (e.text ? '"' + e.text + '"' : (e.bind || 'title')) + (e.follow ? '  (follows)' : ''), c: 'txt ' + (i + 1) })); }
+  const el = $('layers'); el.innerHTML = '';
+  for (const l of L) {
+    const d = document.createElement('div');
+    if (l.grp) { d.className = 'layer grp'; d.textContent = l.grp; el.appendChild(d); continue; }
+    d.className = 'layer' + (l.k === sel.k && l.i === sel.i ? ' on' : '');
+    d.innerHTML = `<span class="k">${esc(l.c)}</span><span class="n">${esc(l.t)}</span>`;
+    d.onclick = () => { sel = { k: l.k, i: l.i }; refresh(); };
+    el.appendChild(d);
+  }
+  const arr = { box: 'boxes', text: 'texts', image: 'images' }[sel.k];
+  $('sUp').disabled = !arr || sel.i <= 0;
+  $('sDown').disabled = !arr || sel.i >= doc[arr].length - 1;
+  $('sDup').disabled = !arr && sel.k !== 'preview';
+  $('sDel').disabled = !arr && sel.k !== 'preview' && sel.k !== 'group';
+  $('aImage').disabled = Array.isArray(doc.images) && doc.images.length >= MAX.images;
+  $('aGroup').disabled = isObj(doc.group_bar);
+  $('aPreview').disabled = isObj(doc.preview);
+  $('aBox').disabled = Array.isArray(doc.boxes) && doc.boxes.length >= MAX.boxes;
+  $('aText').disabled = Array.isArray(doc.texts) && doc.texts.length >= MAX.texts;
+  const r = rectOf(sel);
+  $('selInfo').textContent = sel.k === 'theme' ? '' : (r ? `selected: ${r.x}, ${r.y}  ${r.w} x ${r.h}` : '');
+}
+
+// ---------- property panel ----------
+// spec: { t: 'int'|'float'|'bool'|'text'|'color'|'select', min, max, def, opts, step, ph }
+function clampVal(spec, v, o) {
+  if (spec.t === 'int' || spec.t === 'float') {
+    if (!num(v)) return undefined;
+    const lo = typeof spec.min === 'function' ? spec.min(o) : spec.min, hi = typeof spec.max === 'function' ? spec.max(o) : spec.max;
+    if (lo !== undefined && v < lo) v = lo;
+    if (hi !== undefined && v > hi) v = hi;
+    return spec.t === 'int' ? cround(v) : r3(v);
+  }
+  return v;
+}
+function propRow(parent, label, ctlEl, title) {
+  const row = document.createElement('div'); row.className = 'prop';
+  const l = document.createElement('label'); l.textContent = label; if (title) l.title = title;
+  const c = document.createElement('div'); c.className = 'ctl';
+  if (Array.isArray(ctlEl)) ctlEl.forEach(x => c.appendChild(x)); else c.appendChild(ctlEl);
+  row.appendChild(l); row.appendChild(c); parent.appendChild(row);
+  return row;
+}
+// a field bound to key k of the object get() returns (get(true) creates it)
+function field(parent, label, get, k, spec) {
+  const o0 = get(false), cur = isObj(o0) ? o0[k] : undefined;
+  const set = (v, done) => {
+    const o = get(true);
+    if (v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) delete o[k]; else o[k] = v;
+    if (spec.after) spec.after(o);
+    draw();
+    if (done) { commit(); layerList(); }
+  };
+  let el;
+  if (spec.t === 'bool') {
+    el = document.createElement('input'); el.type = 'checkbox';
+    el.checked = cur === undefined ? !!spec.def : !!cur;
+    el.onchange = () => { set(el.checked === !!spec.def && spec.omitDef ? undefined : el.checked, true); };
+    propRow(parent, label, el, spec.title);
+  } else if (spec.t === 'select') {
+    el = document.createElement('select');
+    el.innerHTML = (spec.blank ? `<option value="">${esc(spec.blank)}</option>` : '') + spec.opts.map(x => `<option>${esc(x)}</option>`).join('');
+    el.value = cur === undefined ? (spec.blank ? '' : spec.def) : cur;
+    el.onchange = () => set(el.value === '' ? undefined : el.value, true);
+    propRow(parent, label, el, spec.title);
+  } else if (spec.t === 'color') {
+    el = document.createElement('input'); el.type = 'text'; el.value = cur === undefined ? '' : cur; el.placeholder = spec.def || '';
+    el.setAttribute('list', 'colorNames');
+    const pk = document.createElement('input'); pk.type = 'color';
+    const toPicker = () => { const c = colorOf(el.value || spec.def || 'panel', 'panel'); const rgb = c.rgb || hexOfName(c.name); pk.value = '#' + rgb.map(x => hex2(x)).join('').toLowerCase(); };
+    toPicker();
+    const al = document.createElement('input'); al.type = 'number'; al.min = 0; al.max = 255; al.style.width = '58px'; al.title = 'Alpha 0..255 (see-through 0, solid 255)';
+    const h0 = parseHex(el.value); al.value = h0 ? h0.a : 255; al.disabled = !h0;
+    const fromPicker = (done) => { const a = Math.max(0, Math.min(255, +al.value | 0)); el.value = pk.value.toUpperCase() + (a < 255 ? hex2(a) : ''); al.disabled = false; set(el.value, done); };
+    pk.oninput = () => fromPicker(false); pk.onchange = () => fromPicker(true);
+    al.oninput = () => fromPicker(false); al.onchange = () => fromPicker(true);
+    el.oninput = () => { const h = parseHex(el.value); if (h) { al.value = h.a; al.disabled = false; } else al.disabled = true; toPicker(); set(el.value.trim() || undefined, false); };
+    el.onchange = () => set(el.value.trim() || undefined, true);
+    propRow(parent, label, [el, pk, al], spec.title);
+  } else if (spec.t === 'text') {
+    el = document.createElement('input'); el.type = 'text'; el.value = cur === undefined ? '' : cur; el.placeholder = spec.ph || '';
+    el.oninput = () => set(el.value === '' ? undefined : el.value, false);
+    el.onchange = () => set(el.value === '' ? undefined : el.value, true);
+    propRow(parent, label, el, spec.title);
+  } else {
+    el = document.createElement('input'); el.type = 'number';
+    el.step = spec.step || (spec.t === 'float' ? 0.01 : 1);
+    if (typeof spec.min === 'number') el.min = spec.min;
+    if (typeof spec.max === 'number') el.max = spec.max;
+    el.value = cur === undefined || !num(cur) ? '' : cur; el.placeholder = spec.ph !== undefined ? spec.ph : (spec.def !== undefined ? String(spec.def) : '');
+    el.oninput = () => { if (el.value === '') set(undefined, false); else { const v = clampVal(spec, parseFloat(el.value), get(true)); if (v !== undefined) set(v, false); } };
+    el.onchange = () => {
+      if (el.value === '') { set(undefined, true); return; }
+      const v = clampVal(spec, parseFloat(el.value), get(true));
+      if (v === undefined) return;
+      el.value = v; set(v, true);
+    };
+    propRow(parent, label, el, spec.title);
+  }
+  return el;
+}
+function hexOfName(n) {
+  switch (n) { case 'text': return [255, 255, 255]; case 'item': return P.item; case 'dim': return P.dim; case 'accent': return P.sel; case 'edge': return P.edge; default: return P.panel; }
+}
+function section(parent, title) { const h = document.createElement('h3'); h.textContent = title; parent.appendChild(h); return parent; }
+function note(parent, html) { const d = document.createElement('div'); d.className = 'note'; d.innerHTML = html; parent.appendChild(d); }
+function grid2(parent) { const d = document.createElement('div'); d.className = 'grid2'; parent.appendChild(d); return d; }
+function rectFields(parent, get, dw, dh, opt) {
+  const g = grid2(parent);
+  opt = opt || {};
+  field(g, 'x', get, 'x', { t: 'int', min: 0, max: opt.xmax || (W - 8), ph: opt.xph !== undefined ? opt.xph : 0 });
+  field(g, 'y', get, 'y', { t: 'int', min: 0, max: opt.ymax || (H - 8), ph: opt.yph !== undefined ? opt.yph : 0 });
+  field(g, 'width', get, 'width', { t: 'int', min: opt.wmin || 0, max: o => opt.wmaxf ? opt.wmaxf(o) : W - (num(o.x) ? o.x : 0), ph: dw });
+  field(g, 'height', get, 'height', { t: 'int', min: opt.hmin || 0, max: o => opt.hmaxf ? opt.hmaxf(o) : H - (num(o.y) ? o.y : 0), ph: dh });
+}
+function mediaEditor(parent, label, get, key, def, allowed) {
+  const wrap = document.createElement('div'); wrap.className = 'chips';
+  const cur = () => { const o = get(false); return isObj(o) && Array.isArray(o[key]) ? mediaList(o[key]) : (isObj(o) && typeof o[key] === 'string' ? mediaList(o[key]) : def.slice()); };
+  const save = (arr) => { const o = get(true); o[key] = arr; commit(); props(); draw(); };
+  const list = cur();
+  list.forEach((m, i) => {
+    const c = document.createElement('span'); c.className = 'chip'; c.textContent = (i + 1) + '. ' + m;
+    const up = document.createElement('button'); up.textContent = '↑'; up.title = 'Earlier'; up.disabled = i === 0;
+    up.onclick = () => { const a = cur(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(a); };
+    const x = document.createElement('button'); x.textContent = '×'; x.title = 'Remove';
+    x.onclick = () => { const a = cur(); a.splice(i, 1); save(a); };
+    c.appendChild(up); c.appendChild(x); wrap.appendChild(c);
+  });
+  const rest = allowed.filter(m => !list.includes(m));
+  if (rest.length) {
+    const s = document.createElement('select');
+    s.innerHTML = '<option value="">+ add</option>' + rest.map(m => `<option>${m}</option>`).join('');
+    s.onchange = () => { if (s.value) { const a = cur(); a.push(s.value); save(a); } };
+    wrap.appendChild(s);
+  }
+  propRow(parent, label, wrap);
+}
+
+function props() {
+  const el = $('props'); el.innerHTML = '';
+  const s = sel;
+  if (s.k === 'theme') return propsTheme(el);
+  if (s.k === 'list') return propsList(el);
+  if (s.k === 'preview') return propsPreview(el);
+  if (s.k === 'group') {
+    section(el, 'Group bar');
+    note(el, 'Where the current group\'s name ("&lt; Capcom &gt;  3/40") is shown when <code>"systems": false</code> and the list is grouped by Machine, Year, Genre or Publisher. Without it: a pill at the top of the list band (x+8, y+4, width-16, 36 high) and the rows 42 px lower. Shown when the list is grouped and Settings &gt; Group tabs is Show. Tick <b>Group list</b> in Mock data to see it.');
+    rectFields(el, () => doc.group_bar, 'list', 'row');
+    return;
+  }
+  if (s.k === 'box') {
+    const get = () => doc.boxes[s.i];
+    section(el, 'Box ' + (s.i + 1));
+    note(el, 'Coloured boxes are drawn behind the texts and the picture.');
+    rectFields(el, get, 100, 100);
+    field(el, 'color', get, 'color', { t: 'color', def: 'panel' });
+    field(el, 'radius', get, 'radius', { t: 'int', min: 0, max: 40, def: 0 });
+    field(el, 'border', get, 'border', { t: 'color', def: '', title: 'Empty: no border' });
+    field(el, 'border_width', get, 'border_width', { t: 'int', min: 0, max: 8, ph: '2 with a border' });
+    return;
+  }
+  if (s.k === 'text') {
+    const get = () => doc.texts[s.i], o = get();
+    section(el, 'Text ' + (s.i + 1));
+    const sb = document.createElement('select');
+    sb.innerHTML = BINDS.map(b => `<option value="${b}">${b}</option>`).join('') + '<option value="text">(fixed words)</option>';
+    sb.value = typeof o.text === 'string' && (!o.bind || o.bind === 'text') ? 'text' : (pick(o.bind, BINDS, 'title'));
+    sb.onchange = () => { if (sb.value === 'text') { delete o.bind; if (!o.text) o.text = 'Text'; } else { o.bind = sb.value; delete o.text; } commit(); props(); draw(); layerList(); };
+    propRow(el, 'bind', sb, 'What to write');
+    if (sb.value === 'text') field(el, 'text', get, 'text', { t: 'text', ph: 'Fixed words' });
+    const isFollow = s.i > 0 && !!o.follow;
+    field(el, 'follow', get, 'follow', { t: 'bool', def: false, omitDef: true, title: 'Right under the text before; y is then the gap', after: x => { if (x.follow && num(x.y) && x.y > 200) x.y = 200; } }).addEventListener('change', () => props());
+    if (s.i === 0 && o.follow) note(el, 'The first text cannot follow: ignored.');
+    const g = grid2(el);
+    field(g, 'x', get, 'x', { t: 'int', min: 0, max: W - 8, ph: 0 });
+    field(g, isFollow ? 'gap' : 'y', get, 'y', isFollow ? { t: 'int', min: 0, max: 200, ph: 4, title: 'Gap under the text before' } : { t: 'int', min: 0, max: H - 8, ph: 0 });
+    field(g, 'width', get, 'width', { t: 'int', min: 0, max: x => W - (num(x.x) ? x.x : 0), ph: 300 });
+    field(g, 'height', get, 'height', { t: 'int', min: 0, max: x => H - (num(x.y) ? x.y : 0), ph: 'lines' });
+    const b = sb.value;
+    field(el, 'lines', get, 'lines', { t: 'int', min: 1, max: 60, ph: b === 'description' ? 30 : 1 });
+    field(el, 'scale', get, 'scale', { t: 'float', min: 0.5, max: 3, step: 0.05, ph: 1 });
+    field(el, 'color', get, 'color', { t: 'color', def: b === 'title' || b === 'description' ? 'text' : 'dim' });
+    field(el, 'align', get, 'align', { t: 'select', opts: ['left', 'center', 'right'], def: 'left' });
+    field(el, 'uppercase', get, 'uppercase', { t: 'bool', def: false, omitDef: true });
+    note(el, 'Sample: <i>' + esc(textValue(E.texts.find(t => t.src === s.i) || { bind: b, text: o.text || '' }).slice(0, 80)) + '</i>');
+    return;
+  }
+  if (s.k === 'image') {
+    const get = () => doc.images[s.i], o = get();
+    section(el, 'Image ' + (s.i + 1));
+    note(el, 'Pictures are drawn first, under everything, in their order, stretched to their box. Transparent parts show the background.');
+    if (o.data) { const im = document.createElement('img'); im.className = 'thumb'; im.src = o.data; el.appendChild(im);
+      const im2 = imgFor(o.data); if (im2) note(el, `PNG ${im2.naturalWidth} x ${im2.naturalHeight}, ${(o.data.length * 0.75 / 1024).toFixed(1)} KB embedded.`); }
+    else field(el, 'path', get, 'path', { t: 'text', ph: 'cabinet.png', title: 'A PNG file in the theme\'s folder' });
+    rectFields(el, get, W, H);
+    const br = document.createElement('div'); br.className = 'btnrow';
+    const rep = document.createElement('button'); rep.textContent = o.data ? 'Replace PNG...' : 'Embed PNG...';
+    rep.onclick = () => { pngTarget = s.i; $('fPng').click(); };
+    const nat = document.createElement('button'); nat.textContent = 'Natural size';
+    nat.disabled = !o.data;
+    nat.onclick = () => { const im = imgFor(o.data); if (!im) return; o.width = Math.min(im.naturalWidth, W - (o.x | 0)); o.height = Math.min(im.naturalHeight, H - (o.y | 0)); commit(); refresh(); };
+    const full = document.createElement('button'); full.textContent = 'Full screen';
+    full.onclick = () => { o.x = 0; o.y = 0; o.width = W; o.height = H; commit(); refresh(); };
+    br.append(rep, nat, full); el.appendChild(br);
+    return;
+  }
+}
+
+function propsTheme(el) {
+  const get = () => doc;
+  section(el, 'Theme');
+  field(el, 'name', get, 'name', { t: 'text', ph: 'shown in Settings > Theme' });
+  field(el, 'author', get, 'author', { t: 'text', ph: 'who made it' });
+  section(el, 'Colours');
+  const ps = document.createElement('select');
+  ps.innerHTML = '<option value="">User\'s own (Menu colors)</option>' + PAL_NAMES.map(n => `<option>${n}</option>`).join('') + '<option value="#custom">Custom colours</option>';
+  ps.value = typeof doc.palette === 'string' ? (pick(doc.palette, PAL_NAMES, '') || '') : isObj(doc.palette) ? '#custom' : '';
+  ps.onchange = () => {
+    if (ps.value === '') delete doc.palette;
+    else if (ps.value === '#custom') {
+      const base = palette(E);
+      doc.palette = {}; PAL_KEYS.forEach((k, i) => { const c = [base.top, base.bot, base.panel, base.sel, base.dim, base.item, base.edge][i]; doc.palette[k] = '#' + c.map(hex2).join(''); });
+    } else doc.palette = ps.value;
+    commit(); props(); draw();
+  };
+  propRow(el, 'palette', ps);
+  if (isObj(doc.palette)) {
+    note(el, 'Seven colours of its own; any left out are Graphite\'s. top and bottom make the gradient.');
+    const sw = document.createElement('div'); sw.className = 'swatches'; el.appendChild(sw);
+    PAL_KEYS.forEach((k, i) => {
+      const pk = document.createElement('input'); pk.type = 'color';
+      const h = parseHex(doc.palette[k]); pk.value = '#' + (h ? h.rgb : PALS[5][i]).map(hex2).join('').toLowerCase();
+      pk.oninput = () => { doc.palette[k] = pk.value.toUpperCase(); draw(); };
+      pk.onchange = () => { doc.palette[k] = pk.value.toUpperCase(); commit(); draw(); };
+      const tx = document.createElement('span'); tx.className = 'hint'; tx.textContent = doc.palette[k] || '(Graphite)';
+      pk.addEventListener('input', () => { tx.textContent = pk.value.toUpperCase(); });
+      propRow(sw, k, [pk, tx]);
+    });
+  } else if (!doc.palette) note(el, 'Without a palette the user\'s Display &gt; Menu colors are used (shown here as "Palette as" in Mock data).');
+  field(el, 'background', get, 'background', { t: 'select', opts: ['neon', 'gradient'], def: 'neon' });
+  section(el, 'Layout');
+  field(el, 'systems', get, 'systems', { t: 'bool', def: true, omitDef: true, title: 'The systems column at the left (x 0..232)' });
+  field(el, 'tabs', get, 'tabs', { t: 'bool', def: true, omitDef: true, title: 'The maker tabs\' row (56..96); off: hidden, L/R still switch makers' });
+  note(el, 'Select <b>Game list</b> or <b>Preview panel</b> in the layers for their keys.');
+  section(el, 'Music');
+  field(el, 'music', get, 'music', { t: 'text', ph: 'loop.wav', title: 'A WAV in the theme\'s folder' });
+  field(el, 'music_volume', get, 'music_volume', { t: 'int', min: 0, max: 100, ph: 70 });
+  note(el, 'The WAV (16-bit PCM, mono or stereo, 8000..48000 Hz) is not embedded: put it in the theme\'s folder (<code>themes/&lt;id&gt;/</code>) beside <code>theme.json</code>.');
+}
+function propsList(el) {
+  const get = (c) => selObj({ k: 'list' }, c) || {};
+  section(el, 'Game list');
+  const g = listGeom();
+  note(el, `Now: x ${g.gx}, rows from y ${g.la} to ${g.lb}, width ${g.gw}, scroll bar at x ${g.bar}.` + (E.systems ? ' With the systems column the list starts at x 232 (list.x unused).' : ''));
+  const gr = grid2(el);
+  field(gr, 'x', get, 'x', { t: 'int', min: 0, max: W - 200, ph: 0, after: o => { if (num(o.width) && o.width > W - 16 - (o.x | 0)) o.width = W - 16 - (o.x | 0); } });
+  field(gr, 'y', get, 'y', { t: 'int', min: 0, max: H - 100, ph: 96, title: 'Used only with height' });
+  field(gr, 'width', get, 'width', { t: 'int', min: 200, max: o => W - 16 - (num(o.x) ? o.x : 0), ph: 'to the right edge' });
+  field(gr, 'height', get, 'height', { t: 'int', min: 100, max: o => H - (num(o.y) ? o.y : 96), ph: 'to the footer', title: 'A band of its own (at least 100)' });
+  field(el, 'row_height', get, 'row_height', { t: 'int', min: 36, max: 72, ph: 44 });
+  field(el, 'text_scale', get, 'text_scale', { t: 'float', min: 0.7, max: 1.6, step: 0.05, ph: 1.0 });
+  field(el, 'focus', get, 'focus', { t: 'select', opts: ['grow', 'two-line', 'bar'], def: 'grow' });
+  note(el, '<b>grow</b>: the row grows, shows the maker and year, and the snap when there is no preview panel. <b>two-line</b>: two lines only. <b>bar</b>: one line.');
+}
+function propsPreview(el) {
+  const get = () => doc.preview;
+  const inset = (c) => { if (!isObj(doc.preview.inset) && c) doc.preview.inset = { media: ['boxart', 'marquee'] }; return doc.preview.inset; };
+  section(el, 'Preview panel');
+  note(el, 'A picture panel. Without one the picture is shown inside the row you rest on.');
+  rectFields(el, get, 400, 300);
+  mediaEditor(el, 'media', get, 'media', ['video', 'snap'], MEDIA);
+  field(el, 'fit', get, 'fit', { t: 'select', opts: ['contain', 'cover'], def: 'contain' });
+  field(el, 'delay_ms', get, 'delay_ms', { t: 'int', min: 300, max: 5000, ph: 600, step: 50 });
+  field(el, 'border', get, 'border', { t: 'bool', def: true, omitDef: true, title: '2 px black edge around a video or snap' });
+  section(el, 'Inset');
+  const has = isObj(doc.preview.inset);
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = has;
+  cb.onchange = () => { if (cb.checked) inset(true); else delete doc.preview.inset; commit(); props(); draw(); };
+  propRow(el, 'inset', cb);
+  if (has) {
+    note(el, 'A smaller picture on a corner, shown only when the main picture is a video or a snap.');
+    mediaEditor(el, 'media', inset, 'media', [], ['boxart', 'marquee', 'snap']);
+    field(el, 'size', inset, 'size', { t: 'float', min: 0.1, max: 0.8, step: 0.01, ph: 0.36, title: 'Width as a part of the main picture\'s' });
+    field(el, 'wide_size', inset, 'wide_size', { t: 'float', min: 0.1, max: 1.0, step: 0.01, ph: 0.8, title: 'Width for a picture wider than 2:1 (a marquee)' });
+    field(el, 'anchor', inset, 'anchor', { t: 'select', opts: ANCHORS, def: 'bottom-right' });
+    const off = Array.isArray(doc.preview.inset.offset) ? doc.preview.inset.offset : [0, 0];
+    const mk = (j) => { const n = document.createElement('input'); n.type = 'number'; n.value = num(off[j]) ? off[j] : 0; n.title = j ? 'down' : 'across';
+      n.oninput = () => { const o = inset(true); if (!Array.isArray(o.offset)) o.offset = [0, 0]; o.offset[j] = parseInt(n.value, 10) || 0; draw(); };
+      n.onchange = () => { n.oninput(); commit(); }; return n; };
+    propRow(el, 'offset', [mk(0), mk(1)], 'How far it sticks out, [across, down]');
+    note(el, 'Mock data &gt; Has media sets which pictures the sample game has.');
+  }
+}
+
+// ---------- adding, deleting, ordering ----------
+function addTo(arr, o) { if (!Array.isArray(doc[arr])) doc[arr] = []; doc[arr].push(o); return doc[arr].length - 1; }
+function select(k, i) { sel = { k, i }; refresh(); }
+$('aBox').onclick = () => { const i = addTo('boxes', { x: 560, y: 120, width: 360, height: 200, color: 'panel', radius: 8 }); commit(); select('box', i); };
+$('aText').onclick = () => {
+  const n = Array.isArray(doc.texts) ? doc.texts.length : 0;
+  const i = addTo('texts', n ? { bind: 'meta', follow: true, y: 4, x: (doc.texts[n - 1].x | 0) || 560, width: doc.texts[n - 1].width || 360, color: 'accent' } : { bind: 'title', x: 560, y: 120, width: 360 });
+  commit(); select('text', i);
+};
+$('aImage').onclick = () => { pngTarget = -1; $('fPng').click(); };
+$('aGroup').onclick = () => { const g = listGeom(); doc.group_bar = { x: g.gx, y: Math.max(0, g.la - 4), width: g.gw, height: 40 }; if (doc.systems !== false) toast('The group bar is used with systems off'); commit(); select('group', -1); };
+$('aPreview').onclick = () => { doc.preview = { x: 500, y: 110, width: 440, height: 330 }; commit(); select('preview', -1); };
+function arrOf(k) { return { box: 'boxes', text: 'texts', image: 'images' }[k]; }
+function delSel() {
+  const a = arrOf(sel.k);
+  if (a) { doc[a].splice(sel.i, 1); if (!doc[a].length) delete doc[a]; }
+  else if (sel.k === 'preview') delete doc.preview;
+  else if (sel.k === 'group') delete doc.group_bar;
+  else return;
+  sel = { k: 'theme', i: -1 }; commit(); refresh();
+}
+function dupSel() {
+  const a = arrOf(sel.k);
+  if (a) {
+    if (doc[a].length >= MAX[a]) { toast('At most ' + MAX[a] + ' ' + a); return; }
+    const c = clone(doc[a][sel.i]);
+    if (!c.follow) { c.x = Math.min(W - 8, (c.x | 0) + 10); c.y = Math.min(H - 8, (c.y | 0) + 10); }
+    doc[a].splice(sel.i + 1, 0, c); sel = { k: sel.k, i: sel.i + 1 }; commit(); refresh();
+  }
+}
+function moveSel(d) {
+  const a = arrOf(sel.k); if (!a) return;
+  const j = sel.i + d; if (j < 0 || j >= doc[a].length) return;
+  [doc[a][sel.i], doc[a][j]] = [doc[a][j], doc[a][sel.i]]; sel.i = j; commit(); refresh();
+}
+$('sDel').onclick = delSel; $('sDup').onclick = dupSel; $('sUp').onclick = () => moveSel(-1); $('sDown').onclick = () => moveSel(1);
+
+// ---------- PNG files ----------
+let pngTarget = -1;
+function readImage(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onerror = () => rej(fr.error);
+    fr.onload = () => {
+      const url = fr.result;
+      if (/^data:image\/png;base64,/i.test(url)) { res(url); return; }
+      const im = new Image();   // (another kind: made a PNG, the device reads PNG)
+      im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res(c.toDataURL('image/png')); };
+      im.onerror = () => rej(new Error('not a picture'));
+      im.src = url;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function natSize(url) { return new Promise(r => { const im = new Image(); im.onload = () => r([im.naturalWidth, im.naturalHeight]); im.onerror = () => r([W, H]); im.src = url; }); }
+async function addPng(file, at, target) {
+  let url;
+  try { url = await readImage(file); } catch (e) { toast('Could not read ' + file.name); return; }
+  const [nw, nh] = await natSize(url);
+  if (target >= 0 && Array.isArray(doc.images) && doc.images[target]) {
+    const g = doc.images[target]; delete g.path; g.data = url; commit(); select('image', target); return;
+  }
+  if (Array.isArray(doc.images) && doc.images.length >= MAX.images) { toast('At most 4 images'); return; }
+  let g;
+  if (nw >= W * 0.9 && nh >= H * 0.9) g = { data: url, x: 0, y: 0, width: W, height: H };   // (a screen-sized picture: the whole screen)
+  else if (!at) g = { data: url, x: 0, y: 0, width: Math.min(nw, W), height: Math.min(nh, H) };
+  else { const x = Math.max(0, Math.min(W - 8, Math.round(at[0] - nw / 2))), y = Math.max(0, Math.min(H - 8, Math.round(at[1] - nh / 2))); g = { data: url, x, y, width: Math.min(nw, W - x), height: Math.min(nh, H - y) }; }
+  const i = addTo('images', g); commit(); select('image', i);
+  toast(`Added ${file.name} (${nw} x ${nh})`);
+}
+$('fPng').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPng(f, null, pngTarget); };
+let sampleKind = 'snap';
+document.querySelectorAll('[data-sample]').forEach(b => b.onclick = () => { sampleKind = b.dataset.sample; $('fSample').click(); });
+$('fSample').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { samples[sampleKind] = await readImage(f); mock.media[sampleKind] = true; mediaChips(); draw(); toast('Sample ' + sampleKind + ' loaded (not exported)'); } catch (er) { toast('Could not read the picture'); }
+};
+$('sampleClr').onclick = () => { samples.snap = samples.boxart = samples.marquee = null; draw(); };
+
+// ---------- JSON in ----------
+function parseText(t) {
+  try { return JSON.parse(stripComments(t)); } catch (e) { toast('Not valid JSON: ' + e.message); return null; }
+}
+$('bOpen').onclick = () => $('fJson').click();
+$('fJson').onchange = (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => { const d = parseText(fr.result); if (d) { setIdFromFile(f.name); loadDoc(d, 'Opened ' + f.name); } };
+  fr.readAsText(f);
+};
+function setIdFromFile(n) { const m = /^(.+)\.json$/i.exec(n); if (m && m[1].toLowerCase() !== 'theme') $('themeId').value = m[1]; }
+let modalMode = 'paste';
+function openModal(mode) {
+  modalMode = mode; $('modal').classList.add('on');
+  if (mode === 'paste') { $('mTitle').textContent = 'Paste theme JSON'; $('mHint').textContent = '// comments are allowed'; $('mText').value = ''; $('mText').readOnly = false; $('mOk').style.display = ''; }
+  else { $('mTitle').textContent = 'theme.json'; $('mHint').textContent = 'What Download writes'; $('mText').value = exportText(); $('mText').readOnly = true; $('mOk').style.display = 'none'; }
+  setTimeout(() => $('mText').focus(), 0);
+}
+$('bPaste').onclick = () => openModal('paste');
+$('bView').onclick = () => openModal('view');
+$('mCancel').onclick = () => $('modal').classList.remove('on');
+$('mOk').onclick = () => { const d = parseText($('mText').value); if (d) { $('modal').classList.remove('on'); loadDoc(d, 'Theme loaded'); } };
+$('tpl').onchange = () => {
+  const k = $('tpl').value; $('tpl').value = '';
+  if (!k) return;
+  if (hist.length > 1 && !confirm('Replace the current theme with the "' + TEMPLATES[k].name + '" template? (Undo brings it back.)')) return;
+  loadDoc(clone(TEMPLATES[k]), 'Template ' + TEMPLATES[k].name);
+};
+$('bExport').onclick = () => download('theme.json');
+$('bExportId').onclick = () => download(themeId() + '.json');
+$('bCopy').onclick = async () => toast(await copyText(exportText()) ? 'Copied' : 'Copy failed');
+$('bUndo').onclick = undo; $('bRedo').onclick = redo;
+$('themeId').onchange = () => { $('themeId').value = themeId(); lsSet(LS_KEY, JSON.stringify({ doc, id: $('themeId').value })); };
+
+// ---------- the stage: zoom, mouse ----------
+function setZoom(z) {
+  zoom = Math.max(0.5, Math.min(2, z));
+  cv.style.width = (W * zoom) + 'px'; cv.style.height = (H * zoom) + 'px';
+  $('zoom').value = Math.round(zoom * 100); $('zoomv').textContent = Math.round(zoom * 100) + '%';
+  cv.style.imageRendering = zoom >= 1 ? 'pixelated' : 'auto';
+  draw();
+}
+$('zoom').oninput = () => setZoom($('zoom').value / 100);
+$('z100').onclick = () => setZoom(1);
+$('zFit').onclick = () => { const w = $('wrap'); setZoom(Math.min((w.clientWidth - 48) / W, (w.clientHeight - 48) / H)); };
+function stageXY(ev) {
+  const b = cv.getBoundingClientRect();
+  return [(ev.clientX - b.left) * W / b.width, (ev.clientY - b.top) * H / b.height];
+}
+const inR = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+function hitAll(x, y) {
+  const order = ['group', 'text', 'preview', 'box', 'list', 'image'];
+  const hs = [];
+  for (const k of order) { const rs = rects.filter(r => r.k === k); for (let j = rs.length - 1; j >= 0; j--) if (inR(rs[j], x, y)) hs.push(rs[j]); }
+  return hs;
+}
+function snapV(v) { if (!$('snapOn').checked) return Math.round(v); const g = Math.max(1, +$('gridSz').value || 8); return Math.round(v / g) * g; }
+let drag = null;
+cv.addEventListener('mousedown', (ev) => {
+  if (ev.button !== 0) return;
+  const [x, y] = stageXY(ev);
+  const cur = rectOf(sel) || (sel.k === 'group' ? rects.find(r => r.k === 'group') : null);
+  let h = null;
+  if (cur && sel.k !== 'theme') {
+    const tol = 6 / zoom;
+    h = handles(cur).find(p => Math.abs(p.x - x) <= tol && Math.abs(p.y - y) <= tol);
+  }
+  if (!h) {
+    const hs = hitAll(x, y);
+    const idx = hs.findIndex(r => r.k === sel.k && r.i === sel.i);
+    let pick;
+    if (ev.altKey && hs.length) pick = hs[(idx + 1) % hs.length];
+    else if (idx >= 0) pick = hs[idx];
+    else pick = hs[0];
+    if (!pick) { if (sel.k !== 'theme') select('theme', -1); return; }
+    if (pick.k !== sel.k || pick.i !== sel.i) { sel = { k: pick.k, i: pick.i }; refresh(); }
+  }
+  const r = rectOf(sel) || rects.find(q => q.k === sel.k);
+  if (!r) return;
+  drag = { sx: x, sy: y, r: { ...r }, h: h ? h.d : null, moved: false, before: JSON.stringify(doc) };
+  ev.preventDefault();
+});
+window.addEventListener('mousemove', (ev) => {
+  const [x, y] = stageXY(ev);
+  const b = cv.getBoundingClientRect();
+  if (ev.clientX >= b.left && ev.clientX < b.right && ev.clientY >= b.top && ev.clientY < b.bottom) $('xy').textContent = `x ${Math.floor(x)}, y ${Math.floor(y)}`;
+  else if (!drag) $('xy').textContent = 'x -, y -';
+  if (!drag) {
+    const cur = rectOf(sel);
+    let c = 'default';
+    if (cur && sel.k !== 'theme') { const tol = 6 / zoom, hd = handles(cur).find(p => Math.abs(p.x - x) <= tol && Math.abs(p.y - y) <= tol); if (hd) c = hd.d + '-resize'; else if (inR(cur, x, y)) c = 'move'; }
+    cv.style.cursor = c; return;
+  }
+  const dx = x - drag.sx, dy = y - drag.sy;
+  if (!drag.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+  drag.moved = true;
+  let { x: rx, y: ry, w: rw, h: rh } = drag.r;
+  const d = drag.h;
+  if (!d) { rx = snapV(rx + dx); ry = snapV(ry + dy); }
+  else {
+    if (d.includes('w')) { const nx = snapV(rx + dx); rw = rw + rx - nx; rx = nx; }
+    if (d.includes('e')) rw = snapV(rx + rw + dx) - rx;
+    if (d.includes('n')) { const ny = snapV(ry + dy); rh = rh + ry - ny; ry = ny; }
+    if (d.includes('s')) rh = snapV(ry + rh + dy) - ry;
+    if (rw < 4) rw = 4; if (rh < 4) rh = 4;
+  }
+  applyRect(drag, { x: rx, y: ry, w: rw, h: rh }, d);
+  props(); draw(); layerList();
+});
+window.addEventListener('mouseup', () => {
+  if (!drag) return;
+  if (drag.moved) commit();
+  drag = null;
+});
+// the rect dragged written into the element's keys (kept within what the parser takes)
+function applyRect(dg, r, d) {
+  const o = selObj(sel, true);
+  const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+  if (sel.k === 'list') {
+    const sys = E.systems;
+    if (!sys) o.x = cl(r.x, 0, W - 200);
+    const gx = sys ? SYS_W : (o.x | 0);
+    if (!d || d.includes('e') || d.includes('w')) { const w = cl(r.w, 200, W - 16 - gx); if (d) o.width = w; }
+    if (!d || d.includes('n') || d.includes('s')) {
+      if (d || o.height !== undefined) { o.y = cl(r.y, 0, H - 100); o.height = cl(r.h, 100, H - o.y); }
+    }
+    return;
+  }
+  if (sel.k === 'text') {
+    const e = E.texts.find(t => t.src === sel.i);
+    o.x = cl(r.x, 0, W - 8);
+    if (e && e.follow) {   // (the gap under the text before)
+      const top = dg.r.y - (num(o.y) ? o.y : 4);
+      if (!d || d.includes('n')) o.y = cl(r.y - top, 0, 200);
+    } else o.y = cl(r.y, 0, H - 8);
+    if (d) {
+      if (d.includes('e') || d.includes('w')) o.width = cl(r.w, 16, W - o.x);
+      if (d.includes('n') || d.includes('s')) o.height = cl(r.h, 1, H - (e && e.follow ? 0 : o.y));
+    }
+    return;
+  }
+  o.x = cl(r.x, 0, W - 8); o.y = cl(r.y, 0, H - 8);
+  if (d || o.width === undefined) o.width = cl(r.w, 1, W - o.x);
+  if (d || o.height === undefined) o.height = cl(r.h, 1, H - o.y);
+  if (!d) { o.width = cl(dg.r.w, 1, W - o.x); o.height = cl(dg.r.h, 1, H - o.y); }
+}
+function nudge(dx, dy) {
+  if (sel.k === 'theme') return;
+  const r = rectOf(sel) || rects.find(q => q.k === sel.k); if (!r) return;
+  const dg = { r: { ...r } };
+  if (sel.k === 'list' && E.systems && dx && !dy) return;
+  if (sel.k === 'list' && dy && !(isObj(doc.list) && doc.list.height !== undefined)) { toast('Give the list a height to move it up or down'); return; }
+  applyRect(dg, { x: r.x + dx, y: r.y + dy, w: r.w, h: r.h }, null);
+  commitSoon(); props(); draw(); layerList();
+}
+let commitT = 0;
+function commitSoon() { clearTimeout(commitT); commitT = setTimeout(commit, 350); }
+
+// drag and drop of PNG / JSON files onto the stage
+const wrap = $('wrap');
+wrap.addEventListener('dragover', (e) => { e.preventDefault(); wrap.classList.add('drop'); });
+wrap.addEventListener('dragleave', () => wrap.classList.remove('drop'));
+wrap.addEventListener('drop', async (e) => {
+  e.preventDefault(); wrap.classList.remove('drop');
+  const at = stageXY(e);
+  for (const f of e.dataTransfer.files) {
+    if (/\.json$/i.test(f.name) || f.type === 'application/json') {
+      const t = await f.text(); const d = parseText(t); if (d) { setIdFromFile(f.name); loadDoc(d, 'Opened ' + f.name); }
+    } else if (/^image\//.test(f.type)) await addPng(f, at, -1);
+  }
+});
+
+// keys (not while typing in a field)
+function typing(t) { return t && (t.tagName === 'INPUT' && !['checkbox', 'range', 'color', 'button'].includes(t.type) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); }
+window.addEventListener('keydown', (e) => {
+  if ($('modal').classList.contains('on')) { if (e.key === 'Escape') $('modal').classList.remove('on'); return; }
+  if (typing(e.target)) return;
+  const c = e.ctrlKey || e.metaKey, k = e.key;
+  if (c && (k === 'z' || k === 'Z') && !e.shiftKey) { e.preventDefault(); undo(); return; }
+  if (c && (k === 'y' || k === 'Y' || ((k === 'z' || k === 'Z') && e.shiftKey))) { e.preventDefault(); redo(); return; }
+  if (c && (k === 'd' || k === 'D')) { e.preventDefault(); dupSel(); return; }
+  if (c) return;
+  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); delSel(); return; }
+  if (k === 'Escape') { select('theme', -1); return; }
+  const st = e.shiftKey ? 10 : 1;
+  const mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[k];
+  if (mv) { e.preventDefault(); nudge(mv[0], mv[1]); }
+});
+
+// ---------- mock data controls ----------
+function mediaChips() {
+  const el = $('mMedia'); el.innerHTML = '';
+  for (const m of MEDIA) {
+    const l = document.createElement('label'); l.className = 'chip'; l.style.paddingRight = '8px';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = mock.media[m];
+    cb.onchange = () => { mock.media[m] = cb.checked; draw(); };
+    l.append(cb, document.createTextNode(m)); el.appendChild(l);
+  }
+}
+$('mPal').innerHTML = PAL_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+$('mPal').value = String(mock.pal);
+$('mPal').onchange = () => { mock.pal = +$('mPal').value; draw(); };
+$('mTabs').onchange = () => { mock.tabs = $('mTabs').checked; refresh(); };
+$('mGroup').onchange = () => { mock.group = $('mGroup').checked; draw(); };
+$('mOutl').onchange = () => { mock.outlines = $('mOutl').checked; draw(); };
+$('snapOn').onchange = $('gridShow').onchange = $('gridSz').onchange = () => draw();
+const dl = document.createElement('datalist'); dl.id = 'colorNames'; dl.innerHTML = COLOR_NAMES.map(n => `<option value="${n}">`).join(''); document.body.appendChild(dl);
+
+function refresh() { fixSel(); draw(); layerList(); props(); }
+
+// ---------- start ----------
+(function start() {
+  const saved = lsGet(LS_KEY);
+  if (saved) { try { const s = JSON.parse(saved); if (isObj(s.doc)) doc = s.doc; if (s.id) $('themeId').value = s.id; } catch (e) { } }
+  mediaChips();
+  commit();
+  setZoom(1);
+  const w = $('wrap');
+  if (w.clientWidth - 48 < W) $('zFit').onclick();
+  refresh();
+  window.addEventListener('resize', () => draw());
+})();
+</script>
+</body>
+</html>
