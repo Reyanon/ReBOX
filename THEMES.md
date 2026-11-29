@@ -159,7 +159,11 @@ A colour is one of the palette's, or written as `"#RRGGBB"` or `"#RRGGBBAA"` (`A
 | `y`, `height` | under the tabs to the footer | The band the rows scroll in. |
 | `row_height`, `text_scale`, `color` | `44`, `1.0`, `"item"` | The rows (36 to 72 px high). |
 | `focus` | | The row you rest on: `mode` `"grow"` (it grows) or `"bar"` (it stays one line); `details` (`true`: its second line with the maker, year and board); `snap`: the snap inside the grown row, when the theme has no `snap` object — `"left"`, `"right"` or `"none"`, or `{ "side", "fit", "border", "opacity", "fallback", "blank", "delay_ms" }` with the same meanings as the `snap` object's (its box is the row's). |
-| `star` | `true` | The star of a favourite. |
+| `star` | `true` | The star of a favourite, in front of its title (at `text_indent` + 7); the title then moves 22 px right. |
+| `uppercase` | `false` | The titles in capitals (the grown cursor row keeps them as they are). |
+| `separator` | `"none"` | A colour: a 1 px line under each row (not the cursor's row), from `bar_inset` to `bar_inset` of the list's sides. |
+| `text_indent` | `48` | The title's x from the list's left (8 to 200). |
+| `bar_inset` | `12` | How far the cursor bar (one line) and the separator stay from the list's left and right (0 to 100). A grown row's bar stays 12 px in. |
 | `scrollbar` | `true` | The scroll bar. |
 | `fade` | `20` | How many pixels the rows fade over at the band's top and bottom. |
 | `spacing` | `0` | More space between the rows (0 to 40 px). |
@@ -175,6 +179,8 @@ A colour is one of the palette's, or written as `"#RRGGBB"` or `"#RRGGBBAA"` (`A
 | `border` | `"none"` | A border colour. |
 | `radius` | `6` | Its corners. |
 | `glow` | `true` | The blinking glow round it. |
+| `shadow` | `true` | The soft shadow under it. |
+| `arrow` | `false` | A play mark (a rounded blue square with a white triangle) at the bar's right end. On a one-line bar the title is cut before it. |
 
 ### `pill` (buttons)
 
@@ -198,6 +204,11 @@ The footer's buttons, the group bar and a `"pill"` tab indicator.
 | `buttons` | all, in this order | Which buttons and in what order: `"play"`, `"favorite"`, `"search"`, `"filter"`, `"info"`, `"about"`. |
 | `gear` | `true` | The settings button at the right. |
 | `text_scale` | `1.0` | The buttons' text size. |
+| `style` | `"pill"` | `"pill"`: each button in a pill. `"text"`: the words alone, no pills (the gear keeps its own). |
+| `align` | `"left"` | `"left"` (from `x`), `"center"` (the middle of the screen) or `"right"` (ending before the gear, or 16 px from the edge without it). |
+| `x` | `16` | The first button's x, with `"align": "left"`. |
+| `gap` | `8` | The space between the buttons (0 to 80). |
+| `uppercase` | `false` | The buttons' words in capitals. |
 
 ### `loading`
 
@@ -266,6 +277,7 @@ Three objects, each with its own place and layer. `snap` shows the game's video,
 | `blank` | the built-in | (snap) The picture shown when the game has no snap: a PNG in the theme's folder, or `false` for none. Given without a snap object (`"snap": { "blank": "noimage.png" }`), the grown cursor row shows it in its snap's place. |
 | `delay_ms` | `600` | (snap) How long the cursor rests on a game before its pictures are loaded (300 to 5000). |
 | `fallback` | none | (snap) Shown in the snap's place when the game has no snap: `["boxart", "marquee"]`. |
+| `frame` | none | (snap) A frame round the snap's box: `{ "width": 3, "padding": 6, "color": "edge", "fill": "none" }` (`width` 0 to 20, the edge; `padding` 0 to 40, the space between the box and the edge; `color` the edge's; `fill` inside it, under the picture). It is drawn only while a picture shows (the snap, a fallback or the `blank` picture): with no picture, there is no frame either. Keys left out take these defaults. |
 | `attach` | none | (box art, marquee) `{ "anchor": "bottom-right", "size": 0.34, "offset": [8, 8] }`: on the snap's corner when a snap is shown (`anchor`: `bottom-right`, `bottom-left`, `top-right`, `top-left`; `size`: its width as a part of the snap's; `offset`: how far it sticks out). Otherwise it is in its own box, or hidden without one. |
 
 ReBOX finds the pictures here, for each game (`<set>` is the ROM's name, like `sf2`):
@@ -306,7 +318,7 @@ there once and every theme can use it by its name. When it is not found, the bui
 
 | Key | What it does |
 |---|---|
-| `images` | Up to 4 pictures of the theme's own: `{ "path": "cabinet.png", "x", "y", "width", "height", "z" }` (a PNG in the theme's folder, stretched to its box), with `"opacity"` (0 to 1). `z` defaults to `-10`: under everything. |
+| `images` | Up to 4 pictures of the theme's own: `{ "path": "cabinet.png", "x", "y", "width", "height", "z" }` (a PNG in the theme's folder, stretched to its box), with `"opacity"` (0 to 1). `z` defaults to `-10`: under everything. `"confirm": "cross"` or `"circle"` shows the picture only when **Settings** set that confirm button (for a picture of the buttons, one for each); left out, it is always shown. |
 | `music` | A WAV file in the theme's folder, played in a loop while the list is shown: 16-bit PCM, mono or stereo, 8000 to 48000 Hz. It pauses while a video plays its own sound and stops when a game starts. |
 | `music_volume` | `70`: 0 to 100 (Sound > Volume applies too). |
 

@@ -354,8 +354,12 @@ void rbx_lt_defaults(rbx_ltheme *t)
 	t->star = 1;
 	t->scrollbar = 1;
 	t->fade = 20;
+	t->row_indent = 48;
+	t->row_inset = 12;
+	t->row_sep = col_k(RBX_LT_C_NONE);
 	t->foc_radius = 6;
 	t->foc_glow = 1;
+	t->foc_shadow = 1;
 	t->foc_alpha = -1;
 	t->foc_fill = col_k(RBX_LT_C_HILITE);
 	t->foc_border = col_k(RBX_LT_C_NONE);
@@ -381,6 +385,8 @@ void rbx_lt_defaults(rbx_ltheme *t)
 	t->list_op = 1.0f;
 	t->sys_op = 1.0f;
 	t->ft_text_scale = 1.0f;
+	t->ft_x = 16;
+	t->ft_gap = 8;
 	for (int o = 0; o < RBX_LT_O_COUNT; o++) {
 		t->obj[o].z = 20 + o;
 		t->obj[o].border = o == RBX_LT_O_SNAP;
@@ -490,6 +496,15 @@ static void read_obj(int o, rbx_lt_obj *m, int kind)
 	m->cover = pick(j_str(o, "fit"), fit, 2, m->cover);
 	m->border = j_bool(o, "border", m->border);
 	m->op = j_float(o, "opacity", 1.0f, 0.0f, 1.0f);
+	{	// "frame": { "color", "width", "padding", "fill" } round the box, shown with the picture only (none without one)
+		const int fr = j_obj(o, "frame");
+		if (fr >= 0) {
+			m->frame_w = j_int(fr, "width", 3, 0, 20);
+			m->frame_pad = j_int(fr, "padding", 6, 0, 40);
+			m->frame_color = color_of(j_str(fr, "color"), RBX_LT_C_EDGE);
+			m->frame_fill = color_of(j_str(fr, "fill"), RBX_LT_C_NONE);
+		}
+	}
 	{	// "parent": "cursor" (the cursor bar: x, y from its top-left corner) or "screen"
 		const char *pr = j_str(o, "parent");
 		m->parent = pr && (!strcasecmp(pr, "cursor") || !strcasecmp(pr, "focus"));
@@ -702,6 +717,10 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		t->star = j_bool(l, "star", 1);
 		t->scrollbar = j_bool(l, "scrollbar", 1);
 		t->fade = j_int(l, "fade", 20, 0, 60);
+		t->row_upper = j_bool(l, "uppercase", 0);
+		t->row_indent = j_int(l, "text_indent", 48, 8, 200);
+		t->row_inset = j_int(l, "bar_inset", 12, 0, 100);
+		t->row_sep = j_col(l, "separator", t->row_sep);
 		t->list_op = j_float(l, "opacity", 1.0f, 0.0f, 1.0f);
 		t->list_z = j_int(l, "z", 10, -100, 100);
 		t->list_h = j_int(l, "height", 0, 0, SCR_H);
@@ -716,6 +735,8 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 	if ((o = j_obj(root, "focus")) >= 0) {
 		t->foc_radius = j_int(o, "radius", 6, 0, 40);
 		t->foc_glow = j_bool(o, "glow", 1);
+		t->foc_arrow = j_bool(o, "arrow", 0);
+		t->foc_shadow = j_bool(o, "shadow", 1);
 		t->foc_fill = j_col(o, "color", t->foc_fill);
 		{	// (a colour without its alpha keeps the built-in bar's glass: 0x30; "opacity" sets it)
 			const char *fc = j_str(o, "color");
@@ -732,6 +753,15 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		t->ft_h = t->ft_show ? j_int(o, "height", 40, 32, 100) : 0;
 		t->ft_gear = j_bool(o, "gear", 1);
 		t->ft_text_scale = j_float(o, "text_scale", 1.0f, 0.6f, 1.6f);
+		{
+			static const char *const st[2] = { "pill", "text" };
+			static const char *const al[3] = { "left", "center", "right" };
+			t->ft_plain = pick(j_str(o, "style"), st, 2, 0);
+			t->ft_align = pick(j_str(o, "align"), al, 3, 0);
+			t->ft_x = j_int(o, "x", 16, 0, SCR_W - 40);
+			t->ft_gap = j_int(o, "gap", 8, 0, 80);
+			t->ft_upper = j_bool(o, "uppercase", 0);
+		}
 		t->ft_band = j_col(o, "band", t->ft_band);
 		t->ft_line = j_col(o, "line", t->ft_line);
 		const int b = j_get(o, "buttons");
@@ -805,6 +835,10 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		read_rect(c, &g->x, &g->y, &g->w, &g->h, SCR_W, SCR_H);
 		g->z = j_int(c, "z", -10, -100, 100);
 		g->op = j_float(c, "opacity", 1.0f, 0.0f, 1.0f);
+		{	// "confirm": "cross" / "circle": a picture of the buttons drawn for one confirm button setting only
+			const char *cf = j_str(c, "confirm");
+			g->confirm = !cf ? 0 : !strcasecmp(cf, "cross") ? 1 : !strcasecmp(cf, "circle") ? 2 : 0;
+		}
 		if (g->w <= 0 || g->h <= 0)
 			continue;
 		if (d && d[0]) {   // (the PNG in the file: the theme editor's)

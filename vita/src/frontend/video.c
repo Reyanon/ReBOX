@@ -896,6 +896,14 @@ static int s_snap_z = 1000, s_ui_z = 0, s_list_z = 10;
 static int s_snap_border = 1;
 static struct { float x, y, w, h; int ok; } s_snap_at;   // (where the snap was drawn last: attached objects go there)
 void rbx_video_snap_border(int on) { s_snap_border = on; }
+static struct { int w, pad; uint32_t fill, edge; } s_frame;
+void rbx_video_snap_frame(int w, int pad, uint32_t fill, uint32_t edge)
+{
+	s_frame.w = w;
+	s_frame.pad = pad;
+	s_frame.fill = fill;
+	s_frame.edge = edge;
+}
 void rbx_video_layers_z(int ui_z, int list_z, int snap_z)
 {
 	s_ui_z = ui_z;
@@ -1000,6 +1008,22 @@ static void draw_snap_box(vita2d_texture *snap)
 	float sx0 = (tw - dw / sc) * 0.5f, sy0 = (th - dh / sc) * 0.5f, sw = dw / sc, sh = dh / sc;
 	const float a = s_snap_box.a * (blank ? 1.0f : rbx_snap_fade()) * (1.0f - s_ui_fade);
 	const int a8 = (int)(a * 255.0f + 0.5f);
+	if (s_frame.w > 0 || (s_frame.fill >> 24)) {   // the theme's frame round the box (only with a picture: none without)
+		const float p = (float)s_frame.pad, fw = (float)s_frame.w;
+		const float fx = s_snap_box.x - p - fw, fy = s_snap_box.y - p - fw, fwd = s_snap_box.w + 2 * (p + fw), fht = s_snap_box.h + 2 * (p + fw);
+		const uint32_t am = (uint32_t)a8 * 255u;
+		const uint32_t fill = (s_frame.fill & 0xFFFFFFu) | ((((s_frame.fill >> 24) * (uint32_t)a8) / 255u) << 24);
+		const uint32_t edge = (s_frame.edge & 0xFFFFFFu) | ((((s_frame.edge >> 24) * (uint32_t)a8) / 255u) << 24);
+		(void)am;
+		if (fill >> 24)
+			vita2d_draw_rectangle(fx + fw, fy + fw, fwd - 2 * fw, fht - 2 * fw, fill);
+		if (fw > 0 && (edge >> 24)) {
+			vita2d_draw_rectangle(fx, fy, fwd, fw, edge);
+			vita2d_draw_rectangle(fx, fy + fht - fw, fwd, fw, edge);
+			vita2d_draw_rectangle(fx, fy + fw, fw, fht - 2 * fw, edge);
+			vita2d_draw_rectangle(fx + fwd - fw, fy + fw, fw, fht - 2 * fw, edge);
+		}
+	}
 	// the border (2 px, black: a video or a snap only), then the picture; both cut to the rows' area
 	const int got = blank ? RBX_MEDIA_SNAP : rbx_snap_got();
 	if (s_snap_border && got != RBX_MEDIA_BOXART && got != RBX_MEDIA_MARQUEE) {

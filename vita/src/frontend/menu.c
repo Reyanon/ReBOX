@@ -23,6 +23,7 @@
 #include <taihen.h>
 #include <vita2d.h>
 #include <psp2/display.h>
+#include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -5488,7 +5489,7 @@ static int gl_scan(const char *const *dirs, int ndirs)
 static void foc_bar(UiCanvas *c, int x, int y, int w, int h, int selected)
 {
 	const int r = LT->foc_radius;
-	if (selected != 4) {
+	if (selected != 4 && LT->foc_shadow) {
 		rrect(c, x, y + 3, w, h, r, theme()->shade);   // shadow (below only)
 		rrect(c, x + 1, y + 5, w - 2, h, r, (theme()->shade & 0xFFFFFFu) | 0x20000000u);
 	}
@@ -5542,11 +5543,38 @@ static void gl_row(UiCanvas *c, int px, int w, int ty, int g, int selected, int 
 {
 	const int okg = gl_playable(g);
 	const uint32_t col = selected ? (okg ? COL_TEXT : COL_GREY_SEL) : (okg ? lt_col(LT->row_color) : COL_GREY);
+	const int in = LT->row_inset, tx = px + LT->row_indent, by = ty - 7 - (GL_BAR) / 2;
+	if (LT->row_sep.kind != RBX_LT_C_NONE && !selected)   // (the line under the row, the theme's)
+		ui_rect(c, px + in, ty - 7 + GL_LINE / 2, w - 2 * in, 1, lt_col(LT->row_sep));
 	if (selected)
-		foc_bar(c, px + 12, ty - 7 - (GL_BAR) / 2, w - 24, GL_BAR, selected);   // (bar centred on the text)
-	if (LT->star && rbx_fav_is(gl_set(g)))
-		star(c, (float)(px + 36), (float)(ty - 7), 7.0f, COL_STAR);
-	ui_text_clip(c, px + 48 - off, ty + GL_TY_SC, col, GL_SC, gl_title(g), px + 48, px + w - 24);
+		foc_bar(c, px + in, by, w - 2 * in, GL_BAR, selected);   // (bar centred on the text)
+	int clip1 = px + w - 2 * in;
+	if (selected && LT->foc_arrow) {   // (a play mark at the bar's right end, the theme's)
+		const int s = GL_BAR - 6, ax = px + w - in - s - 3, ay = by + 3;
+		rrect(c, ax, ay, s, s, s / 4, UI_RGBA(0x10, 0x30, 0x90, 0xFF));
+		rrect_outline(c, ax, ay, s, s, s / 4, 2, UI_RGBA(0xC0, 0xE8, 0xFF, 0xFF));
+		const float cx = (float)ax + s * 0.42f, cy = (float)ay + s * 0.5f, r = s * 0.28f;
+		for (int k = 0; k <= (int)(r * 2.0f); k++) {   // (a triangle pointing right, column by column)
+			const float hh = r * (1.0f - (float)k / (r * 2.0f));
+			ui_rect(c, (int)(cx - r * 0.6f) + k, (int)(cy - hh), 1, (int)(2.0f * hh) + 1, UI_RGBA(0xFF, 0xFF, 0xFF, 0xFF));
+		}
+		clip1 = ax - 8;
+	}
+	int tx2 = tx;
+	if (LT->star && rbx_fav_is(gl_set(g))) {   // (a favourite: the star in front, the title indented after it)
+		star(c, (float)(tx + 7), (float)(ty - 7), 7.0f, COL_STAR);
+		tx2 = tx + 22;
+	}
+	const char *title = gl_title(g);
+	char up[200];
+	if (LT->row_upper) {   // (the titles in capitals, the theme's)
+		size_t k = 0;
+		for (; title[k] && k < sizeof(up) - 1; k++)
+			up[k] = (char)((unsigned char)title[k] < 128 ? toupper((unsigned char)title[k]) : title[k]);
+		up[k] = 0;
+		title = up;
+	}
+	ui_text_clip(c, tx2 - off, ty + GL_TY_SC, col, GL_SC, title, tx2, clip1);
 }
 
 #define ROW_H (GL_LINE + 4)        // row texture (games and systems): the bar, its shadow and the text (48)
@@ -6438,8 +6466,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	for (;;) {
 		s_lt = rbx_lt();   // (the layout theme: read again when another was chosen in the options)
 		{	// its pictures under the list (loaded when it changed) and its music (held while a preview video plays its own)
-			if (img_gen != rbx_lt_gen()) {
+			static int img_ok = -1;   // (the confirm button its pictures were chosen for)
+			if (img_gen != rbx_lt_gen() || img_ok != g_settings.menu_confirm) {
 				img_gen = rbx_lt_gen();
+				img_ok = g_settings.menu_confirm;
 				static char pbuf[RBX_LT_IMAGES][200];
 				const char *paths[RBX_LT_IMAGES];
 				const unsigned char *pngs[RBX_LT_IMAGES];
@@ -6459,6 +6489,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				for (int k = 0; k < LT->nimage; k++) {
 					zs[k] = LT->image[k].z;
 					ops[k] = LT->image[k].op;
+					if (LT->image[k].confirm && LT->image[k].confirm != (g_settings.menu_confirm == RBX_CONFIRM_CIRCLE ? 2 : 1))
+						ops[k] = 0.0f;   // (a picture for the other confirm button)
 				}
 				rbx_video_list_image_ops(ops, LT->nimage);
 				rbx_video_list_images(paths, pngs, lens, (const int (*)[4])rects, zs, LT->dir[0] || LT->nimage ? LT->nimage : 0);
@@ -7197,6 +7229,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				foc_box[3] = so->h;
 			}
 			rbx_video_snap_border(so->on ? so->border : LT->rsnap.border);
+			rbx_video_snap_frame(so->on && !info_on ? so->frame_w : 0, so->frame_pad,
+				so->frame_fill.kind == RBX_LT_C_NONE || !so->on || info_on ? 0 : lt_col(so->frame_fill), lt_col(so->frame_color));
 			{	// the snap as the background (the theme's), and the UI faded away over it after the theme's idle time
 				const int bgv = LT->bgs_on && foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd;
 				rbx_video_bg_snap(bgv, LT->bgs_cover, foc_snap * LT->bgs_op, LT->bgs_z);
@@ -7430,17 +7464,26 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						fk[fn++] = 0;
 					}
 					const int bh = GL_FOOT - 13, by = SCREEN_H - GL_FOOT + (GL_FOOT - bh) / 2, bpad = 12;
-					int fx = px + 16;
 					s_ft_n = LT->ft_show ? fn : 0;
 					s_keys_sc = 0.8f * LT->ft_text_scale;
+					for (int k = 0; LT->ft_upper && k < s_ft_n; k++)   // (the words in capitals, the theme's)
+						for (char *q = f[k]; *q; q++)
+							if ((unsigned char)*q >= 'a' && (unsigned char)*q <= 'z')
+								*q = (char)(*q - 32);
+					int total = 0;   // (the row's width: placed left, centred or right of the screen, the theme's)
+					for (int k = 0; k < s_ft_n; k++)
+						total += keys_width(f[k]) + 2 * bpad + (k ? LT->ft_gap : 0);
+					const int right_end = LT->ft_gear ? GEAR_CX - 30 : SCREEN_W - 16;
+					int fx = LT->ft_align == 1 ? (SCREEN_W - total) / 2 : LT->ft_align == 2 ? right_end - total : px + LT->ft_x;
 					for (int k = 0; k < s_ft_n; k++) {
 						const int bw = keys_width(f[k]) + 2 * bpad;
-						lt_pill(c, fx, by, bw, bh);
+						if (!LT->ft_plain)
+							lt_pill(c, fx, by, bw, bh);
 						text_keys(c, fx + bpad, by + bh / 2 + 6, lt_col(LT->pill.text), f[k]);
 						s_ft_x0[k] = fx;
 						s_ft_x1[k] = fx + bw;
 						s_ft_key[k] = fk[k];
-						fx += bw + 8;
+						fx += bw + LT->ft_gap;
 					}
 					s_keys_sc = 0.8f;
 					if (LT->ft_show && LT->ft_gear) {

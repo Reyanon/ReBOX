@@ -130,6 +130,8 @@ void rbx_video_snap_blank(const char *path);   // the picture in the snap's box 
 void rbx_video_list_bands(int hdr, uint32_t hfill, uint32_t hline, int ft, uint32_t ffill, uint32_t fline);
 // a black edge round the snap's picture (on: a video or a snap only; box art and marquees are always drawn bare)
 void rbx_video_snap_border(int on);
+// a frame round the snap's box (the theme's): drawn only with a picture in it; w 0 none (RGBA8 colours)
+void rbx_video_snap_frame(int w, int pad, uint32_t fill, uint32_t edge);
 // the layout theme's pictures under the game list (PNG files, each scaled to its box; drawn under the list's see-through
 // canvas, over the neon or the gradient); a picture is read from its file, or from pngs[i] (lens[i] bytes) when that is not
 // NULL. n 0: none (their memory freed: a game is starting)

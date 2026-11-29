@@ -337,6 +337,12 @@ the footer's buttons, every word on the screen, the colours, the neon background
 marquee as objects of their own, pictures, a font, music, the cursor sound, the buttons' actions and the loading screen.
 [THEMES.md](THEMES.md) lists every key.
 
+#### Ready-made themes
+
+Themes made for ReBOX are on the [Releases](https://github.com/Reyanon/ReBOX/releases) page under tags named
+`theme-<name>` (for example **Pandora**, `theme-pandora`). Download the theme's zip, copy it as it is to
+`ux0:data/rebox/themes/`, and choose it in **Settings > Theme**. Each theme release says which ReBOX version it needs.
+
 #### The theme editor
 
 **Open it:** https://reyanon.github.io/ReBOX/editor/ in a web browser on a PC (Chrome, Edge or Firefox). Nothing to

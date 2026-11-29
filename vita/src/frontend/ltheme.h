@@ -74,6 +74,7 @@ typedef struct {   // a picture of the theme's own (a PNG in its folder, or in t
 	int png_len;
 	int x, y, w, h, z;
 	float op;                    // opacity 0..1
+	int confirm;                 // shown only with this confirm button (Settings): 0 always, 1 cross, 2 circle
 } rbx_lt_image;
 
 typedef struct {   // a picture object (snap / box art / marquee)
@@ -87,6 +88,8 @@ typedef struct {   // a picture object (snap / box art / marquee)
 	float size;                  // its width there, of the snap's
 	int dx, dy;                  // moved out of the snap by (px)
 	float op;                    // opacity 0..1
+	int frame_w, frame_pad;      // (the snap) a frame round its box, drawn only with a picture: its width (0 none), its gap
+	rbx_lt_color frame_fill, frame_color;
 	int parent;                  // 1: x, y inside the cursor bar (it moves with it), 0: on the screen
 } rbx_lt_obj;
 
@@ -156,6 +159,10 @@ typedef struct {
 	int foc_snap;                // RBX_LT_RSNAP_* (only when there is no snap object)
 	rbx_lt_obj rsnap;            // that snap's options as a snap object's: fit, border, opacity, fallback (its box: the row's)
 	int star, scrollbar, fade;
+	int row_upper, row_indent, row_inset;   // the titles in capitals; the text's and the bar's distance from the list's left
+	rbx_lt_color row_sep;        // a line between the rows (kind NONE: none)
+	int foc_arrow;               // a play mark at the cursor bar's right end
+	int foc_shadow;              // the bar's soft shadow under it
 	float list_op;               // the rows' (and the boards column's) opacity
 	// the focus bar
 	int foc_radius, foc_glow;
@@ -165,6 +172,7 @@ typedef struct {
 	uint32_t ctl[RBX_LT_A_COUNT];   // each action's buttons (RBX_LT_K_* / SCE_CTRL_* bits)
 	int ft_show, ft_h, ft_gear, ft_btn[RBX_LT_BUTTONS], ft_nbtn;
 	float ft_text_scale;         // the buttons' text
+	int ft_plain, ft_align, ft_x, ft_gap, ft_upper;   // text only (no pills), left / centre / right, the first's x, the space, capitals
 	rbx_lt_color ft_band, ft_line;
 	rbx_lt_pill pill;
 	// the group bar (no systems column, the list grouped): gb_h 0 = the band's top row

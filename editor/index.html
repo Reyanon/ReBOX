@@ -317,13 +317,15 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
 <ul><li><b>Header</b>: show, height, band and line colours, the title's place, size and colour, the battery and its colour.</li>
 <li><b>Maker tabs</b>: place, height, text, underline / pill / no mark. Hidden tabs still switch with L / R.</li>
 <li><b>Boards column</b>: place and size, its own band, colours, text size, opacity.</li>
-<li><b>Game list</b>: place, row height and spacing, text size and colour, opacity, fade, star, scroll bar; the cursor row grows (details line, snap left / right) or stays one line.</li>
-<li><b>Cursor bar</b>: colour, border, corners, glow, opacity.</li>
-<li><b>Button pills</b>: the footer buttons' and group bar's look. <b>Footer</b>: show, height, the buttons and their order, the gear, text size.</li></ul></section>
+<li><b>Game list</b>: place, row height and spacing, text size and colour, opacity, fade, star, scroll bar; the cursor row grows (details line, snap left / right) or stays one line. Under <b>Place and more</b>: <b>capitals</b> (the titles in capitals), a <b>separator</b> line under each row, the <b>text indent</b> (the title's x, 48) and the <b>bar inset</b> (the one-line cursor bar's and the separator's distance from the list's sides, 12). A favourite's star goes in front of its title, which moves 22 px right.</li>
+<li><b>Cursor bar</b>: colour, border, corners, glow, opacity, its <b>shadow</b> (on by default) and a <b>play mark</b> at its right end (the one-line bar's title is cut before it). A grown cursor row keeps its own bar, 12 px in.</li>
+<li><b>Button pills</b>: the footer buttons' and group bar's look. <b>Footer</b>: show, height, the buttons and their order, the gear, text size, <b>style</b> (pills or text only), <b>align</b> (left at <b>x</b>, centre, or right before the gear), the <b>gap</b> between the buttons and <b>capitals</b>.</li></ul></section>
 <section id="h-pics" data-ic2="snap" data-t="Picture objects">
 <ul><li><b>Snap</b>: the game's video, or its picture; in a box of its own. Without a snap: the fallback pictures, then the blank picture (built-in, your PNG, or none).</li>
 <li><b>Box art</b> and <b>Marquee</b>: on a corner of the snap (<b>on the snap</b>: corner, size, how far it sticks out) when a snap is shown, else in their own box.</li>
 <li>Each has fit, border, opacity and z; <b>placed on: the cursor bar</b> moves it with the cursor.</li>
+<li>The snap's <b>frame</b> (More options): an edge (width, colour) and a fill round its box, <b>padding</b> away. It is drawn only while a picture shows, so a game without one leaves the place empty; the stage shows it round the sample snap.</li>
+<li>A theme <b>picture</b> can be shown for one <b>confirm button</b> only (Cross or Circle, as Settings say): a picture of the buttons for each. <b>View &gt; Preview confirm</b> switches what the stage shows (the footer's Play button too).</li>
 <li>Without a snap object the snap is shown inside the grown cursor row.</li></ul></section>
 <section id="h-texts" data-ic2="text" data-t="Texts &amp; boxes">
 <ul><li><b>Text</b>: the game's title, year, maker, board, genre, description, ROM or set, or your own words; place, size, colour, align, lines, capitals, opacity.</li>
@@ -381,7 +383,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
 <script>
 'use strict';
 // (the ReBOX version it is published with: filled in by the publish script; 'dev' as it is in the source)
-const EDITOR_VERSION = 'v0.17.63'.charAt(0) === '@' ? 'dev' : 'v0.17.63', FORMAT_NAME = 'UI theme format v2';
+const EDITOR_VERSION = 'v0.17.69'.charAt(0) === '@' ? 'dev' : 'v0.17.69', FORMAT_NAME = 'UI theme format v2';
 // ReBOX UI theme editor. This file is part of ReBOX. GPL-2.0-or-later.
 // The theme's keys, ranges and defaults follow vita/src/frontend/ltheme.c (rbx_lt_defaults, rbx_lt_parse, read_obj); the
 // mock of the game list follows menu.c and video.c.
@@ -639,15 +641,16 @@ function evalTheme(d) {
     hdr: { show: true, h: 56, battery: true, batCol: K('dim'), tx: 24, tsc: 1.1, band, line: K('edge'), color: K('text') },
     tabs: { show: true, h: 40, x: 16, y: -1, w: 0, ind: 'underline', gap: 6, sc: 0.95, color: K('dim'), active: K('text'), indc: K('accent') },
     boards: { show: true, op: 1, w: 232, x: 0, y: 0, h: 0, sc: 1, color: K('item'), active: K('text') },
-    list: { x: 0, w: 0, y: 0, h: 0, rowh: 44, gap: 0, op: 1, sc: 1, color: K('item'), mode: 'grow', details: true, det: DET_DEF.slice(), rsnap: 'left', star: true, scrollbar: true, fade: 20, z: 10 },
-    foc: { radius: 6, glow: true, fill: K('hilite'), border: K('none'), alpha: -1 },
-    ft: { sc: 1, show: true, h: 40, gear: true, band, line: K('edge'), buttons: BUTTONS.slice() },
+    list: { x: 0, w: 0, y: 0, h: 0, rowh: 44, gap: 0, op: 1, sc: 1, color: K('item'), mode: 'grow', details: true, det: DET_DEF.slice(), rsnap: 'left', star: true, scrollbar: true, fade: 20, z: 10,
+      upper: false, indent: 48, inset: 12, sep: K('none') },
+    foc: { radius: 6, glow: true, arrow: false, shadow: true, fill: K('hilite'), border: K('none'), alpha: -1 },
+    ft: { sc: 1, show: true, h: 40, gear: true, band, line: K('edge'), buttons: BUTTONS.slice(), plain: false, align: 'left', x: 16, gap: 8, upper: false },
     pill: { op: 1, radius: -1, fill: C(0, 0, 0, 0x48), border: C(255, 255, 255, 0x38), text: K('item'), bw: 1 },
     labels: {}, images: [], music: '', mvol: 70, ui_z: 0, delay: 600, group: null, boxes: [], texts: [],
     obj: {}, rs: { cover: true, border: true, op: 1, fb: [], blankSet: false, blank: '' },
   };
   for (const k of ['snap', 'boxart', 'marquee'])
-    t.obj[k] = { parent: false, op: 1, on: false, x: 0, y: 0, w: 0, h: 0, z: OBJ_Z[k], cover: false, border: k === 'snap', fb: [], attach: false, anchor: 'bottom-right', size: k === 'marquee' ? 0.8 : 0.34, dx: 0, dy: 0 };
+    t.obj[k] = { frame: null, parent: false, op: 1, on: false, x: 0, y: 0, w: 0, h: 0, z: OBJ_Z[k], cover: false, border: k === 'snap', fb: [], attach: false, anchor: 'bottom-right', size: k === 'marquee' ? 0.8 : 0.34, dx: 0, dy: 0 };
   if (!isObj(d)) return t;
   const p = d.palette;
   if (typeof p === 'string') t.palette = PAL_NAMES.indexOf(pick(p, PAL_NAMES, null));
@@ -703,11 +706,12 @@ function evalTheme(d) {
     if (l.mode === 'two-line') { l.mode = 'grow'; l.rsnap = 'none'; }
     l.op = jFloat(o, 'opacity', 1, 0, 1);
     l.star = jBool(o, 'star', true); l.scrollbar = jBool(o, 'scrollbar', true); l.fade = jInt(o, 'fade', 20, 0, 60); l.z = jInt(o, 'z', 10, -100, 100);
+    l.upper = jBool(o, 'uppercase', false); l.indent = jInt(o, 'text_indent', 48, 8, 200); l.inset = jInt(o, 'bar_inset', 12, 0, 100); l.sep = jCol(o, 'separator', l.sep, 'list');
     l.h = jInt(o, 'height', 0, 0, H);
     if (l.h) { l.y = jInt(o, 'y', 96, 0, H - 100); if (l.h < 100) l.h = 100; if (l.y + l.h > H) l.h = H - l.y; }
   }
   if (isObj(o = d.focus)) {
-    const f = t.foc; f.radius = jInt(o, 'radius', 6, 0, 40); f.glow = jBool(o, 'glow', true); f.fill = jCol(o, 'color', f.fill, 'focus'); f.border = jCol(o, 'border', f.border, 'focus');
+    const f = t.foc; f.radius = jInt(o, 'radius', 6, 0, 40); f.glow = jBool(o, 'glow', true); f.arrow = jBool(o, 'arrow', false); f.shadow = jBool(o, 'shadow', true); f.fill = jCol(o, 'color', f.fill, 'focus'); f.border = jCol(o, 'border', f.border, 'focus');
     // (a colour without its alpha keeps the built-in bar's glass, 0x30; "#RRGGBBAA" its own; "opacity" sets it)
     const fc = jStr(o, 'color');
     if (o.opacity !== undefined) f.alpha = Math.floor(jFloat(o, 'opacity', 0.19, 0, 1) * 255 + 0.5);
@@ -717,6 +721,8 @@ function evalTheme(d) {
     const f = t.ft;
     f.show = jBool(o, 'show', true); f.h = f.show ? jInt(o, 'height', 40, 32, 100) : 0; f.gear = jBool(o, 'gear', true);
     f.sc = jFloat(o, 'text_scale', 1, 0.6, 1.6);
+    f.plain = pick(jStr(o, 'style'), ['pill', 'text'], 'pill') === 'text'; f.align = pick(jStr(o, 'align'), ['left', 'center', 'right'], 'left');
+    f.x = jInt(o, 'x', 16, 0, W - 40); f.gap = jInt(o, 'gap', 8, 0, 80); f.upper = jBool(o, 'uppercase', false);
     f.band = jCol(o, 'band', f.band, 'footer'); f.line = jCol(o, 'line', f.line, 'footer');
     if (Array.isArray(o.buttons)) { f.buttons = []; for (const b of o.buttons) { const k = pick(b, BUTTONS, null); if (k && f.buttons.length < 8) f.buttons.push(k); } }
   }
@@ -728,7 +734,8 @@ function evalTheme(d) {
     if (r.w <= 0 || r.h <= 0) return;
     const path = jStr(g, 'path'), data = jStr(g, 'data');
     if (!(data && data.length) && !(path && path.length && !path.includes('..') && !path.includes(':'))) return;
-    t.images.push(Object.assign(r, { src: i, path: path || '', data: data || '', op: jFloat(g, 'opacity', 1, 0, 1) }));
+    t.images.push(Object.assign(r, { src: i, path: path || '', data: data || '', op: jFloat(g, 'opacity', 1, 0, 1),
+      confirm: pick(jStr(g, 'confirm'), ['cross', 'circle'], null) }));   // (a picture for one confirm button only; null: always)
   });
   const m = jStr(d, 'music'); if (m && !m.includes('..') && !m.includes(':')) t.music = m;
   t.mvol = jInt(d, 'music_volume', 70, 0, 100);
@@ -791,6 +798,8 @@ function evalTheme(d) {
     }
     if (q.w < 16 || q.h < 12) { q.w = q.h = 0; if (!q.attach) q.on = false; }
     if (k === 'snap') {
+      const fr = s.frame;   // ("frame": round the box, drawn only with a picture in it)
+      q.frame = isObj(fr) ? { w: jInt(fr, 'width', 3, 0, 20), pad: jInt(fr, 'padding', 6, 0, 40), color: colorOf(fr.color, K('edge'), 'snap.frame.color'), fill: colorOf(fr.fill, K('none'), 'snap.frame.fill') } : null;
       t.delay = jInt(s, 'delay_ms', 600, 300, 5000);
       const b = s.blank;   // (no snap: the built-in picture, a PNG of the theme's, or false: none)
       q.blank = b === false || b === null || b === 0 ? '-' : typeof b === 'string' && b && !b.includes('..') && !b.includes(':') ? b : '';
@@ -826,7 +835,7 @@ let doc = clone(DEF);
 const files = new Map();   // name -> { bytes, url, type }
 let sel = { k: 'theme', i: -1 };
 let hist = [], hpos = -1, zoom = 1, pkgVersion = 1;
-const mock = { tabs: true, group: false, media: { snap: true, boxart: true, marquee: true }, pal: 5, outlines: true };
+const mock = { tabs: true, group: false, media: { snap: true, boxart: true, marquee: true }, pal: 5, outlines: true, confirm: 'cross' };   // (confirm: the Settings' confirm button the preview shows)
 const samples = { snap: null, boxart: null, marquee: null };
 const imgCache = new Map();
 const locks = new Set(), viewHidden = new Set();
@@ -1435,7 +1444,8 @@ function geom() {
   const rowHas = !snapObj && E.list.mode === 'grow' && E.list.rsnap !== 'none' && !!rowKind;
   const ext = E.list.mode === 'bar' ? 0 : rowHas ? FOC_EXT3 : E.list.details ? FOC_EXT2 : 0;
   const ftop = la + LPAD + FOCUS_ROW * pitch, fty = ftop + Math.floor(pitch / 2) + 7;
-  const bar = { x: gx + 12, y: fty - 7 - Math.floor((rowh - 6) / 2), w: gw - 24, h: rowh - 6 + ext };
+  const bin = ext ? 12 : E.list.inset;   // (a grown row: card_draw's bar, 12 px in; one line: gl_row's, the theme's bar_inset)
+  const bar = { x: gx + bin, y: fty - 7 - Math.floor((rowh - 6) / 2), w: gw - 2 * bin, h: rowh - 6 + ext };
   let rowSnap = null;
   if (rowHas) { const h = rowh - 6 + FOC_EXT3 - 16, w = Math.round(h * 4 / 3); rowSnap = { x: gx + (E.list.rsnap === 'right' ? gw - 20 - w : 20), y: bar.y + 8, w, h }; }
   const sa = E.boards.h ? E.boards.y : la, sb = E.boards.h ? E.boards.y + E.boards.h : lb;
@@ -1488,7 +1498,7 @@ function lt_pill(x, y, w, h) {
 }
 function focBar(x, y, w, h, shadow) {
   const f = E.foc, r = f.radius;
-  if (shadow) { rr(x, y + 3, w, h, r); ctx.fillStyle = rgba(P.shade, 0x30); ctx.fill(); rr(x + 1, y + 5, w - 2, h, r); ctx.fillStyle = rgba(P.shade, 0x20); ctx.fill(); }
+  if (shadow && f.shadow) { rr(x, y + 3, w, h, r); ctx.fillStyle = rgba(P.shade, 0x30); ctx.fill(); rr(x + 1, y + 5, w - 2, h, r); ctx.fillStyle = rgba(P.shade, 0x20); ctx.fill(); }
   rr(x, y, w, h, r); ctx.fillStyle = f.alpha >= 0 ? rgba(colRgb(f.fill), f.alpha) : css(f.fill); ctx.fill();
   if (f.border.k !== 'none') { rr(x + 1, y + 1, w - 2, h - 2, r); ctx.strokeStyle = css(f.border); ctx.lineWidth = 2; ctx.stroke(); }
   if (f.glow && shadow) { ctx.save(); ctx.shadowColor = rgba(P.sel, 0xC0); ctx.shadowBlur = 8; rr(x + 1, y + 1, w - 2, h - 2, r); ctx.strokeStyle = rgba(P.bright, 0xE0); ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
@@ -1527,18 +1537,33 @@ function drawList() {
     fadeBand(G.sa, G.sb, L.fade); flush(B.op);   // (the boards column: its own opacity)
   }
   ctx.save(); ctx.beginPath(); ctx.rect(0, G.la, W, Math.max(0, G.lb - G.la)); ctx.clip();
-  const px = G.gx, w = G.gw;
+  const px = G.gx, w = G.gw, inset = L.inset, upc = s => L.upper ? s.replace(/[a-z]/g, c => c.toUpperCase()) : s;   // (menu.c gl_row: ASCII capitals)
   let y = G.la + LPAD;
   for (let i = 0; i < LIST_NAMES.length && y < G.lb; i++) {
     const [name, yr, pb] = LIST_NAMES[i], f = i === FOCUS_ROW;
     const ty = y + Math.floor(pitch / 2) + 7;
-    if (!f) {
-      if (L.star && i === FAV_ROW) star(px + 36, ty - 7, 7);
-      font(sc); ctx.fillStyle = css(L.color);
-      ctx.save(); ctx.beginPath(); ctx.rect(px + 48, y, Math.max(0, w - 72), pitch); ctx.clip(); ctx.fillText(name, px + 48, ty + tysc); ctx.restore();
+    if (!f || !G.ext) {   // (gl_row: a row, or the cursor's row staying one line)
+      const tx = px + L.indent, fav = L.star && i === FAV_ROW, tx2 = fav ? tx + 22 : tx;
+      let clip1 = px + w - 2 * inset;
+      if (!f && L.sep.k !== 'none') { ctx.fillStyle = css(L.sep); ctx.fillRect(px + inset, ty - 7 + Math.floor(pitch / 2), w - 2 * inset, 1); }   // (the line under the row)
+      if (f) {
+        const b = G.bar; focBar(b.x, b.y, b.w, b.h, true);
+        if (E.foc.arrow) {   // (the play mark at the bar's right end: a rounded blue square, a light edge, a white triangle)
+          const s = rowh - 12, ax = px + w - inset - s - 3, ay = b.y + 3, ar = Math.trunc(s / 4);
+          rr(ax, ay, s, s, ar); ctx.fillStyle = 'rgb(16,48,144)'; ctx.fill();
+          rr(ax + 1, ay + 1, s - 2, s - 2, ar); ctx.strokeStyle = 'rgb(192,232,255)'; ctx.lineWidth = 2; ctx.stroke();
+          const cx = ax + s * 0.42, cy = ay + s * 0.5, r = s * 0.28; ctx.fillStyle = '#fff';
+          for (let k = 0; k <= Math.trunc(r * 2); k++) { const hh = r * (1 - k / (r * 2)); ctx.fillRect(Math.trunc(cx - r * 0.6) + k, Math.trunc(cy - hh), 1, Math.trunc(2 * hh) + 1); }
+          clip1 = ax - 8;
+        }
+        pushRect('focus', -1, b, L.z, { fixed: true });
+      }
+      if (fav) star(tx + 7, ty - 7, 7);
+      font(sc); ctx.fillStyle = f ? '#fff' : css(L.color);
+      ctx.save(); ctx.beginPath(); ctx.rect(tx2, y, Math.max(0, clip1 - tx2), pitch); ctx.clip(); ctx.fillText(upc(name), tx2, ty + tysc); ctx.restore();
       y += pitch; continue;
     }
-    const b = G.bar, ext = G.ext;
+    const b = G.bar, ext = G.ext;   // (card_draw: the grown row keeps its own place, 48 px in, without capitals)
     focBar(b.x, b.y, b.w, b.h, true);
     let tx = px + 48, clip1 = px + w - 24;
     if (G.rowSnap) {
@@ -1680,32 +1705,38 @@ function drawUI() {
   // the footer's buttons and the settings button
   if (ft.show && !viewHidden.has('footer:-1')) {
     const bh = ft.h - 13, by = H - ft.h + (ft.h - bh) / 2;
-    let fx = 16;
     font(0.8 * ft.sc);
     // (each pill: the first button given to its action, as the device shows it; Play keeps confirm)
     const PREF = ['triangle', 'square', 'select', 'start', 'l', 'r', 'up', 'down', 'left', 'right', 'rs_up', 'rs_down', 'rs_left', 'rs_right'];
     const KTXT = { select: 'SELECT', start: 'START', l: 'L', r: 'R', up: 'Up', down: 'Down', left: 'Left', right: 'Right', rs_up: 'RS Up', rs_down: 'RS Down', rs_left: 'RS Left', rs_right: 'RS Right' };
     const keyOf = act => { const ks = ctlOf(act), k = PREF.find(x => ks.includes(x)); return !k ? '' : k === 'triangle' ? 't' : k === 'square' ? 's' : KTXT[k]; };
-    const parts = { play: ['x', lbl('Play')], favorite: [keyOf('favorite'), lbl('Favorite')], search: [keyOf('search'), lbl('Search')], filter: [keyOf('filter'), lbl('Playable')], info: [keyOf('info'), lbl('Info')], about: [keyOf('about'), lbl('About')] };
+    const parts = { play: [mock.confirm === 'circle' ? 'o' : 'x', lbl('Play')], favorite: [keyOf('favorite'), lbl('Favorite')], search: [keyOf('search'), lbl('Search')], filter: [keyOf('filter'), lbl('Playable')], info: [keyOf('info'), lbl('Info')], about: [keyOf('about'), lbl('About')] };
     footerText = [];
-    for (const b of ft.buttons) {
-      const [k, t] = parts[b];
+    // (the words in capitals, the row placed left (at footer.x), centred or right of the screen (before the gear), footer.gap apart)
+    const up = s => ft.upper ? s.replace(/[a-z]/g, c => c.toUpperCase()) : s;
+    const items = ft.buttons.map(b => {
+      const [k0, t0] = parts[b], gl = ['x', 's', 't', 'o'].includes(k0), k = gl ? k0 : up(k0), t = up(t0);
+      return { k, t, gl, kw: !k ? 0 : gl ? 16 + tw('  ') : tw(k) + tw('  ') };
+    });
+    let total = 0; items.forEach((it, n) => { it.bw = it.kw + tw(it.t) + 24; total += it.bw + (n ? ft.gap : 0); });
+    const rightEnd = ft.gear ? W - 32 - 30 : W - 16;
+    let fx = ft.align === 'center' ? Math.trunc((W - total) / 2) : ft.align === 'right' ? rightEnd - total : ft.x;
+    for (const { k, t, gl, kw, bw } of items) {
       footerText.push((k ? ({ x: 'X', s: 'Square', t: 'Triangle', o: 'O' }[k] || k) + '  ' : '') + t);
-      const gl = ['x', 's', 't', 'o'].includes(k), kw = !k ? 0 : gl ? 16 + tw('  ') : tw(k) + tw('  '), bw = kw + tw(t) + 24;
-      lt_pill(fx, by, bw, bh);
+      if (!ft.plain) lt_pill(fx, by, bw, bh);
       const cy = by + bh / 2 + 6;
       ctx.fillStyle = css(E.pill.text);
       if (k && !gl) ctx.fillText(k, fx + 12, cy); else if (k) keySym(k, fx + 12 + 8, by + bh / 2);
       ctx.fillStyle = css(E.pill.text); ctx.fillText(t, fx + 12 + kw, cy);
       pushRect('pill', -1, { x: fx, y: by, w: bw, h: bh }, z, { fixed: true });
-      fx += bw + 8;
+      fx += bw + ft.gap;
     }
     if (ft.gear) { lt_pill(W - 32 - 22, by, 44, bh); gearIcon(W - 32, H - ft.h / 2, 11, '#fff'); pushRect('pill', -1, { x: W - 54, y: by, w: 44, h: bh }, z, { fixed: true }); }
   }
 }
 
 function drawImageLayer(g) {
-  if (!viewHidden.has('image:' + g.src)) {
+  if (!viewHidden.has('image:' + g.src) && (!g.confirm || g.confirm === mock.confirm)) {   // (a picture for the other confirm button: not drawn)
     const f = g.path ? files.get(g.path) : null, im = f ? imgFor(f.url) : g.data ? imgFor(g.data) : null;
     ctx.save(); ctx.globalAlpha = g.op;
     if (im) ctx.drawImage(im, g.x, g.y, g.w, g.h);
@@ -1718,6 +1749,12 @@ function drawObj(k, pl) {
   const q = E.obj[k], p = pl[k];
   if (p && !viewHidden.has(k + ':-1')) {
     ctx.save(); ctx.globalAlpha = q.op;
+    const fr = k === 'snap' ? q.frame : null;
+    if (fr && (fr.w > 0 || (fr.fill.k !== 'none' && colAlpha(fr.fill) > 0))) {   // (video.c draw_snap_box: the frame round the box, only with a picture)
+      const bx = objBox(q), fw = fr.w, o = fr.pad + fw, x0 = bx.x - o, y0 = bx.y - o, ww = bx.w + 2 * o, hh = bx.h + 2 * o;
+      if (fr.fill.k !== 'none') { ctx.fillStyle = css(fr.fill); ctx.fillRect(x0 + fw, y0 + fw, ww - 2 * fw, hh - 2 * fw); }
+      if (fw > 0 && fr.color.k !== 'none') { ctx.fillStyle = css(fr.color); ctx.fillRect(x0, y0, ww, fw); ctx.fillRect(x0, y0 + hh - fw, ww, fw); ctx.fillRect(x0, y0 + fw, fw, hh - 2 * fw); ctx.fillRect(x0 + ww - fw, y0 + fw, fw, hh - 2 * fw); }
+    }
     if (q.parent) { ctx.beginPath(); ctx.rect(0, G.la, W, Math.max(0, G.lb - G.la)); ctx.clip(); }   // (cut to the list's band)
     if (p.border) { ctx.fillStyle = '#000'; ctx.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4); }
     drawPicture(k === 'snap' ? p.kind : k, p.x, p.y, p.w, p.h);
@@ -1932,7 +1969,7 @@ function row(parent, label, ctl, title) {
 }
 function el(tag, props) { const e = document.createElement(tag); if (props) Object.assign(e, props); return e; }
 function btn(ic, text, fn, title, cls) { const b = el('button', { className: cls || 'sm', title: title || '' }); b.innerHTML = icon(ic) + (text ? esc(text) : ''); b.onclick = fn; return b; }
-// a field bound to path/key; spec: { t: int|float|bool|text|color|select, min, max, def, opts, step, ph, title, after }
+// a field bound to path/key; spec: { t: int|float|bool|text|color|select, min, max, def, opts, step, ph, title, after, omit }
 function field(parent, label, path0, key, spec) {
   const paths = path0 && path0.multi ? path0.multi : [path0], path = paths[0];
   const vals = paths.map(pp => { const o = at(pp); return isObj(o) ? o[key] : undefined; });
@@ -1943,7 +1980,7 @@ function field(parent, label, path0, key, spec) {
     if (spec.before && !pinned) { spec.before(); pinned = true; }
     for (const pp of paths) {
       const o = at(pp, true); if (!o) continue;
-      if (v === undefined || v === '') delete o[key]; else o[key] = v;
+      if (v === undefined || v === '' || (spec.omit && v === def)) delete o[key]; else o[key] = v;   // (omit: a key at its default is left out)
       if (spec.after) spec.after(o);
     }
     draw(); if (done) { commit(); layerList(); pinned = false; }
@@ -2673,6 +2710,11 @@ function propsList(p) {
   field(m, 'favourite star', ['list'], 'star', { t: 'bool' });
   field(m, 'scroll bar', ['list'], 'scrollbar', { t: 'bool' });
   field(m, 'fade', ['list'], 'fade', { t: 'int', min: 0, max: 60, title: 'How far the rows fade at the band\'s ends (px)' });
+  field(m, 'capitals', ['list'], 'uppercase', { t: 'bool', def: false, omit: true, title: 'list.uppercase: the titles in capitals (the grown cursor row keeps its own)' });
+  field(m, 'separator', ['list'], 'separator', { t: 'color', def: 'none', title: 'list.separator: a 1 px line under each row (not the cursor\'s), as wide as the cursor bar. Empty or "none": no line' });
+  const g3 = grid2(m);
+  field(g3, 'text indent', ['list'], 'text_indent', { t: 'int', min: 8, max: 200, def: 48, omit: true, title: 'list.text_indent: the title\'s x from the list\'s left (a favourite\'s star at +7, its title 22 px further)' });
+  field(g3, 'bar inset', ['list'], 'bar_inset', { t: 'int', min: 0, max: 100, def: 12, omit: true, title: 'list.bar_inset: the one-line cursor bar\'s (and the separator\'s) distance from the list\'s left and right' });
   zField(m, sel);
 }
 function propsFocus(p) {
@@ -2698,6 +2740,9 @@ function propsFocus(p) {
   field(p, 'border', ['focus'], 'border', { t: 'color', title: '"none" for no border' });
   field(p, 'corners', ['focus'], 'radius', { t: 'int', min: 0, max: 40 });
   field(p, 'glow', ['focus'], 'glow', { t: 'bool' });
+  field(p, 'shadow', ['focus'], 'shadow', { t: 'bool', def: true, omit: true, title: 'focus.shadow: the soft shadow under the bar' });
+  field(p, 'play mark', ['focus'], 'arrow', { t: 'bool', def: false, omit: true, title: 'focus.arrow: a play mark at the bar\'s right end (the one-line bar: the title is cut before it)' });
+  field(p, 'bar inset', ['list'], 'bar_inset', { t: 'int', min: 0, max: 100, def: 12, omit: true, title: 'list.bar_inset: the one-line bar\'s distance from the list\'s left and right (a grown row\'s bar stays 12 px in)' });
   head(p, 'list', 'The row');
   propsListShort(p);
 }
@@ -2754,6 +2799,12 @@ function propsFooter(p) {
   chipList(p, 'buttons', ['footer'], 'buttons', DEF.footer.buttons, BUTTONS, 8);
   field(p, 'settings gear', ['footer'], 'gear', { t: 'bool' });
   field(p, 'text size', ['footer'], 'text_scale', { t: 'float', min: 0.6, max: 1.6, def: 1, title: 'The buttons\' words' });
+  field(p, 'style', ['footer'], 'style', { t: 'select', opts: ['pill', 'text'], names: { pill: 'Pills', text: 'Text only' }, def: 'pill', omit: true, title: 'footer.style: "text" draws the buttons\' words without their pills (the gear keeps its own)' });
+  field(p, 'align', ['footer'], 'align', { t: 'select', opts: ['left', 'center', 'right'], names: { left: 'Left (at x)', center: 'Centre', right: 'Right (before the gear)' }, def: 'left', omit: true, rebuild: true, title: 'footer.align: the row of buttons at x, in the middle of the screen, or at the right' });
+  const g2 = grid2(p);
+  if (pick(jStr(at(['footer']) || {}, 'align'), ['left', 'center', 'right'], 'left') === 'left') field(g2, 'x', ['footer'], 'x', { t: 'int', min: 0, max: W - 40, def: 16, omit: true, title: 'footer.x: the first button\'s x (with align left)' });
+  field(g2, 'gap', ['footer'], 'gap', { t: 'int', min: 0, max: 80, def: 8, omit: true, title: 'footer.gap: the space between the buttons' });
+  field(p, 'capitals', ['footer'], 'uppercase', { t: 'bool', def: false, omit: true, title: 'footer.uppercase: the buttons\' words in capitals' });
   field(p, 'band colour', ['footer'], 'band', { t: 'color' });
   const m = more(p, 'footer');
   field(m, 'height', ['footer'], 'height', { t: 'int', min: 32, max: 100 });
@@ -2809,6 +2860,18 @@ function propsObj(p, s) {
   if (k !== 'snap') { note(m, 'A box of its own: used when no snap is shown (or without "on the snap"). Empty: none.'); rectFields(m, path, '', ''); field(m, 'fit', path, 'fit', { t: 'select', opts: ['contain', 'cover'], def: 'contain' }); }
   opSlider(p, path);
   field(m, 'black border', path, 'border', { t: 'bool', def: k === 'snap' });
+  if (k === 'snap') {   // "frame": round the snap's box, drawn only while a picture shows (none without one)
+    const has = isObj(doc.snap.frame), cb = el('input', { type: 'checkbox', checked: has });
+    cb.onchange = () => { if (cb.checked) doc.snap.frame = {}; else delete doc.snap.frame; commit(); refresh(); };
+    row(m, 'frame', cb, 'snap.frame: a frame round the snap\'s box, shown only while the game has a picture there (the stage shows it round the sample)');
+    if (has) {
+      const fp = ['snap', 'frame'], g = grid2(m);
+      field(g, 'width', fp, 'width', { t: 'int', min: 0, max: 20, def: 3, omit: true, title: 'Its edge\'s width (0: no edge, the fill only)' });
+      field(g, 'padding', fp, 'padding', { t: 'int', min: 0, max: 40, def: 6, omit: true, title: 'The space between the box and the edge' });
+      field(m, 'frame colour', fp, 'color', { t: 'color', def: 'edge', title: 'The edge\'s colour (empty: "edge")' });
+      field(m, 'frame fill', fp, 'fill', { t: 'color', def: 'none', title: 'The fill inside the edge, under the picture (empty or "none": none)' });
+    }
+  }
   if (k === 'snap') field(m, 'delay (ms)', path, 'delay_ms', { t: 'int', min: 300, max: 5000, step: 50, def: 600, title: 'The cursor\'s rest before the pictures load' });
   zField(m, s);
   actionsBar(p);
@@ -2838,6 +2901,10 @@ function propsImage(p, s) {
   const chain = btn(lk ? 'chain' : 'chainoff', lk ? 'Keep shape: on' : 'Keep shape: off', () => { if (aspectLocks.has(s.i)) aspectLocks.delete(s.i); else aspectLocks.add(s.i); props(); }, 'Keep the picture\'s own width to height ratio when its size changes (Shift-drag a corner does it once)', lk ? 'sm pri' : 'sm');
   row(p, 'ratio', chain);
   opSlider(p, path);
+  field(p, 'confirm button', path, 'confirm', { t: 'select', opts: ['cross', 'circle'], blank: 'Always', names: { cross: 'Cross only', circle: 'Circle only' }, rebuild: true,
+    title: 'images[].confirm: shown only when Settings\' confirm button is Cross (or Circle), for a picture of the buttons. View > Preview confirm picks which the stage shows' });
+  const oc = pick(o.confirm, ['cross', 'circle'], null);
+  if (oc && oc !== mock.confirm) note(p, 'Hidden on the stage now: <b>View &gt; Preview confirm</b> switches to ' + (mock.confirm === 'circle' ? 'Cross' : 'Circle') + '.');
   const b = el('div', { className: 'btnrow' });
   b.append(btn('one', 'Original size (1:1)', () => { const im = f && imgFor(f.url); if (!im) return; o.width = Math.min(im.naturalWidth, W - (o.x | 0)); o.height = Math.min(im.naturalHeight, H - (o.y | 0)); commit(); refresh(); }, 'The PNG\'s own pixel size'),
     btn('fit', 'Full screen', () => { o.x = 0; o.y = 0; o.width = W; o.height = H; commit(); refresh(); }));
@@ -3166,7 +3233,7 @@ function themeObject() {
     o.images = doc.images.filter(isObj).map(g => {
       const r = {};
       if (g.path) r.path = g.path;
-      for (const k of ['x', 'y', 'width', 'height', 'z']) if (g[k] !== undefined) r[k] = g[k];
+      for (const k of ['x', 'y', 'width', 'height', 'z', 'opacity', 'confirm']) if (g[k] !== undefined) r[k] = g[k];
       return r;
     });
   }
@@ -3782,7 +3849,8 @@ const MENU_DEF = [
     { ic: 'grid', t: 'Show grid', check: () => $('gridShow').checked, fn: () => { $('gridShow').checked = !$('gridShow').checked; draw(); } },
     { ic: 'magnet', t: 'Snap to grid', check: () => $('snapOn').checked, fn: () => { $('snapOn').checked = !$('snapOn').checked; } },
     { t: 'Outlines of every part', check: () => mock.outlines, fn: () => { mock.outlines = !mock.outlines; $('mOutl').checked = mock.outlines; draw(); } },
-    { t: 'Pause the neon', check: () => NE.paused, fn: () => $('neonBtn').click() }, '-',
+    { t: 'Pause the neon', check: () => NE.paused, fn: () => $('neonBtn').click() },
+    { ic: 'pad', t: 'Preview confirm: ' + (mock.confirm === 'circle' ? 'Circle' : 'Cross'), fn: () => { mock.confirm = mock.confirm === 'circle' ? 'cross' : 'circle'; toast('Preview confirm: ' + (mock.confirm === 'circle' ? 'Circle' : 'Cross')); refresh(); } }, '-',
     { ic: 'sliders', t: 'Preview options...', fn: togglePv }, '-',
     { t: 'Main screen', check: () => MODE === 'main', fn: () => setMode('main') }, { t: 'Loading screen', check: () => MODE === 'loading', fn: () => setMode('loading') }]],
   ['Insert', () => [
