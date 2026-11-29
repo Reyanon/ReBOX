@@ -50,7 +50,18 @@ static int s_rot, s_lay_rot = -1;
 #define SH (s_lay_rot == 1 ? 960 : 544)
 void rbx_neon_rotate(int on) { s_rot = on != 0; }
 #define ZM 40.0f       // the depth whose walls meet the picture's sides
-#define KN (s_lay_rot == 1 ? g_settings.neon_list : g_settings.neon)   // (the list's own knobs, user 11-22)
+static int s_kn_list[RBX_NEON_COUNT], s_kn_set;   // (the UI theme's knobs for the list: rbx_neon_list_knobs)
+void rbx_neon_list_knobs(const int *set, const int *val)
+{
+	s_kn_set = 0;
+	for (int k = 0; k < RBX_NEON_COUNT; k++) {
+		const rbx_neon_param *p = &rbx_neon_params[k];
+		int v = set && set[k] ? val[k] : g_settings.neon_list[k];
+		s_kn_set |= set && set[k];
+		s_kn_list[k] = v < p->min ? p->min : v > p->max ? p->max : v;
+	}
+}
+#define KN (s_lay_rot == 1 ? (s_kn_set ? s_kn_list : g_settings.neon_list) : g_settings.neon)   // (the list's own knobs, user 11-22)
 #define DENSITY ((float)KN[RBX_NEON_DENSITY])
 #define SPEED ((float)KN[RBX_NEON_SPEED])
 #define GLOW (KN[RBX_NEON_GLOW] * 0.1f)

@@ -124,7 +124,9 @@ typedef struct {
 
 // Game list grouping (options): the left column by machine (board, under the maker tabs), year, genre or publisher; All: no
 // groups, the games over the whole width
-enum { RBX_GROUP_MACHINE, RBX_GROUP_YEAR, RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL, RBX_GROUP_COUNT };
+// (HARDWARE: every maker's machines in one column, no maker tabs; after ALL: the saved numbers stay)
+enum { RBX_GROUP_MACHINE, RBX_GROUP_YEAR, RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL, RBX_GROUP_HARDWARE,
+	RBX_GROUP_COUNT };
 // Game list filter (SELECT cycles in this order)
 enum { RBX_LIST_PLAYABLE, RBX_LIST_ALL, RBX_LIST_FAVORITES, RBX_LIST_FILTER_COUNT };
 
@@ -150,7 +152,7 @@ typedef struct {
 	char last_game[16];                 // set name of the last game played (game list cursor)
 	int list_filter;                    // game list filter: RBX_LIST_*
 	int list_group;                     // game list grouping: RBX_GROUP_*
-	int group_hide;                     // the groups not shown (Settings > Group tabs: every game in one list)
+	int list_sort;                      // the games by name: 0 A to Z, 1 Z to A                     // the groups not shown (Settings > Group tabs: every game in one list)
 	int show_list;                      // show the list next start even with one game (options screen Select game)
 	int rotate;                         // RBX_ROT_*
 	int touch_keys;                     // the touch screen buttons press their keys

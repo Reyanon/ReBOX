@@ -301,7 +301,7 @@ used.
 | Videos shown in the game list | `ux0:data/rebox/video/<set>.mp4` |
 | Marquees (*Marquee* border) | `ux0:data/rebox/marquee/<set>.png` (or `.jpg`) |
 | Box art (layout themes) | `ux0:data/rebox/boxart/<set>.png` (or `.jpg`) |
-| Layout themes | `ux0:data/rebox/themes/<name>/theme.json` or `<name>.json` (see [Layout themes](#layout-themes)) |
+| UI themes | `ux0:data/rebox/themes/<name>/` (`<name>.json`, `manifest.json`, pictures, music) or `<name>.zip` (see [UI themes](#ui-themes)) |
 | MAME cheats | `ux0:data/rebox/cheats/cheat.zip`, or `ux0:data/rebox/cheats/<set>.xml` (see [Cheats](#cheats)) |
 
 **Other folders.** Settings > Folders has a list each for ROM folders (for example RetroArch's), snap folders,
@@ -327,19 +327,45 @@ game's title). The game lists' paths do not need to change.
   - Lists with the same tab name are merged.
   - ReBOX adds the lists it ships when they are missing and never overwrites a list already there.
 
-### Layout themes
+### UI themes
 
-The game list's look can be changed with a layout theme: **Settings > Theme** in the list's options. Three come with
-ReBOX:
+The game list's look can be changed with a UI theme: **Settings > Theme** in the list's options. ReBOX comes with its
+own look as the theme **ReBOX** (kept as `ux0:data/rebox/themes/rebox.zip`, made again when it is missing).
 
-- **Default**: the usual list, with the systems at the left.
-- **Snap First**: the list at the left, a big picture at the right, the box art on the snap's corner.
-- **Modern Text**: large text and the game's details at the right, no pictures.
+A theme can change the whole list screen: the header, the maker tabs, the boards column, the rows and the cursor bar,
+the footer's buttons, every word on the screen, the colours, the neon background or a gradient, the snap, box art and
+marquee as objects of their own, pictures, a font, music, the cursor sound, the buttons' actions and the loading screen.
+[THEMES.md](THEMES.md) lists every key.
 
-A theme is a small JSON file you can copy and edit, with pictures of its own (an arcade cabinet around the list, for
-example) and music if you like. [THEMES.md](THEMES.md) explains how to write one.
-The [theme editor](https://reyanon.github.io/ReBOX/editor/) makes one in a web browser, on a 1:1 copy of the Vita's
-screen; save it as `ux0:data/rebox/themes/<name>.json`. **Settings > Group tabs** shows or hides the list's groups.
+#### The theme editor
+
+**Open it:** https://reyanon.github.io/ReBOX/editor/ in a web browser on a PC (Chrome, Edge or Firefox). Nothing to
+install; it works offline once loaded, and it keeps your work in the browser between visits.
+
+**Make a theme:**
+1. **File > New** (or **File > Templates** to start from ReBOX, Snap First, Modern Text or Sunset).
+2. The stage in the middle is the Vita's screen at 1:1 (960 x 544). Click any part (the header, the tabs, the boards,
+   the list, the cursor bar, a button, a picture) and its settings open on the right. Drag to move it, drag a handle to
+   resize it, or type the numbers. Shift keeps a picture's shape; Ctrl+click selects several parts.
+3. **Insert** (or the **Add** buttons at the left) adds boxes, texts, pictures, the snap, box art, marquee, the group
+   bar, the background snap, music, a font and a cursor sound.
+4. The **Layers** list at the left sets what is drawn over what: drag the rows, or right-click a part for Bring forward,
+   Send backward, Duplicate, Delete and more.
+5. The right panel's **Theme** tab holds the colours, the background (neon knobs, gradient), the font, sounds, music, the
+   words on the screen and the list's grouping. Its **Buttons** tab gives the list's actions to buttons.
+6. The **Loading** tab (next to **Main**) edits the screen shown while a game starts: its background, the game's name,
+   the loading text, the spinner and the progress bar.
+7. **View** zooms, fits the stage, shows a grid, pauses the neon and holds the preview options (sample pictures, a game
+   with or without a snap). **Help** (F1) explains every part.
+
+**Put it on the Vita:**
+1. **File > Export ZIP** saves `<id>.zip` with the theme file, a `manifest.json` and its pictures, font and sounds.
+2. Copy the zip, as it is, to `ux0:data/rebox/themes/` (VitaShell's FTP or USB).
+3. Start ReBOX, open the options (START), **Settings > Theme**, and choose it.
+
+A theme can also be a folder (`ux0:data/rebox/themes/<id>/` with `<id>.json`, `manifest.json` and its files).
+**File > Open ZIP** opens a theme to edit it again. Fonts given by name only (installed fonts) are looked for in the
+theme's folder, then in `ux0:data/rebox/fonts/`.
 
 ### ROM hacks and your own sets
 

@@ -154,3 +154,85 @@ void rbx_bgm_set(const char *path, int volume, int hold)
 	}
 	RBX_LOG("bgm: %s, %u frames, %d ch, %d Hz", path, (unsigned)s_frames, s_ch, s_rate);
 }
+
+// ---- the list's sounds (UI theme "sounds"): a short WAV played once on a port of its own (rbx_sfx_*) ----
+static SceUID s_sfx_thread = -1, s_sfx_sema = -1;
+static int16_t *s_sfx_pcm;
+static uint32_t s_sfx_frames;
+static int s_sfx_ch, s_sfx_rate;
+static volatile int s_sfx_vol, s_sfx_go;
+static char s_sfx_path[200];
+static int sfx_thread(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	const int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, GRAIN, 48000, SCE_AUDIO_OUT_MODE_STEREO);
+	if (port < 0) {
+		RBX_LOG("sfx: audio port %08x", (unsigned)port);
+		return 0;
+	}
+	static int16_t buf[GRAIN * 2];
+	for (;;) {
+		sceKernelWaitSema(s_sfx_sema, 1, NULL);
+		if (s_sfx_go < 0)
+			break;
+		s_sfx_go = 0;
+		const int16_t *pcm = s_sfx_pcm;
+		const uint32_t frames = s_sfx_frames, inc = (uint32_t)(((uint64_t)s_sfx_rate << 16) / 48000);
+		uint32_t pos = 0, frac = 0;
+		int vol[2] = { s_sfx_vol, s_sfx_vol };
+		sceAudioOutSetVolume(port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vol);
+		while (pcm && pos < frames && !s_sfx_go) {   // (a new press starts it again)
+			for (int i = 0; i < GRAIN; i++) {
+				for (int c = 0; c < 2; c++) {
+					const int cc = s_sfx_ch == 2 ? c : 0;
+					buf[i * 2 + c] = pos < frames ? pcm[pos * s_sfx_ch + cc] : 0;
+				}
+				frac += inc;
+				pos += frac >> 16;
+				frac &= 0xFFFF;
+			}
+			sceAudioOutOutput(port, buf);
+		}
+	}
+	sceAudioOutReleasePort(port);
+	return 0;
+}
+void rbx_sfx_set(const char *path, int volume)
+{
+	s_sfx_vol = SCE_AUDIO_VOLUME_0DB * (volume < 0 ? 0 : volume > 100 ? 100 : volume) / 100;
+	if (!strcmp(path ? path : "", s_sfx_path))
+		return;
+	snprintf(s_sfx_path, sizeof(s_sfx_path), "%s", path ? path : "");
+	int16_t *old = s_sfx_pcm;
+	s_sfx_pcm = NULL;
+	s_sfx_frames = 0;
+	if (old) {
+		sceKernelDelayThread(30000);   // (the thread done with the last one: a press plays 45 ms)
+		free(old);
+	}
+	if (!path || !path[0])
+		return;
+	uint32_t frames = 0;
+	int ch = 1, rate = 22050;
+	int16_t *pcm = load_wav(path, &frames, &ch, &rate);
+	if (!pcm)
+		return;
+	s_sfx_ch = ch;
+	s_sfx_rate = rate;
+	s_sfx_frames = frames > 48000 ? 48000 : frames;   // (a second at most)
+	s_sfx_pcm = pcm;
+	if (s_sfx_thread < 0) {
+		s_sfx_sema = sceKernelCreateSema("rbx_sfx", 0, 0, 4, NULL);
+		s_sfx_thread = sceKernelCreateThread("rbx_sfx", sfx_thread, 0x40, 0x4000, 0, 0, NULL);
+		if (s_sfx_thread >= 0)
+			sceKernelStartThread(s_sfx_thread, 0, NULL);
+	}
+}
+void rbx_sfx_play(void)
+{
+	if (s_sfx_thread < 0 || !s_sfx_pcm || !s_sfx_vol)
+		return;
+	s_sfx_go = 1;
+	sceKernelSignalSema(s_sfx_sema, 1);
+}

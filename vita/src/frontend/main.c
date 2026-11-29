@@ -350,7 +350,7 @@ static const rbx_game_found *choose_game(const char *notice)
 #endif
 	const rbx_game_found *g = rbx_game_select(k_rom_dirs, ROM_DIRS, ROM_DIR, notice);
 	rbx_bgm_stop();   // (the list's music and the layout theme's pictures: not while a game runs)
-	rbx_video_list_images(NULL, NULL, NULL, NULL, 0);
+	rbx_video_list_images(NULL, NULL, NULL, NULL, NULL, 0);
 	return g;
 }
 

@@ -18,6 +18,12 @@
   "Group tabs": "Onglets de groupe",
   "Show": "Afficher",
   "Hide": "Masquer",
-  "Show the list's groups (systems, years ...); Hide: every game in one list": "Afficher les groupes de la liste (systèmes, années ...) ; Masquer : tous les jeux dans une liste"
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Afficher les groupes de la liste (systèmes, années ...) ; Masquer : tous les jeux dans une liste",
+  "Sort games": "Trier les jeux",
+  "Name A-Z": "Nom A-Z",
+  "Name Z-A": "Nom Z-A",
+  "Hardware": "Matériel",
+  "The games' order: by name, A to Z or Z to A": "L'ordre des jeux : par nom, de A à Z ou de Z à A",
+  "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)": "Regroupement de la liste : système, année, genre, éditeur, tous les jeux, ou matériel (tous fabricants)"
  }
 }

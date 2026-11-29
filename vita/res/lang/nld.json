@@ -245,7 +245,6 @@
   "Scanlines": "Scanlines",
   "Scanlines over the game picture, as on an arcade monitor": "Scanlines over het spelbeeld, zoals op een arcademonitor",
   "Screen": "Scherm",
-  "Screen size, rotation, filter, scanlines, border, FPS and menu colors": "Schermgrootte, draaiing, filter, scanlines, rand, FPS en menukleuren",
   "Search": "Zoeken",
   "Search: %s": "Zoeken: %s",
   "Search: ROM name or title": "Zoeken: ROM-naam of titel",
@@ -407,6 +406,7 @@
   "Half Gamble": "Halve gok",
   "Key In": "Key In",
   "Key Out": "Key Out",
-  "One more key for this input. Confirm: press another. Triangle: delete it": "Nog een toets voor deze invoer. Bevestigen: druk een andere. Driehoek: verwijderen"
+  "One more key for this input. Confirm: press another. Triangle: delete it": "Nog een toets voor deze invoer. Bevestigen: druk een andere. Driehoek: verwijderen",
+  "Screen size, rotation, filter, scanlines, border and FPS": "Schermgrootte, rotatie, filter, scanlines, rand en FPS"
  }
 }

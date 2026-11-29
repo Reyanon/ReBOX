@@ -245,7 +245,6 @@
   "Scanlines": "스캔라인",
   "Scanlines over the game picture, as on an arcade monitor": "오락실 모니터처럼 게임 화면에 스캔라인을 겹칩니다",
   "Screen": "화면 크기",
-  "Screen size, rotation, filter, scanlines, border, FPS and menu colors": "화면 크기, 회전, 필터, 스캔라인, 테두리, FPS, 메뉴 색",
   "Search": "검색",
   "Search: %s": "검색: %s",
   "Search: ROM name or title": "검색: ROM 이름 또는 제목",
@@ -458,6 +457,7 @@
   "Half Gamble": "하프 (더블업)",
   "Key In": "키 인",
   "Key Out": "키 아웃",
-  "One more key for this input. Confirm: press another. Triangle: delete it": "이 입력의 추가 키. 확인: 다른 키 지정. 세모: 지우기"
+  "One more key for this input. Confirm: press another. Triangle: delete it": "이 입력의 추가 키. 확인: 다른 키 지정. 세모: 지우기",
+  "Screen size, rotation, filter, scanlines, border and FPS": "화면 크기, 회전, 필터, 스캔라인, 테두리, FPS"
  }
 }

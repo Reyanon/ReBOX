@@ -615,7 +615,7 @@ void rbx_settings_load(void)
 #endif
 		else if (!strcmp(key, "list_filter")) g_settings.list_filter = clampi(val, 0, RBX_LIST_FILTER_COUNT - 1);
 		else if (!strcmp(key, "list_group")) g_settings.list_group = clampi(val, 0, RBX_GROUP_COUNT - 1);
-		else if (!strcmp(key, "group_hide")) g_settings.group_hide = clampi(val, 0, 1);
+		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
 		else if (!strcmp(key, "theme")) g_settings.theme = clampi(val, 0, RBX_THEME_COUNT - 1);
 		else if (!strcmp(key, "snd_normalize")) g_settings.snd_normalize = val != 0;
@@ -707,6 +707,8 @@ void rbx_settings_save(void)
 	if (g_settings.show_list)
 		fprintf(f, "show_list=1\n");
 	fprintf(f, "list_filter=%d\nlist_group=%d\ntheme=%d\n", g_settings.list_filter, g_settings.list_group, g_settings.theme);
+	if (g_settings.list_sort)
+		fprintf(f, "list_sort=1\n");
 	fprintf(f, "snd_normalize=%d\nsnd_volume=%d\n", g_settings.snd_normalize, g_settings.snd_volume);
 #ifdef RBX_ENABLE_LOG
 	for (int k = 0; k < 7; k++)
@@ -718,8 +720,6 @@ void rbx_settings_save(void)
 		fprintf(f, "bios_neogeo=%s\n", g_settings.bios_neogeo);
 	if (g_settings.layout[0])
 		fprintf(f, "layout=%s\n", g_settings.layout);
-	if (g_settings.group_hide)
-		fprintf(f, "group_hide=1\n");
 	fprintf(f, "pad_p1=%d\npad_p2=%d\ninput_engine=%d\n", g_settings.pad_src[0], g_settings.pad_src[1], g_settings.input_engine);
 	fprintf(f, "pad_p2_added=%d\n", g_settings.p2_added);
 	write_gen(f);

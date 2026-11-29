@@ -18,6 +18,12 @@
   "Group tabs": "Ryhmävälilehdet",
   "Show": "Näytä",
   "Hide": "Piilota",
-  "Show the list's groups (systems, years ...); Hide: every game in one list": "Näytä listan ryhmät (järjestelmät, vuodet ...); Piilota: kaikki pelit yhdessä listassa"
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "Näytä listan ryhmät (järjestelmät, vuodet ...); Piilota: kaikki pelit yhdessä listassa",
+  "Sort games": "Lajittele pelit",
+  "Name A-Z": "Nimi A-Ö",
+  "Name Z-A": "Nimi Ö-A",
+  "Hardware": "Laitteisto",
+  "The games' order: by name, A to Z or Z to A": "Pelien järjestys: nimen mukaan, A–Ö tai Ö–A",
+  "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)": "Miten lista ryhmitellään: piirilevy, vuosi, lajityyppi, julkaisija, kaikki pelit tai laitteisto (kaikki valmistajat)"
  }
 }

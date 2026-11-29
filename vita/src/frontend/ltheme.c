@@ -13,6 +13,8 @@
 #include <psp2/io/stat.h>
 #include "frontend/settings.h"
 #include "platform/log.h"
+#include "zip.h"
+#include <zlib.h>
 #define LT_LOG RBX_LOG
 #else
 #include <dirent.h>
@@ -239,7 +241,7 @@ static int parse_hex(const char *s, uint8_t rgb[3], int *alpha)
 static rbx_lt_color color_of(const char *s, int def_kind)
 {
 	rbx_lt_color c = { def_kind, 0 };
-	static const char *const names[] = { "", "text", "item", "dim", "accent", "edge", "panel" };
+	static const char *const names[] = { "", "text", "item", "dim", "accent", "edge", "panel", "hilite", "none" };
 	if (!s)
 		return c;
 	for (int k = 1; k < (int)(sizeof(names) / sizeof(names[0])); k++)
@@ -296,25 +298,123 @@ static int pick(const char *s, const char *const *names, int n, int def)
 
 static const char *const k_palette[RBX_THEME_COUNT] = { "Red", "Blue", "Green", "Purple", "Orange", "Graphite", "Pink" };
 
+static rbx_lt_color col_k(int kind) { rbx_lt_color c = { kind, 0 }; return c; }
+static rbx_lt_color col_rgba(int r, int g, int b, int a)
+{
+	rbx_lt_color c = { RBX_LT_C_RGBA, (uint32_t)r | (uint32_t)g << 8 | (uint32_t)b << 16 | (uint32_t)a << 24 };
+	return c;
+}
+
+// the built-in look (the "default" theme's file says the same, key by key)
 void rbx_lt_defaults(rbx_ltheme *t)
 {
 	memset(t, 0, sizeof(*t));
 	snprintf(t->id, sizeof(t->id), "default");
-	snprintf(t->name, sizeof(t->name), "Default");
+	snprintf(t->name, sizeof(t->name), "ReBOX");
 	t->palette = -1;
 	t->background = RBX_LT_BG_NEON;
-	t->systems = 1;
+	t->hdr_show = 1;
+	t->hdr_h = 56;
+	t->hdr_brand = 1;
+	t->hdr_battery = 1;
+	t->hdr_title_x = 24;
+	t->hdr_title_scale = 1.1f;
+	t->hdr_band = col_rgba(8, 6, 14, 200);
+	t->hdr_line = col_k(RBX_LT_C_EDGE);   // (the built-in line: the palette's edge, rbx_menu_accent)
+	t->hdr_color = col_k(RBX_LT_C_TEXT);
+	t->hdr_bat_color = col_k(RBX_LT_C_NONE);
 	t->tabs = 1;
+	t->tab_h = 40;
+	t->tab_ind = RBX_LT_IND_UNDERLINE;
+	t->tab_gap = 6;
+	t->tab_x = 16;
+	t->tab_y = -1;
+	t->tab_scale = 0.95f;
+	t->tab_color = col_k(RBX_LT_C_DIM);
+	t->tab_active = col_k(RBX_LT_C_TEXT);
+	t->tab_ind_color = col_k(RBX_LT_C_ACCENT);
+	t->systems = 1;
+	t->sys_w = 232;
+	t->sys_scale = 1.0f;
+	t->sys_color = col_k(RBX_LT_C_ITEM);
+	t->sys_active = col_k(RBX_LT_C_TEXT);
 	t->row_h = 44;
 	t->row_scale = 1.0f;
+	t->row_color = col_k(RBX_LT_C_ITEM);
 	t->focus = RBX_LT_FOCUS_GROW;
+	t->foc_details = 1;
+	t->foc_det[0] = RBX_LT_B_PUBLISHER;
+	t->foc_det[1] = RBX_LT_B_YEAR;
+	t->foc_det[2] = RBX_LT_B_BOARD;
+	t->foc_ndet = 3;
+	t->foc_snap = RBX_LT_RSNAP_LEFT;
+	t->rsnap.cover = 1;   // (the row's snap fills its box, as it always did)
+	t->rsnap.border = 1;
+	t->rsnap.op = 1.0f;
+	t->star = 1;
+	t->scrollbar = 1;
+	t->fade = 20;
+	t->foc_radius = 6;
+	t->foc_glow = 1;
+	t->foc_alpha = -1;
+	t->foc_fill = col_k(RBX_LT_C_HILITE);
+	t->foc_border = col_k(RBX_LT_C_NONE);
+	{	// the actions' buttons: as the list always had them (groups and pages: Left / Right as before, no button of their own)
+		static const uint32_t def[RBX_LT_A_COUNT] = { RBX_LT_K_CONFIRM, RBX_LT_K_CANCEL, 0x8000u /* square */,
+			0x1000u /* triangle */, 0x1u /* select */, 0x8u /* start */, 0, 0, 0x100u /* L */, 0x200u /* R */, 0, 0, 0, 0 };
+		memcpy(t->ctl, def, sizeof(def));
+	}
+	t->ft_show = 1;
+	t->ft_h = 40;
+	t->ft_gear = 1;
+	for (int i = 0; i < RBX_LT_BT_COUNT; i++)
+		t->ft_btn[i] = i;
+	t->ft_nbtn = RBX_LT_BT_COUNT;
+	t->ft_band = t->hdr_band;
+	t->ft_line = t->hdr_line;
+	t->pill.radius = -1;
+	t->pill.fill = col_rgba(0, 0, 0, 0x48);
+	t->pill.border = col_rgba(0xFF, 0xFF, 0xFF, 0x38);
+	t->pill.text = col_k(RBX_LT_C_ITEM);
+	t->pill.border_w = 1;
+	t->pill.op = 1.0f;
+	t->list_op = 1.0f;
+	t->sys_op = 1.0f;
+	t->ft_text_scale = 1.0f;
+	for (int o = 0; o < RBX_LT_O_COUNT; o++) {
+		t->obj[o].z = 20 + o;
+		t->obj[o].border = o == RBX_LT_O_SNAP;
+		t->obj[o].size = o == RBX_LT_O_MARQUEE ? 0.8f : 0.34f;
+		t->obj[o].op = 1.0f;
+	}
 	t->pv_delay = 600;
-	t->pv_media[0] = RBX_MEDIA_VIDEO;
-	t->pv_media[1] = RBX_MEDIA_SNAP;
-	t->pv_nmedia = 2;
-	t->in_size = 0.36f;
-	t->in_wide = 0.8f;
-	t->pv_border = 1;
+	t->ui_z = 0;
+	t->list_z = 10;
+	t->music_volume = 70;
+	t->font_scale = 1.0f;
+	t->sfx_volume = 50;
+	snprintf(t->sfx_move, sizeof(t->sfx_move), "-");   // (no sound unless the theme gives one, user 11-29)
+	t->grp_mode = -1;
+	{	// the loading screen as it was: the app's picture at 80%, the name and the stage centred over the bar at the bottom
+		rbx_lt_loading *l = &t->ld;
+		l->bg_level = 0.8f;
+		l->bg_color = col_rgba(0, 0, 0, 255);
+		l->title = (rbx_lt_ltext){ 1, 36, 386, 888, 0.9f, col_k(RBX_LT_C_DIM), RBX_LT_CENTER };
+		l->stage = (rbx_lt_ltext){ 1, 36, 424, 888, 0.9f, col_k(RBX_LT_C_DIM), RBX_LT_CENTER };
+		snprintf(l->txt_load, sizeof(l->txt_load), "Loading ROMs");
+		snprintf(l->txt_start, sizeof(l->txt_start), "Starting");
+		l->percent = 1;
+		l->spin_show = l->spin_auto = 1;
+		l->spin_r = 11;
+		l->spin_color = col_k(RBX_LT_C_NONE);
+		l->bar_show = 1;
+		l->bar_x = 36;
+		l->bar_y = 494;
+		l->bar_w = 888;
+		l->bar_h = 14;
+		l->bar_stripes = l->bar_glow = 1;
+		l->bar_track = l->bar_top = l->bar_bot = col_k(RBX_LT_C_NONE);
+	}
 }
 void rbx_lt_free(rbx_ltheme *t)
 {
@@ -322,8 +422,11 @@ void rbx_lt_free(rbx_ltheme *t)
 		free(t->image[i].png);
 		t->image[i].png = NULL;
 	}
+	free(t->label_pool);
+	t->label_pool = NULL;
+	t->nlabel = 0;
 }
-
+int rbx_lt_panel(const rbx_ltheme *t) { return t->obj[RBX_LT_O_SNAP].on; }
 // base64 (a data URL's text after the comma, or bare) into bytes (malloc'd); NULL when it is not base64
 static unsigned char *b64_decode(const char *s, int *len)
 {
@@ -367,6 +470,55 @@ static void read_rect(int o, int *x, int *y, int *w, int *h, int dw, int dh)
 	*h = j_int(o, "height", dh, 0, SCR_H - *y);
 }
 
+static rbx_lt_color j_col(int o, const char *key, rbx_lt_color cur)
+{
+	const char *s = j_str(o, key);
+	return s ? color_of(s, cur.kind) : cur;
+}
+static int j_obj(int o, const char *key)
+{
+	const int n = j_get(o, key);
+	return n >= 0 && s_j[n].type == J_OBJ ? n : -1;
+}
+static void read_obj(int o, rbx_lt_obj *m, int kind)
+{
+	static const char *const anc[4] = { "bottom-right", "bottom-left", "top-right", "top-left" };
+	static const char *const fit[2] = { "contain", "cover" };
+	m->on = j_bool(o, "show", 1);
+	read_rect(o, &m->x, &m->y, &m->w, &m->h, 0, 0);
+	m->z = j_int(o, "z", m->z, -100, 100);
+	m->cover = pick(j_str(o, "fit"), fit, 2, m->cover);
+	m->border = j_bool(o, "border", m->border);
+	m->op = j_float(o, "opacity", 1.0f, 0.0f, 1.0f);
+	{	// "parent": "cursor" (the cursor bar: x, y from its top-left corner) or "screen"
+		const char *pr = j_str(o, "parent");
+		m->parent = pr && (!strcasecmp(pr, "cursor") || !strcasecmp(pr, "focus"));
+	}
+	if (kind == RBX_LT_O_SNAP) {
+		const int f = j_get(o, "fallback");
+		if (f >= 0)
+			m->nfb = media_list(f, m->fb);
+	} else {
+		const int a = j_obj(o, "attach");
+		if (a >= 0) {   // (on the snap's corner when the snap is shown)
+			m->attach = 1;
+			m->anchor = pick(j_str(a, "anchor"), anc, 4, 0);
+			m->size = j_float(a, "size", m->size, 0.1f, 1.0f);
+			const int off = j_get(a, "offset");
+			if (off >= 0 && s_j[off].type == J_ARR && s_j[off].first >= 0) {
+				const int x = s_j[off].first, y = s_j[x].next;
+				m->dx = s_j[x].type == J_NUM ? (int)s_j[x].num : 0;
+				m->dy = y >= 0 && s_j[y].type == J_NUM ? (int)s_j[y].num : 0;
+			}
+		}
+	}
+	if (m->w < 16 || m->h < 12) {   // (no box of its own: on the snap only, or none)
+		m->w = m->h = 0;
+		if (!m->attach)
+			m->on = 0;
+	}
+}
+
 int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 {
 	char id[32];
@@ -405,22 +557,153 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 			t->palette = RBX_THEME_COUNT;
 		}
 	}
-	{
+	{	// the background: "neon" / "gradient", or { "type", "neon": { its knobs } }
 		static const char *const bg[2] = { "neon", "gradient" };
-		t->background = pick(j_str(root, "background"), bg, 2, RBX_LT_BG_NEON);
+		const int b = j_get(root, "background");
+		if (b >= 0 && s_j[b].type == J_OBJ) {
+			t->background = pick(j_str(b, "type"), bg, 2, RBX_LT_BG_NEON);
+			const int g = j_obj(b, "gradient");   // { "colors": [...], "angle", "reverse", "style": "linear" / "radial" }
+			if (g >= 0) {
+				const int cs = j_get(g, "colors");
+				for (int c = cs >= 0 && s_j[cs].type == J_ARR ? s_j[cs].first : -1; c >= 0 && t->ngrad < 6; c = s_j[c].next) {
+					uint8_t rgb[3];
+					int a;
+					if (s_j[c].type == J_STR && parse_hex(s_j[c].str, rgb, &a))
+						t->grad[t->ngrad++] = (uint32_t)rgb[0] | (uint32_t)rgb[1] << 8 | (uint32_t)rgb[2] << 16 | 0xFF000000u;
+				}
+				t->grad_angle = j_int(g, "angle", 0, -360, 360);
+				static const char *const gs[2] = { "linear", "radial" };
+				t->grad_radial = pick(j_str(g, "style"), gs, 2, 0);
+				if (j_bool(g, "reverse", 0))
+					for (int i = 0; i < t->ngrad / 2; i++) {
+						const uint32_t x = t->grad[i];
+						t->grad[i] = t->grad[t->ngrad - 1 - i];
+						t->grad[t->ngrad - 1 - i] = x;
+					}
+			}
+			const int nn = j_obj(b, "neon");
+			static const char *const nk[7] = { "speed", "density", "hue", "glow", "brightness", "pulses", "dust" };
+			for (int k = 0; nn >= 0 && k < 7; k++)
+				if (j_get(nn, nk[k]) >= 0) {
+					t->neon_set[k] = 1;
+					t->neon[k] = j_int(nn, nk[k], 0, -1, 1000);
+				}
+		} else
+			t->background = pick(j_str(root, "background"), bg, 2, RBX_LT_BG_NEON);
 	}
-	t->systems = j_bool(root, "systems", 1);
-	t->tabs = j_bool(root, "tabs", 1);
-	const int l = j_get(root, "list");
+	int o;
+	if ((o = j_obj(root, "header")) >= 0) {
+		t->hdr_show = j_bool(o, "show", 1);
+		t->hdr_h = t->hdr_show ? j_int(o, "height", 56, 32, 120) : 0;
+		t->hdr_bat_color = j_col(o, "battery_color", t->hdr_bat_color);
+		t->hdr_battery = j_bool(o, "battery", 1);
+		t->hdr_band = j_col(o, "band", t->hdr_band);
+		t->hdr_line = j_col(o, "line", t->hdr_line);
+		const int ti = j_obj(o, "title");
+		if (ti >= 0) {
+			t->hdr_title_x = j_int(ti, "x", 24, 0, 900);
+			t->hdr_title_scale = j_float(ti, "scale", 1.1f, 0.6f, 2.0f);
+			t->hdr_color = j_col(ti, "color", t->hdr_color);
+		}
+	}
+	if ((o = j_obj(root, "tabs")) >= 0) {
+		static const char *const ind[3] = { "underline", "pill", "none" };
+		t->tabs = j_bool(o, "show", 1);
+		t->tab_h = j_int(o, "height", 40, 28, 80);
+		t->tab_scale = j_float(o, "text_scale", 0.95f, 0.6f, 1.6f);
+		t->tab_gap = j_int(o, "gap", 6, 0, 40);
+		t->tab_x = j_int(o, "x", 16, 0, SCR_W - 100);
+		t->tab_y = j_get(o, "y") >= 0 ? j_int(o, "y", 56, 0, SCR_H - 28) : -1;
+		t->tab_w = j_int(o, "width", 0, 0, SCR_W - t->tab_x);
+		if (t->tab_w && t->tab_w < 100)
+			t->tab_w = 100;
+		t->tab_ind = pick(j_str(o, "indicator"), ind, 3, RBX_LT_IND_UNDERLINE);
+		t->tab_color = j_col(o, "color", t->tab_color);
+		t->tab_active = j_col(o, "active_color", t->tab_active);
+		t->tab_ind_color = j_col(o, "indicator_color", t->tab_ind_color);
+	} else if (j_get(root, "tabs") >= 0)
+		t->tabs = j_bool(root, "tabs", 1);
+	if ((o = j_obj(root, "boards")) >= 0) {
+		t->systems = j_bool(o, "show", 1);
+		t->sys_w = j_int(o, "width", 232, 120, 480);
+		t->sys_op = j_float(o, "opacity", 1.0f, 0.0f, 1.0f);
+		t->sys_x = j_int(o, "x", 0, 0, SCR_W - t->sys_w);
+		t->sys_h = j_int(o, "height", 0, 0, SCR_H);
+		if (t->sys_h) {   // (a band of its own)
+			t->sys_y = j_int(o, "y", 96, 0, SCR_H - 100);
+			if (t->sys_h < 100)
+				t->sys_h = 100;
+			if (t->sys_y + t->sys_h > SCR_H)
+				t->sys_h = SCR_H - t->sys_y;
+		}
+		t->sys_scale = j_float(o, "text_scale", 1.0f, 0.6f, 1.6f);
+		t->sys_color = j_col(o, "color", t->sys_color);
+		t->sys_active = j_col(o, "active_color", t->sys_active);
+	} else if (j_get(root, "systems") >= 0)
+		t->systems = j_bool(root, "systems", 1);
+	const int l = j_obj(root, "list");
 	if (l >= 0) {
 		static const char *const foc[3] = { "grow", "two-line", "bar" };
+		static const char *const rs[3] = { "none", "left", "right" };
+		t->list_xset = j_get(l, "x") >= 0;
 		t->list_x = j_int(l, "x", 0, 0, SCR_W - 200);
 		t->list_w = j_int(l, "width", 0, 0, SCR_W - 16 - t->list_x);
 		if (t->list_w && t->list_w < 200)
 			t->list_w = 200;
 		t->row_h = j_int(l, "row_height", 44, 36, 72);
+		t->row_gap = j_int(l, "spacing", 0, 0, 40);
 		t->row_scale = j_float(l, "text_scale", 1.0f, 0.7f, 1.6f);
-		t->focus = pick(j_str(l, "focus"), foc, 3, RBX_LT_FOCUS_GROW);
+		t->row_color = j_col(l, "color", t->row_color);
+		const int f = j_get(l, "focus");
+		if (f >= 0 && s_j[f].type == J_OBJ) {   // { "mode", "details", "snap" }
+			t->focus = pick(j_str(f, "mode"), foc, 3, RBX_LT_FOCUS_GROW);
+			const int dt = j_get(f, "details");   // (true / false, or its items in their order)
+			if (dt >= 0 && s_j[dt].type == J_ARR) {
+				static const char *const dn[] = { "title", "year", "publisher", "board", "genre", "rom", "set", "description", "meta" };
+				t->foc_ndet = 0;
+				for (int c = s_j[dt].first; c >= 0 && t->foc_ndet < 6; c = s_j[c].next)
+					if (s_j[c].type == J_STR) {
+						const int k = pick(s_j[c].str, dn, (int)(sizeof(dn) / sizeof(dn[0])), -1);
+						if (k >= 0)
+							t->foc_det[t->foc_ndet++] = k;
+					}
+				t->foc_details = t->foc_ndet > 0;
+			} else
+				t->foc_details = j_bool(f, "details", 1);
+			const int sn = j_get(f, "snap");
+			if (sn >= 0 && s_j[sn].type == J_OBJ) {   // { "side", "fit", "border", "opacity", "fallback", "blank", "delay_ms" }
+				static const char *const fit[2] = { "contain", "cover" };
+				rbx_lt_obj *m = &t->rsnap;
+				t->foc_snap = pick(j_str(sn, "side"), rs, 3, RBX_LT_RSNAP_LEFT);
+				m->cover = pick(j_str(sn, "fit"), fit, 2, 1);
+				m->border = j_bool(sn, "border", 1);
+				m->op = j_float(sn, "opacity", 1.0f, 0.0f, 1.0f);
+				const int fb = j_get(sn, "fallback");
+				if (fb >= 0)
+					m->nfb = media_list(fb, m->fb);
+				if (j_get(sn, "delay_ms") >= 0)
+					t->pv_delay = j_int(sn, "delay_ms", 600, 300, 5000);
+				const int b = j_get(sn, "blank");
+				if (b >= 0) {
+					t->blank_set = 1;
+					if ((s_j[b].type == J_BOOL || s_j[b].type == J_NULL) && !s_j[b].num)
+						snprintf(t->blank, sizeof(t->blank), "-");
+					else if (s_j[b].type == J_STR && s_j[b].str[0] && !strstr(s_j[b].str, "..") && !strchr(s_j[b].str, ':'))
+						snprintf(t->blank, sizeof(t->blank), "%s", s_j[b].str);
+				}
+			} else
+				t->foc_snap = pick(j_str(f, "snap"), rs, 3, RBX_LT_RSNAP_LEFT);
+		} else
+			t->focus = pick(j_str(l, "focus"), foc, 3, RBX_LT_FOCUS_GROW);
+		if (t->focus == RBX_LT_FOCUS_TWO) {   // (the old name: grows to two lines, no snap)
+			t->focus = RBX_LT_FOCUS_GROW;
+			t->foc_snap = RBX_LT_RSNAP_NONE;
+		}
+		t->star = j_bool(l, "star", 1);
+		t->scrollbar = j_bool(l, "scrollbar", 1);
+		t->fade = j_int(l, "fade", 20, 0, 60);
+		t->list_op = j_float(l, "opacity", 1.0f, 0.0f, 1.0f);
+		t->list_z = j_int(l, "z", 10, -100, 100);
 		t->list_h = j_int(l, "height", 0, 0, SCR_H);
 		if (t->list_h) {   // (a band of its own, at least two rows high)
 			t->list_y = j_int(l, "y", 96, 0, SCR_H - 100);
@@ -428,6 +711,88 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 				t->list_h = 100;
 			if (t->list_y + t->list_h > SCR_H)
 				t->list_h = SCR_H - t->list_y;
+		}
+	}
+	if ((o = j_obj(root, "focus")) >= 0) {
+		t->foc_radius = j_int(o, "radius", 6, 0, 40);
+		t->foc_glow = j_bool(o, "glow", 1);
+		t->foc_fill = j_col(o, "color", t->foc_fill);
+		{	// (a colour without its alpha keeps the built-in bar's glass: 0x30; "opacity" sets it)
+			const char *fc = j_str(o, "color");
+			if (j_get(o, "opacity") >= 0)
+				t->foc_alpha = (int)(j_float(o, "opacity", 0.19f, 0.0f, 1.0f) * 255.0f + 0.5f);
+			else if (fc && strlen(fc) != 9 && t->foc_fill.kind != RBX_LT_C_HILITE)
+				t->foc_alpha = 0x30;
+		}
+		t->foc_border = j_col(o, "border", t->foc_border);
+	}
+	if ((o = j_obj(root, "footer")) >= 0) {
+		static const char *const bt[RBX_LT_BT_COUNT] = { "play", "favorite", "search", "filter", "info", "about" };
+		t->ft_show = j_bool(o, "show", 1);
+		t->ft_h = t->ft_show ? j_int(o, "height", 40, 32, 100) : 0;
+		t->ft_gear = j_bool(o, "gear", 1);
+		t->ft_text_scale = j_float(o, "text_scale", 1.0f, 0.6f, 1.6f);
+		t->ft_band = j_col(o, "band", t->ft_band);
+		t->ft_line = j_col(o, "line", t->ft_line);
+		const int b = j_get(o, "buttons");
+		if (b >= 0 && s_j[b].type == J_ARR) {
+			t->ft_nbtn = 0;
+			for (int c = s_j[b].first; c >= 0 && t->ft_nbtn < RBX_LT_BUTTONS; c = s_j[c].next) {
+				const int k = s_j[c].type == J_STR ? pick(s_j[c].str, bt, RBX_LT_BT_COUNT, -1) : -1;
+				if (k >= 0)
+					t->ft_btn[t->ft_nbtn++] = k;
+			}
+		}
+	}
+	if ((o = j_obj(root, "controls")) >= 0) {   // { "action": "button" or ["button", ...] }
+		static const char *const an[RBX_LT_A_COUNT] = { "play", "back", "favorite", "search", "filter", "options", "info", "about",
+			"prev_tab", "next_tab", "prev_group", "next_group", "page_up", "page_down" };
+		static const char *const kn[] = { "select", "start", "up", "right", "down", "left", "l", "r", "triangle", "circle",
+			"cross", "square", "rs_up", "rs_down", "rs_left", "rs_right", "confirm", "cancel", "none" };
+		static const uint32_t kb[] = { 0x1u, 0x8u, 0x10u, 0x20u, 0x40u, 0x80u, 0x100u, 0x200u, 0x1000u, 0x2000u, 0x4000u, 0x8000u,
+			RBX_LT_K_RS_UP, RBX_LT_K_RS_DOWN, RBX_LT_K_RS_LEFT, RBX_LT_K_RS_RIGHT, RBX_LT_K_CONFIRM, RBX_LT_K_CANCEL, 0 };
+		const int nk = (int)(sizeof(kb) / sizeof(kb[0]));
+		for (int a = 0; a < RBX_LT_A_COUNT; a++) {
+			const int v = j_get(o, an[a]);
+			if (v < 0)
+				continue;
+			uint32_t m = 0;
+			if (s_j[v].type == J_STR)
+				m = kb[pick(s_j[v].str, kn, nk, nk - 1)];
+			if (s_j[v].type == J_ARR && s_j[v].first >= 0 && s_j[s_j[v].first].type == J_STR)   // (one button an action: the first)
+				m = kb[pick(s_j[s_j[v].first].str, kn, nk, nk - 1)];
+			// (O and X stay the game's confirm / cancel: play and back keep them, no other action takes them)
+			if (a != RBX_LT_A_PLAY && a != RBX_LT_A_BACK)
+				t->ctl[a] = m & ~(0x2000u | 0x4000u | RBX_LT_K_CONFIRM | RBX_LT_K_CANCEL);
+		}
+	}
+	if ((o = j_obj(root, "pill")) >= 0) {
+		t->pill.radius = j_int(o, "radius", -1, -1, 40);
+		t->pill.fill = j_col(o, "color", t->pill.fill);
+		t->pill.border = j_col(o, "border", t->pill.border);
+		t->pill.text = j_col(o, "text_color", t->pill.text);
+		t->pill.border_w = j_int(o, "border_width", 1, 0, 6);
+		t->pill.op = j_float(o, "opacity", 1.0f, 0.0f, 1.0f);
+	}
+	{	// the labels: { "English text": "shown as" }
+		const int lb = j_obj(root, "labels");
+		size_t need = 0;
+		for (int c = lb >= 0 ? s_j[lb].first : -1; c >= 0; c = s_j[c].next)
+			if (s_j[c].type == J_STR && s_j[c].key)
+				need += strlen(s_j[c].key) + strlen(s_j[c].str) + 2;
+		if (need && (t->label_pool = (char *)malloc(need)) != NULL) {
+			char *w = t->label_pool;
+			for (int c = s_j[lb].first; c >= 0 && t->nlabel < RBX_LT_LABELS; c = s_j[c].next) {
+				if (s_j[c].type != J_STR || !s_j[c].key)
+					continue;
+				const size_t a = strlen(s_j[c].key) + 1, b = strlen(s_j[c].str) + 1;
+				memcpy(w, s_j[c].key, a);
+				t->label_from[t->nlabel] = w;
+				w += a;
+				memcpy(w, s_j[c].str, b);
+				t->label_to[t->nlabel++] = w;
+				w += b;
+			}
 		}
 	}
 	const int im = j_get(root, "images");
@@ -438,6 +803,8 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		rbx_lt_image *g = &t->image[t->nimage];
 		memset(g, 0, sizeof(*g));
 		read_rect(c, &g->x, &g->y, &g->w, &g->h, SCR_W, SCR_H);
+		g->z = j_int(c, "z", -10, -100, 100);
+		g->op = j_float(c, "opacity", 1.0f, 0.0f, 1.0f);
 		if (g->w <= 0 || g->h <= 0)
 			continue;
 		if (d && d[0]) {   // (the PNG in the file: the theme editor's)
@@ -455,38 +822,151 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 	if ((s = j_str(root, "music")) != NULL && s[0] && !strstr(s, "..") && !strchr(s, ':'))
 		snprintf(t->music, sizeof(t->music), "%s", s);
 	t->music_volume = j_int(root, "music_volume", 70, 0, 100);
-	const int pv = j_get(root, "preview");
-	if (pv >= 0 && s_j[pv].type == J_OBJ) {
-		t->panel = 1;
-		read_rect(pv, &t->pv_x, &t->pv_y, &t->pv_w, &t->pv_h, 400, 300);
-		if (t->pv_w < 32 || t->pv_h < 24)
-			t->panel = 0;
-		t->pv_delay = j_int(pv, "delay_ms", 600, 300, 5000);   // (a video opened for every row passed broke the decoder)
-		static const char *const fit[2] = { "contain", "cover" };
-		t->pv_cover = pick(j_str(pv, "fit"), fit, 2, 0);
-		t->pv_border = j_bool(pv, "border", 1);
-		const int m = j_get(pv, "media");
-		if (m >= 0) {
-			const int n = media_list(m, t->pv_media);
-			t->pv_nmedia = n ? n : t->pv_nmedia;
+	if ((o = j_obj(root, "sounds")) >= 0) {   // { "move": "file.wav" / "builtin" / false, "volume" }
+		const int m = j_get(o, "move");
+		if (m >= 0 && ((s_j[m].type == J_BOOL && !s_j[m].num) || s_j[m].type == J_NULL ||
+			(s_j[m].type == J_STR && (!s_j[m].str[0] || !strcasecmp(s_j[m].str, "none")))))
+			snprintf(t->sfx_move, sizeof(t->sfx_move), "-");
+		else if (m >= 0 && s_j[m].type == J_STR && !strcasecmp(s_j[m].str, "builtin"))
+			t->sfx_move[0] = 0;   // (the built-in tick)
+		else if (m >= 0 && s_j[m].type == J_STR && !strstr(s_j[m].str, "..") && !strchr(s_j[m].str, ':'))
+			snprintf(t->sfx_move, sizeof(t->sfx_move), "%s", s_j[m].str);
+		t->sfx_volume = j_int(o, "volume", 50, 0, 100);
+	}
+	{	// the font: "file.ttf", or { "file", "scale", "y" }
+		const int f = j_get(root, "font");
+		const char *fp = f >= 0 && s_j[f].type == J_STR ? s_j[f].str : f >= 0 && s_j[f].type == J_OBJ ? j_str(f, "file") : NULL;
+		if (fp && fp[0] && !strstr(fp, "..") && !strchr(fp, ':'))
+			snprintf(t->font, sizeof(t->font), "%s", fp);
+		t->font_scale = f >= 0 && s_j[f].type == J_OBJ ? j_float(f, "scale", 1.0f, 0.5f, 2.0f) : 1.0f;
+		t->font_dy = f >= 0 && s_j[f].type == J_OBJ ? j_int(f, "y", 0, -20, 20) : 0;
+	}
+	t->ui_z = j_int(root, "ui_z", 0, -100, 100);
+	{	// the picture objects
+		static const char *const on[RBX_LT_O_COUNT] = { "snap", "boxart", "marquee" };
+		for (int k = 0; k < RBX_LT_O_COUNT; k++)
+			if ((o = j_obj(root, on[k])) >= 0)
+				read_obj(o, &t->obj[k], k);
+		if ((o = j_obj(root, "snap")) >= 0) {
+			t->pv_delay = j_int(o, "delay_ms", 600, 300, 5000);   // (a video opened for every row passed broke the decoder)
+			const int b = j_get(o, "blank");   // (no snap: the built-in picture, a PNG of the theme's, or false: none)
+			t->blank_set = b >= 0;
+			if (b >= 0 && (s_j[b].type == J_BOOL || s_j[b].type == J_NULL) && !s_j[b].num)
+				snprintf(t->blank, sizeof(t->blank), "-");
+			else if (b >= 0 && s_j[b].type == J_STR && s_j[b].str[0] && !strstr(s_j[b].str, "..") && !strchr(s_j[b].str, ':'))
+				snprintf(t->blank, sizeof(t->blank), "%s", s_j[b].str);
 		}
-		const int in = j_get(pv, "inset");
-		if (in >= 0 && s_j[in].type == J_OBJ) {
+	}
+	const int pv = j_obj(root, "preview");
+	if (pv >= 0 && !t->obj[RBX_LT_O_SNAP].on) {   // (the first format: "preview" with its media order and an inset)
+		rbx_lt_obj *m = &t->obj[RBX_LT_O_SNAP];
+		read_obj(pv, m, RBX_LT_O_SNAP);
+		t->pv_delay = j_int(pv, "delay_ms", 600, 300, 5000);
+		int med[RBX_LT_MEDIA];
+		const int n = media_list(j_get(pv, "media"), med);
+		m->nfb = 0;
+		for (int i = 0; i < n; i++)
+			if (med[i] == RBX_MEDIA_BOXART || med[i] == RBX_MEDIA_MARQUEE)
+				m->fb[m->nfb++] = med[i];
+		const int in = j_obj(pv, "inset");
+		if (in >= 0) {
 			static const char *const anc[4] = { "bottom-right", "bottom-left", "top-right", "top-left" };
-			t->in_nmedia = media_list(j_get(in, "media"), t->in_media);
-			t->in_size = j_float(in, "size", 0.36f, 0.1f, 0.8f);
-			t->in_wide = j_float(in, "wide_size", 0.8f, 0.1f, 1.0f);
-			t->in_anchor = pick(j_str(in, "anchor"), anc, 4, 0);
-			const int off = j_get(in, "offset");
-			if (off >= 0 && s_j[off].type == J_ARR && s_j[off].first >= 0) {
-				const int a = s_j[off].first, b = s_j[a].next;
-				t->in_dx = s_j[a].type == J_NUM ? (int)s_j[a].num : 0;
-				t->in_dy = b >= 0 && s_j[b].type == J_NUM ? (int)s_j[b].num : 0;
+			int im2[RBX_LT_MEDIA];
+			const int ni = media_list(j_get(in, "media"), im2);
+			for (int i = 0; i < ni; i++) {
+				const int k = im2[i] == RBX_MEDIA_BOXART ? RBX_LT_O_BOXART : im2[i] == RBX_MEDIA_MARQUEE ? RBX_LT_O_MARQUEE : -1;
+				if (k < 0 || t->obj[k].on)
+					continue;
+				rbx_lt_obj *q = &t->obj[k];
+				q->on = 1;
+				q->attach = 1;
+				q->x = m->x; q->y = m->y; q->w = m->w; q->h = m->h;
+				q->anchor = pick(j_str(in, "anchor"), anc, 4, 0);
+				q->size = k == RBX_LT_O_MARQUEE ? j_float(in, "wide_size", 0.8f, 0.1f, 1.0f) : j_float(in, "size", 0.36f, 0.1f, 0.8f);
+				const int off = j_get(in, "offset");
+				if (off >= 0 && s_j[off].type == J_ARR && s_j[off].first >= 0) {
+					const int a = s_j[off].first, b = s_j[a].next;
+					q->dx = s_j[a].type == J_NUM ? (int)s_j[a].num : 0;
+					q->dy = b >= 0 && s_j[b].type == J_NUM ? (int)s_j[b].num : 0;
+				}
+				q->w = 0;   // (no box of its own: only on the snap)
 			}
 		}
 	}
-	const int gb = j_get(root, "group_bar");
-	if (gb >= 0 && s_j[gb].type == J_OBJ) {
+	if ((o = j_obj(root, "background_snap")) >= 0) {   // { "show", "fit", "opacity", "z", "hide_ui_after" }
+		static const char *const fit[2] = { "contain", "cover" };
+		t->bgs_on = j_bool(o, "enable", j_bool(o, "show", 1));   // ("enable", the editor's; "show" the first name)
+		t->bgs_cover = pick(j_str(o, "fit"), fit, 2, 1);
+		t->bgs_op = j_float(o, "opacity", 1.0f, 0.0f, 1.0f);
+		t->bgs_z = j_int(o, "z", -50, -100, 100);
+		t->bgs_hide = j_int(o, "hide_ui_after", 0, 0, 600);
+	}
+	{	// "group": the list's grouping (machine, year, genre, publisher, all) set when the theme is put in use; "lock": fixed
+		static const char *const gm[6] = { "machine", "year", "genre", "publisher", "all", "hardware" };   // (settings.h RBX_GROUP_*)
+		const int g = j_get(root, "group");
+		if (g >= 0 && s_j[g].type == J_STR)
+			t->grp_mode = pick(s_j[g].str, gm, 6, -1);
+		else if (g >= 0 && s_j[g].type == J_OBJ) {
+			t->grp_mode = pick(j_str(g, "mode"), gm, 6, -1);
+			t->grp_lock = t->grp_mode >= 0 && j_bool(g, "lock", 0);
+		}
+	}
+	if ((o = j_obj(root, "loading")) >= 0) {   // the loading screen
+		rbx_lt_loading *l = &t->ld;
+		static const char *const al[3] = { "left", "center", "right" };
+		int e;
+		if ((e = j_obj(o, "background")) >= 0) {
+			static const char *const bt[4] = { "app", "color", "gradient", "image" };
+			l->bg = pick(j_str(e, "type"), bt, 4, 0);
+			l->bg_color = j_col(e, "color", l->bg_color);
+			const char *im = j_str(e, "image");
+			if (im && im[0] && !strstr(im, "..") && !strchr(im, ':'))
+				snprintf(l->bg_image, sizeof(l->bg_image), "%s", im);
+			l->bg_level = j_float(e, "brightness", 0.8f, 0.2f, 1.0f);
+		}
+		for (int k = 0; k < 2; k++) {
+			rbx_lt_ltext *x = k ? &l->stage : &l->title;
+			if ((e = j_obj(o, k ? "stage" : "title")) < 0)
+				continue;
+			x->show = j_bool(e, "show", 1);
+			x->x = j_int(e, "x", x->x, 0, SCR_W - 16);
+			x->y = j_int(e, "y", x->y, 0, SCR_H - 8);
+			x->w = j_int(e, "width", x->w, 16, SCR_W - x->x);
+			x->scale = j_float(e, "scale", x->scale, 0.5f, 3.0f);
+			x->color = j_col(e, "color", x->color);
+			x->align = pick(j_str(e, "align"), al, 3, x->align);
+			if (k) {
+				const char *s1 = j_str(e, "loading_text"), *s2 = j_str(e, "starting_text");
+				if (s1)
+					snprintf(l->txt_load, sizeof(l->txt_load), "%s", s1);
+				if (s2)
+					snprintf(l->txt_start, sizeof(l->txt_start), "%s", s2);
+				l->percent = j_bool(e, "percent", 1);
+			}
+		}
+		if ((e = j_obj(o, "spinner")) >= 0) {
+			l->spin_show = j_bool(e, "show", 1);
+			l->spin_auto = j_get(e, "x") < 0 && j_get(e, "y") < 0;
+			l->spin_x = j_int(e, "x", 480, 0, SCR_W);
+			l->spin_y = j_int(e, "y", 420, 0, SCR_H);
+			l->spin_r = j_int(e, "size", 11, 4, 60);
+			l->spin_color = j_col(e, "color", l->spin_color);
+		}
+		if ((e = j_obj(o, "bar")) >= 0) {
+			l->bar_show = j_bool(e, "show", 1);
+			l->bar_x = j_int(e, "x", l->bar_x, 0, SCR_W - 20);
+			l->bar_y = j_int(e, "y", l->bar_y, 0, SCR_H - 4);
+			l->bar_w = j_int(e, "width", l->bar_w, 20, SCR_W - l->bar_x);
+			l->bar_h = j_int(e, "height", l->bar_h, 4, 60);
+			l->bar_stripes = j_bool(e, "stripes", 1);
+			l->bar_glow = j_bool(e, "glow", 1);
+			l->bar_track = j_col(e, "track_color", l->bar_track);
+			l->bar_top = j_col(e, "color", l->bar_top);
+			l->bar_bot = j_col(e, "color2", j_get(e, "color") >= 0 ? l->bar_top : l->bar_bot);
+		}
+	}
+	const int gb = j_obj(root, "group_bar");
+	if (gb >= 0) {
 		read_rect(gb, &t->gb_x, &t->gb_y, &t->gb_w, &t->gb_h, 300, 36);
 		if (t->gb_w < 60 || t->gb_h < 20)
 			t->gb_h = 0;
@@ -503,6 +983,7 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		b->fill = color_of(j_str(c, "color"), RBX_LT_C_PANEL);
 		b->border_w = j_int(c, "border_width", j_str(c, "border") ? 2 : 0, 0, 8);
 		b->border = color_of(j_str(c, "border"), RBX_LT_C_EDGE);
+		b->op = j_float(c, "opacity", 1.0f, 0.0f, 1.0f);
 		t->nbox++;
 	}
 	const int tx = j_get(root, "texts");
@@ -525,6 +1006,7 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		e->align = pick(j_str(c, "align"), al, 3, RBX_LT_LEFT);
 		e->lines = j_int(c, "lines", e->bind == RBX_LT_B_DESC ? 30 : 1, 1, 60);
 		e->upper = j_bool(c, "uppercase", 0);
+		e->op = j_float(c, "opacity", 1.0f, 0.0f, 1.0f);
 		e->follow = t->ntext > 0 && j_bool(c, "follow", 0);
 		if (e->follow)   // (y is the gap under the text before: small, may be 0)
 			e->y = j_int(c, "y", 4, 0, 200);
@@ -561,17 +1043,132 @@ static char *read_file(const char *path)
 	return b;
 }
 // the theme's file (the user's folder first); its folder in dir (may be NULL)
+// a theme's manifest.json (small: what the themes' list needs without the main file): "name", "author", "version",
+// "main" (the main file's name in the folder, else <id>.json). text: the manifest's JSON; 1 when it is one
+static int manifest_of(char *text, char *name, int nsz, char *main, int msz)
+{
+	s_nj = 0;
+	int root = -1;
+	if (!text || !j_value(text, &root, 0) || root < 0 || s_j[root].type != J_OBJ)
+		return 0;
+	const char *v;
+	if (name && (v = j_str(root, "name")) != NULL)
+		snprintf(name, (size_t)nsz, "%s", v);
+	if (main && (v = j_str(root, "main")) != NULL && v[0] && !strstr(v, "..") && !strchr(v, ':') && !strchr(v, '/'))
+		snprintf(main, (size_t)msz, "%s", v);
+	return 1;
+}
+static int dir_manifest(const char *base, const char *id, char *name, int nsz, char *main, int msz)
+{
+	char p[160];
+	snprintf(p, sizeof(p), "%s%s/manifest.json", base, id);
+	char *t = read_file(p);
+	const int ok = manifest_of(t, name, nsz, main, msz);
+	free(t);
+	return ok;
+}
+static char *zip_text(rbx_zip *z, int i)
+{
+	const uint32_t n = i >= 0 ? rbx_zip_entry_size(z, i) : 0;
+	char *t = i >= 0 && n < 16u * 1024 * 1024 ? (char *)malloc(n + 1) : NULL;
+	if (t && rbx_zip_read(z, i, (uint8_t *)t) < 0) {
+		free(t);
+		t = NULL;
+	}
+	if (t)
+		t[n] = 0;
+	return t;
+}
 static int theme_path(const char *id, char *out, int size)
 {
 	SceIoStat st;
+	char main[64] = "";
+	if (dir_manifest(USER_DIR, id, NULL, 0, main, sizeof(main)) && main[0]) {   // (the manifest names the main file)
+		snprintf(out, (size_t)size, USER_DIR "%s/%s", id, main);
+		if (sceIoGetstat(out, &st) >= 0)
+			return 1;
+	}
+	snprintf(out, (size_t)size, USER_DIR "%s/%s.json", id, id);   // (a folder: <id>/<id>.json with its pictures and music)
+	if (sceIoGetstat(out, &st) >= 0)
+		return 1;
 	snprintf(out, (size_t)size, USER_DIR "%s/theme.json", id);
 	if (sceIoGetstat(out, &st) >= 0)
 		return 1;
 	snprintf(out, (size_t)size, USER_DIR "%s.json", id);   // (a file alone: the theme editor's, pictures in it)
 	if (sceIoGetstat(out, &st) >= 0)
 		return 1;
+	snprintf(out, (size_t)size, USER_DIR "%s.zip", id);   // (a folder zipped: read from the zip, its files put out once)
+	if (sceIoGetstat(out, &st) >= 0)
+		return 2;
+	main[0] = 0;
+	if (dir_manifest(APP_DIR, id, NULL, 0, main, sizeof(main)) && main[0]) {
+		snprintf(out, (size_t)size, APP_DIR "%s/%s", id, main);
+		if (sceIoGetstat(out, &st) >= 0)
+			return 1;
+	}
+	snprintf(out, (size_t)size, APP_DIR "%s/%s.json", id, id);
+	if (sceIoGetstat(out, &st) >= 0)
+		return 1;
 	snprintf(out, (size_t)size, APP_DIR "%s/theme.json", id);
 	return sceIoGetstat(out, &st) >= 0;
+}
+// a zipped theme: its JSON (<id>.json, theme.json, or the first .json in it) read into memory; with out_dir, its other
+// files (pictures, music) put in out_dir when they are not there at their size yet
+static char *zip_theme(const char *zpath, const char *id, const char *out_dir)
+{
+	rbx_zip *z = rbx_zip_open(zpath);
+	if (!z)
+		return NULL;
+	char want[64];
+	snprintf(want, sizeof(want), "%s.json", id);
+	{	// (its manifest may name the main file)
+		char *m = zip_text(z, rbx_zip_find(z, "manifest.json", 0, 0));
+		manifest_of(m, NULL, 0, want, sizeof(want));
+		free(m);
+	}
+	int j = rbx_zip_find(z, want, 0, 0);
+	if (j < 0)
+		j = rbx_zip_find(z, "theme.json", 0, 0);
+	for (int i = 0; j < 0 && i < rbx_zip_count(z); i++) {
+		const char *n = rbx_zip_entry_path(z, i);
+		const size_t l = strlen(n);
+		if (l > 5 && !strcasecmp(n + l - 5, ".json") && !(l >= 13 && !strcasecmp(n + l - 13, "manifest.json")))
+			j = i;
+	}
+	char *text = NULL;
+	const uint32_t jn = j >= 0 ? rbx_zip_entry_size(z, j) : 0;
+	if (j >= 0 && jn < 16u * 1024 * 1024 && (text = (char *)malloc(jn + 1)) != NULL) {
+		if (rbx_zip_read(z, j, (uint8_t *)text) < 0) {
+			free(text);
+			text = NULL;
+		} else
+			text[jn] = 0;
+	}
+	if (text && out_dir) {
+		sceIoMkdir(USER_DIR ".zip", 0777);
+		sceIoMkdir(out_dir, 0777);
+		for (int i = 0; i < rbx_zip_count(z); i++) {
+			const char *n = rbx_zip_entry_path(z, i), *b = strrchr(n, '/');
+			b = b ? b + 1 : n;
+			const uint32_t sz = rbx_zip_entry_size(z, i);
+			if (i == j || !b[0] || sz == 0 || sz > 32u * 1024 * 1024)
+				continue;
+			char to[200];
+			SceIoStat st;
+			snprintf(to, sizeof(to), "%s%s", out_dir, b);
+			if (sceIoGetstat(to, &st) >= 0 && (uint32_t)st.st_size == sz)
+				continue;
+			uint8_t *buf = (uint8_t *)malloc(sz);
+			FILE *f;
+			if (buf && rbx_zip_read(z, i, buf) >= 0 && (f = fopen(to, "wb")) != NULL) {
+				fwrite(buf, 1, sz, f);
+				fclose(f);
+			}
+			free(buf);
+		}
+	}
+	rbx_zip_close(z);
+	return text;
 }
 static void theme_dir(const char *path, char *dir, int size)
 {
@@ -590,27 +1187,42 @@ static void add_dir(const char *dir)
 		char name[64];
 		snprintf(name, sizeof(name), "%s", e.d_name);
 		const size_t nl = strlen(name);
-		if (!SCE_S_ISDIR(e.d_stat.st_mode)) {   // (<id>.json)
-			if (nl < 6 || strcasecmp(name + nl - 5, ".json"))
+		int zipped = 0;
+		if (!SCE_S_ISDIR(e.d_stat.st_mode)) {   // (<id>.json, <id>.zip)
+			zipped = nl > 4 && !strcasecmp(name + nl - 4, ".zip");
+			if (!zipped && (nl < 6 || strcasecmp(name + nl - 5, ".json")))
 				continue;
-			name[nl - 5] = 0;
+			name[nl - (zipped ? 4 : 5)] = 0;
 		}
+		(void)zipped;
 		if (name[0] == '.' || !name[0] || strlen(name) >= sizeof(s_ids[0]))
 			continue;
-		int dup = 0;
+		int dup = !strcasecmp(name, "default");   // (the old copy of the built-in theme: it is rebox.zip now)
 		for (int i = 0; i < s_n; i++)
 			dup |= !strcasecmp(s_ids[i], name);
 		char path[160];
-		if (dup || !theme_path(name, path, sizeof(path)))
+		const int kind = dup ? 0 : theme_path(name, path, sizeof(path));
+		if (!kind)
 			continue;
 		snprintf(s_ids[s_n], sizeof(s_ids[0]), "%s", name);
 		s_names[s_n][0] = 0;
-		char *j = read_file(path);
-		if (j) {   // (its name: the file read once more when it is chosen)
-			rbx_ltheme t;
+		// its name: from its manifest.json (the main file read only when the theme is chosen), else from the main file
+		int named = 0;
+		if (kind == 2) {
+			rbx_zip *z = rbx_zip_open(path);
+			char *m = z ? zip_text(z, rbx_zip_find(z, "manifest.json", 0, 0)) : NULL;
+			named = manifest_of(m, s_names[s_n], sizeof(s_names[0]), NULL, 0) && s_names[s_n][0];
+			free(m);
+			rbx_zip_close(z);
+		} else if (SCE_S_ISDIR(e.d_stat.st_mode))
+			named = dir_manifest(dir, name, s_names[s_n], sizeof(s_names[0]), NULL, 0) && s_names[s_n][0];
+		char *j = named ? NULL : kind == 2 ? zip_theme(path, name, NULL) : read_file(path);
+		if (j) {
+			static rbx_ltheme t;
 			snprintf(t.id, sizeof(t.id), "%s", name);
 			rbx_lt_parse(&t, j, 0);
 			snprintf(s_names[s_n], sizeof(s_names[0]), "%s", t.name);
+			rbx_lt_free(&t);
 			free(j);
 		}
 		if (!s_names[s_n][0])
@@ -622,33 +1234,40 @@ static void add_dir(const char *dir)
 int rbx_lt_list(void)
 {
 	s_n = 0;
-	snprintf(s_ids[0], sizeof(s_ids[0]), "default");
-	snprintf(s_names[0], sizeof(s_names[0]), "Default");
+	snprintf(s_ids[0], sizeof(s_ids[0]), "rebox");
+	snprintf(s_names[0], sizeof(s_names[0]), "ReBOX");
 	s_n = 1;
 	add_dir(USER_DIR);
 	add_dir(APP_DIR);
 	return s_n;
 }
-const char *rbx_lt_id(int i) { return i >= 0 && i < s_n ? s_ids[i] : "default"; }
-const char *rbx_lt_name(int i) { return i >= 0 && i < s_n ? s_names[i] : "Default"; }
+const char *rbx_lt_id(int i) { return i >= 0 && i < s_n ? s_ids[i] : "rebox"; }
+const char *rbx_lt_name(int i) { return i >= 0 && i < s_n ? s_names[i] : "ReBOX"; }
 
 const rbx_ltheme *rbx_lt(void)
 {
-	const char *want = g_settings.layout[0] ? g_settings.layout : "default";
+	// (the built-in look is the theme "rebox": themes/rebox.zip; "" and the old "default" are it)
+	const char *want = g_settings.layout[0] && strcasecmp(g_settings.layout, "default") ? g_settings.layout : "rebox";
 	if (!s_cur_ok || strcasecmp(s_cur.id, want)) {
-		char path[160];
-		char *j = theme_path(want, path, sizeof(path)) ? read_file(path) : NULL;
+		char path[160], zdir[96] = "";
+		const int kind = theme_path(want, path, sizeof(path));
+		if (kind == 2)   // (zipped: its files put out in themes/.zip/<id>/, used from there as a folder's)
+			snprintf(zdir, sizeof(zdir), USER_DIR ".zip/%s/", want);
+		char *j = kind == 2 ? zip_theme(path, want, zdir) : kind ? read_file(path) : NULL;
 		rbx_lt_free(&s_cur);
 		snprintf(s_cur.id, sizeof(s_cur.id), "%s", want);
 		if (!j || rbx_lt_parse(&s_cur, j, 1) < 0) {
-			if (strcasecmp(want, "default"))
+			if (strcasecmp(want, "rebox"))
 				LT_LOG("theme %s: not found or not readable, the default layout", want);
 			rbx_lt_defaults(&s_cur);
 			snprintf(s_cur.id, sizeof(s_cur.id), "%s", want);   // (not looked for again each frame)
 		} else {
-			theme_dir(path, s_cur.dir, sizeof(s_cur.dir));
-			LT_LOG("theme %s (%s) in %s: %d texts, %d boxes, %d images, panel %d, systems %d, music \"%s\"", s_cur.id, s_cur.name,
-				s_cur.dir, s_cur.ntext, s_cur.nbox, s_cur.nimage, s_cur.panel, s_cur.systems, s_cur.music);
+			if (kind == 2)
+				snprintf(s_cur.dir, sizeof(s_cur.dir), "%s", zdir);
+			else
+				theme_dir(path, s_cur.dir, sizeof(s_cur.dir));
+			LT_LOG("theme %s (%s) in %s: %d texts, %d boxes, %d images, snap %d, systems %d, music \"%s\"", s_cur.id, s_cur.name,
+				s_cur.dir, s_cur.ntext, s_cur.nbox, s_cur.nimage, s_cur.obj[RBX_LT_O_SNAP].on, s_cur.systems, s_cur.music);
 		}
 		free(j);
 		s_cur_ok = 1;
@@ -657,53 +1276,78 @@ const rbx_ltheme *rbx_lt(void)
 	return &s_cur;
 }
 int rbx_lt_gen(void) { rbx_lt(); return s_gen; }
-
-// the shipped themes' files copied to the user's folder when missing (examples to edit; a user's copy is never written)
-static void copy_file(const char *from, const char *to)
+const char *rbx_lt_label(const char *s)
 {
-	SceIoStat st;
-	if (sceIoGetstat(to, &st) >= 0)
-		return;
-	FILE *f = fopen(from, "rb");
-	if (!f)
-		return;
-	FILE *o = fopen(to, "wb");
-	if (o) {
-		char buf[4096];
-		size_t n;
-		while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
-			fwrite(buf, 1, n, o);
-		fclose(o);
-	}
-	fclose(f);
+	if (!s_cur_ok || !s)
+		return NULL;
+	for (int i = 0; i < s_cur.nlabel; i++)
+		if (!strcmp(s_cur.label_from[i], s))
+			return s_cur.label_to[i];
+	return NULL;
 }
+
+// a zip of files (stored, not compressed): names[i], datas[i], lens[i]; 0 ok
+static int zip_write(const char *path, const char *const *names, const unsigned char *const *datas, const uint32_t *lens, int n)
+{
+	FILE *f = fopen(path, "wb");
+	if (!f)
+		return -1;
+	uint32_t off[8], crc[8], pos = 0;
+	unsigned char h[46];
+#define LE16(p, v) ((p)[0] = (unsigned char)(v), (p)[1] = (unsigned char)((v) >> 8))
+#define LE32(p, v) (LE16(p, v), LE16((p) + 2, (v) >> 16))
+	for (int i = 0; i < n && i < 8; i++) {   // the local headers and the data
+		const uint16_t nl = (uint16_t)strlen(names[i]);
+		crc[i] = (uint32_t)crc32(0L, datas[i], lens[i]);
+		off[i] = pos;
+		memset(h, 0, 30);
+		LE32(h, 0x04034b50u); LE16(h + 4, 10); LE32(h + 14, crc[i]); LE32(h + 18, lens[i]); LE32(h + 22, lens[i]); LE16(h + 26, nl);
+		fwrite(h, 1, 30, f);
+		fwrite(names[i], 1, nl, f);
+		fwrite(datas[i], 1, lens[i], f);
+		pos += 30 + nl + lens[i];
+	}
+	const uint32_t cd = pos;
+	for (int i = 0; i < n && i < 8; i++) {   // the central directory
+		const uint16_t nl = (uint16_t)strlen(names[i]);
+		memset(h, 0, 46);
+		LE32(h, 0x02014b50u); LE16(h + 4, 20); LE16(h + 6, 10); LE32(h + 16, crc[i]); LE32(h + 20, lens[i]); LE32(h + 24, lens[i]);
+		LE16(h + 28, nl); LE32(h + 42, off[i]);
+		fwrite(h, 1, 46, f);
+		fwrite(names[i], 1, nl, f);
+		pos += 46 + nl;
+	}
+	memset(h, 0, 22);
+	LE32(h, 0x06054b50u); LE16(h + 8, n); LE16(h + 10, n); LE32(h + 12, pos - cd); LE32(h + 16, cd);
+	fwrite(h, 1, 22, f);
+#undef LE32
+#undef LE16
+	const int bad = ferror(f);
+	fclose(f);
+	return bad ? -1 : 0;
+}
+// (at start) the built-in theme put in the user's folder as themes/rebox.zip when it is not there (an app update with
+// no theme file: it is made again), the folder of shared fonts made
 void rbx_lt_install(void)
 {
 	sceIoMkdir(USER_DIR, 0777);
-	const SceUID d = sceIoDopen(APP_DIR);
-	if (d < 0)
+	sceIoMkdir(RBX_DATA_DIR "fonts", 0777);   // (fonts shared by the themes: "font" by its name alone)
+	SceIoStat st;
+	if (sceIoGetstat(USER_DIR "rebox.zip", &st) >= 0)
 		return;
-	SceIoDirent e;
-	while (sceIoDread(d, &e) > 0) {
-		if (!SCE_S_ISDIR(e.d_stat.st_mode) || e.d_name[0] == '.')
-			continue;
-		char a[160], b[160];
-		snprintf(b, sizeof(b), USER_DIR "%s", e.d_name);
-		sceIoMkdir(b, 0777);
-		const SceUID f = (snprintf(a, sizeof(a), APP_DIR "%s", e.d_name), sceIoDopen(a));
-		if (f < 0)
-			continue;
-		SceIoDirent fe;
-		while (sceIoDread(f, &fe) > 0) {
-			if (SCE_S_ISDIR(fe.d_stat.st_mode))
-				continue;
-			char from[200], to[200];
-			snprintf(from, sizeof(from), "%s/%s", a, fe.d_name);
-			snprintf(to, sizeof(to), "%s/%s", b, fe.d_name);
-			copy_file(from, to);
-		}
-		sceIoDclose(f);
-	}
-	sceIoDclose(d);
+	char *json = read_file(APP_DIR "default/default.json");
+	if (!json)
+		return;
+	static const char manifest[] = "{ \"name\": \"ReBOX\", \"author\": \"ReBOX\", \"version\": 1, \"main\": \"rebox.json\" }\n";
+	const char *const names[2] = { "rebox/rebox.json", "rebox/manifest.json" };
+	const unsigned char *const datas[2] = { (const unsigned char *)json, (const unsigned char *)manifest };
+	const uint32_t lens[2] = { (uint32_t)strlen(json), (uint32_t)(sizeof(manifest) - 1) };
+	if (zip_write(USER_DIR "rebox.zip.tmp", names, datas, lens, 2) == 0) {
+		sceIoRemove(USER_DIR "rebox.zip");
+		sceIoRename(USER_DIR "rebox.zip.tmp", USER_DIR "rebox.zip");
+		LT_LOG("theme: the built-in theme written as %s", USER_DIR "rebox.zip");
+	} else
+		sceIoRemove(USER_DIR "rebox.zip.tmp");
+	free(json);
 }
 #endif

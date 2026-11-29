@@ -245,7 +245,6 @@
   "Scanlines": "スキャンライン",
   "Scanlines over the game picture, as on an arcade monitor": "アーケードのモニターのようにゲーム画面にスキャンラインを重ねます",
   "Screen": "画面サイズ",
-  "Screen size, rotation, filter, scanlines, border, FPS and menu colors": "画面サイズ、回転、フィルター、スキャンライン、枠、FPS、メニューの色",
   "Search": "検索",
   "Search: %s": "検索: %s",
   "Search: ROM name or title": "検索: ROM 名またはタイトル",
@@ -407,6 +406,7 @@
   "Half Gamble": "ハーフ (ダブルアップ)",
   "Key In": "キーイン",
   "Key Out": "キーアウト",
-  "One more key for this input. Confirm: press another. Triangle: delete it": "この入力の追加キー。決定: 別のキーを押す。△ボタン: 削除"
+  "One more key for this input. Confirm: press another. Triangle: delete it": "この入力の追加キー。決定: 別のキーを押す。△ボタン: 削除",
+  "Screen size, rotation, filter, scanlines, border and FPS": "画面サイズ、回転、フィルター、スキャンライン、枠、FPS"
  }
 }

@@ -1634,6 +1634,11 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 	// list: every MAME ROM_START that is no set of ours with a CRC in our tables (MAME 0.289 src, all of it)
 	static const struct { const char *set; uint32_t crc; } dev_zips[] = {
 		{ "qsound", 0xd6cf5ef5 }, { "qsound_hle", 0xd6cf5ef5 }, { "bsmt2000", 0xc2a265af }, { "nmk004", 0x8ae61a09 },
+		// (issue #23: the devices whose zip is named by their short name, not their ROM_START, were missed by the first
+		// survey: every MAME device_rom_region() checked against our tables, 11-29)
+		{ "cchip", 0x43021521 }, { "t5182", 0xd354c8fc }, { "midssio", 0xe1281ee9 }, { "namcoc65", 0xa342a97e },
+		{ "namcoc68", 0xca64550a }, { "namcoc69", 0x349134d9 }, { "namcoc70", 0xb4015f23 }, { "namcoc75", 0x42f539a5 },
+		{ "k573_dio", 0x2b977f4d }, { "k573kara", 0x2b977f4d }, { "stingnet_cdr", 0x007ae177 },
 	};
 	for (size_t d = 0; d < sizeof(dev_zips) / sizeof(dev_zips[0]) && s_nzips < MAX_ZIPS; d++) {
 		int uses = 0;

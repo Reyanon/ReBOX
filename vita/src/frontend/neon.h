@@ -22,3 +22,5 @@ void rbx_neon_draw(float game_x, float game_w, uint32_t accent);
 void rbx_neon_kick(float game_x, float game_w, uint32_t accent);
 // the corridor turned a quarter (the game list: walls at the top and bottom; game_x / game_w then rows on the screen)
 void rbx_neon_rotate(int on);
+// the game list's knobs from the UI theme: set[k] given ones (val[k], RBX_NEON_*), the rest the user's; NULL: the user's
+void rbx_neon_list_knobs(const int *set, const int *val);

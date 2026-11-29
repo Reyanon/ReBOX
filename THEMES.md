@@ -1,209 +1,89 @@
-# ReBOX layout themes
+# ReBOX UI themes
 
-A layout theme changes how the game list looks. It can change:
+A UI theme describes the whole game list screen. It can change:
 
-- the picture behind the list (an arcade cabinet, for example) and music while the list is shown
-- where the list sits and how big its rows are
-- whether the systems column is shown
-- where a picture of the game is shown
-- which details of the game are written beside the list
-- the colours
+- the background: the neon corridor (its speed, density, colour and more) or a gradient
+- the header, the maker tabs, the boards column, the game list and the footer
+- the look of the cursor bar and of the buttons ("pills")
+- any text on the screen (labels)
+- the snap (video or picture), the box art and the marquee: three separate objects, each placed where you like
+- pictures and music of the theme's own
+- which layer is drawn over which (z)
 
-A theme is one small text file. You can write your own without any programming.
+The built-in look is a theme too: `default/default.json` writes out every key with its value. A theme of your own
+only needs the keys it changes.
+
+You can make a theme in a text editor, or in the **theme editor** in your web browser:
+**https://reyanon.github.io/ReBOX/editor/**
 
 ## Choosing a theme
 
-Open the options in the game list (START), then **Settings > Theme**. ReBOX comes with three themes:
-
-| Theme | What it looks like |
-|---|---|
-| **Default** | The usual ReBOX list: the systems at the left, the games at the right. The game you rest on grows and shows its snap. |
-| **Snap First** | The games in a list at the left, a big picture at the right. It shows the video or snap first. Without a snap it shows the box art or the marquee. With a snap, the box art (or the marquee, wider) sits on the snap's bottom-right corner, without a frame. |
-| **Modern Text** | No pictures. Large text, its own dark colours, and the game's title, year, maker, board and genre at the right. |
-
-**Settings > Group tabs** shows or hides the list's groups (systems, years, genres or makers, as chosen in the options' Group games by). In the Default theme the groups are the column at the left. In a theme without that column, the current group is shown in a bar over the list: Left and Right (or a tap on the bar's ends) go to the other groups. **Hide** puts every game in one list.
-
-**Display > Menu colors** still works with every theme. The exception is a layout with colours of its own, such as Modern Text: there the layout's colours are used.
+Open the options in the game list (START), then **Settings > Theme**. ReBOX comes with one theme, **ReBOX**: the
+usual list, the boards at the left, the games at the right; the game you rest on grows and shows its snap. Its file,
+`default/default.json`, writes out every key: copy it to start a theme of your own, or make one in the theme editor.
 
 ## Where themes live
 
-Each theme is a folder with a file named `theme.json`:
+A theme is a folder in `ux0:data/rebox/themes/`. The folder holds the theme's main file, a small `manifest.json`
+and its pictures and music:
 
 ```
 ux0:data/rebox/themes/
-  default/theme.json
-  snap/theme.json
-  modern/theme.json
-  mytheme/theme.json     <- your own
+  mint/
+    manifest.json        { "name": "Mint", "author": "Me", "version": 1, "main": "mint.json" }
+    mint.json            the theme
+    cabinet.png          a picture it uses
+    mint.wav             its music
+  neon.zip               a theme folder in a zip: read as it is
 ```
 
-- ReBOX copies its own themes there the first time it starts. They are there to look at and copy.
-- To make your own theme, copy a folder, give it a new name and edit its `theme.json`.
-- A theme can also be a single file: `ux0:data/rebox/themes/mytheme.json`. This is what the theme editor makes: its pictures are inside the file.
-- Restart ReBOX and your theme appears in **Settings > Theme**.
-- ReBOX never overwrites a file you have edited.
-
-## Pictures
-
-Snap First uses the pictures ReBOX already knows. For each game it looks in these places, in order:
-
-- **Snaps** (`snap`): `ux0:data/rebox/snap/<set>.png`, or the snap folders in **Settings > Folders**.
-- **Videos** (`video`): `ux0:data/rebox/video/<set>.mp4`.
-- **Marquees** (`marquee`): `ux0:data/rebox/marquee/<set>.png`, or the marquee folders.
-- **Box art** (`boxart`): `ux0:data/rebox/boxart/<set>.png`, or the box art folders in **Settings > Folders**.
-
-`<set>` is the ROM's name, for example `sf2.png` for `sf2.zip`. JPEG files work too.
-
-The folders in Settings also find RetroArch's thumbnail names, for example `Street Fighter II_ The World Warrior (World 910522).png`. So you can point **Settings > Folders > Box art folders** at RetroArch's `Named_Boxarts` folder.
+- `manifest.json` gives the name shown in **Settings > Theme**. ReBOX reads only the manifests to list the themes;
+  the main file is read when you choose the theme. `main` names the main file; without it, ReBOX looks for
+  `<folder>.json`, then `theme.json`.
+- A theme can stay zipped: put `mint.zip` (with the `mint` folder inside, or its files at the top) in the themes folder.
+  ReBOX unpacks its pictures and music once into `themes/.zip/mint/`.
+- ReBOX copies its own theme to `ux0:data/rebox/themes/default/` the first time it starts, as an example. It never
+  overwrites a file you have edited.
+- Restart ReBOX after adding a theme.
 
 ## The theme editor
 
-The theme editor runs in a web browser: **https://reyanon.github.io/ReBOX/editor/**
+**https://reyanon.github.io/ReBOX/editor/**
 
-- Its stage is the Vita's screen at 1:1 (960 x 544), with the header, the button bar and a sample list drawn as on the Vita.
-- Move and resize the list, the picture, boxes, texts and pictures of your own with the mouse, or type the numbers in.
-- PNG pictures are stored in the theme file (base64), so the theme is one file.
-- **Import** opens a `theme.json`; **Export** saves one. Put it in `ux0:data/rebox/themes/` as `<name>.json`, restart ReBOX and choose it in **Settings > Theme**.
+- Its stage is the Vita's screen at 1:1 (960 x 544), drawn as on the Vita.
+- Move and resize every part with the mouse, or type the numbers in. Set the layers' order (z).
+- Load PNG pictures and a WAV file.
+- **Export** saves the theme folder as a zip (`mint.zip`): copy it to `ux0:data/rebox/themes/` as it is.
+  **Import** opens a zip, a folder or a single JSON file.
 
 ## Writing a theme
 
-A theme file is JSON:
+The main file is JSON:
 
 - Lines starting with `//` are comments.
-- Every key is optional: what you leave out stays as in the Default theme. An empty `{ }` is the Default theme.
-- Positions and sizes are in pixels of the Vita's screen, which is 960 wide and 544 high. `x` counts from the left and `y` from the top.
-- The header takes about the top 96 pixels (with the maker tabs) and the button bar the bottom 40. Things placed there are cut off.
+- Every key is optional: what you leave out stays as in `default/default.json`.
+- Positions and sizes are in pixels of the Vita's screen: 960 wide, 544 high. `x` counts from the left, `y` from
+  the top.
 
 A small example:
 
 ```json
-// A list at the left and the snap at the right
+// The list at the left, the snap at the right, no maker tabs
 {
   "name": "My theme",
-  "author": "Me",
-  "systems": false,
-  "list": { "width": 440 },
-  "preview": { "x": 470, "y": 110, "width": 470, "height": 352 },
+  "tabs": { "show": false },
+  "boards": { "show": false },
+  "list": { "width": 440, "focus": { "mode": "bar" } },
+  "snap": { "x": 470, "y": 70, "width": 470, "height": 352 },
   "texts": [
-    { "bind": "title", "x": 470, "y": 468, "width": 470 }
+    { "bind": "title", "x": 470, "y": 440, "width": 470 }
   ]
 }
 ```
 
-### Top level
-
-| Key | Value | What it does |
-|---|---|---|
-| `name` | text | The name shown in Settings > Theme. |
-| `author` | text | Who made it. |
-| `palette` | a name, or colours | The colours. A name is one of `Red`, `Blue`, `Green`, `Purple`, `Orange`, `Graphite`, `Pink`. Left out: the user's own Display > Menu colors. See *Colours* below for colours of your own. |
-| `background` | `"neon"` or `"gradient"` | The moving neon corridor (the default), or a plain gradient of the palette's colours. |
-| `systems` | `true` / `false` | The systems column at the left. `false`: no column; the groups are shown in a bar over the list (see `group_bar`). |
-| `tabs` | `true` / `false` | The row of maker tabs under the header (when there is more than one maker). `false` hides it, for example when a picture is there; L and R still change the maker. |
-| `group_bar` | object | Where the group bar goes in a theme without the systems column: `x`, `y`, `width`, `height`. Left out: at the top of the list's band, which moves down to make room. |
-| `list` | object | The games' list (below). |
-| `preview` | object | A picture panel (below). Without it, the picture is shown inside the row you rest on, as in the Default theme. |
-| `boxes` | list of objects | Coloured boxes, drawn behind the texts and the picture. |
-| `texts` | list of objects | Details of the game at the cursor. |
-| `images` | list of objects | Pictures of the theme's own behind the list, for example an arcade cabinet with the list in its screen (below). |
-| `music` | file name | A WAV file in the theme's folder, played in a loop while the list is shown. It pauses while a preview video plays its own sound, and stops when a game starts. |
-| `music_volume` | `70` | The music's volume, 0 to 100 (Sound > Volume applies too). |
-
-### `list`
-
-| Key | Default | What it does |
-|---|---|---|
-| `x` | `0` | The list's left edge. It is used only when there is no systems column. |
-| `y`, `height` | under the header to the footer | The band the rows scroll in, for example a cabinet's screen in an `images` picture. |
-| `width` | to the right edge | The list's width (at least 200). |
-| `row_height` | `44` | A row's height, from 36 to 72. |
-| `text_scale` | `1.0` | The size of the games' names, from 0.7 to 1.6. |
-| `focus` | `"grow"` | How the row you rest on looks: `"grow"` (it grows and shows the maker and year, and the snap when there is no preview panel), `"two-line"` (it grows to two lines only), or `"bar"` (it stays one line). |
-
-### `preview`
-
-| Key | Default | What it does |
-|---|---|---|
-| `x`, `y`, `width`, `height` | | The picture's box. |
-| `media` | `["video", "snap"]` | What to show, in the order to look for it: `video`, `snap`, `boxart`, `marquee`. The first one found is shown. |
-| `fit` | `"contain"` | `"contain"` shows the whole picture in the box. `"cover"` fills the box and cuts off what sticks out. |
-| `border` | `true` | A thin black frame round a video or a snap. Box art and marquees never have one: they are drawn as they are, with their see-through parts. |
-| `delay_ms` | `600` | How long the cursor must rest on a game before its picture is loaded, from 300 to 5000. A shorter time makes scrolling heavier, mainly with videos. |
-| `inset` | none | A second, smaller picture on a corner of the first one (below). |
-
-`inset` is shown only when the main picture is a video or a snap:
-
-| Key | Default | What it does |
-|---|---|---|
-| `media` | | What to look for, in order: `boxart`, `marquee`, `snap`. |
-| `size` | `0.36` | Its width, as a part of the main picture's width (0.1 to 0.8). |
-| `wide_size` | `0.8` | The same for a picture more than twice as wide as high (a marquee), 0.1 to 1. |
-| `anchor` | `"bottom-right"` | The corner: `bottom-right`, `bottom-left`, `top-right`, `top-left`. |
-| `offset` | `[0, 0]` | How far it sticks out of the picture, in pixels: `[across, down]`. |
-
-### `images`
-
-| Key | Default | What it does |
-|---|---|---|
-| `path` | | A PNG file in the theme's folder, for example `"cabinet.png"`. |
-| `data` | | The PNG itself in the file, as base64 (`"data:image/png;base64,..."`), in place of `path`. The theme editor writes this. |
-| `x`, `y`, `width`, `height` | the whole screen | Where it goes. It is stretched to this box. |
-
-Pictures are drawn first, under everything else, in their order (up to 4). Transparent parts show the background.
-
-### Music
-
-`music` takes a WAV file: 16-bit PCM, mono or stereo, 8000 to 48000 Hz. Other WAV kinds (8-bit, 24-bit, compressed) are skipped. A 30-second loop at 22050 Hz mono is about 1.3 MB.
-
-### `boxes`
-
-| Key | Default | What it does |
-|---|---|---|
-| `x`, `y`, `width`, `height` | | Where the box is. |
-| `color` | `"panel"` | Its fill colour. |
-| `radius` | `0` | Rounded corners, in pixels. |
-| `border` | none | A border colour. |
-| `border_width` | `2` | The border's width, when there is a border. |
-
-### `texts`
-
-| Key | Default | What it does |
-|---|---|---|
-| `bind` | `"title"` | What to write. See the next table. |
-| `text` | | Fixed words to write, in place of `bind`. |
-| `x`, `y`, `width` | | Where it goes. `y` is the top of the first line. |
-| `follow` | `false` | `true` puts it right under the text before it, however many lines that one took. `y` is then the gap between them. |
-| `height` | | The space it may fill. Long text stops with "..." at the bottom of this space. |
-| `lines` | `1` (`30` for the description) | The most lines it may take. |
-| `scale` | `1.0` | The text size, from 0.5 to 3. |
-| `color` | `"text"` | Its colour. |
-| `align` | `"left"` | `left`, `center` or `right`, within its width. |
-| `uppercase` | `false` | Writes it in capital letters. |
-
-`bind` can be:
-
-| Value | What it writes |
-|---|---|
-| `title` | The game's name. |
-| `year` | The year it came out. |
-| `publisher` | Its maker. |
-| `meta` | The year and the maker together: `1991 · Capcom`. |
-| `board` | The arcade board. |
-| `genre` | The genre, when the game list has one. |
-| `description` | The description, when the game list has one. |
-| `rom` | The ROM file's name. |
-| `set` | The set name. |
-
-Texts can follow one another. A title of one line or of three then has its details right under it:
-
-```json
-{ "bind": "title", "x": 556, "y": 116, "width": 376, "scale": 1.45, "lines": 3 },
-{ "bind": "meta", "follow": true, "y": 10, "x": 556, "width": 376, "color": "accent" }
-```
-
 ### Colours
 
-A colour can be one of the palette's own colours:
+A colour is one of the palette's, or written as `"#RRGGBB"` or `"#RRGGBBAA"` (`AA`: `00` clear to `FF` solid):
 
 | Name | What it is |
 |---|---|
@@ -213,10 +93,14 @@ A colour can be one of the palette's own colours:
 | `accent` | The highlight colour. |
 | `edge` | Lines and outlines. |
 | `panel` | A dark panel, slightly see-through. |
+| `hilite` | The cursor bar's colour. |
+| `none` | Nothing (no border, for example). |
 
-A colour can also be written as `"#RRGGBB"`, or as `"#RRGGBBAA"` with see-through: `AA` is `00` for clear and `FF` for solid.
+`palette` sets the colours:
 
-A palette of your own takes seven colours. Any you leave out are Graphite's:
+- left out: Graphite.
+- a name: `Red`, `Blue`, `Green`, `Purple`, `Orange`, `Graphite`, `Pink`.
+- seven colours of its own (any left out are Graphite's):
 
 ```json
 "palette": {
@@ -225,18 +109,237 @@ A palette of your own takes seven colours. Any you leave out are Graphite's:
 }
 ```
 
-- `top` and `bottom` make the background gradient.
-- `accent` is the highlight colour.
-- `item` is the list's text.
-- `dim` is quieter text.
-- `edge` is lines and outlines.
+`top` and `bottom` make the background gradient.
+
+### `background`
+
+| Key | Default | What it does |
+|---|---|---|
+| `type` | `"neon"` | `"neon"`: the moving neon corridor. `"gradient"`: the palette's top and bottom colours. |
+| `gradient` | the palette's | With `"type": "gradient"`: `{ "colors": ["#203040", "#101418"], "angle": 0, "reverse": false, "style": "linear" }`. 2 to 6 colours, evenly spaced; `angle` in degrees (0: top to bottom, 90: left to right); `reverse` turns it round; `"radial"` goes from the middle to the corners. |
+| `neon` | the user's | The corridor's knobs: `speed` (0-10), `density`, `hue` (degrees; below 0 the palette's), `glow`, `brightness`, `pulses`, `dust`. Any left out are the user's settings. |
+
+### `header`
+
+| Key | Default | What it does |
+|---|---|---|
+| `show` | `true` | The header band at the top. |
+| `height` | `56` | Its height (32 to 120). |
+| `band`, `line` | `"#080614C8"`, `"edge"` | The band's colour over the neon corridor, and the line under it. |
+| `battery` | `true` | The battery. |
+| `battery_color` | `"dim"` | The battery's and its percentage's colour (it turns red below 20% whatever it is). |
+| `title` | | `x`, `scale`, `color` of the title ("All games (41/2312)"). |
+
+### `tabs` (the maker tabs)
+
+| Key | Default | What it does |
+|---|---|---|
+| `show` | `true` | The row of maker tabs under the header (when there is more than one maker). L and R change the maker even when it is hidden. |
+| `x`, `y`, `width` | `16`, under the header, to the right edge | Where the row is. With `y` given, the list no longer starts under it. |
+| `height` | `40` | The row's height. |
+| `text_scale`, `gap` | `0.95`, `6` | The tabs' text size, the space between them. |
+| `color`, `active_color` | `"dim"`, `"text"` | The tabs' text, the current tab's text. |
+| `indicator` | `"underline"` | How the current tab is marked: `"underline"`, `"pill"` or `"none"`. |
+| `indicator_color` | `"accent"` | The underline's or the pill's colour. |
+
+### `boards` (the boards column)
+
+| Key | Default | What it does |
+|---|---|---|
+| `show` | `true` | The column of boards (or years, genres, makers) at the left. Without it, the group bar is used. |
+| `x`, `width` | `0`, `232` | Where the column is. |
+| `y`, `height` | the list's band | The band its rows scroll in. |
+| `text_scale`, `color`, `active_color` | `1.0`, `"item"`, `"text"` | Its text. |
+
+### `list` (the games)
+
+| Key | Default | What it does |
+|---|---|---|
+| `x`, `width` | right of the boards, to the right edge | The list's left edge and width (at least 200). |
+| `y`, `height` | under the tabs to the footer | The band the rows scroll in. |
+| `row_height`, `text_scale`, `color` | `44`, `1.0`, `"item"` | The rows (36 to 72 px high). |
+| `focus` | | The row you rest on: `mode` `"grow"` (it grows) or `"bar"` (it stays one line); `details` (`true`: its second line with the maker, year and board); `snap`: the snap inside the grown row, when the theme has no `snap` object — `"left"`, `"right"` or `"none"`, or `{ "side", "fit", "border", "opacity", "fallback", "blank", "delay_ms" }` with the same meanings as the `snap` object's (its box is the row's). |
+| `star` | `true` | The star of a favourite. |
+| `scrollbar` | `true` | The scroll bar. |
+| `fade` | `20` | How many pixels the rows fade over at the band's top and bottom. |
+| `spacing` | `0` | More space between the rows (0 to 40 px). |
+| `opacity` | `1` | The rows' (and the boards column's) opacity, 0 to 1. |
+| `z` | `10` | The rows' layer (see *Layers*). |
+
+### `focus` (the cursor bar)
+
+| Key | Default | What it does |
+|---|---|---|
+| `color` | `"hilite"` | Its fill. A colour without its own alpha (`"#RRGGBB"`, `"accent"`) keeps the built-in see-through look. |
+| `opacity` | | Its opacity, 0 to 1 (in place of the colour's alpha). |
+| `border` | `"none"` | A border colour. |
+| `radius` | `6` | Its corners. |
+| `glow` | `true` | The blinking glow round it. |
+
+### `pill` (buttons)
+
+The footer's buttons, the group bar and a `"pill"` tab indicator.
+
+| Key | Default | What it does |
+|---|---|---|
+| `color` | `"#00000048"` | The fill. |
+| `border`, `border_width` | `"#FFFFFF38"`, `1` | The edge. |
+| `radius` | `-1` | The corners; `-1` is round ends with the built-in glass look. |
+| `text_color` | `"item"` | The buttons' text. |
+| `opacity` | `1` | The pills' opacity, 0 to 1. |
+
+### `footer`
+
+| Key | Default | What it does |
+|---|---|---|
+| `show` | `true` | The button bar at the bottom. |
+| `height` | `40` | Its height (32 to 100). |
+| `band`, `line` | as the header | Its band and line. |
+| `buttons` | all, in this order | Which buttons and in what order: `"play"`, `"favorite"`, `"search"`, `"filter"`, `"info"`, `"about"`. |
+| `gear` | `true` | The settings button at the right. |
+| `text_scale` | `1.0` | The buttons' text size. |
+
+### `loading`
+
+The loading screen shown while a game starts. Every part has its place and size:
+
+| Key | What it does |
+|---|---|
+| `background` | `{ "type": "app" }` (ReBOX's picture), `"color"` (with `"color"`), `"gradient"` (the theme's `background.gradient`, else the palette's), or `"image"` (with `"image": "loading.png"`, a PNG of the theme). `brightness` 0.2 to 1 dims a picture. |
+| `title` | The game's name: `show`, `x`, `y` (the line's top), `width`, `scale`, `color`, `align`. |
+| `stage` | "Loading ROMs   42%": the same keys, and `loading_text`, `starting_text`, `percent` (show the percentage). |
+| `spinner` | `show`, `size` (its radius), `color`; `x`, `y` (its centre) place it on its own, else it follows the stage's text. |
+| `bar` | The progress bar: `show`, `x`, `y`, `width`, `height`, `color` and `color2` (its fill, top to bottom), `track_color`, `stripes`, `glow`. |
+
+Colours left out are the palette's, as the built-in screen.
+
+### `group`
+
+How the game list is grouped when the theme is put in use (when ReBOX starts with it, or when it is chosen):
+
+```json
+"group": { "mode": "publisher", "lock": false }
+```
+
+`mode`: `machine`, `year`, `genre`, `publisher`, `all`, or `hardware` (every maker's machines in one column, no maker tabs). With `"lock": true` the list stays grouped that way and the
+options' **Group games by** row is hidden; without it, the user may change it afterwards.
+
+### `controls`
+
+Which buttons do what in the game list. Each action takes one button:
+
+```json
+"controls": { "next_group": "rs_right", "prev_group": "rs_left", "page_down": "rs_down", "page_up": "rs_up", "info": "r" }
+```
+
+| Action | Built-in button |
+|---|---|
+| `favorite`, `search`, `filter`, `options` | `square`, `triangle`, `select`, `start` |
+| `info`, `about` | none (the footer's buttons) |
+| `prev_tab`, `next_tab` | `l`, `r` (the maker tabs) |
+| `prev_group`, `next_group` | none (the boards or the group bar; Left / Right still do it in a theme without the boards column) |
+| `page_up`, `page_down` | none |
+
+Buttons: `square`, `triangle`, `l`, `r`, `start`, `select`, `up`, `down`, `left`, `right`, the right stick's `rs_up`,
+`rs_down`, `rs_left`, `rs_right`, and `none`. A button given to an action no longer does its own built-in thing.
+O and X cannot be given: they are always confirm and cancel (play, back), as in the games.
+
+### `labels`
+
+Any text of the screen, by its English, shown as you write it (not translated):
+
+```json
+"labels": { "Play": "Start", "Favorite": "Fav", "All games": "Every game", "Capcom": "CAPCOM" }
+```
+
+### The picture objects: `snap`, `boxart`, `marquee`
+
+Three objects, each with its own place and layer. `snap` shows the game's video, or its snap picture.
+
+| Key | Default | What it does |
+|---|---|---|
+| `x`, `y`, `width`, `height` | | Its box. Without a `snap` object, the snap is shown in the row you rest on (see `list.focus`). |
+| `fit` | `"contain"` | `"contain"`: the whole picture in the box. `"cover"`: it fills the box, cut at the sides. |
+| `border` | `true` for the snap | A thin black frame. Box art and marquees are drawn as they are, with their see-through parts. |
+| `z` | 20, 21, 22 | Its layer. |
+| `opacity` | `1` | 0 to 1. |
+| `blank` | the built-in | (snap) The picture shown when the game has no snap: a PNG in the theme's folder, or `false` for none. Given without a snap object (`"snap": { "blank": "noimage.png" }`), the grown cursor row shows it in its snap's place. |
+| `delay_ms` | `600` | (snap) How long the cursor rests on a game before its pictures are loaded (300 to 5000). |
+| `fallback` | none | (snap) Shown in the snap's place when the game has no snap: `["boxart", "marquee"]`. |
+| `attach` | none | (box art, marquee) `{ "anchor": "bottom-right", "size": 0.34, "offset": [8, 8] }`: on the snap's corner when a snap is shown (`anchor`: `bottom-right`, `bottom-left`, `top-right`, `top-left`; `size`: its width as a part of the snap's; `offset`: how far it sticks out). Otherwise it is in its own box, or hidden without one. |
+
+ReBOX finds the pictures here, for each game (`<set>` is the ROM's name, like `sf2`):
+
+- snap: `ux0:data/rebox/snap/<set>.png`, video: `ux0:data/rebox/video/<set>.mp4`
+- box art: `ux0:data/rebox/boxart/<set>.png`, marquee: `ux0:data/rebox/marquee/<set>.png`
+- or the folders in **Settings > Folders** (RetroArch's thumbnail names work there). JPEG works too.
+
+### `background_snap`
+
+The snap (the video, or the snap picture) as the whole screen's background:
+
+| Key | Default | What it does |
+|---|---|---|
+| `enable` | `false` | On or off (`show` is the same). |
+| `fit` | `"cover"` | `"cover"` fills the screen; `"contain"` shows all of it. |
+| `opacity` | `1` | 0 to 1. |
+| `z` | `-50` | Its layer: under the screen and the rows by default. |
+| `hide_ui_after` | `0` | Seconds without input after which the screen fades away and the snap stays alone (0: never). A press or a touch brings it back; that first press does nothing else. |
+
+### `sounds`
+
+`{ "move": "builtin", "volume": 50 }`: the sound of moving the cursor (another game, board or maker); none when left out. `"builtin"` is
+ReBOX's own short tick, a WAV file name plays the theme's own (16-bit PCM, up to a second), `false` plays nothing.
+`volume` is 0 to 100 (Sound > Volume applies too). The `music` pauses while a preview video plays its own sound.
+
+### `font`
+
+`"font": "myfont.ttf"` or `{ "file": "myfont.ttf", "scale": 1.0, "y": 0 }`: a TTF or OTF file in the theme's folder for
+every letter of the screen. It is sized so its capital letters are as high as the built-in font's, times `scale`; `y`
+moves the letters down. Letters the font does not have (Korean, for example) come from the built-in fonts.
+
+The font can also be given by its name alone, for example `"font": "Bahnschrift"`: ReBOX then looks for
+`Bahnschrift`, `Bahnschrift.ttf` or `Bahnschrift.otf` in the theme's folder, then in `ux0:data/rebox/fonts/`. Put a font
+there once and every theme can use it by its name. When it is not found, the built-in font is used.
+
+### `images`, `music`
+
+| Key | What it does |
+|---|---|
+| `images` | Up to 4 pictures of the theme's own: `{ "path": "cabinet.png", "x", "y", "width", "height", "z" }` (a PNG in the theme's folder, stretched to its box), with `"opacity"` (0 to 1). `z` defaults to `-10`: under everything. |
+| `music` | A WAV file in the theme's folder, played in a loop while the list is shown: 16-bit PCM, mono or stereo, 8000 to 48000 Hz. It pauses while a video plays its own sound and stops when a game starts. |
+| `music_volume` | `70`: 0 to 100 (Sound > Volume applies too). |
+
+### `boxes`, `texts`, `group_bar`
+
+| Key | What it does |
+|---|---|
+| `boxes` | Coloured boxes: `x`, `y`, `width`, `height`, `color` (default `"panel"`), `radius`, `border`, `border_width`, `opacity`. |
+| `texts` | Details of the game at the cursor: `bind` (`title`, `year`, `publisher`, `meta` = year and maker, `board`, `genre`, `description`, `rom`, `set`) or `text` (fixed words); `x`, `y`, `width`, `height`, `lines`, `scale`, `color`, `align` (`left`, `center`, `right`), `uppercase`, `opacity`, `follow` (`true`: right under the text before it, `y` is then the gap). |
+| `group_bar` | Where the group bar goes in a theme without the boards column: `x`, `y`, `width`, `height`. Left out: at the top of the list's band. |
+
+### Layers (z)
+
+Everything is drawn in layers from low `z` to high:
+
+| Layer | z |
+|---|---|
+| the background (neon or gradient) | always first |
+| `images` | `-10` |
+| the screen: header, tabs, boards, footer, `boxes`, `texts` | `ui_z`: `0` |
+| the rows | `list.z`: `10` |
+| `snap`, `boxart`, `marquee` | `20`, `21`, `22` |
+
+Give a picture a `z` above `ui_z` to draw it over the header or the boxes, or above `list.z` to draw it over the rows.
 
 ## When a theme does not look right
 
-- **The theme is not in the list.** Its file must be named `theme.json`, in a folder of its own under `ux0:data/rebox/themes/`, and ReBOX must be restarted.
-- **The list shows the Default layout.** The file is not valid JSON. Check for a missing comma or quote, a `,` after the last item of a list, or a `"` left open.
+- **The theme is not in the list.** Check its folder (or zip) is in `ux0:data/rebox/themes/` and has its main file,
+  and restart ReBOX.
+- **The list shows the Default look.** The main file is not valid JSON: a missing comma or quote, a `,` after the
+  last item of a list, or a `"` left open.
 - **A value is ignored.** Values out of range are brought back into range, and unknown keys are skipped.
-- **Text is cut off.** Make its `width` or `height` larger, or its `scale` smaller.
-- **No picture.** Check that the picture is in one of the places listed in *Pictures*. A game without any picture shows only the boxes and texts.
+- **No picture.** Check the picture is in one of the places in *The picture objects*.
 
-Themes are ReBOX's own format. EmulationStation themes do not work in ReBOX, and ReBOX themes do not work in EmulationStation.
+Themes are ReBOX's own format. EmulationStation themes do not work in ReBOX, and ReBOX themes do not work in
+EmulationStation.

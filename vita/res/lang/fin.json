@@ -245,7 +245,6 @@
   "Scanlines": "Juovat",
   "Scanlines over the game picture, as on an arcade monitor": "Juovat pelikuvan päällä, kuten pelihallin näytössä",
   "Screen": "Näyttö",
-  "Screen size, rotation, filter, scanlines, border, FPS and menu colors": "Näytön koko, kierto, suodatin, juovat, reunus, FPS ja valikon värit",
   "Search": "Haku",
   "Search: %s": "Haku: %s",
   "Search: ROM name or title": "Haku: ROM-nimi tai nimike",
@@ -407,6 +406,7 @@
   "Half Gamble": "Puolitus",
   "Key In": "Key In",
   "Key Out": "Key Out",
-  "One more key for this input. Confirm: press another. Triangle: delete it": "Yksi näppäin lisää tälle syötteelle. Vahvista: paina toista. Kolmio: poista se"
+  "One more key for this input. Confirm: press another. Triangle: delete it": "Yksi näppäin lisää tälle syötteelle. Vahvista: paina toista. Kolmio: poista se",
+  "Screen size, rotation, filter, scanlines, border and FPS": "Näytön koko, kierto, suodatin, scanlinet, reunus ja FPS"
  }
 }

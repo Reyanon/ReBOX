@@ -7,4 +7,8 @@
 void rbx_bgm_set(const char *path, int volume, int hold);
 void rbx_bgm_stop(void);   // (the list is left: a game starts) the music stops and its memory is freed
 
+// the list's sound for a focus move (a short WAV, NULL none) at volume percent; played on rbx_sfx_play
+void rbx_sfx_set(const char *path, int volume);
+void rbx_sfx_play(void);
+
 #endif

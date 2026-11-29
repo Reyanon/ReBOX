@@ -245,7 +245,6 @@
   "Scanlines": "Scanlines",
   "Scanlines over the game picture, as on an arcade monitor": "Scanlines over the game picture, as on an arcade monitor",
   "Screen": "Screen",
-  "Screen size, rotation, filter, scanlines, border, FPS and menu colors": "Screen size, rotation, filter, scanlines, border, FPS and menu colors",
   "Search": "Search",
   "Search: %s": "Search: %s",
   "Search: ROM name or title": "Search: ROM name or title",
@@ -407,6 +406,7 @@
   "Half Gamble": "Half Gamble",
   "Key In": "Key In",
   "Key Out": "Key Out",
-  "One more key for this input. Confirm: press another. Triangle: delete it": "One more key for this input. Confirm: press another. Triangle: delete it"
+  "One more key for this input. Confirm: press another. Triangle: delete it": "One more key for this input. Confirm: press another. Triangle: delete it",
+  "Screen size, rotation, filter, scanlines, border and FPS": "Screen size, rotation, filter, scanlines, border, FPS and menu colors"
  }
 }

@@ -18,6 +18,12 @@
   "Group tabs": "Groepstabbladen",
   "Show": "Tonen",
   "Hide": "Verbergen",
-  "Show the list's groups (systems, years ...); Hide: every game in one list": "De groepen van de lijst tonen (systemen, jaren ...); Verbergen: alle spellen in één lijst"
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "De groepen van de lijst tonen (systemen, jaren ...); Verbergen: alle spellen in één lijst",
+  "Sort games": "Spellen sorteren",
+  "Name A-Z": "Naam A-Z",
+  "Name Z-A": "Naam Z-A",
+  "Hardware": "Hardware",
+  "The games' order: by name, A to Z or Z to A": "Volgorde van de spellen: op naam, A tot Z of Z tot A",
+  "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)": "Hoe de lijst gegroepeerd wordt: bord, jaar, genre, uitgever, alle spellen of hardware (van alle fabrikanten)"
  }
 }

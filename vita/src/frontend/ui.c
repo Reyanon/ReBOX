@@ -11,6 +11,16 @@
 #include "platform/log.h"
 #include "frontend/video.h"
 
+// a UI theme's own font (TTF / OTF, ui_font_set): stb_truetype (public domain / MIT, from VitaSDK's headers)
+#include <psp2/kernel/clib.h>
+#define STB_TRUETYPE_IMPLEMENTATION
+#define STBTT_STATIC
+#include <stb_truetype.h>
+static stbtt_fontinfo s_tt;
+static unsigned char *s_ttbuf;
+static float s_ttsc;   // (its pixels per unit: the system font's capital height, times the theme's scale)
+static int s_tt_on, s_tt_dy, s_sys_cap;
+
 // ---- font: system default PGF (Latin); ASCII 32..126 glyphs unpacked once up front ----
 typedef struct {
 	uint8_t *px; // 8-bit coverage (0..255)
@@ -86,6 +96,7 @@ void ui_init(void)
 		im.bufferPtr = (unsigned int)(uintptr_t)g->px;
 		sceFontGetCharGlyphImage(s_font, (unsigned)ch, &im);
 	}
+	s_sys_cap = s_glyph['H' - 32].top > 0 ? s_glyph['H' - 32].top : 14;
 	RBX_LOG("ui: system font ok ('A' %dx%d top %d adv %.1f)", s_glyph['A' - 32].w, s_glyph['A' - 32].h, s_glyph['A' - 32].top,
 		(double)s_glyph['A' - 32].adv);
 }
@@ -106,6 +117,29 @@ static SceFontHandle open_lang(int lang)
 	return f;
 }
 
+// a letter from the theme's font; 0 when it has none (the system's fonts then)
+static int glyph_tt(uint32_t cp, Glyph *g)
+{
+	const int gi = stbtt_FindGlyphIndex(&s_tt, (int)cp);
+	if (!gi && cp != ' ')
+		return 0;
+	int adv, lsb, x0, y0, x1, y1;
+	stbtt_GetGlyphHMetrics(&s_tt, gi, &adv, &lsb);
+	stbtt_GetGlyphBitmapBox(&s_tt, gi, s_ttsc, s_ttsc, &x0, &y0, &x1, &y1);
+	g->w = x1 - x0;
+	g->h = y1 - y0;
+	g->left = x0;
+	g->top = -y0 + s_tt_dy;
+	g->adv = (float)adv * s_ttsc;
+	g->px = NULL;
+	if (g->w > 0 && g->h > 0) {
+		if (!(g->px = (uint8_t *)calloc((size_t)g->w * g->h, 1)))
+			return 0;
+		stbtt_MakeGlyphBitmap(&s_tt, g->px, g->w, g->h, g->w, s_ttsc, s_ttsc, gi);
+	} else
+		g->w = g->h = 0;
+	return 1;
+}
 static int glyph_from(SceFontHandle f, uint32_t cp, Glyph *g)
 {
 	SceFontCharInfo ci;
@@ -161,6 +195,8 @@ static DGlyph *dglyph(uint32_t cp)
 		SceFontHandle order[3] = { s_font, s_font_jp, s_font_kr };
 		if (is_hangul(cp)) { order[0] = s_font_kr; order[1] = s_font_jp; order[2] = s_font; }
 		else if (is_cjk(cp)) { order[0] = s_font_jp; order[1] = s_font_kr; order[2] = s_font; }
+		if (s_tt_on && glyph_tt(cp, &d->g))
+			return d;
 		for (int k = 0; k < 3; k++)
 			if (glyph_from(order[k], cp, &d->g))
 				return d;
@@ -736,4 +772,75 @@ void ui_fill_rows(UiCanvas *c, const uint32_t *rows, int x, int y, int w, int h)
 			row[xx] = v;
 	}
 	dirty_add(c, x, y, x + w, y + h);
+}
+
+// ---- the UI theme's font ----
+static void glyph_cache_drop(void)   // (every letter made again: from the theme's font or the system's)
+{
+	for (int i = 0; i < s_nsc; i++) {
+		for (int k = 0; s_sg[i] && k < 96 * SC_PH; k++)
+			free(s_sg[i][k].px);
+		free(s_sg[i]);
+		s_sg[i] = NULL;
+	}
+	s_nsc = 0;
+	for (int h = 0; s_dg && h < DG_N; h++) {
+		DGlyph *d = &s_dg[h];
+		if (!d->cp)
+			continue;
+		free(d->g.px);
+		for (int k = 0; k < SC_MAX; k++)
+			if (d->sc[k]) {
+				for (int q = 0; q < SC_PH; q++)
+					free(d->sc[k][q].px);
+				free(d->sc[k]);
+			}
+		memset(d, 0, sizeof(*d));
+	}
+	for (int ch = 32; ch < 128; ch++) {
+		Glyph *g = &s_glyph[ch - 32];
+		free(g->px);
+		memset(g, 0, sizeof(*g));
+		if (s_tt_on && glyph_tt((uint32_t)ch, g))
+			continue;
+		glyph_from(s_font, (uint32_t)ch, g);
+	}
+}
+int ui_font_set(const char *path, float scale, int dy)
+{
+	static char cur[200] = "";
+	static float cur_sc;
+	static int cur_dy;
+	if (!strcmp(path ? path : "", cur) && scale == cur_sc && dy == cur_dy)
+		return 0;
+	snprintf(cur, sizeof(cur), "%s", path ? path : "");
+	cur_sc = scale;
+	cur_dy = dy;
+	s_tt_on = 0;
+	free(s_ttbuf);
+	s_ttbuf = NULL;
+	FILE *f = path && path[0] ? fopen(path, "rb") : NULL;
+	if (f) {
+		fseek(f, 0, SEEK_END);
+		const long n = ftell(f);
+		fseek(f, 0, SEEK_SET);
+		s_ttbuf = n > 0 && n < 32 * 1024 * 1024 ? (unsigned char *)malloc((size_t)n) : NULL;
+		if (s_ttbuf && fread(s_ttbuf, 1, (size_t)n, f) == (size_t)n &&
+			stbtt_InitFont(&s_tt, s_ttbuf, stbtt_GetFontOffsetForIndex(s_ttbuf, 0))) {
+			int x0, y0, x1, y1;
+			const int cap = stbtt_GetCodepointBox(&s_tt, 'H', &x0, &y0, &x1, &y1) && y1 > 0 ? y1 : 0;
+			s_ttsc = cap ? (float)s_sys_cap / (float)cap : stbtt_ScaleForPixelHeight(&s_tt, 20.0f);
+			s_ttsc *= scale > 0.2f && scale < 4.0f ? scale : 1.0f;
+			s_tt_dy = dy;
+			s_tt_on = 1;
+		} else {
+			RBX_LOG("ui: font %s not read", path);
+			free(s_ttbuf);
+			s_ttbuf = NULL;
+		}
+		fclose(f);
+	}
+	glyph_cache_drop();
+	RBX_LOG("ui: font %s", s_tt_on ? path : "(the system's)");
+	return 1;
 }

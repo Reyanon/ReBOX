@@ -4,6 +4,7 @@
 #include "frontend/gamelist.h"
 #include "frontend/avsnap.h"
 #include "frontend/ltheme.h"
+#include "frontend/video.h"
 
 #include <malloc.h>
 #include <stdio.h>
@@ -58,7 +59,9 @@ static void bad_note(const char *path)
 static volatile int s_kind;           // RBX_SNAP_*: what is shown now
 static volatile int s_got = -1;       // RBX_MEDIA_*: which of the media it is (-1 none)
 static vita2d_texture *volatile s_img;
-static vita2d_texture *volatile s_inset;   // (rbx_snap_media: a second picture over the first one's corner)
+static vita2d_texture *volatile s_extra[RBX_MEDIA_COUNT];   // (rbx_snap_media: the box art, the marquee besides the snap)
+static volatile int s_extra_on;
+static volatile int s_none;   // (the request was done and the game has no snap: the blank picture shown)   // (they are this request's: the thread set it once they were read)
 static vita2d_texture s_tex;          // the video's picture
 static void *s_buf[2];
 static int s_cur, s_have, s_fade_n;
@@ -295,10 +298,12 @@ static void close_all(void)
 		vita2d_free_texture(s_img);
 		s_img = NULL;
 	}
-	if (s_inset) {
-		vita2d_free_texture(s_inset);
-		s_inset = NULL;
-	}
+	s_extra_on = 0;
+	for (int k = 0; k < RBX_MEDIA_COUNT; k++)
+		if (s_extra[k]) {
+			vita2d_free_texture(s_extra[k]);
+			s_extra[k] = NULL;
+		}
 	s_have = 0;
 	s_fade_n = 0;
 }
@@ -322,8 +327,10 @@ static vita2d_texture *load_image(const char *name, int kind)
 {
 	char path[256];
 	vita2d_texture *t = rbx_gamelist_media(name, kind, path, sizeof(path)) ? load_any(path) : NULL;
-	if (t)
+	if (t) {
 		vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+		rbx_video_tex_premul(t);   // (drawn premultiplied: see-through box art and marquees as they are)
+	}
 	return t;
 }
 
@@ -337,7 +344,7 @@ void rbx_snap_media(const int *main, int nmain, const int *inset, int ninset)
 		if (main[i] >= 0 && main[i] < RBX_MEDIA_COUNT)
 			s_media[s_nmedia++] = main[i];
 	for (int i = 0; i < ninset && s_nimedia < RBX_MEDIA_COUNT; i++)
-		if (inset[i] >= 0 && inset[i] < RBX_MEDIA_COUNT && inset[i] != RBX_MEDIA_VIDEO)
+		if ((inset[i] == RBX_MEDIA_BOXART || inset[i] == RBX_MEDIA_MARQUEE))
 			s_imedia[s_nimedia++] = inset[i];
 	if (!s_nmedia) {   // (none: the list's own)
 		s_media[0] = RBX_MEDIA_VIDEO;
@@ -380,11 +387,12 @@ static void open_game(const char *game, const char *parent)
 		if (open_media(names, media[i]))
 			got = media[i];
 	s_got = got;
-	// the inset: on a video or a snap only (a box art shown as the picture has none), not the picture's own kind
-	for (int i = 0; got >= 0 && (got == RBX_MEDIA_VIDEO || got == RBX_MEDIA_SNAP) && i < ni && !s_inset; i++)
-		for (int k = 0; k < 2 && !s_inset && imedia[i] != got; k++)
+	// the other pictures (the box art, the marquee: objects of their own), not the one shown as the snap
+	for (int i = 0; i < ni; i++)
+		for (int k = 0; k < 2 && !s_extra[imedia[i]] && imedia[i] != got; k++)
 			if (names[k][0])
-				s_inset = load_image(names[k], imedia[i]);
+				s_extra[imedia[i]] = load_image(names[k], imedia[i]);
+	s_extra_on = 1;
 }
 
 // its sound at full volume, at its own speed: this is also what keeps the player's clock right
@@ -432,8 +440,10 @@ static int snap_thread(SceSize args, void *argp)
 			memcpy(game, s_req_game, sizeof(game));
 			memcpy(parent, s_req_parent, sizeof(parent));
 			close_all();
-			if (game[0] && done == s_req)
+			if (game[0] && done == s_req) {
 				open_game(game, parent);
+				s_none = done == s_req && s_got < 0;
+			}
 			continue;
 		}
 		if (s_player)
@@ -445,6 +455,8 @@ static int snap_thread(SceSize args, void *argp)
 void rbx_snap_request(const char *game, const char *parent)
 {
 	s_kind = RBX_SNAP_NONE;   // (gone at once; the thread closes it)
+	s_extra_on = 0;
+	s_none = 0;
 	if (s_thread < 0) {
 		s_sema = sceKernelCreateSema("rbx_avsnap", 0, 0, 1, NULL);
 		// (CPU2, user 11-22: high priority for the sound, so on the list's core a picture decoded in it stopped the list's
@@ -461,9 +473,10 @@ void rbx_snap_request(const char *game, const char *parent)
 }
 
 int rbx_snap_kind(void) { return s_have ? s_kind : RBX_SNAP_NONE; }
+int rbx_snap_none(void) { return s_none; }
 int rbx_snap_got(void) { return s_have && s_kind != RBX_SNAP_NONE ? s_got : -1; }
 float rbx_snap_fade(void) { return (float)s_fade_n / FADE_FRAMES; }
-vita2d_texture *rbx_snap_inset(void) { return s_have && s_kind != RBX_SNAP_NONE ? s_inset : NULL; }
+vita2d_texture *rbx_snap_extra(int media) { return s_extra_on && media >= 0 && media < RBX_MEDIA_COUNT ? s_extra[media] : NULL; }
 
 vita2d_texture *rbx_snap_frame(void)
 {

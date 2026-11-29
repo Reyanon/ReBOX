@@ -18,6 +18,12 @@
   "Group tabs": "그룹 탭",
   "Show": "보이기",
   "Hide": "숨기기",
-  "Show the list's groups (systems, years ...); Hide: every game in one list": "목록의 그룹(시스템, 연도 ...)을 보입니다. 숨기기: 모든 게임을 한 목록에"
+  "Show the list's groups (systems, years ...); Hide: every game in one list": "목록의 그룹(시스템, 연도 ...)을 보입니다. 숨기기: 모든 게임을 한 목록에",
+  "Sort games": "게임 정렬",
+  "Name A-Z": "이름 A-Z",
+  "Name Z-A": "이름 Z-A",
+  "Hardware": "하드웨어",
+  "The games' order: by name, A to Z or Z to A": "게임 순서: 이름순, A→Z 또는 Z→A",
+  "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)": "게임 목록을 묶는 방식: 기판, 연도, 장르, 제작사, 모든 게임, 또는 하드웨어(모든 제조사)"
  }
 }

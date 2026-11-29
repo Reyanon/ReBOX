@@ -1,0 +1,66 @@
+// ReBOX UI theme "ReBOX" (the default): the built-in game list, every key spelled out (THEMES.md). Copy this folder to make a theme
+// of your own; a key left out keeps the value written here.
+{
+  "name": "ReBOX",
+  "author": "ReBOX",
+  // the colours: a name (Red, Blue, Green, Purple, Orange, Graphite, Pink) or seven colours of your own
+  "palette": "Graphite",
+  "background": {
+    "type": "neon",
+    // the corridor's knobs; any left out are the user's (Display, log builds)
+    "neon": { },
+    // with "type": "gradient": its colours (2 to 6), angle (0: top to bottom, 90: left to right), reverse, "linear" or
+    // "radial"; without it, the palette's top and bottom
+    "gradient": { "colors": [ ], "angle": 0, "reverse": false, "style": "linear" }
+  },
+  "header": {
+    "show": true, "height": 56, "band": "#080614C8", "line": "edge",
+    "battery": true, "battery_color": "dim",
+    "title": { "x": 24, "scale": 1.1, "color": "text" }
+  },
+  "tabs": {
+    "show": true, "x": 16, "width": 0, "height": 40, "text_scale": 0.95, "gap": 6,
+    "color": "dim", "active_color": "text", "indicator": "underline", "indicator_color": "accent"
+  },
+  "boards": { "show": true, "x": 0, "width": 232, "text_scale": 1.0, "color": "item", "active_color": "text" },
+  "list": {
+    "row_height": 44, "spacing": 0, "opacity": 1.0, "text_scale": 1.0, "color": "item",
+    "focus": { "mode": "grow", "details": true,
+               "snap": { "side": "left", "fit": "cover", "border": true, "opacity": 1.0 } },
+    "star": true, "scrollbar": true, "fade": 20, "z": 10
+  },
+  "focus": { "color": "hilite", "border": "none", "radius": 6, "glow": true },
+  "pill": { "color": "#00000048", "border": "#FFFFFF38", "border_width": 1, "radius": -1, "text_color": "item" },
+  "footer": {
+    "show": true, "height": 40, "band": "#080614C8", "line": "edge", "gear": true,
+    "buttons": ["play", "favorite", "search", "filter", "info", "about"]
+  },
+  // the buttons of the list's actions (THEMES.md "controls"); O and X stay confirm / cancel (play, back)
+  "controls": {
+    "favorite": "square", "search": "triangle", "filter": "select", "options": "start",
+    "info": "none", "about": "none", "prev_tab": "l", "next_tab": "r", "prev_group": "none", "next_group": "none",
+    "page_up": "none", "page_down": "none"
+  },
+  // the snap (video or picture) as the whole background, and the screen hidden after that many seconds without input
+  // (0: never; a press or a touch brings it back)
+  "background_snap": { "enable": false, "fit": "cover", "opacity": 1.0, "z": -50, "hide_ui_after": 0 },
+  // the sound of a focus move: "builtin", a WAV of the theme, or false (none)
+  "sounds": { "move": false, "volume": 50 },
+  // the list's grouping set when the theme is put in use ("machine", "year", "genre", "publisher", "all"; null: the
+  // user's), and whether it is fixed (the options' Group row hidden)
+  "group": { "mode": null, "lock": false },
+  // the loading screen (a game starting): its background, the game's name, the stage, the spinner and the bar
+  "loading": {
+    "background": { "type": "app", "brightness": 0.8 },
+    "title": { "show": true, "x": 36, "y": 386, "width": 888, "scale": 0.9, "color": "dim", "align": "center" },
+    "stage": { "show": true, "x": 36, "y": 424, "width": 888, "scale": 0.9, "color": "dim", "align": "center",
+               "loading_text": "Loading ROMs", "starting_text": "Starting", "percent": true },
+    "spinner": { "show": true, "size": 11 },
+    "bar": { "show": true, "x": 36, "y": 494, "width": 888, "height": 14, "stripes": true, "glow": true }
+  },
+  "labels": { },
+  "ui_z": 0,
+  "images": [ ],
+  "boxes": [ ],
+  "texts": [ ]
+}

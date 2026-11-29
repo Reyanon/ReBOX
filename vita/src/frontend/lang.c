@@ -4,6 +4,7 @@
 //   ux0:data/rebox/lang/v<version>-<code>.json   a release's changes: its strings replace or add to the earlier ones
 // The VPK carries them (app0:lang/); the missing ones are copied to the data folder at start, the ones there are kept.
 #include "frontend/lang.h"
+#include "frontend/ltheme.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -318,7 +319,12 @@ int rbx_lang_index(const char *code)
 
 const char *ui_tr(const char *s)
 {
-	if (!s_on || !s || !s[0])
+	if (!s || !s[0])
+		return s;
+	const char *lt = rbx_lt_label(s);   // (the UI theme's own label first, as it is: not translated)
+	if (lt)
+		return lt;
+	if (!s_on)
 		return s;
 	unsigned h = hash(s) & (MAP_N - 1);
 	for (int n = 0; n < MAP_N; n++, h = (h + 1) & (MAP_N - 1)) {

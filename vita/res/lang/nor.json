@@ -245,7 +245,6 @@
   "Scanlines": "Skannelinjer",
   "Scanlines over the game picture, as on an arcade monitor": "Skannelinjer over spillbildet, som på en arkademonitor",
   "Screen": "Skjerm",
-  "Screen size, rotation, filter, scanlines, border, FPS and menu colors": "Skjermstørrelse, rotasjon, filter, skannelinjer, ramme, FPS og menyfarger",
   "Search": "Søk",
   "Search: %s": "Søk: %s",
   "Search: ROM name or title": "Søk: ROM-navn eller tittel",
@@ -407,6 +406,7 @@
   "Half Gamble": "Halv gamble",
   "Key In": "Key In",
   "Key Out": "Key Out",
-  "One more key for this input. Confirm: press another. Triangle: delete it": "Én tast til for denne inngangen. Bekreft: trykk en annen. Trekant: slett den"
+  "One more key for this input. Confirm: press another. Triangle: delete it": "Én tast til for denne inngangen. Bekreft: trykk en annen. Trekant: slett den",
+  "Screen size, rotation, filter, scanlines, border and FPS": "Skjermstørrelse, rotasjon, filter, scanlines, kant og FPS"
  }
 }

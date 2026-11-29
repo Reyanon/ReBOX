@@ -713,6 +713,7 @@ void rbx_video_layer_rot(int slot, int rot)
 
 // the game list's rows hidden by h (0..1) between screen rows y0 and y1 (the Info over them, the corridor seen through)
 static float s_list_hide;
+static float s_ui_fade;   // (the list's UI faded away over the background snap: 0 shown .. 1 gone)
 static int s_hide_y0, s_hide_y1;
 void rbx_video_list_hide(float h, int y0, int y1)
 {
@@ -755,9 +756,33 @@ void rbx_video_list_neon(int on) { s_list_neon = on; rbx_neon_rotate(on); }
 // the layout theme's pictures (rbx_video_list_images)
 #define LIST_IMAGES 4
 static vita2d_texture *s_limg[LIST_IMAGES];
-static int s_limg_r[LIST_IMAGES][4], s_nlimg;
+static int s_limg_r[LIST_IMAGES][4], s_limg_z[LIST_IMAGES], s_nlimg;
+static float s_limg_op[LIST_IMAGES] = { 1, 1, 1, 1 }, s_limg_opn[LIST_IMAGES] = { 1, 1, 1, 1 };
+static float s_list_op = 1.0f;
+void rbx_video_list_opacity(float op) { s_list_op = op < 0.0f ? 0.0f : op > 1.0f ? 1.0f : op; }
+void rbx_video_list_image_ops(const float *ops, int n)
+{
+	for (int i = 0; i < LIST_IMAGES; i++)
+		s_limg_opn[i] = ops && i < n ? ops[i] : 1.0f;
+}
+// a picture's colours multiplied by its alpha (the layers are drawn premultiplied: premul_begin)
+void rbx_video_tex_premul(void *vt)
+{
+	vita2d_texture *t = (vita2d_texture *)vt;
+	if (!t || vita2d_texture_get_format(t) != SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR)
+		return;
+	const unsigned w = vita2d_texture_get_width(t), h = vita2d_texture_get_height(t), st = vita2d_texture_get_stride(t) / 4;
+	uint32_t *p = (uint32_t *)vita2d_texture_get_datap(t);
+	for (unsigned y = 0; y < h; y++, p += st)
+		for (unsigned x = 0; x < w; x++) {
+			const uint32_t c = p[x], a = c >> 24;
+			if (a == 255)
+				continue;
+			p[x] = (a << 24) | (((c >> 16 & 0xFF) * a / 255) << 16) | (((c >> 8 & 0xFF) * a / 255) << 8) | ((c & 0xFF) * a / 255);
+		}
+}
 void rbx_video_list_images(const char *const *paths, const unsigned char *const *pngs, const int *lens, const int (*rects)[4],
-	int n)
+	const int *zs, int n)
 {
 	if (s_nlimg) {
 		vita2d_wait_rendering_done();   // (the GPU done with them before they go)
@@ -774,40 +799,47 @@ void rbx_video_list_images(const char *const *paths, const unsigned char *const 
 			continue;
 		}
 		vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+		rbx_video_tex_premul(t);
 		s_limg[s_nlimg] = t;
 		memcpy(s_limg_r[s_nlimg], rects[i], sizeof(s_limg_r[0]));
+		s_limg_z[s_nlimg] = zs ? zs[i] : -10;
+		s_limg_op[s_nlimg] = s_limg_opn[i];
 		s_nlimg++;
 	}
 }
-static void draw_list_images(void)
+static void draw_list_image(int i)   // (premultiplied; faded out under the Info as the rows)
 {
-	for (int i = 0; i < s_nlimg; i++) {
-		const float tw = (float)vita2d_texture_get_width(s_limg[i]), th = (float)vita2d_texture_get_height(s_limg[i]);
-		vita2d_draw_texture_scale(s_limg[i], (float)s_limg_r[i][0], (float)s_limg_r[i][1], (float)s_limg_r[i][2] / tw,
-			(float)s_limg_r[i][3] / th);
-	}
+	const float tw = (float)vita2d_texture_get_width(s_limg[i]), th = (float)vita2d_texture_get_height(s_limg[i]);
+	const int a8 = (int)((1.0f - s_list_hide) * s_limg_op[i] * (1.0f - s_ui_fade) * 255.0f + 0.5f);
+	if (a8 > 0)
+		vita2d_draw_texture_tint_scale(s_limg[i], (float)s_limg_r[i][0], (float)s_limg_r[i][1], (float)s_limg_r[i][2] / tw,
+			(float)s_limg_r[i][3] / th, RGBA8(a8, a8, a8, a8));
 }
 
 static void draw_strips(void)
 {
 	// (opaque; 11-22: the snap is in a box over the rows, not behind them; faded as the Info comes)
-	const int a8 = (int)((1.0f - s_list_hide) * 255.0f + 0.5f);
-	if (a8 <= 0)
+	const int a0 = (int)((1.0f - s_list_hide) * (1.0f - s_ui_fade) * 255.0f + 0.5f);
+	if (a0 <= 0)
 		return;
 	// (user 11-22: the rows fade out at the area's top and bottom over FADE px, as the tab row at its ends: drawn there in
 	// slices of growing opacity)
 	enum { FADE = 20, SLICE = 2 };
 	for (int i = 0; i < s_nstrip; i++) {
 		const ReiStrip *s = &s_strip[i];
-		int y0 = s->y > s_strip_y0 ? s->y : s_strip_y0, y1 = s->y + s->t->h < s_strip_y1 ? s->y + s->t->h : s_strip_y1;
+		const int a8 = a0 * (255 - s->dim) / 255;   // (its own opacity: the rows', the boards column's)
+		if (a8 <= 0)
+			continue;
+		const int cy0 = s->y1 > 0 ? s->y0 : s_strip_y0, cy1 = s->y1 > 0 ? s->y1 : s_strip_y1;   // (its rows: its own, else the list's)
+		int y0 = s->y > cy0 ? s->y : cy0, y1 = s->y + s->t->h < cy1 ? s->y + s->t->h : cy1;
 		if (y1 <= y0)
 			continue;
 		for (int e = 0; e < 2; e++) {   // the faded parts: top, bottom
-			const int z0 = e ? s_strip_y1 - FADE : s_strip_y0, z1 = e ? s_strip_y1 : s_strip_y0 + FADE;
+			const int z0 = e ? cy1 - FADE : cy0, z1 = e ? cy1 : cy0 + FADE;
 			const int f0 = y0 > z0 ? y0 : z0, f1 = y1 < z1 ? y1 : z1;
 			for (int y = f0; y < f1; y += SLICE) {
 				const int hh = y + SLICE < f1 ? SLICE : f1 - y;
-				const float d = e ? (float)(s_strip_y1 - y) / FADE : (float)(y + hh - s_strip_y0) / FADE;
+				const float d = e ? (float)(cy1 - y) / FADE : (float)(y + hh - cy0) / FADE;
 				const int b8 = (int)((float)a8 * (d > 1.0f ? 1.0f : d) + 0.5f);
 				if (b8 > 0)
 					vita2d_draw_texture_tint_part((vita2d_texture *)s->t->tex, s->x, y, 0, y - s->y, s->t->w, hh,
@@ -857,41 +889,107 @@ void rbx_video_info_overlay(const ReiTex *t, int y0, int y1, float a)
 	s_info_y1 = y1;
 	s_info_a = a;
 }
-static struct { float size, wide; int anchor, dx, dy; } s_inset_box;
+// the UI theme's picture objects: the box art and the marquee in boxes of their own or on the snap's corner, and the
+// layers' order (z): the snap's, the screen's canvas (ui) and the rows' (list)
+static struct { int on; float x, y, w, h, a; int cover, border, z, attach, anchor; float size; int dx, dy; } s_obj[2];
+static int s_snap_z = 1000, s_ui_z = 0, s_list_z = 10;
 static int s_snap_border = 1;
+static struct { float x, y, w, h; int ok; } s_snap_at;   // (where the snap was drawn last: attached objects go there)
 void rbx_video_snap_border(int on) { s_snap_border = on; }
-void rbx_video_snap_inset(float size, int anchor, int dx, int dy, float wide)
+void rbx_video_layers_z(int ui_z, int list_z, int snap_z)
 {
-	s_inset_box.size = size;
-	s_inset_box.wide = wide;
-	s_inset_box.anchor = anchor;
-	s_inset_box.dx = dx;
-	s_inset_box.dy = dy;
+	s_ui_z = ui_z;
+	s_list_z = list_z;
+	s_snap_z = snap_z;
 }
-// the inset on the picture's corner (dx, dy, dw, dh: the picture on the screen), its own shape, bare (user 11-29: no
-// border, its see-through parts as they are); a picture wider than 2:1 (a marquee) takes its own, larger width
-static void draw_inset(float px, float py, float pw, float ph, int a8)
+void rbx_video_obj(int which, int on, float x, float y, float w, float h, float a, int cover, int border, int z, int attach,
+	int anchor, float size, int dx, int dy)
 {
-	vita2d_texture *t = s_inset_box.size > 0.0f ? rbx_snap_inset() : NULL;
-	if (!t || pw < 8.0f || ph < 8.0f)
+	if (which < 0 || which > 1)
 		return;
+	s_obj[which].on = on;
+	s_obj[which].x = x;
+	s_obj[which].y = y;
+	s_obj[which].w = w;
+	s_obj[which].h = h;
+	s_obj[which].a = a;
+	s_obj[which].cover = cover;
+	s_obj[which].border = border;
+	s_obj[which].z = z;
+	s_obj[which].attach = attach;
+	s_obj[which].anchor = anchor;
+	s_obj[which].size = size;
+	s_obj[which].dx = dx;
+	s_obj[which].dy = dy;
+}
+// a picture in a box: all of it (contain) or filling it (cover, cut at the sides), centred; a black edge when border
+static void draw_in_box(vita2d_texture *t, float bx, float by, float bw, float bh, int cover, int border, int a8)
+{
 	const float tw = (float)vita2d_texture_get_width(t), th = (float)vita2d_texture_get_height(t);
-	float w = pw * (tw > th * 2.0f && s_inset_box.wide > 0.0f ? s_inset_box.wide : s_inset_box.size), sc = w / tw, h = th * sc;
-	if (h > ph * 0.9f) {   // (a tall box art: as high as the picture at most)
-		h = ph * 0.9f;
-		sc = h / th;
-		w = tw * sc;
-	}
-	const int right = !(s_inset_box.anchor & 1), bottom = s_inset_box.anchor < 2;
-	const float x = right ? px + pw - w + (float)s_inset_box.dx : px - (float)s_inset_box.dx;
-	const float y = bottom ? py + ph - h + (float)s_inset_box.dy : py - (float)s_inset_box.dy;
+	const float fit = bw / tw < bh / th ? bw / tw : bh / th, fill = bw / tw > bh / th ? bw / tw : bh / th;
+	const float sc = cover ? fill : fit;
+	const float dw = tw * sc < bw ? tw * sc : bw, dh = th * sc < bh ? th * sc : bh;
+	const float dx = bx + (bw - dw) * 0.5f, dy = by + (bh - dh) * 0.5f;
+	if (border)
+		vita2d_draw_rectangle(dx - 2.0f, dy - 2.0f, dw + 4.0f, dh + 4.0f, RGBA8(0, 0, 0, a8));
 	vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
-	vita2d_draw_texture_tint_scale(t, x, y, sc, sc, RGBA8(a8, a8, a8, a8));
+	vita2d_draw_texture_tint_part_scale(t, dx, dy, (tw - dw / sc) * 0.5f, (th - dh / sc) * 0.5f, dw / sc, dh / sc, sc, sc,
+		RGBA8(a8, a8, a8, a8));
+}
+static void draw_obj(int which)
+{
+	vita2d_texture *t = s_obj[which].on ? rbx_snap_extra(which ? RBX_MEDIA_MARQUEE : RBX_MEDIA_BOXART) : NULL;
+	const float a = s_obj[which].a * (1.0f - s_list_hide) * (1.0f - s_ui_fade);
+	if (!t || a <= 0.0f)
+		return;
+	const int a8 = (int)(a * 255.0f + 0.5f);
+	if (s_obj[which].attach && s_snap_at.ok) {   // on the snap's corner, its own shape
+		const float tw = (float)vita2d_texture_get_width(t), th = (float)vita2d_texture_get_height(t);
+		const float pw = s_snap_at.w, ph = s_snap_at.h;
+		float w = pw * s_obj[which].size, sc = w / tw, h = th * sc;
+		if (h > ph * 0.9f) {   // (a tall box art: as high as the picture at most)
+			h = ph * 0.9f;
+			sc = h / th;
+			w = tw * sc;
+		}
+		const int right = !(s_obj[which].anchor & 1), bottom = s_obj[which].anchor < 2;
+		const float x = right ? s_snap_at.x + pw - w + (float)s_obj[which].dx : s_snap_at.x - (float)s_obj[which].dx;
+		const float y = bottom ? s_snap_at.y + ph - h + (float)s_obj[which].dy : s_snap_at.y - (float)s_obj[which].dy;
+		if (s_obj[which].border)
+			vita2d_draw_rectangle(x - 2.0f, y - 2.0f, w + 4.0f, h + 4.0f, RGBA8(0, 0, 0, a8));
+		vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+		vita2d_draw_texture_tint_scale(t, x, y, sc, sc, RGBA8(a8, a8, a8, a8));
+	} else if (s_obj[which].w > 2.0f && s_obj[which].h > 2.0f)
+		draw_in_box(t, s_obj[which].x, s_obj[which].y, s_obj[which].w, s_obj[which].h, s_obj[which].cover, s_obj[which].border, a8);
+}
+static vita2d_texture *s_blank;
+static char s_blank_path[200] = "?";
+void rbx_video_snap_blank(const char *path)   // (the game has no snap: this picture in the snap's box; NULL none)
+{
+	if (!strcmp(path ? path : "", s_blank_path))
+		return;
+	snprintf(s_blank_path, sizeof(s_blank_path), "%s", path ? path : "");
+	if (s_blank) {
+		vita2d_wait_rendering_done();
+		vita2d_free_texture(s_blank);
+		s_blank = NULL;
+	}
+	if (path && path[0] && (s_blank = vita2d_load_PNG_file(path)) != NULL) {
+		vita2d_texture_set_filters(s_blank, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+		rbx_video_tex_premul(s_blank);
+	}
 }
 static void draw_snap_box(vita2d_texture *snap)
 {
-	if (!snap || s_snap_box.w <= 2.0f || s_snap_box.h <= 2.0f || s_snap_box.a <= 0.0f)
+	int blank = 0;
+	if (!snap && s_blank && rbx_snap_none()) {
+		snap = s_blank;
+		blank = 1;
+	}
+	if (!snap || s_snap_box.w <= 2.0f || s_snap_box.h <= 2.0f || s_snap_box.a <= 0.0f) {
+		s_snap_at.ok = 0;
 		return;
+	}
 	const float tw = (float)vita2d_texture_get_width(snap), th = (float)vita2d_texture_get_height(snap);
 	const float fit = s_snap_box.w / tw < s_snap_box.h / th ? s_snap_box.w / tw : s_snap_box.h / th;
 	const float cover = s_snap_box.w / tw > s_snap_box.h / th ? s_snap_box.w / tw : s_snap_box.h / th;
@@ -900,10 +998,10 @@ static void draw_snap_box(vita2d_texture *snap)
 	const float dw = tw * sc < s_snap_box.w ? tw * sc : s_snap_box.w, dh = th * sc < s_snap_box.h ? th * sc : s_snap_box.h;
 	float dx = s_snap_box.x + (s_snap_box.w - dw) * 0.5f, dy = s_snap_box.y + (s_snap_box.h - dh) * 0.5f;
 	float sx0 = (tw - dw / sc) * 0.5f, sy0 = (th - dh / sc) * 0.5f, sw = dw / sc, sh = dh / sc;
-	const float a = s_snap_box.a * rbx_snap_fade();
+	const float a = s_snap_box.a * (blank ? 1.0f : rbx_snap_fade()) * (1.0f - s_ui_fade);
 	const int a8 = (int)(a * 255.0f + 0.5f);
 	// the border (2 px, black: a video or a snap only), then the picture; both cut to the rows' area
-	const int got = rbx_snap_got();
+	const int got = blank ? RBX_MEDIA_SNAP : rbx_snap_got();
 	if (s_snap_border && got != RBX_MEDIA_BOXART && got != RBX_MEDIA_MARQUEE) {
 		float by0 = dy - 2.0f, by1 = dy + dh + 2.0f;
 		if (by0 < (float)s_snap_box.y0) by0 = (float)s_snap_box.y0;
@@ -919,11 +1017,71 @@ static void draw_snap_box(vita2d_texture *snap)
 	}
 	if (dy + sh * sc > (float)s_snap_box.y1)
 		sh = ((float)s_snap_box.y1 - dy) / sc;
-	if (sh <= 0.0f || sw <= 0.0f)
+	if (sh <= 0.0f || sw <= 0.0f) {
+		s_snap_at.ok = 0;
 		return;
+	}
 	vita2d_texture_set_filters(snap, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
 	vita2d_draw_texture_tint_part_scale(snap, dx, dy, sx0, sy0, sw, sh, sc, sc, RGBA8(a8, a8, a8, a8));
-	draw_inset(dx, dy, sw * sc, sh * sc, a8);
+	s_snap_at.x = dx;
+	s_snap_at.y = dy;
+	s_snap_at.w = sw * sc;
+	s_snap_at.h = sh * sc;
+	s_snap_at.ok = !blank && (got == RBX_MEDIA_VIDEO || got == RBX_MEDIA_SNAP);   // (a box art shown as the snap: nothing on it)
+}
+// the theme's pictures and objects with z in [z0, z1), in z order (the snap among them unless the Info has it)
+// the snap as the whole screen's background (UI theme "background_snap"), and the UI faded away over it (idle)
+static struct { int on, cover, z; float a; } s_bgs;
+void rbx_video_bg_snap(int on, int cover, float a, int z)
+{
+	s_bgs.on = on;
+	s_bgs.cover = cover;
+	s_bgs.a = a;
+	s_bgs.z = z;
+}
+void rbx_video_ui_fade(float f) { s_ui_fade = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f; }
+static uint32_t ui_faded(uint32_t c)   // (a straight colour's alpha times what is left of the UI)
+{
+	return (c & 0xFFFFFFu) | (uint32_t)((float)(c >> 24) * (1.0f - s_ui_fade) + 0.5f) << 24;
+}
+static void draw_bg_snap(vita2d_texture *snap)
+{
+	const float a = s_bgs.a * rbx_snap_fade();
+	if (!snap || a <= 0.0f)
+		return;
+	draw_in_box(snap, 0.0f, 0.0f, (float)SCREEN_W, (float)SCREEN_H, s_bgs.cover, 0, (int)(a * 255.0f + 0.5f));
+}
+static void draw_zband(int z0, int z1, vita2d_texture *snap, int snap_too)
+{
+	int zs[LIST_IMAGES + 4], ks[LIST_IMAGES + 4], n = 0;
+	if (s_bgs.on && s_list_under)
+		zs[n] = s_bgs.z, ks[n++] = 300;
+	for (int i = 0; i < s_nlimg && s_list_under; i++)
+		zs[n] = s_limg_z[i], ks[n++] = i;
+	for (int o = 0; o < 2; o++)
+		if (s_obj[o].on)
+			zs[n] = s_obj[o].z, ks[n++] = 100 + o;
+	if (snap_too)
+		zs[n] = s_snap_z, ks[n++] = 200;
+	for (int a = 1; a < n; a++)   // (a few: insertion sort, stable)
+		for (int b = a; b > 0 && zs[b] < zs[b - 1]; b--) {
+			int t = zs[b]; zs[b] = zs[b - 1]; zs[b - 1] = t;
+			t = ks[b]; ks[b] = ks[b - 1]; ks[b - 1] = t;
+		}
+	for (int i = 0; i < n; i++) {
+		if (zs[i] < z0 || zs[i] >= z1)
+			continue;
+		if (ks[i] == 300)
+			draw_bg_snap(snap);
+		else if (s_ui_fade >= 1.0f)
+			continue;   // (the UI gone: the background snap alone)
+		else if (ks[i] == 200)
+			draw_snap_box(snap);
+		else if (ks[i] >= 100)
+			draw_obj(ks[i] - 100);
+		else
+			draw_list_image(ks[i]);
+	}
 }
 
 static struct { ReiTex *t; float x, y, r, a; } s_fx[RBX_FX_LAYERS];
@@ -976,6 +1134,69 @@ static void draw_touch_fx(void)
 	_vita2d_textureTintFragmentProgram = keep;
 }
 
+static struct { int hdr, ft; uint32_t hfill, hline, ffill, fline; } s_band = { 48, 40, 0xC80E0608u, 0, 0xC80E0608u, 0 };
+void rbx_video_list_bands(int hdr, uint32_t hfill, uint32_t hline, int ft, uint32_t ffill, uint32_t fline)
+{
+	s_band.hdr = hdr;
+	s_band.hfill = hfill;
+	s_band.hline = hline;
+	s_band.ft = ft;
+	s_band.ffill = ffill;
+	s_band.fline = fline;
+}
+// the UI theme's own gradient (rbx_video_list_gradient): a small picture stretched over the screen, else the palette's
+static vita2d_texture *s_grad;
+void rbx_video_list_gradient(const uint32_t *stops, int n, int angle, int radial)
+{
+	if (s_grad) {
+		vita2d_wait_rendering_done();
+		vita2d_free_texture(s_grad);
+		s_grad = NULL;
+	}
+	if (n < 2 || !(s_grad = vita2d_create_empty_texture(240, 136)))
+		return;
+	vita2d_texture_set_filters(s_grad, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+	const unsigned st = vita2d_texture_get_stride(s_grad) / 4;
+	uint32_t *p = (uint32_t *)vita2d_texture_get_datap(s_grad);
+	const float a = (float)angle * 3.14159265f / 180.0f, dx = sinf(a), dy = cosf(a);   // (0: top to bottom)
+	// (the screen's corners on the gradient's line: 0 at the first, 1 at the last)
+	float lo = 1e9f, hi = -1e9f;
+	for (int k = 0; k < 4; k++) {
+		const float v = ((k & 1) ? 960.0f : 0.0f) * dx + ((k & 2) ? 544.0f : 0.0f) * dy;
+		lo = v < lo ? v : lo;
+		hi = v > hi ? v : hi;
+	}
+	for (int y = 0; y < 136; y++)
+		for (int x = 0; x < 240; x++) {
+			const float sx = (float)x * 4.0f + 2.0f, sy = (float)y * 4.0f + 2.0f;
+			float t;
+			if (radial) {   // (from the middle to the corners)
+				const float ux = (sx - 480.0f) / 480.0f, uy = (sy - 272.0f) / 272.0f;
+				t = sqrtf(ux * ux + uy * uy) / 1.41421356f;
+			} else
+				t = (sx * dx + sy * dy - lo) / (hi - lo > 1.0f ? hi - lo : 1.0f);
+			t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+			const float f = t * (float)(n - 1);
+			int i = (int)f;
+			if (i >= n - 1)
+				i = n - 2;
+			const float u = f - (float)i;
+			const uint32_t c0 = stops[i], c1 = stops[i + 1];
+			uint32_t o = 0xFF000000u;
+			for (int k = 0; k < 24; k += 8) {
+				const float v0 = (float)(c0 >> k & 0xFF), v1 = (float)(c1 >> k & 0xFF);
+				o |= (uint32_t)(v0 + (v1 - v0) * u + 0.5f) << k;
+			}
+			p[y * st + x] = o;
+		}
+}
+static void draw_under_bg(const ReiTex *under)
+{
+	if (s_grad)
+		vita2d_draw_texture_scale(s_grad, 0, 0, 4.0f, 4.0f);
+	else
+		vita2d_draw_texture_part_scale((vita2d_texture *)under->tex, 0, 0, 0, 0, 1, under->h, (float)SCREEN_W, 1.0f);
+}
 void rbx_video_draw_layers(void)
 {
 	static const int order[RBX_NLAYER] = { 5, 6, 4, 0, 1, 2, 3 }; // (medal panels and touch buttons under the menu layers)
@@ -984,38 +1205,47 @@ void rbx_video_draw_layers(void)
 		rbx_neon_draw(NEON_LIST_Y, NEON_LIST_H, rbx_menu_accent());
 		// the header and the footer set apart from the list over the corridor (user 11-22): dark glass bands with a
 		// thin line of the theme's colour on their inner edge
-		const uint32_t acc = rbx_menu_accent() & 0x00FFFFFFu;
-		const int hb = 48, fb = SCREEN_H - 40;   // (the title line; the footer's buttons: menu.c TITLE_H - 8, LIST_FOOT_H)
-		vita2d_draw_rectangle(0, 0, SCREEN_W, hb, RGBA8(8, 6, 14, 200));
-		vita2d_draw_rectangle(0, hb, SCREEN_W, 2, acc | 0xB0000000u);
-		vita2d_draw_rectangle(0, fb, SCREEN_W, SCREEN_H - fb, RGBA8(8, 6, 14, 200));
-		vita2d_draw_rectangle(0, fb - 2, SCREEN_W, 2, acc | 0xB0000000u);
+		// (the UI theme's: rbx_video_list_bands)
+		const int hb = s_band.hdr, fb = SCREEN_H - s_band.ft;
+		(void)hb;
+		(void)fb;   // (the bands: drawn with the layers below, over any background, user 11-29)
 	}
-	if (under && s_nlimg) {   // the layout theme's pictures (straight alpha: before the premultiplied drawing)
-		if (!s_list_neon)
-			vita2d_draw_texture_part_scale((vita2d_texture *)under->tex, 0, 0, 0, 0, 1, under->h, (float)SCREEN_W, 1.0f);
-		draw_list_images();
-	}
+	if (under && s_nlimg && !s_list_neon)   // (the theme's pictures over its gradient: drawn with the layers, by z)
+		draw_under_bg(under);
 	premul_begin();
 	vita2d_texture *const snap = rbx_snap_frame();
 	for (int o = 0; o < RBX_NLAYER; o++) {
 		const int k = order[o];
-		if (o == 3 && under) {
+		const int snap_free = !s_info_tex || s_info_a <= 0.0f;   // (the Info shows the snap over itself)
+		if (o == 3) {
 			// (a still preview under the list: its opaque background, the picture, then slot 0 with a half see-through
 			// background and opaque text; the same mix as the picture at 50% over an opaque list, text kept solid)
-			if (!s_list_neon && !s_nlimg)   // (the neon corridor alone under the list: user 11-22, the gradient gone)
-				vita2d_draw_texture_part_scale((vita2d_texture *)under->tex, 0, 0, 0, 0, 1, under->h, (float)SCREEN_W, 1.0f);
+			if (under && !s_list_neon && !s_nlimg)   // (the neon corridor alone under the list: user 11-22, the gradient gone)
+				draw_under_bg(under);
+			draw_zband(-100000, s_ui_z, snap, snap_free);   // (the theme's layers under the screen's canvas)
+			if (under) {   // (the header and footer bands: over the neon, the gradient, the theme's pictures under them)
+				const int hb = s_band.hdr, fb = SCREEN_H - s_band.ft;
+				if (hb > 0) {
+					vita2d_draw_rectangle(0, 0, SCREEN_W, hb, ui_faded(s_band.hfill));
+					vita2d_draw_rectangle(0, hb, SCREEN_W, 2, ui_faded(s_band.hline));
+				}
+				if (s_band.ft > 0) {
+					vita2d_draw_rectangle(0, fb, SCREEN_W, SCREEN_H - fb, ui_faded(s_band.ffill));
+					vita2d_draw_rectangle(0, fb - 2, SCREEN_W, 2, ui_faded(s_band.fline));
+				}
+			}
 		}
 		if (o == 4) {
+			draw_zband(s_ui_z, s_list_z, snap, snap_free);   // (between the canvas and the rows)
 			draw_strips(); // (over slot 0, under the focus outline)
-			if (!s_info_tex || s_info_a <= 0.0f)
-				draw_snap_box(snap);   // (in its row, over the rows)
+			draw_zband(s_list_z, 100000, snap, snap_free);   // (over the rows: the snap in its row by default)
 		}
 		const ReiTex *t = s_layer[k].t;
 		if (!t)
 			continue;
 		vita2d_texture *tex = (vita2d_texture *)t->tex;
-		const float a = s_layer[k].a * (k == 1 ? 1.0f - s_list_hide : 1.0f);   // (the focus goes with the rows)
+		const float a = s_layer[k].a * (k == 1 ? 1.0f - s_list_hide : 1.0f) *   // (the focus goes with the rows)
+			(s_list_under && (k == 0 || k == 1) ? 1.0f - s_ui_fade : 1.0f);   // (the list's UI faded away over the background snap)
 		if (a <= 0.0f)
 			continue;
 		const int a8 = (int)(a * 255.0f + 0.5f);
@@ -1067,6 +1297,7 @@ void rbx_video_present_dialog(void)
 }
 
 // the ROM loading screen's picture (user 11-22: its own, app0:loading.png; the LiveArea has another)
+uint8_t *rbx_video_load_png(const char *path, int *w, int *h) { return load_png_rgba(path, w, h); }
 uint8_t *rbx_video_load_bg(int *w, int *h)
 {
 	uint8_t *p = load_png_rgba("app0:loading.png", w, h);
