@@ -349,7 +349,7 @@ Themes made for ReBOX are on the [Releases](https://github.com/Reyanon/ReBOX/rel
 install; it works offline once loaded, and it keeps your work in the browser between visits.
 
 **Make a theme:**
-1. **File > New** (or **File > Templates** to start from ReBOX, Snap First, Modern Text or Sunset).
+1. **File > New** (or **File > Templates** to start from ReBOX, Snap First, Modern Text, Sunset or Pandora).
 2. The stage in the middle is the Vita's screen at 1:1 (960 x 544). Click any part (the header, the tabs, the boards,
    the list, the cursor bar, a button, a picture) and its settings open on the right. Drag to move it, drag a handle to
    resize it, or type the numbers. Shift keeps a picture's shape; Ctrl+click selects several parts.

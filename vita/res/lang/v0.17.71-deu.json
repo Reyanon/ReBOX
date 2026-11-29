@@ -1,0 +1,21 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Theme  >": "Theme  >",
+  "THEME": "THEME",
+  "Theme music": "Theme-Musik",
+  "Music volume": "Musiklautstärke",
+  "Cursor sound": "Cursor-Ton",
+  "Title scrolling": "Titel-Laufschrift",
+  "On": "An",
+  "The game list's theme, its music and sounds, and the Theme Store": "Das Theme der Spieleliste, seine Musik und Töne und der Theme Store",
+  "The theme's background music in the game list (Off: kept off for every theme)": "Die Hintergrundmusik des Themes in der Spieleliste (Aus: bei jedem Theme aus)",
+  "The volume of the theme's music (at first the theme's own)": "Die Lautstärke der Theme-Musik (anfangs die des Themes)",
+  "This theme has no music": "Dieses Theme hat keine Musik",
+  "The sound the cursor makes when it moves in the game list": "Der Ton, wenn sich der Cursor in der Spieleliste bewegt",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "Ein für die Zeile zu langer Titel läuft durch, wenn er ausgewählt ist. Theme: wie vom Theme festgelegt",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "UI-Themes für ReBOX, jedes mit Vorschaubild: eins herunterladen und hier auswählen"
+ }
+}

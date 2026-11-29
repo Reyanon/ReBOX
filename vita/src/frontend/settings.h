@@ -166,7 +166,14 @@ typedef struct {
 	int snd_normalize;                  // Sound > Normalize: the output follows the game's level (global only)
 	int snd_volume;                     // Sound > Volume, percent: 0..RBX_VOLUME_MAX step RBX_VOLUME_STEP (global only)
 	rbx_gen_key gen[RBX_GEN_MAX][RBX_GEN_KEYS]; // General Key Mapping, by RBX_GEN_* and key (global only)
+	// Settings > Theme (user 11-29; global only): the UI theme's music on / off and its volume (percent, step 10; -1 the
+	// theme's music_volume), its cursor sound on / off, the focused title's scrolling (RBX_MARQUEE_*)
+	int theme_music;
+	int theme_music_vol;
+	int theme_sfx;
+	int list_marquee;
 } rbx_settings;
+enum { RBX_MARQUEE_THEME, RBX_MARQUEE_ON, RBX_MARQUEE_OFF, RBX_MARQUEE_COUNT };   // (Title scrolling: the theme's, on, off)
 
 extern rbx_settings g_settings;
 

@@ -1,0 +1,21 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Theme  >": "テーマ  >",
+  "THEME": "テーマ",
+  "Theme music": "テーマ音楽",
+  "Music volume": "音楽の音量",
+  "Cursor sound": "カーソル音",
+  "Title scrolling": "タイトルのスクロール",
+  "On": "オン",
+  "The game list's theme, its music and sounds, and the Theme Store": "ゲームリストのテーマ、その音楽と効果音、テーマストア",
+  "The theme's background music in the game list (Off: kept off for every theme)": "ゲームリストで流れるテーマのBGM（オフ：どのテーマでもオフのまま）",
+  "The volume of the theme's music (at first the theme's own)": "テーマ音楽の音量（最初はテーマの設定値）",
+  "This theme has no music": "このテーマには音楽がありません",
+  "The sound the cursor makes when it moves in the game list": "ゲームリストでカーソルを動かしたときの音",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "行に収まらない長いタイトルは選択するとスクロールします。テーマ：テーマの設定に従う",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "ReBOX用のUIテーマ（プレビュー画像付き）：ダウンロードしてここで選んでください"
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Theme Store  >": "Loja de temas  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "Temas de interface para o ReBOX, cada um com a sua imagem: transfira um e escolha-o em Definições > Tema",
+  "Theme Store": "Loja de temas",
+  "%d themes": "%d temas",
+  "Loading themes...": "A carregar temas...",
+  "Could not load the theme list": "Não foi possível carregar a lista de temas",
+  "Check the network and try again": "Verifique a rede e tente novamente",
+  "Retry": "Tentar novamente",
+  "No themes found": "Nenhum tema encontrado",
+  "< Prev": "< Ant.",
+  "Next >": "Seg. >",
+  "Page %d / %d": "Página %d / %d",
+  "No preview": "Sem pré-visualização",
+  "Installed": "Instalado",
+  "Download %s?": "Transferir %s?",
+  "Download": "Transferir",
+  "Installed. Choose it in Settings > Theme.": "Instalado. Escolha-o em Definições > Tema.",
+  "Apply now": "Aplicar agora",
+  "Not enough memory": "Memória insuficiente"
+ }
+}

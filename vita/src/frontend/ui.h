@@ -31,6 +31,9 @@ void ui_clear_rect(UiCanvas *c, int x, int y, int w, int h);
 void ui_fill(UiCanvas *c, int x, int y, int w, int h, uint32_t col); // set to col (no blending)
 void ui_commit(UiCanvas *c);                   // show drawn content (from the next display)
 void ui_hide(UiCanvas *c);                     // remove from screen
+// the whole canvas copied into texture t of its size (its own textures left as they are): a canvas that draws pictures
+// kept elsewhere (the theme store's cards)
+void ui_commit_to(UiCanvas *c, struct ReiTex *t);
 
 // drawing (coords inside the canvas, alpha blended)
 void ui_rect(UiCanvas *c, int x, int y, int w, int h, uint32_t col);

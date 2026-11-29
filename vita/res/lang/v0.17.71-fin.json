@@ -1,0 +1,21 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Theme  >": "Teema  >",
+  "THEME": "TEEMA",
+  "Theme music": "Teeman musiikki",
+  "Music volume": "Musiikin äänenvoimakkuus",
+  "Cursor sound": "Kohdistimen ääni",
+  "Title scrolling": "Nimien vieritys",
+  "On": "Päällä",
+  "The game list's theme, its music and sounds, and the Theme Store": "Pelilistan teema, sen musiikki ja äänet sekä teemakauppa",
+  "The theme's background music in the game list (Off: kept off for every theme)": "Teeman taustamusiikki pelilistassa (Pois: pois päältä kaikissa teemoissa)",
+  "The volume of the theme's music (at first the theme's own)": "Teeman musiikin äänenvoimakkuus (aluksi teeman oma)",
+  "This theme has no music": "Tässä teemassa ei ole musiikkia",
+  "The sound the cursor makes when it moves in the game list": "Ääni, kun kohdistin liikkuu pelilistassa",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "Riville liian pitkä nimi vierii, kun se on valittuna. Teema: teeman asetuksen mukaan",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "ReBOXille tehdyt käyttöliittymäteemat kuvineen: lataa yksi ja valitse se täältä"
+ }
+}

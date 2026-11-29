@@ -1,0 +1,26 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Theme Store  >": "Tienda de temas  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "Temas de interfaz para ReBOX, cada uno con su imagen: descarga uno y elígelo en Ajustes > Tema",
+  "Theme Store": "Tienda de temas",
+  "%d themes": "%d temas",
+  "Loading themes...": "Cargando temas...",
+  "Could not load the theme list": "No se pudo cargar la lista de temas",
+  "Check the network and try again": "Comprueba la red e inténtalo de nuevo",
+  "Retry": "Reintentar",
+  "No themes found": "No se encontraron temas",
+  "< Prev": "< Ant.",
+  "Next >": "Sig. >",
+  "Page %d / %d": "Página %d / %d",
+  "No preview": "Sin vista previa",
+  "Installed": "Instalado",
+  "Download %s?": "¿Descargar %s?",
+  "Download": "Descargar",
+  "Installed. Choose it in Settings > Theme.": "Instalado. Elígelo en Ajustes > Tema.",
+  "Apply now": "Aplicar ahora",
+  "Not enough memory": "Memoria insuficiente"
+ }
+}

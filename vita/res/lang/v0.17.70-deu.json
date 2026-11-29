@@ -1,0 +1,26 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Theme Store  >": "Design-Shop  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "UI-Designs für ReBOX, jeweils mit Bild: eines herunterladen und unter Einstellungen > Design wählen",
+  "Theme Store": "Design-Shop",
+  "%d themes": "%d Designs",
+  "Loading themes...": "Designs werden geladen...",
+  "Could not load the theme list": "Die Design-Liste konnte nicht geladen werden",
+  "Check the network and try again": "Netzwerk prüfen und erneut versuchen",
+  "Retry": "Erneut versuchen",
+  "No themes found": "Keine Designs gefunden",
+  "< Prev": "< Zurück",
+  "Next >": "Weiter >",
+  "Page %d / %d": "Seite %d / %d",
+  "No preview": "Keine Vorschau",
+  "Installed": "Installiert",
+  "Download %s?": "%s herunterladen?",
+  "Download": "Herunterladen",
+  "Installed. Choose it in Settings > Theme.": "Installiert. Unter Einstellungen > Design auswählen.",
+  "Apply now": "Jetzt anwenden",
+  "Not enough memory": "Nicht genug Speicher"
+ }
+}

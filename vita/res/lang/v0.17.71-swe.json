@@ -1,0 +1,21 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Theme  >": "Tema  >",
+  "THEME": "TEMA",
+  "Theme music": "Temamusik",
+  "Music volume": "Musikvolym",
+  "Cursor sound": "Markörljud",
+  "Title scrolling": "Rullande titlar",
+  "On": "På",
+  "The game list's theme, its music and sounds, and the Theme Store": "Spellistans tema, dess musik och ljud samt temabutiken",
+  "The theme's background music in the game list (Off: kept off for every theme)": "Temats bakgrundsmusik i spellistan (Av: avstängd för alla teman)",
+  "The volume of the theme's music (at first the theme's own)": "Volymen för temats musik (först temats egen)",
+  "This theme has no music": "Det här temat har ingen musik",
+  "The sound the cursor makes when it moves in the game list": "Ljudet när markören flyttas i spellistan",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "En titel som är för lång för sin rad rullar när den är vald. Tema: som temat anger",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "UI-teman gjorda för ReBOX, vart och ett med sin bild: ladda ner ett och välj det här"
+ }
+}

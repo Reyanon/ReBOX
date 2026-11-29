@@ -1,0 +1,26 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Theme Store  >": "Teemakauppa  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "ReBOXin käyttöliittymäteemat, jokaisessa oma kuvansa: lataa teema ja valitse se kohdasta Asetukset > Teema",
+  "Theme Store": "Teemakauppa",
+  "%d themes": "%d teemaa",
+  "Loading themes...": "Ladataan teemoja...",
+  "Could not load the theme list": "Teemaluettelon lataus epäonnistui",
+  "Check the network and try again": "Tarkista verkko ja yritä uudelleen",
+  "Retry": "Yritä uudelleen",
+  "No themes found": "Teemoja ei löytynyt",
+  "< Prev": "< Edell.",
+  "Next >": "Seur. >",
+  "Page %d / %d": "Sivu %d / %d",
+  "No preview": "Ei esikatselua",
+  "Installed": "Asennettu",
+  "Download %s?": "Ladataanko %s?",
+  "Download": "Lataa",
+  "Installed. Choose it in Settings > Theme.": "Asennettu. Valitse se kohdasta Asetukset > Teema.",
+  "Apply now": "Käytä nyt",
+  "Not enough memory": "Muisti ei riitä"
+ }
+}

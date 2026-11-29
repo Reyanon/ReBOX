@@ -1,0 +1,26 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Theme Store  >": "Temabutikk  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "UI-temaer for ReBOX, hvert med sitt bilde: last ned ett og velg det under Innstillinger > Tema",
+  "Theme Store": "Temabutikk",
+  "%d themes": "%d temaer",
+  "Loading themes...": "Laster temaer...",
+  "Could not load the theme list": "Kunne ikke laste temalisten",
+  "Check the network and try again": "Sjekk nettverket og prøv igjen",
+  "Retry": "Prøv igjen",
+  "No themes found": "Fant ingen temaer",
+  "< Prev": "< Forrige",
+  "Next >": "Neste >",
+  "Page %d / %d": "Side %d / %d",
+  "No preview": "Ingen forhåndsvisning",
+  "Installed": "Installert",
+  "Download %s?": "Laste ned %s?",
+  "Download": "Last ned",
+  "Installed. Choose it in Settings > Theme.": "Installert. Velg det under Innstillinger > Tema.",
+  "Apply now": "Bruk nå",
+  "Not enough memory": "Ikke nok minne"
+ }
+}

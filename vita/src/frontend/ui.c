@@ -34,7 +34,7 @@ static SceFontHandle s_font;
 // system's Latin, Japanese or Korean font when first drawn and kept in a table)
 static SceFontHandle s_font_jp, s_font_kr;
 static int s_jp_tried, s_kr_tried;
-#define SC_MAX 8
+#define SC_MAX 16   // (sizes of letters kept; one more takes the oldest slot over: a theme may use many)
 #define SC_PH 4
 typedef struct { uint8_t *px; int w, h, dx, dy; } SGlyph;
 typedef struct { uint32_t cp; Glyph g; SGlyph *sc[SC_MAX]; } DGlyph;
@@ -473,6 +473,25 @@ void ui_commit(UiCanvas *c)
 	rbx_video_layer(c->slot, t, c->x, c->y, c->w, c->h);
 }
 
+void ui_commit_to(UiCanvas *c, struct ReiTex *t)
+{
+	if (!c || !t || t->w != c->w || t->h != c->h)
+		return;
+	static uint32_t row[2048];
+	for (int y = 0; y < c->h; y++) {
+		uint32_t *dst = t->data + (size_t)y * t->stride;
+		const uint32_t *src = c->px + (size_t)y * c->w;
+		if (rbx_video_premul())
+			memcpy(dst, src, (size_t)c->w * 4);
+		else
+			for (int x = 0; x < c->w; x += 2048) {
+				const int w = c->w - x < 2048 ? c->w - x : 2048;
+				unpremul_row(row, src + x, w);
+				memcpy(dst + x, row, (size_t)w * 4);
+			}
+	}
+}
+
 void ui_hide(UiCanvas *c)
 {
 	rbx_video_layer(c->slot, NULL, 0, 0, 0, 0);
@@ -694,6 +713,7 @@ __attribute__((noipa)) static void cov_blit(UiCanvas *c, const uint8_t *cov, int
 	}
 }
 
+static int sc_recycle(float scale);
 int ui_text_clip(UiCanvas *c, int x, int y, uint32_t col, float scale, const char *s, int cx0, int cx1)
 {
 	if (cx0 < 0) cx0 = 0;
@@ -711,8 +731,8 @@ int ui_text_clip(UiCanvas *c, int x, int y, uint32_t col, float scale, const cha
 				si = s_nsc++;
 			}
 		}
-		if (si < 0)
-			si = 0; // (more than SC_MAX sizes: not used by the menus)
+		if (si < 0)   // (every slot taken: the oldest one emptied and given this size; its copies were another size's)
+			si = sc_recycle(scale);
 	}
 	s = ui_tr(s);
 	float pen = (float)x;
@@ -775,6 +795,26 @@ void ui_fill_rows(UiCanvas *c, const uint32_t *rows, int x, int y, int w, int h)
 }
 
 // ---- the UI theme's font ----
+static int sc_recycle(float scale)   // (a slot of scaled letters made free for another size, oldest first)
+{
+	static int next;
+	const int si = next++ % SC_MAX;
+	for (int k = 0; s_sg[si] && k < 96 * SC_PH; k++) {
+		free(s_sg[si][k].px);
+		memset(&s_sg[si][k], 0, sizeof(s_sg[si][k]));
+	}
+	for (int h = 0; s_dg && h < DG_N; h++) {
+		DGlyph *d = &s_dg[h];
+		if (!d->cp || !d->sc[si])
+			continue;
+		for (int q = 0; q < SC_PH; q++)
+			free(d->sc[si][q].px);
+		free(d->sc[si]);
+		d->sc[si] = NULL;
+	}
+	s_sc[si] = scale;
+	return s_sg[si] ? si : 0;
+}
 static void glyph_cache_drop(void)   // (every letter made again: from the theme's font or the system's)
 {
 	for (int i = 0; i < s_nsc; i++) {

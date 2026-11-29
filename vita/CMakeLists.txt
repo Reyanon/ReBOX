@@ -65,6 +65,8 @@ add_executable(${PROJECT_NAME}
   src/frontend/avsnap.c
   src/common/re_pad.c
   src/frontend/update.c
+  src/frontend/json.c
+  src/frontend/storelist.c
   src/frontend/testpad.c
   src/frontend/sampler.c
   src/frontend/present.c

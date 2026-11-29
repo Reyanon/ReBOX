@@ -1,0 +1,26 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Theme Store  >": "Sklep z motywami  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "Motywy interfejsu dla ReBOX, każdy z obrazem: pobierz motyw i wybierz go w Ustawienia > Motyw",
+  "Theme Store": "Sklep z motywami",
+  "%d themes": "Motywy: %d",
+  "Loading themes...": "Wczytywanie motywów...",
+  "Could not load the theme list": "Nie udało się wczytać listy motywów",
+  "Check the network and try again": "Sprawdź sieć i spróbuj ponownie",
+  "Retry": "Ponów",
+  "No themes found": "Nie znaleziono motywów",
+  "< Prev": "< Poprz.",
+  "Next >": "Nast. >",
+  "Page %d / %d": "Strona %d / %d",
+  "No preview": "Brak podglądu",
+  "Installed": "Zainstalowany",
+  "Download %s?": "Pobrać %s?",
+  "Download": "Pobierz",
+  "Installed. Choose it in Settings > Theme.": "Zainstalowano. Wybierz go w Ustawienia > Motyw.",
+  "Apply now": "Zastosuj teraz",
+  "Not enough memory": "Za mało pamięci"
+ }
+}

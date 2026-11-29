@@ -1,0 +1,26 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Theme Store  >": "テーマストア  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "ReBOX 用の UI テーマ (画像付き): ダウンロードして 設定 > テーマ で選択",
+  "Theme Store": "テーマストア",
+  "%d themes": "%d 個のテーマ",
+  "Loading themes...": "テーマを読み込み中...",
+  "Could not load the theme list": "テーマ一覧を読み込めませんでした",
+  "Check the network and try again": "ネットワークを確認してもう一度お試しください",
+  "Retry": "再試行",
+  "No themes found": "テーマがありません",
+  "< Prev": "< 前へ",
+  "Next >": "次へ >",
+  "Page %d / %d": "ページ %d / %d",
+  "No preview": "プレビューなし",
+  "Installed": "インストール済み",
+  "Download %s?": "%s をダウンロードしますか?",
+  "Download": "ダウンロード",
+  "Installed. Choose it in Settings > Theme.": "インストールしました。設定 > テーマ で選択できます。",
+  "Apply now": "今すぐ適用",
+  "Not enough memory": "メモリが足りません"
+ }
+}

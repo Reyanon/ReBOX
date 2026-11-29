@@ -1,0 +1,26 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Theme Store  >": "Negozio temi  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "Temi dell'interfaccia per ReBOX, ognuno con la sua immagine: scaricane uno e sceglilo in Impostazioni > Tema",
+  "Theme Store": "Negozio temi",
+  "%d themes": "%d temi",
+  "Loading themes...": "Caricamento dei temi...",
+  "Could not load the theme list": "Impossibile caricare l'elenco dei temi",
+  "Check the network and try again": "Controlla la rete e riprova",
+  "Retry": "Riprova",
+  "No themes found": "Nessun tema trovato",
+  "< Prev": "< Prec.",
+  "Next >": "Succ. >",
+  "Page %d / %d": "Pagina %d / %d",
+  "No preview": "Nessuna anteprima",
+  "Installed": "Installato",
+  "Download %s?": "Scaricare %s?",
+  "Download": "Scarica",
+  "Installed. Choose it in Settings > Theme.": "Installato. Sceglilo in Impostazioni > Tema.",
+  "Apply now": "Applica ora",
+  "Not enough memory": "Memoria insufficiente"
+ }
+}

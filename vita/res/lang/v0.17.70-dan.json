@@ -1,0 +1,26 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Theme Store  >": "Temabutik  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "UI-temaer til ReBOX, hver med sit billede: hent et og vælg det under Indstillinger > Tema",
+  "Theme Store": "Temabutik",
+  "%d themes": "%d temaer",
+  "Loading themes...": "Indlæser temaer...",
+  "Could not load the theme list": "Kunne ikke indlæse temalisten",
+  "Check the network and try again": "Tjek netværket og prøv igen",
+  "Retry": "Prøv igen",
+  "No themes found": "Ingen temaer fundet",
+  "< Prev": "< Forrige",
+  "Next >": "Næste >",
+  "Page %d / %d": "Side %d / %d",
+  "No preview": "Ingen forhåndsvisning",
+  "Installed": "Installeret",
+  "Download %s?": "Hent %s?",
+  "Download": "Hent",
+  "Installed. Choose it in Settings > Theme.": "Installeret. Vælg det under Indstillinger > Tema.",
+  "Apply now": "Anvend nu",
+  "Not enough memory": "Ikke nok hukommelse"
+ }
+}

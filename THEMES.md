@@ -164,6 +164,7 @@ A colour is one of the palette's, or written as `"#RRGGBB"` or `"#RRGGBBAA"` (`A
 | `separator` | `"none"` | A colour: a 1 px line under each row (not the cursor's row), from `bar_inset` to `bar_inset` of the list's sides. |
 | `text_indent` | `48` | The title's x from the list's left (8 to 200). |
 | `bar_inset` | `12` | How far the cursor bar (one line) and the separator stay from the list's left and right (0 to 100). A grown row's bar stays 12 px in. |
+| `marquee` | `true` | The cursor row's title, when longer than its room (from `text_indent`, +22 after a favourite's star, to the bar's inset or the play mark), scrolls: it waits `hold` ms, moves left at `speed` px a second until its end shows, waits `hold` ms, jumps back to its start and repeats. Only the cursor row scrolls. `true` / `false`, or `{ "enable": true, "speed": 60, "hold": 1000 }` (`speed` 10 to 300, `hold` 0 to 5000; keys left out keep these defaults). |
 | `scrollbar` | `true` | The scroll bar. |
 | `fade` | `20` | How many pixels the rows fade over at the band's top and bottom. |
 | `spacing` | `0` | More space between the rows (0 to 40 px). |
@@ -201,7 +202,7 @@ The footer's buttons, the group bar and a `"pill"` tab indicator.
 | `show` | `true` | The button bar at the bottom. |
 | `height` | `40` | Its height (32 to 100). |
 | `band`, `line` | as the header | Its band and line. |
-| `buttons` | all, in this order | Which buttons and in what order: `"play"`, `"favorite"`, `"search"`, `"filter"`, `"info"`, `"about"`. |
+| `buttons` | all, in this order | Which buttons and in what order (at most 8): `"play"`, `"favorite"`, `"search"`, `"filter"`, `"info"`, `"about"`, `"options"`. `"options"` shows the button given to the `options` action (START by default) and the word "Options" (`"labels": { "Options": "Menu" }` renames it). Each button shows its action's button: Triangle, Circle, Cross and Square as their symbols, the others (SELECT, START, L, R, Up, Down, Left, Right, RS Up ...) as their name in a thin rounded outline, so "SELECT  Playable" does not read as one word. |
 | `gear` | `true` | The settings button at the right. |
 | `text_scale` | `1.0` | The buttons' text size. |
 | `style` | `"pill"` | `"pill"`: each button in a pill. `"text"`: the words alone, no pills (the gear keeps its own). |
@@ -327,7 +328,7 @@ there once and every theme can use it by its name. When it is not found, the bui
 | Key | What it does |
 |---|---|
 | `boxes` | Coloured boxes: `x`, `y`, `width`, `height`, `color` (default `"panel"`), `radius`, `border`, `border_width`, `opacity`. |
-| `texts` | Details of the game at the cursor: `bind` (`title`, `year`, `publisher`, `meta` = year and maker, `board`, `genre`, `description`, `rom`, `set`) or `text` (fixed words); `x`, `y`, `width`, `height`, `lines`, `scale`, `color`, `align` (`left`, `center`, `right`), `uppercase`, `opacity`, `follow` (`true`: right under the text before it, `y` is then the gap). |
+| `texts` | Details of the game at the cursor: `bind` (`title`, `year`, `publisher`, `meta` = year and maker, `board`, `genre`, `description`, `rom`, `set`) or `text` (fixed words); `x`, `y`, `width`, `height`, `lines`, `wrap` (default `true`; `false`: always one line, cut with "..."), `scale`, `color`, `align` (`left`, `center`, `right`), `uppercase`, `opacity`, `follow` (`true`: right under the text before it, `y` is then the gap). |
 | `group_bar` | Where the group bar goes in a theme without the boards column: `x`, `y`, `width`, `height`. Left out: at the top of the list's band. |
 
 ### Layers (z)

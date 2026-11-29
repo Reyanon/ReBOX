@@ -1,0 +1,21 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Theme  >": "테마  >",
+  "THEME": "테마",
+  "Theme music": "테마 음악",
+  "Music volume": "음악 볼륨",
+  "Cursor sound": "커서 효과음",
+  "Title scrolling": "제목 스크롤",
+  "On": "켜기",
+  "The game list's theme, its music and sounds, and the Theme Store": "게임 목록의 테마와 그 음악·효과음, 테마 스토어",
+  "The theme's background music in the game list (Off: kept off for every theme)": "게임 목록에서 나오는 테마 배경 음악 (끄기: 어떤 테마에서도 꺼 둠)",
+  "The volume of the theme's music (at first the theme's own)": "테마 음악의 볼륨 (처음에는 테마가 정한 값)",
+  "This theme has no music": "이 테마에는 음악이 없습니다",
+  "The sound the cursor makes when it moves in the game list": "게임 목록에서 커서를 움직일 때 나는 소리",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "줄에 다 들어가지 않는 긴 제목을 선택하면 흘러가며 보여 줍니다. 테마: 테마 설정을 따름",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "ReBOX용 UI 테마(미리보기 그림 포함): 다운로드한 뒤 여기서 고르세요"
+ }
+}

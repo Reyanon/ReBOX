@@ -356,6 +356,9 @@ void rbx_lt_defaults(rbx_ltheme *t)
 	t->fade = 20;
 	t->row_indent = 48;
 	t->row_inset = 12;
+	t->mq_on = 1;
+	t->mq_speed = 60;
+	t->mq_hold = 1000;
 	t->row_sep = col_k(RBX_LT_C_NONE);
 	t->foc_radius = 6;
 	t->foc_glow = 1;
@@ -721,6 +724,15 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		t->row_indent = j_int(l, "text_indent", 48, 8, 200);
 		t->row_inset = j_int(l, "bar_inset", 12, 0, 100);
 		t->row_sep = j_col(l, "separator", t->row_sep);
+		{	// the focused row's long title scrolling: true / false, or { "enable", "speed" (px/s), "hold" (ms at each end) }
+			const int m = j_get(l, "marquee");
+			if (m >= 0 && s_j[m].type == J_OBJ) {
+				t->mq_on = j_bool(m, "enable", 1);
+				t->mq_speed = j_int(m, "speed", 60, 10, 300);
+				t->mq_hold = j_int(m, "hold", 1000, 0, 5000);
+			} else
+				t->mq_on = j_bool(l, "marquee", 1);
+		}
 		t->list_op = j_float(l, "opacity", 1.0f, 0.0f, 1.0f);
 		t->list_z = j_int(l, "z", 10, -100, 100);
 		t->list_h = j_int(l, "height", 0, 0, SCR_H);
@@ -748,7 +760,7 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		t->foc_border = j_col(o, "border", t->foc_border);
 	}
 	if ((o = j_obj(root, "footer")) >= 0) {
-		static const char *const bt[RBX_LT_BT_COUNT] = { "play", "favorite", "search", "filter", "info", "about" };
+		static const char *const bt[RBX_LT_BT_COUNT] = { "play", "favorite", "search", "filter", "info", "about", "options" };
 		t->ft_show = j_bool(o, "show", 1);
 		t->ft_h = t->ft_show ? j_int(o, "height", 40, 32, 100) : 0;
 		t->ft_gear = j_bool(o, "gear", 1);
@@ -1039,6 +1051,9 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		e->color = color_of(j_str(c, "color"), e->bind == RBX_LT_B_TITLE || e->bind == RBX_LT_B_DESC ? RBX_LT_C_TEXT : RBX_LT_C_DIM);
 		e->align = pick(j_str(c, "align"), al, 3, RBX_LT_LEFT);
 		e->lines = j_int(c, "lines", e->bind == RBX_LT_B_DESC ? 30 : 1, 1, 60);
+		e->wrap = j_bool(c, "wrap", 1);
+		if (!e->wrap)
+			e->lines = 1;
 		e->upper = j_bool(c, "uppercase", 0);
 		e->op = j_float(c, "opacity", 1.0f, 0.0f, 1.0f);
 		e->follow = t->ntext > 0 && j_bool(c, "follow", 0);

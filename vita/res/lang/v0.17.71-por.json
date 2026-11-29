@@ -1,0 +1,21 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Theme  >": "Tema  >",
+  "THEME": "TEMA",
+  "Theme music": "Música do tema",
+  "Music volume": "Volume da música",
+  "Cursor sound": "Som do cursor",
+  "Title scrolling": "Rolagem dos títulos",
+  "On": "Ligado",
+  "The game list's theme, its music and sounds, and the Theme Store": "O tema da lista de jogos, sua música e sons, e a loja de temas",
+  "The theme's background music in the game list (Off: kept off for every theme)": "A música de fundo do tema na lista de jogos (Desligado: desligada em todos os temas)",
+  "The volume of the theme's music (at first the theme's own)": "O volume da música do tema (no início, o do próprio tema)",
+  "This theme has no music": "Este tema não tem música",
+  "The sound the cursor makes when it moves in the game list": "O som do cursor ao se mover na lista de jogos",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "Um título longo demais para a linha rola quando selecionado. Tema: como o tema define",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "Temas de interface para o ReBOX, cada um com sua imagem: baixe um e escolha-o aqui"
+ }
+}

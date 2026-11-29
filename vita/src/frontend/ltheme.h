@@ -47,7 +47,7 @@ enum { RBX_LT_A_PLAY, RBX_LT_A_BACK, RBX_LT_A_FAVORITE, RBX_LT_A_SEARCH, RBX_LT_
 #define RBX_LT_K_CONFIRM  0x80000000u
 #define RBX_LT_K_CANCEL   0x00200000u
 // the footer's buttons
-enum { RBX_LT_BT_PLAY, RBX_LT_BT_FAVORITE, RBX_LT_BT_SEARCH, RBX_LT_BT_FILTER, RBX_LT_BT_INFO, RBX_LT_BT_ABOUT,
+enum { RBX_LT_BT_PLAY, RBX_LT_BT_FAVORITE, RBX_LT_BT_SEARCH, RBX_LT_BT_FILTER, RBX_LT_BT_INFO, RBX_LT_BT_ABOUT, RBX_LT_BT_OPTIONS,
 	RBX_LT_BT_COUNT };
 
 typedef struct {
@@ -57,6 +57,7 @@ typedef struct {
 	float scale;
 	rbx_lt_color color;
 	int align, lines;
+	int wrap;                    // more than one line allowed (false: always one line, cut with "...")
 	int upper;                   // upper case
 	int follow;                  // placed under the text before it (as many lines as that one took): y is the gap
 	float op;
@@ -161,6 +162,7 @@ typedef struct {
 	int star, scrollbar, fade;
 	int row_upper, row_indent, row_inset;   // the titles in capitals; the text's and the bar's distance from the list's left
 	rbx_lt_color row_sep;        // a line between the rows (kind NONE: none)
+	int mq_on, mq_speed, mq_hold;   // the focused row's long title scrolls ("marquee"): on, px/s, ms held at each end
 	int foc_arrow;               // a play mark at the cursor bar's right end
 	int foc_shadow;              // the bar's soft shadow under it
 	float list_op;               // the rows' (and the boards column's) opacity

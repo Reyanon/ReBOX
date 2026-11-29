@@ -1,0 +1,21 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Theme  >": "Tema  >",
+  "THEME": "TEMA",
+  "Theme music": "Temamusik",
+  "Music volume": "Musiklydstyrke",
+  "Cursor sound": "Markørlyd",
+  "Title scrolling": "Rullende titler",
+  "On": "Til",
+  "The game list's theme, its music and sounds, and the Theme Store": "Spillelistens tema, dets musik og lyde samt temabutikken",
+  "The theme's background music in the game list (Off: kept off for every theme)": "Temaets baggrundsmusik i spillelisten (Fra: slået fra for alle temaer)",
+  "The volume of the theme's music (at first the theme's own)": "Lydstyrken for temaets musik (først temaets egen)",
+  "This theme has no music": "Dette tema har ingen musik",
+  "The sound the cursor makes when it moves in the game list": "Lyden, når markøren flytter sig i spillelisten",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "En titel, der er for lang til sin række, ruller, når den er valgt. Tema: som temaet angiver",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "UI-temaer lavet til ReBOX, hver med sit billede: hent et og vælg det her"
+ }
+}

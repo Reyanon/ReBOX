@@ -5,6 +5,7 @@
 // ReBOX_vX.Y.Z_vita.vpk asset), unpacks the VPK's files to ux0:data/rebox/update/files and exits; the kernel helper copies
 // them into the app folder once the app is gone (no process can write the folder of a running app); the user starts
 // it again.
+#include "frontend/json.h"
 #include "frontend/lang.h"
 #include "frontend/update.h"
 
@@ -162,8 +163,25 @@ static int connect_timed(mbedtls_net_context *net, const char *host, int seconds
 }
 static mbedtls_x509_crt s_ca;
 static int s_ca_ok;
+// one request at a time (the update check, the theme store's thread and the menu share the buffers below and the
+// certificates)
+static volatile int s_http_busy;
+static void http_lock(void)
+{
+	while (__sync_lock_test_and_set(&s_http_busy, 1))
+		sceKernelDelayThread(10 * 1000);
+}
+static void http_unlock(void) { __sync_lock_release(&s_http_busy); }
+static int http_get1(const char *url, Buf *b, long timeout_s);
 // GET url (https only, redirects followed): the body in b; 0 on failure
 static int http_get(const char *url, Buf *b, long timeout_s)
+{
+	http_lock();
+	const int ok = http_get1(url, b, timeout_s);
+	http_unlock();
+	return ok;
+}
+static int http_get1(const char *url, Buf *b, long timeout_s)
 {
 	if (!s_ca_ok) {
 		psa_crypto_init();
@@ -313,79 +331,9 @@ static int http_get(const char *url, Buf *b, long timeout_s)
 	return 0;
 }
 
-// ---- the little JSON the release list needs ----
-// the string value of "key" inside [p, e) (unescaped into out); 0 if absent
-static int json_str(const char *p, const char *e, const char *key, char *out, size_t outsz)
-{
-	char k[48];
-	snprintf(k, sizeof(k), "\"%s\"", key);
-	const size_t kl = strlen(k);
-	for (const char *q = p; q + kl < e; q++) {
-		if (memcmp(q, k, kl))
-			continue;
-		const char *v = q + kl;
-		while (v < e && (*v == ' ' || *v == ':' || *v == '\t' || *v == '\n' || *v == '\r'))
-			v++;
-		if (v >= e || *v != '"')
-			return 0;
-		v++;
-		size_t n = 0;
-		while (v < e && *v != '"') {
-			unsigned ch = (unsigned char)*v++;
-			if (ch == '\\' && v < e) {
-				const char c = *v++;
-				ch = c == 'n' ? '\n' : c == 't' ? ' ' : c == 'r' ? '\r' : c == 'b' || c == 'f' ? ' ' : (unsigned char)c;
-				if (c == 'u' && v + 4 <= e) {
-					char hx[5] = { v[0], v[1], v[2], v[3], 0 };
-					const unsigned u = (unsigned)strtoul(hx, NULL, 16);
-					v += 4;
-					// (UTF-8; the PGF font shows Latin text)
-					if (u < 0x80)
-						ch = u;
-					else {
-						char tmp[3];
-						int m = 0;
-						if (u < 0x800) {
-							tmp[m++] = (char)(0xC0 | (u >> 6));
-						} else {
-							tmp[m++] = (char)(0xE0 | (u >> 12));
-							tmp[m++] = (char)(0x80 | ((u >> 6) & 0x3F));
-						}
-						for (int i = 0; i < m && n + 1 < outsz; i++)
-							out[n++] = tmp[i];
-						ch = 0x80 | (u & 0x3F);
-					}
-				}
-			}
-			if (ch != '\r' && n + 1 < outsz)
-				out[n++] = (char)ch;
-		}
-		out[n] = 0;
-		return 1;
-	}
-	return 0;
-}
-// the end of the JSON object or array starting at p (strings skipped)
-static const char *json_end(const char *p, const char *e)
-{
-	int depth = 0, str = 0;
-	for (; p < e; p++) {
-		if (str) {
-			if (*p == '\\')
-				p++;
-			else if (*p == '"')
-				str = 0;
-		} else if (*p == '"')
-			str = 1;
-		else if (*p == '{' || *p == '[')
-			depth++;
-		else if (*p == '}' || *p == ']') {
-			if (--depth == 0)
-				return p + 1;
-		}
-	}
-	return e;
-}
+// (the release list's JSON: json.c, shared with the theme store)
+#define json_str rbx_json_str
+#define json_end rbx_json_end
 
 // markdown lines to plain text: headings without '#', no '**' / '`'
 static void plain_notes(char *s)
@@ -684,20 +632,52 @@ static void unzip_lists(const char *path)
 	rbx_zip_close(z);
 }
 
+static int net_up_locked(void)   // (two threads may ask for the network at once: the store's and the menu's)
+{
+	http_lock();
+	const int ok = net_up();
+	http_unlock();
+	return ok;
+}
+
+int rbx_http_fetch(const char *url, char **out, size_t *len, long timeout_s)
+{
+	*out = NULL;
+	*len = 0;
+	if (!net_up_locked())
+		return 0;
+	Buf b = { 0 };
+	if (!http_get(url, &b, timeout_s) || !b.p) {
+		free(b.p);
+		return 0;
+	}
+	*out = b.p;
+	*len = b.n;
+	return 1;
+}
+
 const char *rbx_content_download(const char *url, const char *path, void (*progress)(const char *stage, int percent))
 {
-	if (!net_up())
+	return rbx_http_download(url, path, "PK", progress);   // (a zip: not an error page)
+}
+
+const char *rbx_http_download(const char *url, const char *path, const char *magic,
+                              void (*progress)(const char *stage, int percent))
+{
+	if (!net_up_locked())
 		return "No network";
-	progress("Downloading", 0);
+	if (progress)
+		progress("Downloading", 0);
 	Buf b = { 0 };
 	b.progress = progress;
-	if (!http_get(url, &b, 600)) {
+	if (!http_get(url, &b, progress ? 600 : 30)) {
 		free(b.p);
 		return "Download failed";
 	}
-	if (b.n < 22 || memcmp(b.p, "PK", 2)) {   // (a zip: not an error page)
+	const size_t ml = magic ? strlen(magic) : 0;
+	if (b.n < 22 || (ml && memcmp(b.p, magic, ml))) {   // (the file asked for: not an error page)
 		free(b.p);
-		return "Not a zip file";
+		return magic && !strcmp(magic, "PK") ? "Not a zip file" : "Download failed";
 	}
 	char tmp[256];
 	snprintf(tmp, sizeof(tmp), "%s.tmp", path);

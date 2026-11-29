@@ -1,0 +1,26 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Theme Store  >": "테마 스토어  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "ReBOX용 UI 테마(미리보기 그림 포함): 다운로드한 뒤 설정 > 테마에서 고르세요",
+  "Theme Store": "테마 스토어",
+  "%d themes": "테마 %d개",
+  "Loading themes...": "테마를 불러오는 중...",
+  "Could not load the theme list": "테마 목록을 불러오지 못했습니다",
+  "Check the network and try again": "네트워크를 확인하고 다시 시도하세요",
+  "Retry": "다시 시도",
+  "No themes found": "테마가 없습니다",
+  "< Prev": "< 이전",
+  "Next >": "다음 >",
+  "Page %d / %d": "페이지 %d / %d",
+  "No preview": "미리보기 없음",
+  "Installed": "설치됨",
+  "Download %s?": "%s 테마를 다운로드할까요?",
+  "Download": "다운로드",
+  "Installed. Choose it in Settings > Theme.": "설치했습니다. 설정 > 테마에서 고를 수 있습니다.",
+  "Apply now": "지금 적용",
+  "Not enough memory": "메모리가 부족합니다"
+ }
+}

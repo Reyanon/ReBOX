@@ -1,0 +1,26 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Theme Store  >": "Themawinkel  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "UI-thema's voor ReBOX, elk met een afbeelding: download er een en kies het in Instellingen > Thema",
+  "Theme Store": "Themawinkel",
+  "%d themes": "%d thema's",
+  "Loading themes...": "Thema's laden...",
+  "Could not load the theme list": "De themalijst kon niet worden geladen",
+  "Check the network and try again": "Controleer het netwerk en probeer het opnieuw",
+  "Retry": "Opnieuw",
+  "No themes found": "Geen thema's gevonden",
+  "< Prev": "< Vorige",
+  "Next >": "Volgende >",
+  "Page %d / %d": "Pagina %d / %d",
+  "No preview": "Geen voorbeeld",
+  "Installed": "Geïnstalleerd",
+  "Download %s?": "%s downloaden?",
+  "Download": "Downloaden",
+  "Installed. Choose it in Settings > Theme.": "Geïnstalleerd. Kies het in Instellingen > Thema.",
+  "Apply now": "Nu toepassen",
+  "Not enough memory": "Onvoldoende geheugen"
+ }
+}

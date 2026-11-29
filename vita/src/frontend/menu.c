@@ -176,6 +176,9 @@ static uint32_t brand_col(void)
 #define COL_EDGE  (theme()->edge)   // panel outline, separators
 #define COL_THUMB (theme()->thumb)  // scroll bar
 
+// a key's name in a box (SELECT, START, L ...): between KB and KE, drawn by text_keys
+#define KB "\x14"
+#define KE "\x15"
 // button symbols inside text (drawn by draw_key)
 #define G_TRI "\x10"
 #define G_CIR "\x11"
@@ -520,13 +523,23 @@ static int s_changed; // settings changed since the menu opened (saved on close 
 enum { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_CONTROLS, PAGE_DIPS, PAGE_CHEATS, PAGE_ABOUT, PAGE_COMBO, PAGE_TURBO,
 	PAGE_TOUCH, PAGE_TEDIT, PAGE_PORT, PAGE_STICK, PAGE_SETTINGS, PAGE_FOLDERS, PAGE_BIOS, PAGE_CONTENT, PAGE_SOUND,
 	PAGE_FOLDER_LIST,
-	PAGE_GENERAL };   // (General Key Mapping: MAME's general inputs, Controls' first row)
+	PAGE_GENERAL,   // (General Key Mapping: MAME's general inputs, Controls' first row)
+	PAGE_THEME };   // (Settings > Theme: the UI theme and its own settings, user 11-29)
 // Sound (user 11-26, issue #3): the level-following gain on or off, the volume
 enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // the Settings page (user 11-22) and its sub-pages (user 11-25): Folders (ROM, snap, marquee: 11-24), BIOS (Neo Geo: its
 // list of BIOSes)
 enum { SET_LANG, SET_THEME, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };   // (SET_THEME: the UI theme, user 11-29; Group
 // tabs removed: the grouping is the options' Group games by, or the theme's)
+// Settings > Theme (user 11-29: a page of its own): the theme, its music on / off and volume, its cursor sound, the
+// focused title's scrolling, the Theme Store
+enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_STORE, TH_BACK, TH_COUNT };
+static const char *const s_marquee_name[RBX_MARQUEE_COUNT] = { "Theme", "On", "Off" };
+#define TH_HAS_MUSIC (LT->music[0] && LT->dir[0])   // (the theme in use has music: its volume row not greyed)
+static int th_music_vol(void)   // the music's volume as used (percent): the setting, else the theme's
+{
+	return g_settings.theme_music_vol >= 0 ? g_settings.theme_music_vol : LT->music_volume;
+}
 // Folders (user 11-28: any number of each): a row for each kind (FD_ROM .. FD_MARQ = RBX_FOLDER_ROM .. MARQUEE), each
 // opening its list (PAGE_FOLDER_LIST: the folders in their order, Add folder, Back)
 enum { FD_ROM, FD_SNAP, FD_MARQ, FD_BOX, FD_BACK, FD_COUNT };
@@ -536,7 +549,8 @@ static int fl_count(void) { return rbx_folder_count(s_fd_kind); }   // (list row
 #define FL_BACK (fl_count() + 1)
 enum { BI_NEOGEO, BI_BACK, BI_COUNT };
 // Content Download (user 11-25): the files of the GitHub content release, each to the folder the app reads it from
-enum { CT_CHEAT, CT_BACK, CT_COUNT };
+enum { CT_CHEAT, CT_STORE, CT_BACK, CT_COUNT };   // (CT_STORE: the theme store, a screen of its own, themestore.inc)
+static void theme_store(void);
 #define CHEAT_ZIP RBX_DATA_DIR "cheats/cheat.zip"
 static void content_get(int row);   // (below: the download, its progress window)
 static char s_ct_msg[128];          // (the last download's result: the page's help line)
@@ -549,6 +563,9 @@ enum { M_RESUME, M_RESET, M_STATES, M_DISPLAY, M_CONTROLS, M_DIPS, M_CHEATS, M_G
 #define GROUP_GAP 10
 // game list options (START in the list): no game. Only Display / Controls / Refresh / Back, global settings only
 static int s_list_mode;
+// the Theme page's row -> TH_* (in a game no Theme Store row: the store needs the list's memory and textures)
+static int th_kind(int row) { return !s_list_mode && row >= TH_STORE ? row + 1 : row; }
+#define TH_ROWS (TH_COUNT - !s_list_mode)
 // main menu rows -> items (Delete only if per-game settings exist, else Save only. Back only in list options)
 static int main_list(int *k)
 {
@@ -1061,8 +1078,18 @@ static const char *page_row_help(void)
 		if (s_sel == SET_BIOS)
 			return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
 		if (s_sel == SET_THEME)
-			return "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)";
+			return "The game list's theme, its music and sounds, and the Theme Store";
 		return s_sel == SET_LANG ? "The language of the menus and messages" : NULL;
+	case PAGE_THEME:
+		switch (th_kind(s_sel)) {
+		case TH_LAYOUT: return "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)";
+		case TH_MUSIC: return "The theme's background music in the game list (Off: kept off for every theme)";
+		case TH_MVOL: return TH_HAS_MUSIC ? "The volume of the theme's music (at first the theme's own)" : "This theme has no music";
+		case TH_SFX: return "The sound the cursor makes when it moves in the game list";
+		case TH_MARQ: return "A title too long for its row scrolls when it is selected. Theme: as the theme sets it";
+		case TH_STORE: return "UI themes made for ReBOX, each with its picture: download one and choose it here";
+		}
+		return NULL;
 	case PAGE_FOLDERS:
 		if (s_sel == FD_ROM)
 			return "More folders searched for ROM zips, in their order (after roms/), e.g. RetroArch's";
@@ -1092,6 +1119,8 @@ static const char *page_row_help(void)
 	case PAGE_CONTENT:
 		if (s_sel == CT_CHEAT && s_ct_msg[0])
 			return s_ct_msg;
+		if (s_sel == CT_STORE)
+			return "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme";
 		return s_sel == CT_CHEAT ? "MAME cheats for every game (cheat.zip, about 4 MB) into cheats/: Cheats in the game's menu" : NULL;
 	case PAGE_STATES:
 		switch (s_sel) {
@@ -1460,6 +1489,7 @@ static int page_items(void)
 	case PAGE_CHEATS: return cheat_rows();
 	case PAGE_STATES: return S_COUNT;
 	case PAGE_SETTINGS: return SET_COUNT;
+	case PAGE_THEME: return TH_ROWS;
 	case PAGE_FOLDERS: return FD_COUNT;
 	case PAGE_FOLDER_LIST: return fl_count() + 2;
 	case PAGE_BIOS: return BI_COUNT;
@@ -1487,7 +1517,8 @@ static int s_about_direct, s_close_now;   // (About opened from the list's foote
 static int s_lo_page = -1, s_lo_sel, s_lo_main;
 static void list_options_keep(void)
 {
-	if (s_about_direct || s_page == PAGE_TEDIT) {   // (About from the footer, the touch editor: not reopened there)
+	if (s_about_direct || s_page == PAGE_TEDIT || s_page == PAGE_ABOUT) {   // (About, the touch editor: not reopened
+		// there; About from the footer is closed with its flag already cleared, so its page says it)
 		s_lo_page = -1;
 		return;
 	}
@@ -1537,9 +1568,9 @@ static void page_back(void)
 		s_sel = s_fd_kind;
 		return;
 	}
-	if (from == PAGE_FOLDERS || from == PAGE_BIOS) {   // (Settings' sub-pages: back to their row)
+	if (from == PAGE_FOLDERS || from == PAGE_BIOS || from == PAGE_THEME) {   // (Settings' sub-pages: back to their row)
 		go_page(PAGE_SETTINGS);
-		s_sel = from == PAGE_FOLDERS ? SET_FOLDERS : SET_BIOS;
+		s_sel = from == PAGE_FOLDERS ? SET_FOLDERS : from == PAGE_BIOS ? SET_BIOS : SET_THEME;
 		return;
 	}
 	go_page(PAGE_MAIN);
@@ -1653,11 +1684,12 @@ static void lt_step(int dir)   // the next layout theme (Settings > Theme)
 	s_lt = rbx_lt();
 	s_drawn_h = 0; // (its colours too)
 }
+static int s_lt_count;   // (0: the themes' folder read again, e.g. after the theme store installed one)
 static int lt_names(const char **out, int *cur)
 {
-	static int n;
-	if (!n)
-		n = rbx_lt_list();
+	if (!s_lt_count)
+		s_lt_count = rbx_lt_list();
+	const int n = s_lt_count;
 	*cur = 0;
 	for (int i = 0; i < n; i++) {
 		out[i] = rbx_lt_name(i);
@@ -1787,12 +1819,28 @@ static int item_choices(const char **out, int *cur, const char **title)
 			out[i] = rbx_bios_desc(i);
 		*cur = rbx_bios_get();
 		*title = "Neo Geo BIOS";
-	} else if (s_page == PAGE_SETTINGS && s_sel == SET_THEME) {
+	} else if (s_page == PAGE_THEME && th_kind(s_sel) == TH_LAYOUT) {
 		static const char *lv[RBX_LT_MAX];
 		n = lt_names(lv, cur);
-		for (int i = 0; i < n && i < MAX_CHOICES; i++)
+		if (n > MAX_CHOICES)
+			n = MAX_CHOICES;
+		for (int i = 0; i < n; i++)
 			out[i] = lv[i];
 		*title = "Theme";
+	} else if (s_page == PAGE_THEME && th_kind(s_sel) == TH_MVOL && TH_HAS_MUSIC) {   // (0 to 100 %, step 10)
+		n = 11;
+		for (int i = 0; i < n; i++) {
+			snprintf(num[i], sizeof(num[i]), "%d%%", i * 10);
+			out[i] = num[i];
+		}
+		*cur = (th_music_vol() + 5) / 10;
+		*title = "Music volume";
+	} else if (s_page == PAGE_THEME && th_kind(s_sel) == TH_MARQ) {
+		n = RBX_MARQUEE_COUNT;
+		for (int i = 0; i < n; i++)
+			out[i] = s_marquee_name[i];
+		*cur = g_settings.list_marquee;
+		*title = "Title scrolling";
 	} else if (s_page == PAGE_SETTINGS && s_sel == SET_LANG && rbx_lang_count() > 0) {
 		// the languages by their own names (user 11-23: the row's choice window, as the other rows)
 		n = rbx_lang_count() < MAX_CHOICES ? rbx_lang_count() : MAX_CHOICES;
@@ -1886,6 +1934,13 @@ static void set_choice(int idx)
 		if (idx >= 0 && idx < n && idx != cur) {
 			g_settings.snd_volume = idx * RBX_VOLUME_STEP;
 			rbx_audio_set_level(g_settings.snd_normalize, g_settings.snd_volume);
+			s_changed = 1;
+		}
+		return;
+	}
+	if (s_page == PAGE_THEME && th_kind(s_sel) == TH_MVOL) {   // (directly: the steps stop at the ends)
+		if (idx >= 0 && idx < n && idx != cur) {
+			g_settings.theme_music_vol = idx * 10;
 			s_changed = 1;
 		}
 		return;
@@ -2058,11 +2113,24 @@ static void change(int dir)
 			s_changed = 1;
 		}
 		break;
-	case PAGE_SETTINGS:
-		if (s_sel == SET_THEME) {
-			lt_step(dir);
-			s_changed = 1;
+	case PAGE_THEME:
+		switch (th_kind(s_sel)) {
+		case TH_LAYOUT: lt_step(dir); break;
+		case TH_MUSIC: g_settings.theme_music = !g_settings.theme_music; break;   // (the list's loop starts / stops it)
+		case TH_MVOL: {   // (stops at the ends; the theme's own volume the first value)
+			if (!TH_HAS_MUSIC)
+				return;
+			const int v = (th_music_vol() + 5) / 10 * 10 + dir * 10;
+			g_settings.theme_music_vol = v < 0 ? 0 : v > 100 ? 100 : v;
+			break;
 		}
+		case TH_SFX: g_settings.theme_sfx = !g_settings.theme_sfx; break;
+		case TH_MARQ: g_settings.list_marquee = wrap(g_settings.list_marquee + dir, RBX_MARQUEE_COUNT); break;
+		default: return;
+		}
+		s_changed = 1;
+		break;
+	case PAGE_SETTINGS:
 		if (s_sel == SET_LANG && rbx_lang_count() > 0) {   // (the next language: every text drawn again in it)
 			int i = rbx_lang_index(g_settings.language);
 			i = wrap((i < 0 ? 0 : i) + dir, rbx_lang_count());
@@ -2555,6 +2623,12 @@ static rbx_menu_result confirm(void)
 		if (s_sel == SET_BACK) go_page(PAGE_MAIN);
 		else if (s_sel == SET_FOLDERS) go_page(PAGE_FOLDERS);
 		else if (s_sel == SET_BIOS) go_page(PAGE_BIOS);
+		else if (s_sel == SET_THEME) go_page(PAGE_THEME);
+		else change(+1);
+		break;
+	case PAGE_THEME:   // (Theme, Music volume, Title scrolling: their dropdowns, item_choices)
+		if (th_kind(s_sel) == TH_BACK) page_back();
+		else if (th_kind(s_sel) == TH_STORE) theme_store();
 		else change(+1);
 		break;
 	case PAGE_FOLDERS:
@@ -2585,6 +2659,7 @@ static rbx_menu_result confirm(void)
 		break;
 	case PAGE_CONTENT:
 		if (s_sel == CT_BACK) page_back();
+		else if (s_sel == CT_STORE) theme_store();
 		else
 			content_get(s_sel);
 		break;
@@ -2877,9 +2952,17 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		s_prev_buttons = buttons;
 		return RBX_MENU_CLOSE;
 	}
-	const int ps_closed = ps_poll();
+	int ps_closed = ps_poll();
 	if (ps_closed)
 		s_pop = 0;
+	if (ps_closed && s_page == PAGE_ABOUT && s_about_direct) {   // (About from the footer: the PS button opens the
+		s_about_direct = 0;                                      // options there, user 11-29: "PS always the menu")
+		go_page(PAGE_MAIN);
+		s_dirty = 1;
+		ps_closed = 0;
+		s_prev_buttons = buttons;
+		return RBX_MENU_STAY;
+	}
 	static uint64_t rep_next;
 	uint32_t pressed = key_repeat(buttons, buttons & ~s_prev_buttons, &rep_next);
 	s_prev_buttons = buttons;
@@ -3505,16 +3588,17 @@ static void item_gen_key(UiCanvas *c, int px, int ty, int i, int sel, const char
 // one line of text (size 0.8): symbol chars (0x10-0x13) drawn as button icons
 // its width, as drawn below
 static float s_keys_sc = 0.8f;   // (the footer's button text: the UI theme's size)
+#define KEY_BOX_PAD 5   // (a boxed key name: the space each side inside its outline)
 static int keys_width(const char *s)
 {
 	char run[128];
 	int k = 0, w = 0;
 	for (const char *p = s;; p++) {
 		const unsigned char ch = (unsigned char)*p;
-		if ((ch >= 0x10 && ch <= 0x13) || !ch || k == (int)sizeof(run) - 1) {
+		if ((ch >= 0x10 && ch <= 0x15) || !ch || k == (int)sizeof(run) - 1) {
 			run[k] = 0;
 			if (k)
-				w += ui_text_width(s_keys_sc, run);
+				w += ch == 0x15 ? ui_text_width(s_keys_sc * 0.85f, run) + KEY_BOX_PAD * 2 : ui_text_width(s_keys_sc, run);
 			k = 0;
 			if (!ch)
 				return w;
@@ -3522,6 +3606,8 @@ static int keys_width(const char *s)
 				w += 22;
 				continue;
 			}
+			if (ch >= 0x14)
+				continue;
 		}
 		run[k++] = (char)ch;
 	}
@@ -3539,15 +3625,22 @@ static int text_keys(UiCanvas *c, int x, int ty, uint32_t col, const char *s) //
 	int k = 0;
 	for (const char *p = s;; p++) {
 		const unsigned char ch = (unsigned char)*p;
-		if ((ch >= 0x10 && ch <= 0x13) || !ch || k == (int)sizeof(run) - 1) {
+		if ((ch >= 0x10 && ch <= 0x15) || !ch || k == (int)sizeof(run) - 1) {
 			run[k] = 0;
-			if (k) {
+			if (k && ch == 0x15) {   // (a key's name: in a rounded outline, the text's height)
+				const int tw = ui_text_width(s_keys_sc * 0.85f, run), bh = (int)(22.0f * s_keys_sc + 0.5f);
+				rrect_outline(c, x, ty - bh + (int)(5.0f * s_keys_sc), tw + 2 * KEY_BOX_PAD, bh, 5, 1, col);
+				ui_text(c, x + KEY_BOX_PAD, ty - (int)(1.0f * s_keys_sc), col, s_keys_sc * 0.85f, run);
+				x += tw + 2 * KEY_BOX_PAD;
+			} else if (k) {
 				ui_text(c, x, ty, col, s_keys_sc, run);
 				x += ui_text_width(s_keys_sc, run);
 			}
 			k = 0;
 			if (!ch)
 				break;
+			if (ch == 0x14 || ch == 0x15)
+				continue;
 			if (ch >= 0x10 && ch <= 0x13) {
 				static const int keys[4] = { RBX_KEY_TRIANGLE, RBX_KEY_CIRCLE, RBX_KEY_CROSS, RBX_KEY_SQUARE };
 				x += draw_key(c, x, ty - 6, ty, keys[ch - 0x10], col) + 2;
@@ -3584,9 +3677,9 @@ static void content_progress(const char *stage, int pct)
 }
 static void content_get(int row)
 {
-	static const struct { const char *name, *file, *dest; } k_ct[CT_COUNT - 1] = {
+	static const struct { const char *name, *file, *dest; } k_ct[] = {
 		{ "Cheats", "cheat.zip", CHEAT_ZIP } };
-	if (row < 0 || row >= CT_COUNT - 1)
+	if (row < 0 || row >= (int)(sizeof(k_ct) / sizeof(k_ct[0])))
 		return;
 	ensure_canvases();
 	focus_off();
@@ -3615,6 +3708,7 @@ static void content_get(int row)
 }
 
 #include "frontend/folderbrowse.inc"
+#include "frontend/themestore.inc"
 
 // Draw the menu panel to the canvas (caller uploads). overlay = over the game list (the dimmed list kept in s_under)
 static int s_paint_x0, s_paint_y0, s_paint_x1, s_paint_y1;
@@ -3803,6 +3897,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 		break;
 	case PAGE_FOLDERS:
 		title = "FOLDERS";
+		break;
+	case PAGE_THEME:
+		title = "THEME";
 		break;
 	case PAGE_FOLDER_LIST: {
 		static const char *const t[RBX_FOLDER_KINDS] = { "ROM FOLDERS", "SNAP FOLDERS", "MARQUEE FOLDERS", "BOX ART FOLDERS" };
@@ -4122,12 +4219,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 			const int li = rbx_lang_index(g_settings.language);
 			if (i == SET_LANG)
 				item(c, px, ty, i, s_sel, "Language", li >= 0 ? rbx_lang_at(li)->name : "English");
-			else if (i == SET_THEME) {
-				const char *lv[RBX_LT_MAX];
-				int cur;
-				lt_names(lv, &cur);
-				item(c, px, ty, i, s_sel, "Theme", lv[cur]);
-			}
+			else if (i == SET_THEME)
+				item(c, px, ty, i, s_sel, "Theme  >", NULL);
 			else if (i == SET_FOLDERS)
 				item(c, px, ty, i, s_sel, "Folders  >", NULL);
 			else if (i == SET_BIOS)
@@ -4136,6 +4229,36 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Back", NULL);
 			break;
 		}
+		case PAGE_THEME:
+			switch (th_kind(i)) {
+			case TH_LAYOUT: {
+				const char *lv[RBX_LT_MAX];
+				int cur;
+				lt_names(lv, &cur);
+				item(c, px, ty, i, s_sel, "Theme", lv[cur]);
+				break;
+			}
+			case TH_MUSIC: item(c, px, ty, i, s_sel, "Theme music", g_settings.theme_music ? VAL_ON : VAL_OFF); break;
+			case TH_MVOL: {
+				char v[16];
+				snprintf(v, sizeof(v), "%d%%", th_music_vol());
+				if (TH_HAS_MUSIC)
+					item(c, px, ty, i, s_sel, "Music volume", v);
+				else {   // (the theme has no music: greyed)
+					char vb[24];
+					snprintf(vb, sizeof(vb), "< %s >", v);
+					item(c, px, ty, i, s_sel, "", NULL);
+					ui_text(c, px + 40, ty, COL_DIM, 1.0f, "Music volume");
+					ui_text(c, px + VALUE_X, ty, COL_DIM, 1.0f, vb);
+				}
+				break;
+			}
+			case TH_SFX: item(c, px, ty, i, s_sel, "Cursor sound", g_settings.theme_sfx ? VAL_ON : VAL_OFF); break;
+			case TH_MARQ: item(c, px, ty, i, s_sel, "Title scrolling", s_marquee_name[g_settings.list_marquee]); break;
+			case TH_STORE: item(c, px, ty, i, s_sel, "Theme Store  >", NULL); break;
+			default: item(c, px, ty, i, s_sel, "Back", NULL); break;
+			}
+			break;
 		case PAGE_BIOS:
 			if (i == BI_NEOGEO)   // (a value row as the others: its dropdown on the button)
 				item(c, px, ty, i, s_sel, "Neo Geo", rbx_bios_desc(rbx_bios_get()));
@@ -4162,7 +4285,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 					snprintf(v, sizeof(v), "%s", T("Not installed"));
 				item(c, px, ty, i, s_sel, "Cheats", NULL);
 				ui_text_clip(c, px + VALUE_X, ty, i == s_sel ? COL_SEL : COL_TEXT, 0.9f, v, px + VALUE_X, px + PANEL_W - 32);
-			} else
+			} else if (i == CT_STORE)
+				item(c, px, ty, i, s_sel, "Theme Store  >", NULL);
+			else
 				item(c, px, ty, i, s_sel, "Back", NULL);
 			break;
 		case PAGE_FOLDERS: {
@@ -5242,8 +5367,8 @@ static int gl_visible(int i)
 		return rbx_fav_is(gl_set(i));
 	return gl_playable(i);
 }
-static int s_ft_n, s_ft_x0[6], s_ft_x1[6]; // the footer's buttons on the screen (touch), and their pad keys
-static uint32_t s_ft_key[6];
+static int s_ft_n, s_ft_x0[RBX_LT_BUTTONS + 2], s_ft_x1[RBX_LT_BUTTONS + 2]; // the footer's buttons on the screen (touch), and their pad keys
+static uint32_t s_ft_key[RBX_LT_BUTTONS + 2];
 #define FT_ABOUT 0x40000000u   // (the About button: touch only, no pad key)
 #define FT_INFO  0x20000000u   // (the Info button: touch only)
 
@@ -5518,10 +5643,10 @@ static void lt_pill(UiCanvas *c, int x, int y, int w, int h)
 static const char *act_key(int a)
 {
 	static const struct { uint32_t b; const char *s; } names[] = { { SCE_CTRL_TRIANGLE, G_TRI }, { SCE_CTRL_SQUARE, G_SQU },
-		{ SCE_CTRL_SELECT, "SELECT" }, { SCE_CTRL_START, "START" }, { SCE_CTRL_LTRIGGER, "L" }, { SCE_CTRL_RTRIGGER, "R" },
-		{ SCE_CTRL_UP, "Up" }, { SCE_CTRL_DOWN, "Down" }, { SCE_CTRL_LEFT, "Left" }, { SCE_CTRL_RIGHT, "Right" },
-		{ RBX_LT_K_RS_UP, "RS Up" }, { RBX_LT_K_RS_DOWN, "RS Down" }, { RBX_LT_K_RS_LEFT, "RS Left" },
-		{ RBX_LT_K_RS_RIGHT, "RS Right" } };
+		{ SCE_CTRL_SELECT, KB "SELECT" KE }, { SCE_CTRL_START, KB "START" KE }, { SCE_CTRL_LTRIGGER, KB "L" KE },
+		{ SCE_CTRL_RTRIGGER, KB "R" KE }, { SCE_CTRL_UP, KB "Up" KE }, { SCE_CTRL_DOWN, KB "Down" KE },
+		{ SCE_CTRL_LEFT, KB "Left" KE }, { SCE_CTRL_RIGHT, KB "Right" KE }, { RBX_LT_K_RS_UP, KB "RS Up" KE },
+		{ RBX_LT_K_RS_DOWN, KB "RS Down" KE }, { RBX_LT_K_RS_LEFT, KB "RS Left" KE }, { RBX_LT_K_RS_RIGHT, KB "RS Right" KE } };
 	const uint32_t m = a >= 0 && a < RBX_LT_A_COUNT ? LT->ctl[a] : 0;
 	for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++)
 		if (m & names[i].b)
@@ -5539,6 +5664,28 @@ static void ft_text(char *out, size_t n, const char *fmt, const char *word, cons
 	else
 		snprintf(out, n, T(fmt), key);
 }
+// a row's title as drawn (in capitals when the theme wants them; up: the buffer for those)
+static const char *gl_row_title(int g, char *up, size_t n)
+{
+	const char *title = gl_title(g);
+	if (!LT->row_upper)
+		return title;
+	size_t k = 0;
+	for (; title[k] && k < n - 1; k++)
+		up[k] = (char)((unsigned char)title[k] < 128 ? toupper((unsigned char)title[k]) : title[k]);
+	up[k] = 0;
+	return up;
+}
+// where a row's title is drawn, x0 to its clip x1: the theme's indent, after a favourite's star, before the play mark of
+// the cursor bar and the bar's inset (the marquee scrolls a title wider than that)
+static void gl_row_span(int px, int w, int g, int selected, int *x0, int *x1)
+{
+	const int in = LT->row_inset;
+	*x1 = px + w - 2 * in;
+	if (selected && LT->foc_arrow)
+		*x1 = px + w - in - (GL_BAR - 6) - 3 - 8;
+	*x0 = px + LT->row_indent + (LT->star && rbx_fav_is(gl_set(g)) ? 22 : 0);
+}
 static void gl_row(UiCanvas *c, int px, int w, int ty, int g, int selected, int off)
 {
 	const int okg = gl_playable(g);
@@ -5548,8 +5695,9 @@ static void gl_row(UiCanvas *c, int px, int w, int ty, int g, int selected, int 
 		ui_rect(c, px + in, ty - 7 + GL_LINE / 2, w - 2 * in, 1, lt_col(LT->row_sep));
 	if (selected)
 		foc_bar(c, px + in, by, w - 2 * in, GL_BAR, selected);   // (bar centred on the text)
-	int clip1 = px + w - 2 * in;
-	if (selected && LT->foc_arrow) {   // (a play mark at the bar's right end, the theme's)
+	int tx2, clip1;
+	gl_row_span(px, w, g, selected, &tx2, &clip1);
+	if (selected && LT->foc_arrow) {   // (a play mark at the bar's right end, the theme's; the title cut before it)
 		const int s = GL_BAR - 6, ax = px + w - in - s - 3, ay = by + 3;
 		rrect(c, ax, ay, s, s, s / 4, UI_RGBA(0x10, 0x30, 0x90, 0xFF));
 		rrect_outline(c, ax, ay, s, s, s / 4, 2, UI_RGBA(0xC0, 0xE8, 0xFF, 0xFF));
@@ -5558,22 +5706,11 @@ static void gl_row(UiCanvas *c, int px, int w, int ty, int g, int selected, int 
 			const float hh = r * (1.0f - (float)k / (r * 2.0f));
 			ui_rect(c, (int)(cx - r * 0.6f) + k, (int)(cy - hh), 1, (int)(2.0f * hh) + 1, UI_RGBA(0xFF, 0xFF, 0xFF, 0xFF));
 		}
-		clip1 = ax - 8;
 	}
-	int tx2 = tx;
-	if (LT->star && rbx_fav_is(gl_set(g))) {   // (a favourite: the star in front, the title indented after it)
+	if (LT->star && rbx_fav_is(gl_set(g)))   // (a favourite: the star in front, the title indented after it)
 		star(c, (float)(tx + 7), (float)(ty - 7), 7.0f, COL_STAR);
-		tx2 = tx + 22;
-	}
-	const char *title = gl_title(g);
 	char up[200];
-	if (LT->row_upper) {   // (the titles in capitals, the theme's)
-		size_t k = 0;
-		for (; title[k] && k < sizeof(up) - 1; k++)
-			up[k] = (char)((unsigned char)title[k] < 128 ? toupper((unsigned char)title[k]) : title[k]);
-		up[k] = 0;
-		title = up;
-	}
+	const char *title = gl_row_title(g, up, sizeof(up));   // (the titles in capitals, the theme's)
 	ui_text_clip(c, tx2 - off, ty + GL_TY_SC, col, GL_SC, title, tx2, clip1);
 }
 
@@ -6083,6 +6220,17 @@ static void foc_snap_box(int ext, int rw, int *x, int *y, int *w, int *h)   // (
 	*y = 8;
 }
 // a row as gl_row, its bar grown by ext px with the second line; shift (0..1) moves the text right of the snap's box
+// the grown focused row's title: from x0, cut at x1 (as card_draw places it; the marquee's room)
+static void card_span(int px, int w, int g, float shift, int *x0, int *x1)
+{
+	int sx, sy, sw, sh;
+	foc_snap_box(FOC_EXT3, w, &sx, &sy, &sw, &sh);
+	const int right = LT->foc_snap == RBX_LT_RSNAP_RIGHT;
+	const int fav = LT->star && rbx_fav_is(gl_set(g)), edge = sx + sw + 2;
+	const int tx_to = right ? 48 : fav ? edge + 10 + 14 + 10 : edge + 14;
+	*x0 = px + 48 + (int)(shift * (float)(tx_to - 48) + 0.5f);
+	*x1 = px + w - 24 - (right ? (int)(shift * (float)(sw + 14) + 0.5f) : 0);
+}
 static void card_draw(UiCanvas *c, int px, int w, int ty, int g, int selected, int off, int ext, float shift)
 {
 	const int okg = gl_playable(g);
@@ -6095,10 +6243,10 @@ static void card_draw(UiCanvas *c, int px, int w, int ty, int g, int selected, i
 	// only for a favourite: user 11-22. The snap at the right: the text stays, cut before the snap)
 	const int right = LT->foc_snap == RBX_LT_RSNAP_RIGHT;
 	const int fav = LT->star && rbx_fav_is(gl_set(g)), edge = sx + sw + 2;
-	const int tx_to = right ? 48 : fav ? edge + 10 + 14 + 10 : edge + 14, star_to = right ? 36 : edge + 10 + 7;
-	const int tx = px + 48 + (int)(shift * (float)(tx_to - 48) + 0.5f);
+	const int star_to = right ? 36 : edge + 10 + 7;
+	int tx, clip1;
+	card_span(px, w, g, shift, &tx, &clip1);
 	const float star_x = (float)px + 36.0f + shift * (float)(star_to - 36);
-	const int clip1 = px + w - 24 - (right ? (int)(shift * (float)(sw + 14) + 0.5f) : 0);
 	// (three lines: the two lines of text in the bar's middle)
 	const int tyc = ty + (ext > FOC_EXT2 ? (ext - FOC_EXT2) / 2 : 0);
 	if (fav)
@@ -6323,7 +6471,7 @@ static int lt_text_draw(UiCanvas *c, const rbx_lt_text *e, int g, int top)
 	}
 	const uint32_t col = op_col(lt_col(e->color), e->op);
 	const int lh = (int)(26.0f * e->scale + 0.5f), asc = (int)(19.0f * e->scale + 0.5f);
-	const int maxl = e->h > 0 ? (e->h / lh > 0 ? e->h / lh : 1) : e->lines;
+	const int maxl = !e->wrap ? 1 : e->h > 0 ? (e->h / lh > 0 ? e->h / lh : 1) : e->lines;   // (no wrap: one line)
 	int y = top + asc;
 	for (int ln = 0; *s && ln < maxl && ln < e->lines; ln++) {
 		const int take = lt_line(s, e->scale, e->w, line, sizeof(line));
@@ -6449,7 +6597,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	float vel = 0;
 	static uint32_t *under; // the dimmed list under the options window
 	int under_ok = 0;
-	int mq_sel = -1, mq_t = 0, mq_tw = 0; // scrolling title of the selected row (marquee)
+	int mq_sel = -1, mq_card = 0, mq_tw = 0, mq_gen = -1; // scrolling title of the selected row (marquee): its game, grown, width
+	uint64_t mq_t0 = 0;                       // (when it was focused)
 	int pn_g = -2;   // (the game the layout theme's texts show)
 	int img_gen = -1;   // (the layout theme whose pictures are loaded: none yet this time in the list)
 	int fast_ok = 0, fast_key[14] = { 0 }, hdr_sel = -1, hdr_bat = -2, bar_n = -1, sync_left = 0; // rows as strips
@@ -6517,13 +6666,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				}
 			}
 			char mp[200] = "";
-			if (LT->music[0] && LT->dir[0])
+			if (LT->music[0] && LT->dir[0] && g_settings.theme_music)   // (Settings > Theme > Theme music off: none)
 				snprintf(mp, sizeof(mp), "%s%s", LT->dir, LT->music);
 			const int sv = g_settings.snd_volume > 100 ? 100 : g_settings.snd_volume;
-			rbx_bgm_set(mp, LT->music_volume * sv / 100, rbx_snap_kind() == RBX_SNAP_VIDEO);
-			{	// the focus move's sound: the theme's, the built-in one, or none
+			rbx_bgm_set(mp, th_music_vol() * sv / 100, rbx_snap_kind() == RBX_SNAP_VIDEO);
+			{	// the focus move's sound: the theme's, the built-in one, or none (also Settings > Theme > Cursor sound off)
 				static char sp[200];
-				if (LT->sfx_move[0] == '-')
+				if (LT->sfx_move[0] == '-' || !g_settings.theme_sfx)
 					sp[0] = 0;
 				else if (LT->sfx_move[0])
 					snprintf(sp, sizeof(sp), "%s%s", LT->dir, LT->sfx_move);
@@ -7279,7 +7428,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		int full = dirty && !fast;
 		// a still preview: the canvas's background half see-through over it (the picture drawn under the canvas), so the
 		// header, tabs, systems and footer text stay opaque. A video stays over the list (it fades the list away)
-		const int see = fast && (theme_rows_see(), s_under_cv && ui_tex(s_under_cv)) && under_theme();
+		// (the options too, user 11-29: the theme's pictures, gradient or neon stay under the dimmed list, not a plain fill)
+	const int see = (fast || (s_list_mode && !msg[0] && !upd)) && (theme_rows_see(), s_under_cv && ui_tex(s_under_cv)) &&
+		under_theme();
 		if (see)   // (each frame: the theme under the list, or Graphite under a preview; the canvas the same)
 			rbx_video_list_under(under_theme());
 		if (fast) {
@@ -7437,7 +7588,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					int fn = 0;
 					for (int b = 0; b < LT->ft_nbtn && fn < RBX_LT_BUTTONS; b++) {   // (the theme's buttons, in its order)
 						const int bt = LT->ft_btn[b];
-						if (info_on && (bt == RBX_LT_BT_FILTER || bt == RBX_LT_BT_INFO || bt == RBX_LT_BT_ABOUT))
+						if (info_on && (bt == RBX_LT_BT_FILTER || bt == RBX_LT_BT_INFO || bt == RBX_LT_BT_ABOUT || bt == RBX_LT_BT_OPTIONS))
 							continue;   // (the Info's keys in their place)
 						switch (bt) {
 						case RBX_LT_BT_PLAY: ft_text(f[fn], sizeof(f[fn]), "%s  Play", "Play", o_ok ? G_CIR : G_CRO); fk[fn++] = ok; break;
@@ -7447,14 +7598,12 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 							fk[fn++] = SCE_CTRL_TRIANGLE;
 							break;
 						case RBX_LT_BT_FILTER:   // (the filter shown now; a press steps on)
-							if (!strcmp(act_key(RBX_LT_A_FILTER), "SELECT"))
-								snprintf(f[fn], sizeof(f[fn]), T("SELECT  %s"), T(s_gl_filter_name[g_settings.list_filter]));
-							else
-								snprintf(f[fn], sizeof(f[fn]), "%s  %s", act_key(RBX_LT_A_FILTER), T(s_gl_filter_name[g_settings.list_filter]));
+							snprintf(f[fn], sizeof(f[fn]), "%s  %s", act_key(RBX_LT_A_FILTER), T(s_gl_filter_name[g_settings.list_filter]));
 							fk[fn++] = SCE_CTRL_SELECT;
 							break;
 						case RBX_LT_BT_INFO: snprintf(f[fn], sizeof(f[fn]), "%s%s%s", act_key(RBX_LT_A_INFO), act_key(RBX_LT_A_INFO)[0] ? "  " : "", T("Info")); fk[fn++] = FT_INFO; break;
 						case RBX_LT_BT_ABOUT: snprintf(f[fn], sizeof(f[fn]), "%s%s%s", act_key(RBX_LT_A_ABOUT), act_key(RBX_LT_A_ABOUT)[0] ? "  " : "", T("About")); fk[fn++] = FT_ABOUT; break;
+						case RBX_LT_BT_OPTIONS: ft_text(f[fn], sizeof(f[fn]), "%s  Options", "Options", act_key(RBX_LT_A_OPTIONS)); fk[fn++] = SCE_CTRL_START; break;
 						}
 					}
 					if (info_on) {   // (the Info's keys: user 11-22)
@@ -7602,15 +7751,28 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						s_focus_cy0 = 0;
 						s_focus_cy1 = SCREEN_H;
 					}
-					if (mq_sel != idx[i]) {
+					// (the title as that row draws it, in the room its clip leaves: the card's when grown)
+					const int card = fext > 0;
+					if (mq_sel != idx[i] || mq_card != card || mq_gen != rbx_lt_gen() + s_theme_gen) {   // (or the theme, its font)
+						if (mq_sel != idx[i])
+							mq_t0 = rbx_time_us();
 						mq_sel = idx[i];
-						mq_t = 0;
-						mq_tw = ui_text_width(GL_SC, gl_title(idx[i]));
+						mq_card = card;
+						mq_gen = rbx_lt_gen() + s_theme_gen;
+						char up[200];
+						mq_tw = ui_text_width(GL_SC, card ? gl_title(idx[i]) : gl_row_title(idx[i], up, sizeof(up)));
 					}
-					const int avail = rw - 72, over = mq_tw - avail, hold = 60;
-					if (over > 0) { // 1 s pause -> 60 px/s to the end -> 1 s pause -> from the start
-						const int t = mq_t++ % (hold + over + hold);
-						off = t < hold ? 0 : t < hold + over ? t - hold : over;
+					int x0, x1;
+					if (card)
+						card_span(0, rw, idx[i], foc_shift, &x0, &x1);
+					else
+						gl_row_span(0, rw, idx[i], var, &x0, &x1);
+					const int over = mq_tw - (x1 - x0);
+					const int on = g_settings.list_marquee == RBX_MARQUEE_THEME ? LT->mq_on : g_settings.list_marquee == RBX_MARQUEE_ON;
+					if (on && over > 0) { // hold (ms) -> speed px/s to the end -> hold -> from the start (the theme's)
+						const int64_t hold = LT->mq_hold, run = (int64_t)over * 1000 / LT->mq_speed;
+						const int64_t t = (int64_t)((rbx_time_us() - mq_t0) / 1000) % (hold + run + hold + 1);
+						off = t < hold ? 0 : t < hold + run ? (int)((t - hold) * LT->mq_speed / 1000) : over;
 					}
 				}
 				const ReiTex *t = i == sel && fext > 0 ? card_tex(idx[i], var, off, rw, fext, foc_shift) : row_tex(idx[i], var, off, rw);

@@ -2,6 +2,8 @@
 #ifndef RBX_FRONTEND_UPDATE_H
 #define RBX_FRONTEND_UPDATE_H
 
+#include <stddef.h>
+
 // start the check on its own thread (network, GitHub API); nothing when the measuring tools started the app
 void rbx_update_check_start(void);
 // 1 once a release newer than this build (and not skipped) is known
@@ -16,6 +18,12 @@ const char *rbx_update_install(void (*progress)(const char *stage, int percent))
 // (written beside it first, then put in place). NULL = done, else a message
 #define RBX_CONTENT_URL "https://github.com/Reyanon/ReBOX/releases/download/resources/"
 const char *rbx_content_download(const char *url, const char *path, void (*progress)(const char *stage, int percent));
+// the same for any file: magic, the bytes it must start with (NULL: any); progress may be NULL (then a 30 s limit
+// for a stalled read instead of the long one). Any thread; one request runs at a time
+const char *rbx_http_download(const char *url, const char *path, const char *magic,
+                              void (*progress)(const char *stage, int percent));
+// GET url (https, redirects followed) into memory: *out malloc'd and NUL-ended (free it), *len its size; 1 when done
+int rbx_http_fetch(const char *url, char **out, size_t *len, long timeout_s);
 // called just before the install exits the app (the PS button back to the system)
 extern void (*rbx_update_before_exit)(void);
 

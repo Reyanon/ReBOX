@@ -1,0 +1,21 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Theme  >": "Motyw  >",
+  "THEME": "MOTYW",
+  "Theme music": "Muzyka motywu",
+  "Music volume": "Głośność muzyki",
+  "Cursor sound": "Dźwięk kursora",
+  "Title scrolling": "Przewijanie tytułów",
+  "On": "Wł.",
+  "The game list's theme, its music and sounds, and the Theme Store": "Motyw listy gier, jego muzyka i dźwięki oraz sklep z motywami",
+  "The theme's background music in the game list (Off: kept off for every theme)": "Muzyka w tle motywu na liście gier (Wył.: wyłączona dla każdego motywu)",
+  "The volume of the theme's music (at first the theme's own)": "Głośność muzyki motywu (na początku ustawiona przez motyw)",
+  "This theme has no music": "Ten motyw nie ma muzyki",
+  "The sound the cursor makes when it moves in the game list": "Dźwięk kursora przy ruchu po liście gier",
+  "A title too long for its row scrolls when it is selected. Theme: as the theme sets it": "Tytuł za długi na swój wiersz przewija się po zaznaczeniu. Motyw: tak, jak ustawia motyw",
+  "UI themes made for ReBOX, each with its picture: download one and choose it here": "Motywy interfejsu dla ReBOX, każdy z obrazkiem: pobierz jeden i wybierz go tutaj"
+ }
+}

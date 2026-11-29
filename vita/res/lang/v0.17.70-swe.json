@@ -1,0 +1,26 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Theme Store  >": "Temabutik  >",
+  "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme": "UI-teman för ReBOX, vart och ett med sin bild: ladda ner ett och välj det under Inställningar > Tema",
+  "Theme Store": "Temabutik",
+  "%d themes": "%d teman",
+  "Loading themes...": "Läser in teman...",
+  "Could not load the theme list": "Kunde inte läsa in temalistan",
+  "Check the network and try again": "Kontrollera nätverket och försök igen",
+  "Retry": "Försök igen",
+  "No themes found": "Inga teman hittades",
+  "< Prev": "< Föreg.",
+  "Next >": "Nästa >",
+  "Page %d / %d": "Sida %d / %d",
+  "No preview": "Ingen förhandsvisning",
+  "Installed": "Installerat",
+  "Download %s?": "Ladda ner %s?",
+  "Download": "Ladda ner",
+  "Installed. Choose it in Settings > Theme.": "Installerat. Välj det under Inställningar > Tema.",
+  "Apply now": "Använd nu",
+  "Not enough memory": "Inte tillräckligt med minne"
+ }
+}

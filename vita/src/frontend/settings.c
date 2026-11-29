@@ -53,6 +53,10 @@ rbx_settings g_settings = {
 	.neon_list_gap = 180,
 	.language = "eng",
 	.input_engine = RE_PAD_ENGINE_NATIVE,
+	.theme_music = 1,
+	.theme_music_vol = -1,   // (the theme's own volume)
+	.theme_sfx = 1,
+	.list_marquee = RBX_MARQUEE_THEME,
 };
 
 static const char *const s_keymap_keys[RBX_ACT_COUNT] = { "key_attack", "key_jump", "key_coin", "key_start",
@@ -621,6 +625,11 @@ void rbx_settings_load(void)
 		else if (!strcmp(key, "snd_normalize")) g_settings.snd_normalize = val != 0;
 		else if (!strcmp(key, "snd_volume"))
 			g_settings.snd_volume = clampi(val, 0, RBX_VOLUME_MAX) / RBX_VOLUME_STEP * RBX_VOLUME_STEP;
+		else if (!strcmp(key, "theme_music")) g_settings.theme_music = val != 0;
+		else if (!strcmp(key, "theme_music_vol"))
+			g_settings.theme_music_vol = val < 0 ? -1 : clampi(val, 0, 100) / 10 * 10;
+		else if (!strcmp(key, "theme_sfx")) g_settings.theme_sfx = val != 0;
+		else if (!strcmp(key, "list_marquee")) g_settings.list_marquee = clampi(val, 0, RBX_MARQUEE_COUNT - 1);
 		else if (!strcmp(key, "pad_p1")) g_settings.pad_src[0] = clampi(val, 0, RE_PAD_SRC_COUNT - 1);
 		else if (!strcmp(key, "pad_p2")) g_settings.pad_src[1] = clampi(val, 0, RE_PAD_SRC_COUNT - 1);
 		else if (!strcmp(key, "pad_p2_added")) g_settings.p2_added = val != 0;
@@ -710,6 +719,8 @@ void rbx_settings_save(void)
 	if (g_settings.list_sort)
 		fprintf(f, "list_sort=1\n");
 	fprintf(f, "snd_normalize=%d\nsnd_volume=%d\n", g_settings.snd_normalize, g_settings.snd_volume);
+	fprintf(f, "theme_music=%d\ntheme_music_vol=%d\ntheme_sfx=%d\nlist_marquee=%d\n", g_settings.theme_music,
+		g_settings.theme_music_vol, g_settings.theme_sfx, g_settings.list_marquee);
 #ifdef RBX_ENABLE_LOG
 	for (int k = 0; k < 7; k++)
 		fprintf(f, "neon_list%d=%d\n", k, g_settings.neon_list[k]);

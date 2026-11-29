@@ -218,6 +218,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
     <option value="snap">Snap First</option>
     <option value="modern">Modern Text</option>
     <option value="sunset">Sunset</option>
+    <option value="pandora">Pandora</option>
   </select>
   <button id="bOpen" class="hidden" data-ic="open" title="Open a theme package (.zip)">Open ZIP</button>
   <button id="bUndo" class="sm" data-ic="undo" title="Undo (Ctrl+Z)">Undo</button>
@@ -260,7 +261,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
       <label data-ic="zoom">Zoom <input type="range" id="zoom" min="50" max="200" step="5" value="100"> <span id="zoomv" style="width:38px">100%</span></label>
       <button class="sm" id="zFit" data-ic="fit">Fit</button>
       <button class="sm" id="z100" data-ic="one">1:1</button>
-      <button class="sm" id="neonBtn" data-ic="pause" title="Pause or play the neon corridor">Pause neon</button>
+      <button class="sm" id="neonBtn" data-ic="pause" title="Pause or play the neon corridor and the cursor row's title scrolling">Pause neon</button>
       <label><input type="checkbox" id="snapOn"> Snap to grid</label>
       <label>Grid <input type="number" id="gridSz" value="8" min="1" max="100" style="width:56px"></label>
       <label><input type="checkbox" id="gridShow"> Show grid</label>
@@ -284,7 +285,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
   <div class="hbody" id="hbody">
 <section id="h-start" data-ic2="logo" data-t="Getting started">
 <p>A ReBOX UI theme changes the whole game list screen of ReBOX on the PS Vita, and its loading screen. This editor shows the Vita screen 1:1 (960 x 544) and writes the theme for you.</p>
-<ul><li><b>File &gt; New</b> starts from the Default look; <b>File &gt; Templates</b> from a shipped theme.</li>
+<ul><li><b>File &gt; New</b> starts from the Default look; <b>File &gt; Templates</b> from a shipped theme (Default, Snap First, Modern Text, Sunset, or Pandora with its own pictures, font, music and sounds; Pandora loads from the web page, not from a saved copy of the file).</li>
 <li>Click any part of the screen to edit it in the panel at the right. <b>Insert</b> (or <b>Add</b> at the left) puts new parts on the screen.</li>
 <li><b>File &gt; Export ZIP</b> makes the theme package. See <i>Export / import</i> for where it goes on the Vita.</li></ul>
 <p>The work is kept in the browser as you go (pictures too, while small).</p></section>
@@ -317,9 +318,9 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
 <ul><li><b>Header</b>: show, height, band and line colours, the title's place, size and colour, the battery and its colour.</li>
 <li><b>Maker tabs</b>: place, height, text, underline / pill / no mark. Hidden tabs still switch with L / R.</li>
 <li><b>Boards column</b>: place and size, its own band, colours, text size, opacity.</li>
-<li><b>Game list</b>: place, row height and spacing, text size and colour, opacity, fade, star, scroll bar; the cursor row grows (details line, snap left / right) or stays one line. Under <b>Place and more</b>: <b>capitals</b> (the titles in capitals), a <b>separator</b> line under each row, the <b>text indent</b> (the title's x, 48) and the <b>bar inset</b> (the one-line cursor bar's and the separator's distance from the list's sides, 12). A favourite's star goes in front of its title, which moves 22 px right.</li>
+<li><b>Game list</b>: place, row height and spacing, text size and colour, opacity, fade, star, scroll bar; the cursor row grows (details line, snap left / right) or stays one line. Under <b>Place and more</b>: <b>capitals</b> (the titles in capitals), a <b>separator</b> line under each row, the <b>text indent</b> (the title's x, 48) and the <b>bar inset</b> (the one-line cursor bar's and the separator's distance from the list's sides, 12). A favourite's star goes in front of its title, which moves 22 px right. Under <b>Title scrolling</b>: <b>scroll long titles</b> (on by default) lets the cursor row's title, when it is cut off, scroll left to its end and back, at <b>speed</b> pixels a second (60) waiting <b>hold</b> ms at each end (1000); the stage shows it moving (<b>Pause neon</b> stops it).</li>
 <li><b>Cursor bar</b>: colour, border, corners, glow, opacity, its <b>shadow</b> (on by default) and a <b>play mark</b> at its right end (the one-line bar's title is cut before it). A grown cursor row keeps its own bar, 12 px in.</li>
-<li><b>Button pills</b>: the footer buttons' and group bar's look. <b>Footer</b>: show, height, the buttons and their order, the gear, text size, <b>style</b> (pills or text only), <b>align</b> (left at <b>x</b>, centre, or right before the gear), the <b>gap</b> between the buttons and <b>capitals</b>.</li></ul></section>
+<li><b>Button pills</b>: the footer buttons' and group bar's look, and the buttons' place (<b>align</b>, <b>x</b>, <b>gap</b>, the same as in Footer). <b>Footer</b>: show, height, the buttons (play, favorite, search, filter, info, about, options: the Options button shows the key given to options, START by default; the labels map renames its word) and their order, the gear, text size, <b>style</b> (pills or text only), <b>align</b> (left at <b>x</b>, centre, or right before the gear), the <b>gap</b> between the buttons and <b>capitals</b>. Key names that are words (SELECT, START, L, R, Up ... RS Right) are drawn in a thin rounded outline; Triangle, Circle, Cross and Square stay symbols.</li></ul></section>
 <section id="h-pics" data-ic2="snap" data-t="Picture objects">
 <ul><li><b>Snap</b>: the game's video, or its picture; in a box of its own. Without a snap: the fallback pictures, then the blank picture (built-in, your PNG, or none).</li>
 <li><b>Box art</b> and <b>Marquee</b>: on a corner of the snap (<b>on the snap</b>: corner, size, how far it sticks out) when a snap is shown, else in their own box.</li>
@@ -383,7 +384,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
 <script>
 'use strict';
 // (the ReBOX version it is published with: filled in by the publish script; 'dev' as it is in the source)
-const EDITOR_VERSION = 'v0.17.69'.charAt(0) === '@' ? 'dev' : 'v0.17.69', FORMAT_NAME = 'UI theme format v2';
+const EDITOR_VERSION = 'v0.17.78'.charAt(0) === '@' ? 'dev' : 'v0.17.78', FORMAT_NAME = 'UI theme format v2';
 // ReBOX UI theme editor. This file is part of ReBOX. GPL-2.0-or-later.
 // The theme's keys, ranges and defaults follow vita/src/frontend/ltheme.c (rbx_lt_defaults, rbx_lt_parse, read_obj); the
 // mock of the game list follows menu.c and video.c.
@@ -497,7 +498,7 @@ const MEDIA = ['video', 'snap', 'boxart', 'marquee'];
 const DET_ITEMS = ['publisher', 'year', 'board', 'genre', 'rom', 'set', 'meta', 'title', 'description'], DET_DEF = ['publisher', 'year', 'board'];
 const BINDS = ['title', 'year', 'publisher', 'meta', 'board', 'genre', 'description', 'rom', 'set'];
 const ANCHORS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
-const BUTTONS = ['play', 'favorite', 'search', 'filter', 'info', 'about'];
+const BUTTONS = ['play', 'favorite', 'search', 'filter', 'info', 'about', 'options'];
 const NEON = [['speed', 0, 10, 10], ['density', 2, 20, 2], ['hue', -10, 350, -10], ['glow', 0, 30, 10], ['brightness', 1, 20, 5], ['pulses', 0, 60, 60], ['dust', 0, 300, 200]];
 const MAX = { boxes: 16, texts: 16, images: 4 };
 const FILE_LIMIT = 16 * 1048576, FILE_SLOW = 4 * 1048576;
@@ -612,6 +613,31 @@ function jInt(o, k, def, lo, hi) {
 }
 function jFloat(o, k, def, lo, hi) { if (!isObj(o) || !num(o[k])) return def; const v = o[k]; return v < lo ? lo : v > hi ? hi : v; }
 function jBool(o, k, def) { if (!isObj(o)) return def; const v = o[k]; return typeof v === 'boolean' ? v : num(v) ? v !== 0 : def; }
+// list.marquee: true / false, or { enable, speed (px/s), hold (ms) }; the focused row's title scrolls when it is cut off
+const MQ_SPEED = 60, MQ_HOLD = 1000;
+function mqNorm(v) {
+  if (typeof v === 'boolean' || num(v)) return { en: typeof v === 'boolean' ? v : v !== 0, sp: MQ_SPEED, ho: MQ_HOLD };   // (a number as the app's j_bool reads it)
+  return { en: jBool(v, 'enable', true), sp: jInt(v, 'speed', MQ_SPEED, 10, 300), ho: jInt(v, 'hold', MQ_HOLD, 0, 5000) };
+}
+// the editor's own form (in the doc): an object with only the keys off their defaults, or nothing
+function mqDoc(v) {
+  const m = mqNorm(v), o = {};
+  if (!m.en) o.enable = false; if (m.sp !== MQ_SPEED) o.speed = m.sp; if (m.ho !== MQ_HOLD) o.hold = m.ho;
+  return Object.keys(o).length ? o : undefined;
+}
+// the exported form: false when off, an object only when speed / hold differ, else nothing
+function mqOut(v) {
+  if (v === undefined) return undefined;
+  const m = mqNorm(v); if (!m.en) return false;
+  const o = {}; if (m.sp !== MQ_SPEED) o.speed = m.sp; if (m.ho !== MQ_HOLD) o.hold = m.ho;
+  return Object.keys(o).length ? o : undefined;
+}
+// the scroll at time t (ms): hold at 0, move to the end, hold, jump back
+function mqOffset(over, m, t) {
+  if (over <= 0 || !m.en) return 0;
+  const mv = over * 1000 / m.sp, per = 2 * m.ho + mv; t %= per;
+  return t < m.ho ? 0 : t < m.ho + mv ? Math.floor((t - m.ho) * m.sp / 1000) : Math.ceil(over);
+}
 function jStr(o, k) { return isObj(o) && typeof o[k] === 'string' ? o[k] : null; }
 function pick(s, names, def) { if (typeof s !== 'string') return def; const i = names.findIndex(n => n.toLowerCase() === s.toLowerCase()); return i >= 0 ? names[i] : def; }
 function readRect(o, dw, dh) { const x = jInt(o, 'x', 0, 0, W - 8), y = jInt(o, 'y', 0, 0, H - 8); return { x, y, w: jInt(o, 'width', dw, 0, W - x), h: jInt(o, 'height', dh, 0, H - y) }; }
@@ -642,7 +668,7 @@ function evalTheme(d) {
     tabs: { show: true, h: 40, x: 16, y: -1, w: 0, ind: 'underline', gap: 6, sc: 0.95, color: K('dim'), active: K('text'), indc: K('accent') },
     boards: { show: true, op: 1, w: 232, x: 0, y: 0, h: 0, sc: 1, color: K('item'), active: K('text') },
     list: { x: 0, w: 0, y: 0, h: 0, rowh: 44, gap: 0, op: 1, sc: 1, color: K('item'), mode: 'grow', details: true, det: DET_DEF.slice(), rsnap: 'left', star: true, scrollbar: true, fade: 20, z: 10,
-      upper: false, indent: 48, inset: 12, sep: K('none') },
+      upper: false, indent: 48, inset: 12, sep: K('none'), mq: mqNorm(undefined) },
     foc: { radius: 6, glow: true, arrow: false, shadow: true, fill: K('hilite'), border: K('none'), alpha: -1 },
     ft: { sc: 1, show: true, h: 40, gear: true, band, line: K('edge'), buttons: BUTTONS.slice(), plain: false, align: 'left', x: 16, gap: 8, upper: false },
     pill: { op: 1, radius: -1, fill: C(0, 0, 0, 0x48), border: C(255, 255, 255, 0x38), text: K('item'), bw: 1 },
@@ -707,6 +733,7 @@ function evalTheme(d) {
     l.op = jFloat(o, 'opacity', 1, 0, 1);
     l.star = jBool(o, 'star', true); l.scrollbar = jBool(o, 'scrollbar', true); l.fade = jInt(o, 'fade', 20, 0, 60); l.z = jInt(o, 'z', 10, -100, 100);
     l.upper = jBool(o, 'uppercase', false); l.indent = jInt(o, 'text_indent', 48, 8, 200); l.inset = jInt(o, 'bar_inset', 12, 0, 100); l.sep = jCol(o, 'separator', l.sep, 'list');
+    l.mq = mqNorm(o.marquee);
     l.h = jInt(o, 'height', 0, 0, H);
     if (l.h) { l.y = jInt(o, 'y', 96, 0, H - 100); if (l.h < 100) l.h = 100; if (l.y + l.h > H) l.h = H - l.y; }
   }
@@ -821,7 +848,7 @@ function evalTheme(d) {
     const r = readRect(e, 300, 0); if (r.w < 16) return;
     const x = { src: i, bind, text: lit || '', x: r.x, y: r.y, w: r.w, h: r.h, scale: jFloat(e, 'scale', 1, 0.5, 3),
       color: colorOf(e.color, K(bind === 'title' || bind === 'description' ? 'text' : 'dim'), 'text ' + (i + 1)),
-      align: pick(jStr(e, 'align'), ['left', 'center', 'right'], 'left'), lines: jInt(e, 'lines', bind === 'description' ? 30 : 1, 1, 60),
+      align: pick(jStr(e, 'align'), ['left', 'center', 'right'], 'left'), lines: jBool(e, 'wrap', true) ? jInt(e, 'lines', bind === 'description' ? 30 : 1, 1, 60) : 1, wrap: jBool(e, 'wrap', true),
       upper: jBool(e, 'uppercase', false), op: jFloat(e, 'opacity', 1, 0, 1), follow: t.texts.length > 0 && jBool(e, 'follow', false) };
     if (x.follow) x.y = jInt(e, 'y', 4, 0, 200);
     t.texts.push(x);
@@ -908,6 +935,7 @@ function migrate(d) {
   if (typeof d.background === 'string') d.background = { type: d.background };
   if (d.systems !== undefined && !isObj(d.boards)) { d.boards = { show: !!d.systems }; } delete d.systems;
   if (typeof d.tabs === 'boolean' || num(d.tabs)) d.tabs = { show: !!d.tabs };
+  if (isObj(d.list) && d.list.marquee !== undefined) { const m = mqDoc(d.list.marquee); if (m) d.list.marquee = m; else delete d.list.marquee; }   // (true / false / { } kept as the editor's object form)
   if (isObj(d.list) && typeof d.list.focus === 'string') d.list.focus = d.list.focus === 'two-line' ? { mode: 'grow', snap: 'none' } : { mode: d.list.focus };
   if (isObj(d.preview)) {
     const p = d.preview;
@@ -1134,6 +1162,8 @@ function gradCanvas(stops, angle, radial) {
 // ---- the neon corridor, moving (vita/src/frontend/neon.c, the game list's: turned a quarter, its walls at the top and
 // bottom; made upright on a 544 x 960 screen and drawn with x and y swapped) ----
 const NCV = document.getElementById('neon'), NCX = NCV.getContext('2d');
+// the cursor row's title scrolling (list.marquee): drawList sets over / m when the title is cut off; neonTick moves clock and redraws
+const MQ = { over: 0, m: null, clock: 0, last: 0, lastDraw: 0, off: 0 };
 const NE = { travel: 0, time: 0, last: 0, rand: 0x2545F491, pulses: [], dust: [], key: '', stat: null, paused: false, lastDraw: 0 };
 const NSW = 544, NSH = 960, NZM = 40, NGX = 272 - 90, NGW = 180;   // (NEON_LIST_Y / NEON_LIST_H with the 180 px gap)
 function nrnd() { NE.rand = (Math.imul(NE.rand, 1664525) + 1013904223) >>> 0; return (NE.rand >>> 8) / 16777216; }
@@ -1260,12 +1290,20 @@ function neonTick(now) {   // (about 30 frames a second; none while the page is 
     if (!drag && !marq && now - NE.lastDraw >= 33) { NE.lastDraw = now; draw(true); }
     return;
   }
+  {   // list.marquee: the clock runs while a title is cut off (stopped by Pause neon); a redraw only when the title moved
+    const dt = MQ.last ? Math.min(100, now - MQ.last) : 0; MQ.last = now;
+    if (MQ.over <= 0) MQ.clock = 0;
+    else if (!NE.paused) {
+      MQ.clock += dt;
+      if (!drag && !marq && now - MQ.lastDraw >= 16 && mqOffset(MQ.over, MQ.m, MQ.clock) !== MQ.off) { MQ.lastDraw = now; draw(true); }
+    }
+  }
   if (NE.paused && NE.drawnKey === NE.key + E.bg) return;
   if (now - NE.lastDraw < 32) return;
   NE.lastDraw = now;
   neonFrame(now); NE.drawnKey = NE.key + E.bg;
 }
-document.addEventListener('visibilitychange', () => { NE.last = 0; });
+document.addEventListener('visibilitychange', () => { NE.last = 0; MQ.last = 0; });
 // the idle preview: the screen's parts fade away (0.4 s) and come back at once on a press or a click
 const ucv = document.createElement('canvas'); ucv.width = W; ucv.height = H;
 const uctx = ucv.getContext('2d');
@@ -1560,7 +1598,8 @@ function drawList() {
       }
       if (fav) star(tx + 7, ty - 7, 7);
       font(sc); ctx.fillStyle = f ? '#fff' : css(L.color);
-      ctx.save(); ctx.beginPath(); ctx.rect(tx2, y, Math.max(0, clip1 - tx2), pitch); ctx.clip(); ctx.fillText(upc(name), tx2, ty + tysc); ctx.restore();
+      const off = f ? mqRow(tw(upc(name)), clip1 - tx2) : 0;   // (list.marquee: only the cursor row)
+      ctx.save(); ctx.beginPath(); ctx.rect(tx2, y, Math.max(0, clip1 - tx2), pitch); ctx.clip(); ctx.fillText(upc(name), tx2 - off, ty + tysc); ctx.restore();
       y += pitch; continue;
     }
     const b = G.bar, ext = G.ext;   // (card_draw: the grown row keeps its own place, 48 px in, without capitals)
@@ -1573,7 +1612,7 @@ function drawList() {
     const tyc = ty + (ext > FOC_EXT2 ? (ext - FOC_EXT2) / 2 : 0);
     font(sc); ctx.fillStyle = '#fff';
     ctx.save(); ctx.beginPath(); ctx.rect(tx, b.y, Math.max(0, clip1 - tx), b.h); ctx.clip();
-    ctx.fillText(name, tx, tyc + tysc);
+    ctx.fillText(name, tx - mqRow(tw(name), clip1 - tx), tyc + tysc);
     if (ext > 4 && L.details) { font(0.85); ctx.fillStyle = css(K('dim')); ctx.fillText(L.det.map(detValue).filter(Boolean).join('   '), tx, tyc + 30 + tysc); }
     ctx.restore();
     pushRect('focus', -1, b, L.z, { fixed: true });
@@ -1586,6 +1625,12 @@ function drawList() {
   pushRect('list', -1, { x: G.gx, y: G.la0, w: G.gw, h: G.lb - G.la0 }, L.z - 0.002);
   // (the focus rect pushed above was before the list's: keep it on top)
   const fr = rects.find(r => r.k === 'focus'); if (fr) fr.n = rn++;
+}
+function mqRow(textW, room) {   // (the cursor row's scroll now; marks it for neonTick to animate)
+  const m = E.list.mq, over = textW - room;
+  if (!m.en || over <= 0 || room <= 0) return 0;
+  MQ.over = over; MQ.m = m; MQ.off = mqOffset(over, m, MQ.clock);
+  return MQ.off;
 }
 function B_W() { return E.boards.w; }
 function groupNames(gm) { return gm === 'hardware' ? ['Capcom CPS1', 'Capcom CPS2', 'Irem M72', 'Konami GX', 'Sega System 16', 'Taito B System', 'Taito F2 System', 'Toaplan 2', 'Video System'] : gm === 'year' ? ['1986', '1987', '1988', '1989', '1990', '1991', '1992', '1993', '1994'] : gm === 'genre' ? ['Shooter', 'Platform', 'Puzzle', 'Fighter', 'Racing', 'Sports', 'Maze', 'Quiz', 'Misc'] : gm === 'publisher' ? ['Konami', 'Capcom', 'Irem', 'Sega', 'Taito', 'Toaplan', 'Namco', 'Kaneko', 'Atlus'] : SYS_NAMES.map(lbl); }
@@ -1604,7 +1649,7 @@ function drawText(e, top) {
   if (!s) return top;
   if (e.upper) s = s.toUpperCase();
   font(e.scale);
-  const lh = Math.round(26 * e.scale), asc = Math.round(19 * e.scale), maxl = e.h > 0 ? Math.max(1, Math.floor(e.h / lh)) : e.lines;
+  const lh = Math.round(26 * e.scale), asc = Math.round(19 * e.scale), maxl = e.wrap === false ? 1 : e.h > 0 ? Math.max(1, Math.floor(e.h / lh)) : e.lines;
   let y = top + asc;
   ctx.save(); ctx.beginPath(); ctx.rect(e.x, 0, e.w, H); ctx.clip(); ctx.fillStyle = css(e.color); ctx.globalAlpha = e.op;
   for (let ln = 0; s.length && ln < maxl && ln < e.lines; ln++) {
@@ -1710,23 +1755,31 @@ function drawUI() {
     const PREF = ['triangle', 'square', 'select', 'start', 'l', 'r', 'up', 'down', 'left', 'right', 'rs_up', 'rs_down', 'rs_left', 'rs_right'];
     const KTXT = { select: 'SELECT', start: 'START', l: 'L', r: 'R', up: 'Up', down: 'Down', left: 'Left', right: 'Right', rs_up: 'RS Up', rs_down: 'RS Down', rs_left: 'RS Left', rs_right: 'RS Right' };
     const keyOf = act => { const ks = ctlOf(act), k = PREF.find(x => ks.includes(x)); return !k ? '' : k === 'triangle' ? 't' : k === 'square' ? 's' : KTXT[k]; };
-    const parts = { play: [mock.confirm === 'circle' ? 'o' : 'x', lbl('Play')], favorite: [keyOf('favorite'), lbl('Favorite')], search: [keyOf('search'), lbl('Search')], filter: [keyOf('filter'), lbl('Playable')], info: [keyOf('info'), lbl('Info')], about: [keyOf('about'), lbl('About')] };
+    const parts = { play: [mock.confirm === 'circle' ? 'o' : 'x', lbl('Play')], favorite: [keyOf('favorite'), lbl('Favorite')], search: [keyOf('search'), lbl('Search')], filter: [keyOf('filter'), lbl('Playable')], info: [keyOf('info'), lbl('Info')], about: [keyOf('about'), lbl('About')], options: [keyOf('options'), lbl('Options')] };
     footerText = [];
     // (the words in capitals, the row placed left (at footer.x), centred or right of the screen (before the gear), footer.gap apart)
+    // (a key's name (SELECT, START, L ...): in a thin rounded outline, its text at 0.85, 5 px inside each side: menu.c text_keys / keys_width)
     const up = s => ft.upper ? s.replace(/[a-z]/g, c => c.toUpperCase()) : s;
+    const ksc = 0.8 * ft.sc, KPAD = 5;
+    const boxW = s => { font(ksc * 0.85); const w = tw(s); font(ksc); return w; };
     const items = ft.buttons.map(b => {
       const [k0, t0] = parts[b], gl = ['x', 's', 't', 'o'].includes(k0), k = gl ? k0 : up(k0), t = up(t0);
-      return { k, t, gl, kw: !k ? 0 : gl ? 16 + tw('  ') : tw(k) + tw('  ') };
+      const bw0 = k && !gl ? boxW(k) : 0;
+      return { k, t, gl, bw0, kw: !k ? 0 : gl ? 22 + tw('  ') : bw0 + 2 * KPAD + tw('  ') };   // (a symbol: 22, draw_key's 20 + 2)
     });
     let total = 0; items.forEach((it, n) => { it.bw = it.kw + tw(it.t) + 24; total += it.bw + (n ? ft.gap : 0); });
     const rightEnd = ft.gear ? W - 32 - 30 : W - 16;
     let fx = ft.align === 'center' ? Math.trunc((W - total) / 2) : ft.align === 'right' ? rightEnd - total : ft.x;
-    for (const { k, t, gl, kw, bw } of items) {
+    for (const { k, t, gl, kw, bw, bw0 } of items) {
       footerText.push((k ? ({ x: 'X', s: 'Square', t: 'Triangle', o: 'O' }[k] || k) + '  ' : '') + t);
       if (!ft.plain) lt_pill(fx, by, bw, bh);
-      const cy = by + bh / 2 + 6;
+      const cy = Math.trunc(by + bh / 2 + 6);
       ctx.fillStyle = css(E.pill.text);
-      if (k && !gl) ctx.fillText(k, fx + 12, cy); else if (k) keySym(k, fx + 12 + 8, by + bh / 2);
+      if (k && !gl) {   // (the boxed key name)
+        const kh = Math.round(22 * ksc), ky = cy - kh + Math.trunc(5 * ksc);
+        rr(fx + 12 + 0.5, ky + 0.5, bw0 + 2 * KPAD - 1, kh - 1, 5); ctx.strokeStyle = css(E.pill.text); ctx.lineWidth = 1; ctx.stroke();
+        font(ksc * 0.85); ctx.fillText(k, fx + 12 + KPAD, cy - Math.trunc(ksc)); font(ksc);
+      } else if (k) keySym(k, fx + 12 + 10, cy - 6);   // (draw_key: its centre r + 1 in, at the text's line - 6)
       ctx.fillStyle = css(E.pill.text); ctx.fillText(t, fx + 12 + kw, cy);
       pushRect('pill', -1, { x: fx, y: by, w: bw, h: bh }, z, { fixed: true });
       fx += bw + ft.gap;
@@ -1765,7 +1818,7 @@ function drawObj(k, pl) {
 }
 
 function draw(fast) {
-  E = evalTheme(doc); P = palette(E); G = geom(); rects = []; rn = 0;
+  E = evalTheme(doc); P = palette(E); G = geom(); rects = []; rn = 0; MQ.over = 0;
   ensureFont(); fontDy = TFONT.ready ? E.font.dy : 0;
   if (MODE === 'loading') {
     ctx.save(); ctx.clearRect(0, 0, W, H); ctx.textBaseline = 'alphabetic';
@@ -2164,7 +2217,7 @@ function propsMulti(p) {
     field(g, 'width', paths, 'width', { t: 'int', min: 0, max: W, ph: '' });
     field(g, 'height', paths, 'height', { t: 'int', min: 0, max: H, ph: '' });
     if (k === 'box') { field(p, 'colour', paths, 'color', { t: 'color', def: 'panel' }); field(p, 'corners', paths, 'radius', { t: 'int', min: 0, max: 40, def: 0 }); field(p, 'border', paths, 'border', { t: 'color', def: '' }); field(p, 'border width', paths, 'border_width', { t: 'int', min: 0, max: 8 }); }
-    if (k === 'text') { field(p, 'size', paths, 'scale', { t: 'float', min: 0.5, max: 3, def: 1 }); field(p, 'colour', paths, 'color', { t: 'color' }); field(p, 'align', paths, 'align', { t: 'select', opts: ['left', 'center', 'right'], def: 'left' }); field(p, 'lines', paths, 'lines', { t: 'int', min: 1, max: 60 }); field(p, 'capitals', paths, 'uppercase', { t: 'bool', def: false }); }
+    if (k === 'text') { field(p, 'size', paths, 'scale', { t: 'float', min: 0.5, max: 3, def: 1 }); field(p, 'colour', paths, 'color', { t: 'color' }); field(p, 'align', paths, 'align', { t: 'select', opts: ['left', 'center', 'right'], def: 'left' }); field(p, 'wrap lines', paths, 'wrap', { t: 'bool', def: true, omit: true, title: 'wrap: more than one line allowed; off: always one line, cut with ...' }); field(p, 'lines', paths, 'lines', { t: 'int', min: 1, max: 60 }); field(p, 'capitals', paths, 'uppercase', { t: 'bool', def: false }); }
     if (k === 'image') field(p, 'layer z', paths, 'z', { t: 'int', min: -100, max: 100, def: -10 });
     opSlider(p, paths);
   } else note(p, 'Select parts of one kind (boxes, texts or pictures) to edit their shared keys.');
@@ -2716,6 +2769,16 @@ function propsList(p) {
   field(g3, 'text indent', ['list'], 'text_indent', { t: 'int', min: 8, max: 200, def: 48, omit: true, title: 'list.text_indent: the title\'s x from the list\'s left (a favourite\'s star at +7, its title 22 px further)' });
   field(g3, 'bar inset', ['list'], 'bar_inset', { t: 'int', min: 0, max: 100, def: 12, omit: true, title: 'list.bar_inset: the one-line cursor bar\'s (and the separator\'s) distance from the list\'s left and right' });
   zField(m, sel);
+  const mq = more(p, 'listmq', 'Title scrolling'), mqp = ['list', 'marquee'];
+  const mqClean = () => { if (isObj(doc.list) && isObj(doc.list.marquee) && !Object.keys(doc.list.marquee).length) delete doc.list.marquee; };
+  field(mq, 'scroll long titles', mqp, 'enable', { t: 'bool', def: true, omit: true, rebuild: true, after: mqClean,
+    title: 'list.marquee: the cursor row\'s title, when longer than its room, scrolls left to its end and back. Off: "marquee": false' });
+  if (E.list.mq.en) {
+    const g4 = grid2(mq);
+    field(g4, 'speed', mqp, 'speed', { t: 'int', min: 10, max: 300, def: MQ_SPEED, omit: true, step: 5, after: mqClean, title: 'list.marquee.speed: pixels a second (10 to 300, 60 by default)' });
+    field(g4, 'hold', mqp, 'hold', { t: 'int', min: 0, max: 5000, def: MQ_HOLD, omit: true, step: 100, after: mqClean, title: 'list.marquee.hold: ms it waits at each end (0 to 5000, 1000 by default)' });
+    note(mq, 'Only the cursor row scrolls, and only when its title is cut off (try a larger text size or a narrower list). Pause neon stops it too.');
+  }
 }
 function propsFocus(p) {
   head(p, 'focus', 'Cursor bar');
@@ -2791,19 +2854,24 @@ function propsPill(p) {
   field(m, 'corners', ['pill'], 'radius', { t: 'int', min: -1, max: 40, title: '-1: half the height (round ends, with a light top half)' });
   head(p, 'footer', 'Footer buttons');
   field(p, 'text size', ['footer'], 'text_scale', { t: 'float', min: 0.6, max: 1.6, def: 1 });
-  chipList(p, 'buttons', ['footer'], 'buttons', DEF.footer.buttons, BUTTONS, 8);
+  chipList(p, 'buttons', ['footer'], 'buttons', BUTTONS, BUTTONS, 8);   // (no footer.buttons: all of them, as the app)
+  footerAlign(p);   // (the same footer keys as the Footer panel: either place changes them)
 }
-function propsFooter(p) {
-  head(p, 'footer', 'Footer');
-  field(p, 'show', ['footer'], 'show', { t: 'bool', rebuild: true });
-  chipList(p, 'buttons', ['footer'], 'buttons', DEF.footer.buttons, BUTTONS, 8);
-  field(p, 'settings gear', ['footer'], 'gear', { t: 'bool' });
-  field(p, 'text size', ['footer'], 'text_scale', { t: 'float', min: 0.6, max: 1.6, def: 1, title: 'The buttons\' words' });
-  field(p, 'style', ['footer'], 'style', { t: 'select', opts: ['pill', 'text'], names: { pill: 'Pills', text: 'Text only' }, def: 'pill', omit: true, title: 'footer.style: "text" draws the buttons\' words without their pills (the gear keeps its own)' });
+// the footer row's place: align (left at x, centre, right before the gear), x with left, the gap (Footer and Button pills panels)
+function footerAlign(p) {
   field(p, 'align', ['footer'], 'align', { t: 'select', opts: ['left', 'center', 'right'], names: { left: 'Left (at x)', center: 'Centre', right: 'Right (before the gear)' }, def: 'left', omit: true, rebuild: true, title: 'footer.align: the row of buttons at x, in the middle of the screen, or at the right' });
   const g2 = grid2(p);
   if (pick(jStr(at(['footer']) || {}, 'align'), ['left', 'center', 'right'], 'left') === 'left') field(g2, 'x', ['footer'], 'x', { t: 'int', min: 0, max: W - 40, def: 16, omit: true, title: 'footer.x: the first button\'s x (with align left)' });
   field(g2, 'gap', ['footer'], 'gap', { t: 'int', min: 0, max: 80, def: 8, omit: true, title: 'footer.gap: the space between the buttons' });
+}
+function propsFooter(p) {
+  head(p, 'footer', 'Footer');
+  field(p, 'show', ['footer'], 'show', { t: 'bool', rebuild: true });
+  chipList(p, 'buttons', ['footer'], 'buttons', BUTTONS, BUTTONS, 8);
+  field(p, 'settings gear', ['footer'], 'gear', { t: 'bool' });
+  field(p, 'text size', ['footer'], 'text_scale', { t: 'float', min: 0.6, max: 1.6, def: 1, title: 'The buttons\' words' });
+  field(p, 'style', ['footer'], 'style', { t: 'select', opts: ['pill', 'text'], names: { pill: 'Pills', text: 'Text only' }, def: 'pill', omit: true, title: 'footer.style: "text" draws the buttons\' words without their pills (the gear keeps its own)' });
+  footerAlign(p);
   field(p, 'capitals', ['footer'], 'uppercase', { t: 'bool', def: false, omit: true, title: 'footer.uppercase: the buttons\' words in capitals' });
   field(p, 'band colour', ['footer'], 'band', { t: 'color' });
   const m = more(p, 'footer');
@@ -2946,6 +3014,7 @@ function propsText(p, s) {
   field(p, 'align', path, 'align', { t: 'select', opts: ['left', 'center', 'right'], def: 'left' });
   opSlider(p, path);
   const m = more(p, 'text');
+  field(m, 'wrap lines', path, 'wrap', { t: 'bool', def: true, omit: true, title: 'wrap: more than one line allowed; off: always one line, cut with ...' });
   field(m, 'lines', path, 'lines', { t: 'int', min: 1, max: 60, def: sb.value === 'description' ? 30 : 1 });
   field(m, 'capitals', path, 'uppercase', { t: 'bool', def: false });
   actionsBar(p);
@@ -3229,6 +3298,11 @@ function themeObject() {
   const full = { name: doc.name || 'My theme', author: doc.author || '' };
   o = Object.assign(full, o);
   if (!o.author) delete o.author;
+  if (isObj(o.list)) {   // (list.marquee: false when off, else { speed, hold } only when they differ)
+    const m = mqOut(isObj(doc.list) ? doc.list.marquee : undefined);
+    if (m === undefined) delete o.list.marquee; else o.list.marquee = m;
+    if (!Object.keys(o.list).length) delete o.list;
+  }
   if (Array.isArray(doc.images) && doc.images.length) {   // (whole: a picture's keys with its place)
     o.images = doc.images.filter(isObj).map(g => {
       const r = {};
@@ -3237,6 +3311,8 @@ function themeObject() {
       return r;
     });
   }
+  if (Array.isArray(o.texts))   // (a text's wrap: only false written, true is the default)
+    o.texts = o.texts.map(e => { if (!isObj(e) || e.wrap !== true) return e; const r = clone(e); delete r.wrap; return r; });
   return o;
 }
 function inline(v) {
@@ -3295,7 +3371,10 @@ function packageEntries() {
   if (doc.music) want.add(doc.music);
   if (isObj(doc.snap) && typeof doc.snap.blank === 'string' && doc.snap.blank) want.add(doc.snap.blank);
   const T2 = evalTheme(doc);   // (the theme as it is now, drawn or not)
-  if (T2.font && T2.font.file && files.has(T2.font.file)) want.add(T2.font.file);
+  if (T2.font && T2.font.file && files.has(T2.font.file)) {
+    want.add(T2.font.file);   // (and the font's licence, loaded with it: the OFL asks for it next to the font)
+    for (const n of files.keys()) if (/^(OFL|LICEN[CS]E)[^/]*\.txt$/i.test(n)) want.add(n);
+  }
   if (T2.sfx && T2.sfx.move && T2.sfx.move !== '-') want.add(T2.sfx.move);
   if (T2.ld && T2.ld.bg === 'image' && T2.ld.bgImage) want.add(T2.ld.bgImage);
   const missing = [];
@@ -3815,8 +3894,48 @@ function setMode(m) {
   sel = m === 'loading' ? { k: 'ldbg', i: -1 } : { k: 'theme', i: -1 }; selSet = [];
   NE.drawnKey = ''; refresh();
 }
+// templates with pictures, a font and sounds: their files fetched next to this page, then opened as their ZIP would be
+const TEMPLATE_PACKS = {
+  pandora: { name: 'Pandora', dir: 'templates/pandora/', files: ['manifest.json', 'pandora.json', 'pandora.png', 'keys_circle.png', 'keys_cross.png', 'pandora.ttf', 'bgm.wav', 'move.wav', 'OFL-BarlowCondensed.txt'] },
+};
+async function tplPack(k) {
+  const p = TEMPLATE_PACKS[k];
+  toast('Loading ' + p.name + '...');
+  const list = [];
+  try {
+    // (templates/<k>.js: the files as base64, read with a script tag, so a file:// copy of the editor works too)
+    const all = window.REBOX_TEMPLATE_FILES = window.REBOX_TEMPLATE_FILES || {};
+    if (!all[k] && typeof document.createElement('script').setAttribute === 'function' && document.head && document.head.appendChild)
+      await new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = p.dir.replace(/\/$/, '') + '.js';
+        s.onload = ok; s.onerror = () => no(new Error(s.src));
+        document.head.appendChild(s);
+      }).catch(() => {});
+    if (all[k]) {
+      for (const n of p.files) {
+        if (all[k][n] === undefined) throw new Error(n);
+        const b = atob(all[k][n]), u = new Uint8Array(b.length);
+        for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        list.push({ name: k + '/' + n, data: u });
+      }
+    } else for (const n of p.files) {   // (no script: the files one by one)
+      const r = await fetch(p.dir + n);
+      if (!r.ok) throw new Error(n + ': ' + r.status);
+      list.push({ name: k + '/' + n, data: new Uint8Array(await r.arrayBuffer()) });
+    }
+  } catch (e) {
+    const local = typeof location !== 'undefined' && location.protocol === 'file:';
+    toast('Could not load the ' + p.name + ' template' + (local ? ': open the editor from its web page (https://reyanon.github.io/ReBOX/editor/), not from a file' : ' (' + e.message + ')'));
+    return false;
+  }
+  await openFiles(list, k);
+  return true;
+}
 function tplLoad(k) {
-  if (hist.length > 1 && !confirm('Replace the theme with the "' + TEMPLATES[k].name + '" template? (Undo brings yours back.)')) return;
+  const t = TEMPLATES[k] || TEMPLATE_PACKS[k]; if (!t) return;
+  if (hist.length > 1 && !confirm('Replace the theme with the "' + t.name + '" template? (Undo brings yours back.)')) return;
+  if (TEMPLATE_PACKS[k]) return tplPack(k);
   loadDoc(clone(TEMPLATES[k]), 'Template ' + TEMPLATES[k].name);
 }
 function zoomBy(f) { setZoom(Math.round(zoom * f * 20) / 20); }
@@ -3832,7 +3951,7 @@ function showKeys() {
 const MENU_DEF = [
   ['File', () => [
     { ic: 'new', t: 'New', k: 'Ctrl+N', fn: () => $('bNew').click() },
-    { hd: 'Templates' }, { ic: 'layers', t: 'Default', fn: () => tplLoad('default') }, { ic: 'layers', t: 'Snap First', fn: () => tplLoad('snap') }, { ic: 'layers', t: 'Modern Text', fn: () => tplLoad('modern') }, { ic: 'layers', t: 'Sunset', fn: () => tplLoad('sunset') }, '-',
+    { hd: 'Templates' }, { ic: 'layers', t: 'Default', fn: () => tplLoad('default') }, { ic: 'layers', t: 'Snap First', fn: () => tplLoad('snap') }, { ic: 'layers', t: 'Modern Text', fn: () => tplLoad('modern') }, { ic: 'layers', t: 'Sunset', fn: () => tplLoad('sunset') }, { ic: 'layers', t: 'Pandora', fn: () => tplLoad('pandora') }, '-',
     { ic: 'open', t: 'Open ZIP...', k: 'Ctrl+O', fn: () => $('bOpen').click() }, '-',
     { ic: 'zip', t: 'Export ZIP', k: 'Ctrl+S', fn: () => $('bZip').click() }, { ic: 'json', t: 'Export JSON', fn: () => $('bJson').click() },
     { ic: 'copy', t: 'Copy JSON', fn: () => $('bCopy').click() }, { ic: 'eye', t: 'View JSON', fn: () => $('bView').click() }, '-',
@@ -3849,7 +3968,7 @@ const MENU_DEF = [
     { ic: 'grid', t: 'Show grid', check: () => $('gridShow').checked, fn: () => { $('gridShow').checked = !$('gridShow').checked; draw(); } },
     { ic: 'magnet', t: 'Snap to grid', check: () => $('snapOn').checked, fn: () => { $('snapOn').checked = !$('snapOn').checked; } },
     { t: 'Outlines of every part', check: () => mock.outlines, fn: () => { mock.outlines = !mock.outlines; $('mOutl').checked = mock.outlines; draw(); } },
-    { t: 'Pause the neon', check: () => NE.paused, fn: () => $('neonBtn').click() },
+    { t: 'Pause the neon and title scrolling', check: () => NE.paused, fn: () => $('neonBtn').click() },
     { ic: 'pad', t: 'Preview confirm: ' + (mock.confirm === 'circle' ? 'Circle' : 'Cross'), fn: () => { mock.confirm = mock.confirm === 'circle' ? 'cross' : 'circle'; toast('Preview confirm: ' + (mock.confirm === 'circle' ? 'Circle' : 'Cross')); refresh(); } }, '-',
     { ic: 'sliders', t: 'Preview options...', fn: togglePv }, '-',
     { t: 'Main screen', check: () => MODE === 'main', fn: () => setMode('main') }, { t: 'Loading screen', check: () => MODE === 'loading', fn: () => setMode('loading') }]],

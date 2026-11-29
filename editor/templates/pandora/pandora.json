@@ -1,0 +1,44 @@
+// ReBOX UI theme "Pandora": a lime metal arcade cabinet look. Pictures, music and sounds made for ReBOX (GPL-3.0); font Barlow Condensed (SIL OFL 1.1, OFL-BarlowCondensed.txt).
+{
+  "name": "Pandora",
+  "author": "ReBOX",
+  "palette": {
+    "top": "#1A2A0C", "bottom": "#0E1608", "panel": "#22340E", "accent": "#A8E040",
+    "dim": "#A8B090", "item": "#D2D8C2", "edge": "#6E9A2A"
+  },
+  "background": { "type": "gradient" },
+  "font": { "file": "pandora.ttf", "scale": 1.15 },
+  "images": [
+    { "path": "pandora.png", "x": 0, "y": 0, "width": 960, "height": 544, "z": -10 },
+    { "path": "keys_circle.png", "x": 780, "y": 380, "width": 40, "height": 60, "z": -9, "confirm": "circle" },
+    { "path": "keys_cross.png", "x": 780, "y": 380, "width": 40, "height": 60, "z": -9, "confirm": "cross" }
+  ],
+  "music": "bgm.wav",
+  "music_volume": 55,
+  "sounds": { "move": "move.wav", "volume": 60 },
+  "group": { "mode": "all" },
+  "header": { "show": false },
+  "tabs": { "show": false },
+  "boards": { "show": false },
+  "list": {
+    "x": 16, "width": 530, "y": 86, "height": 392, "row_height": 38, "spacing": 2, "text_scale": 1.0,
+    "color": "#C6CCB6", "uppercase": true, "separator": "#B8D86A40", "text_indent": 28, "bar_inset": 12,
+    "focus": { "mode": "bar", "snap": "none" }, "star": true, "scrollbar": false, "fade": 0
+  },
+  "focus": { "color": "#1F4FC8FF", "border": "#8FD8FF", "radius": 16, "glow": false, "shadow": false, "arrow": true },
+  "snap": { "x": 598, "y": 114, "width": 324, "height": 238, "fit": "cover", "border": false, "delay_ms": 400,
+            "fallback": ["boxart", "marquee"], "blank": false },
+  "pill": { "color": "#00000000", "border": "none", "border_width": 0, "radius": 0, "text_color": "#E4E8D4" },
+  "footer": {
+    "show": true, "height": 48, "band": "#00000000", "line": "none", "gear": false,
+    "style": "text", "align": "left", "x": 18, "gap": 18, "uppercase": true, "text_scale": 1.15,
+    "buttons": ["filter", "info", "favorite", "search", "options", "play"]
+  },
+  "labels": { "Play": "Launch", "Favorite": "Favorites", "Options": "Menu" },
+  "loading": {
+    "background": { "type": "image", "image": "pandora.png", "brightness": 0.45 },
+    "title": { "x": 40, "y": 230, "width": 880, "scale": 1.5, "color": "#FFD040", "align": "center" },
+    "stage": { "x": 40, "y": 280, "width": 880, "scale": 0.9, "color": "#C8E080", "align": "center" },
+    "bar": { "x": 200, "y": 330, "width": 560, "height": 12, "color": "#C8F060", "color2": "#6A9A20", "track_color": "#00000080" }
+  }
+}
