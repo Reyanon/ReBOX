@@ -43,6 +43,9 @@ extern void (*rbx_m68k_irqack_hook)(int level);
 #define YM_LINE 164                 // YM2151 clocks a line
 #define NEVER UINT64_MAX
 #define SW 496
+#ifdef S24_PROF_DEV   // (the device: the frontend's clock, a log line every 300 frames; sums over the threads)
+#define S24_PROF
+#endif
 #define SH 384
 #define NPAL 8192
 #define PAL_BLACK (2 * NPAL)
@@ -789,17 +792,23 @@ static void map_bus(int c)
 }
 
 // ---- video ----
-static struct {
+// (two of each: the render thread draws one while the next frame's is taken, rbx_video_set_depth(2); s_snap is the one
+// render draws, picked by rbx_video_render_seq; s_snap_last the one posted last. RBX_S24_DEPTH=1: one, as before)
+typedef struct {
 	uint16_t tileram[0x8000];
 	uint16_t charram[0x10000];
 	uint16_t spriteram[0x20000];
 	uint16_t paletteram[0x2000];
 	uint16_t mixer[16];
 	uint16_t sprd[0x2000], clip[0x2000];   // the sprite list (offsets of the entries, 0xffff: no clip)
+	int16_t sylo[0x2000], syhi[0x2000];   // (each listed sprite's rows, as draw_sprites counts them: a band skips the
+	                                      // others without reading their entries)
 	int nspr;
 	int order[12];
 	int pal_dirty;
-} *s_snap;
+} s24_snap;
+static s24_snap *s_snap, *s_snapv[2];
+static int s_snap_last;
 static uint16_t *s_pal_conv;
 static int s_pal_valid;
 static uint8_t *s_pri;   // the priority bitmap (SW x SH)
@@ -888,6 +897,14 @@ static inline void tile8(uint16_t *d, uint8_t *pr, uint32_t w, uint16_t col, int
 	st32(pr + 4, q1);
 }
 
+#define BANDS 16
+// (per band: the spans that drew something; a band is drawn by one thread at a time, its rows tell which: s24_draw
+// leaves out a layer's transparent draw that would write again what its opaque draw wrote, nothing drawn since)
+static unsigned s_bdraw[BANDS];
+#ifdef S24_PROF
+static unsigned long long s_lt[8][2];
+static int s_cur_l, s_cur_o;
+#endif
 // a span [xa, xb) of one row of tilemap t (src x = x + dx, row sy), by tiles: the tile and its two char words looked
 // up once per tile. need_cat: only tiles of category tpri; write_zero: pen 0 written too (else transparent).
 // The same pixels as tm_pixel per pixel (whole tiles by tile8, rows without a tile of the category skipped)
@@ -899,6 +916,7 @@ static void span_tilemap(uint16_t *d, uint8_t *pr, int t, int xa, int xb, int dx
 		return;
 	const uint16_t *tr = s_snap->tileram + ((t << 12) | ((sy >> 3) << 6)), *cr = s_snap->charram;
 	const int cy = (sy & 7) << 1;
+	int drew = 0;
 	for (int x = xa; x < xb;) {
 		const int sx = (x + dx) & 511, px = sx & 7;
 		int n = 8 - px;
@@ -917,8 +935,12 @@ static void span_tilemap(uint16_t *d, uint8_t *pr, int t, int xa, int xb, int dx
 			continue;
 		}
 		const uint16_t col = (uint16_t)(((v >> 7) & 0xff) << 4);
+		drew = 1;
 		uint16_t *dd = d + x;
 		uint8_t *pp = pr + x;
+#ifdef S24_PROF
+		s_lt[s_cur_l][s_cur_o]++;
+#endif
 		if (n == 8)
 			tile8(dd, pp, w, col, write_zero, lpri);
 		else if (write_zero)
@@ -936,6 +958,8 @@ static void span_tilemap(uint16_t *d, uint8_t *pr, int t, int xa, int xb, int dx
 			}
 		x += n;
 	}
+	if (drew)
+		s_bdraw[(int)((d - rbx_video.bitmap) / rbx_video.pitch) / (SH / BANDS)]++;
 }
 
 // tilemap::draw of one row's [x0, x1): tilemap t scrolled (src x = x + dx, src y), category tpri
@@ -999,6 +1023,9 @@ static uint64_t s_skip[4][SH];   // (per band rows: the threads drawing bands wr
 // drawn later covers, left out (the same pixels: the later layer writes every pixel of them, the priority bit too)
 static void draw_layer(int layer, int lpri, int opaque, int y0, int y1, const uint64_t *skip)
 {
+#ifdef S24_PROF
+	s_cur_l = layer; s_cur_o = opaque;
+#endif
 	const uint16_t *tr = s_snap->tileram;
 	uint16_t hscr = tr[0x5000 + (layer >> 1)];
 	const uint16_t vscr = tr[0x5004 + (layer >> 1)];
@@ -1081,7 +1108,7 @@ static void draw_layer(int layer, int lpri, int opaque, int y0, int y1, const ui
 }
 
 // the sprite list (segas24_sprite_device::draw's first loop), from the live RAM into the snapshot
-static void sprite_list(void)
+static void sprite_list(s24_snap *sn)
 {
 	const uint16_t *ram = b.spriteram;
 	uint16_t curspr = 0;
@@ -1103,24 +1130,53 @@ static void sprite_list(void)
 			cclip = so;
 			continue;
 		}
-		s_snap->sprd[count] = so;
-		s_snap->clip[count] = cclip;
+		sn->sprd[count] = so;
+		sn->clip[count] = cclip;
+		{
+			int zy = source[1] & 0xff;   // (zoomy: the low byte either way)
+			if (!zy) zy = 0x3f;
+			zy++;
+			int y = source[4] & 0xfff;
+			if (y & 0x800) y -= 0x1000;
+			const int syb = 1 << ((source[4] & 0x7000) >> 12);
+			sn->sylo[count] = (int16_t)y;
+			sn->syhi[count] = (int16_t)(y + ((0x20 + 8 * syb * zy) >> 6) - 1);
+		}
 		count++;
 		if (!curspr)
 			break;
 	}
-	s_snap->nspr = count;
+	sn->nspr = count;
 }
 
 // segas24_sprite_device::draw for the rows [y0, y1)
+#ifdef S24_PROF_DEV
+static unsigned s_cv, s_cr, s_czr, s_ct, s_cd, s_cl;   // (visits, rows, zoomed rows, pixels tested, drawn, list walked)
+#define SC(x) (l_##x)++
+#else
+#define SC(x)
+#endif
+// per row, bit k: pixels 8k..8k+7 all drawn by sprites (priority byte 0xff, written by sprites only): a later sprite's
+// row there draws nothing (Scramble Spirits: 3/4 of the sprites' pixels were behind sprites drawn before). The band's rows
+static uint64_t s_cov[SH];
 static void draw_sprites(int y0, int y1, const int *spri)
 {
+	for (int y = y0; y < y1; y++)
+		s_cov[y] = 0;
+#ifdef S24_PROF_DEV
+	unsigned l_s_cv = 0, l_s_cr = 0, l_s_czr = 0, l_s_ct = 0, l_s_cd = 0, l_s_cl = 0;
+#endif
 	const uint16_t *ram = s_snap->spriteram;
 	uint8_t pmt[4];
 	for (int i = 0; i < 4; i++)
 		pmt[i] = (uint8_t)(0xff << (1 + spri[3 - i]));
 	for (int n = s_snap->nspr - 1; n >= 0; n--) {
+		if (s_snap->sylo[n] > y1 - 1 || s_snap->syhi[n] < y0)   // (none of its rows in the band: the cull below says so too)
+			continue;
+
 		const uint16_t *source = ram + (s_snap->sprd[n] << 3);
+		SC(s_cv);
+
 		const uint16_t *cclip = s_snap->clip[n] != 0xffff ? ram + (s_snap->clip[n] << 3) : NULL;
 		int min_x, min_y, max_x, max_y, clip_first, clip_last;
 		if (cclip) {
@@ -1173,6 +1229,19 @@ static void draw_sprites(int y0, int y1, const int *spri)
 		// (the rows it covers: one each time the 8 sy steps of zoomy from 0x20 pass 0x40; none in the clip: nothing drawn)
 		if (y > max_y || y + ((0x20 + 8 * sy * zoomy) >> 6) <= min_y)
 			continue;
+		if (zoomx == 0x40 && zoomy == 0x40) {   // (not zoomed: its rows and cells in the clip all drawn by sprites in front:
+			// nothing to draw, left before its set-up)
+			const int xl = x > min_x ? x : min_x, xh = x + 8 * sx - 1 < max_x ? x + 8 * sx - 1 : max_x;
+			const int yl = y > min_y ? y : min_y, yh = y + 8 * sy - 1 < max_y ? y + 8 * sy - 1 : max_y;
+			if (xl > xh || yl > yh)
+				continue;
+			const uint64_t need = (2ull << (xh >> 3)) - (1ull << (xl >> 3));
+			int yy = yl;
+			while (yy <= yh && (s_cov[yy] & need) == need)
+				yy++;
+			if (yy > yh)
+				continue;
+		}
 		const uint16_t *pix = ram + (source[3] & 0x3fff) * 0x8;
 		uint16_t colors[16];
 		uint8_t pm[16];
@@ -1187,10 +1256,99 @@ static void draw_sprites(int y0, int y1, const int *spri)
 			colors[px * 2 + 1] = (uint16_t)c;
 		}
 		const uint32_t offset = (source[2] & 0x7fff) * 0x10;
+
+		if (zoomx == 0x40 && zoomy == 0x40) {
+			uint32_t ent[16];   // (pen c: its colour, the priority mask above; 0: transparent)
+			for (int c = 0; c < 16; c++)
+				ent[c] = colors[c] ? (uint32_t)colors[c] | (uint32_t)pm[c] << 16 : 0;
+			// not zoomed (the stepping below makes one pixel per source pixel, one row per source row from xmod = ymod =
+			// 0x20): block (px, py) at x + 8 px, y + 8 py. The same pixels; a transparent pen is left before the
+			// priority's read (the device spent ~120 ns a pixel in the stepping)
+			for (int py = 0; py < sy; py++) {
+				const int by = y + py * 8;
+				if (by > max_y)
+					break;
+				if (by + 7 < min_y)
+					continue;
+				for (int px = 0; px < sx; px++) {
+					SC(s_cl);
+					const int bx = x + px * 8;
+					if (bx > max_x || bx + 7 < min_x)
+						continue;
+					uint32_t newoffset = offset + 0x10 * (uint32_t)(flipx ? sx - px - 1 : px) +
+					                     0x10 * (uint32_t)sx * (uint32_t)(flipy ? sy - py - 1 : py) + (flipy ? 7 * 2 : 0);
+					// (the block's columns in the clip, once; pixel zx's pen at bits 28 - 4 zx after a flipped row's
+					// nibbles are reversed)
+					const int zs = bx < min_x ? min_x - bx : 0, ze = bx + 7 > max_x ? max_x - bx + 1 : 8;
+					uint16_t *dcol = rbx_video.bitmap + bx;
+					const int c0 = (bx + zs) >> 3, c1 = (bx + ze - 1) >> 3;   // (the 8-pixel cells of its columns)
+					const uint64_t cneed = (2ull << c1) - (1ull << c0);
+					uint8_t *pcol = s_pri + bx;
+					for (int zy = 0; zy < 8; zy++, newoffset += flipy ? (uint32_t)-2 : 2u) {
+						const int yy = by + zy;
+						if (yy < min_y || yy > max_y || !(yy <= clip_first || yy >= clip_last))
+							continue;
+						if ((s_cov[yy] & cneed) == cneed)   // (its cells all drawn by sprites in front: nothing to draw)
+							continue;
+						uint32_t rw = (uint32_t)ram[newoffset & 0x1ffff] << 16 | ram[(newoffset + 1) & 0x1ffff];
+						SC(s_cr);
+						if (!rw && !colors[0])
+							continue;
+						if (flipx) {
+							rw = (rw >> 16) | (rw << 16);
+							rw = ((rw >> 8) & 0x00ff00ffu) | ((rw << 8) & 0xff00ff00u);
+							rw = ((rw >> 4) & 0x0f0f0f0fu) | ((rw << 4) & 0xf0f0f0f0u);
+						}
+						uint16_t *drow = dcol + yy * rbx_video.pitch;
+						uint8_t *prow = pcol + yy * SW;
+						if (ze - zs >= 4) {   // (its columns, 4 to 8, all drawn by sprites: the first and last 4 cover them)
+							uint32_t a, c;
+							memcpy(&a, prow + zs, 4);
+							memcpy(&c, prow + ze - 4, 4);
+							if ((a & c) == 0xffffffffu)
+								continue;
+						}
+						int drew = 0;
+						for (int zx = zs; zx < ze; zx++) {
+							const uint32_t e = ent[(rw >> (28 - 4 * zx)) & 0xf];
+							if (!e || (prow[zx] & (e >> 16)))
+								continue;
+							if ((e & 0xffff) == 1)
+								drow[zx] |= 0x2000;
+							else
+								drow[zx] = (uint16_t)e;
+							prow[zx] = 0xff;
+							drew = 1;
+						}
+						if (drew)   // (the cells now wholly drawn by sprites: in the cover table)
+							for (int cc = c0; cc <= c1; cc++) {
+								uint32_t a, c;
+								memcpy(&a, s_pri + yy * SW + cc * 8, 4);
+								memcpy(&c, s_pri + yy * SW + cc * 8 + 4, 4);
+								if ((a & c) == 0xffffffffu)
+									s_cov[yy] |= 1ull << cc;
+							}
+					}
+				}
+			}
+
+			continue;
+		}
 		int xmod = 0x20, ymod = 0x20;
 		for (int py = 0; py < sy; py++) {
+			{	// (a block of 8 source rows wholly outside the band's rows: its rows counted, not walked; past the band: done)
+				const int rows = (ymod + 8 * zoomy) >> 6;
+				if (y > max_y)
+					break;
+				if (y + rows - 1 < min_y) {
+					y += rows;
+					ymod = (ymod + 8 * zoomy) & 0x3f;
+					continue;
+				}
+			}
 			int xmod1 = xmod, xpos1 = x, ypos1 = y, ymod1 = ymod;
 			for (int px = 0; px < sx; px++) {
+				SC(s_cl);
 				int xmod2 = xmod1, xpos2 = xpos1;
 				const uint32_t addoffset = 0x10 * (uint32_t)(flipx ? sx - px - 1 : px) +
 				                           0x10 * (uint32_t)sx * (uint32_t)(flipy ? sy - py - 1 : py) + (flipy ? 7 * 2 : 0);
@@ -1207,6 +1365,36 @@ static void draw_sprites(int y0, int y1, const int *spri)
 							uint8_t *prow = s_pri + ypos1 * SW;
 							// (the row's 8 pens: pixel zx1 at bits 28 - 4 zx1)
 							const uint32_t rw = (uint32_t)ram[newoffset & 0x1ffff] << 16 | ram[(newoffset + 1) & 0x1ffff];
+							SC(s_czr);
+							if (zoomx == 0x40) {   // (not zoomed across: pixel zx at xpos1 + zx, xmod unchanged; the same pixels)
+								if (rw || colors[0]) {   // (all 8 pens 0 with colour 0 transparent: nothing drawn)
+									for (int zx = 0; zx < 8; zx++) {
+										if (xpos1 + zx < min_x || xpos1 + zx > max_x)
+											continue;
+										const int zx1 = flipx ? 7 - zx : zx;
+										int c = (int)(rw >> (28 - 4 * zx1)) & 0xf;
+										uint8_t *pri = prow + xpos1 + zx;
+										SC(s_ct);
+										if (!(*pri & pm[c])) {
+											c = colors[c];
+											if (c) {
+												uint16_t *dst = drow + xpos1 + zx;
+												if (c == 1)
+													*dst |= 0x2000;
+												else
+													*dst = (uint16_t)c;
+												*pri = 0xff;
+											}
+										}
+									}
+								}
+								xpos2 = xpos1 + 8;
+								xmod2 = xmod1;
+							} else if (!rw && !colors[0]) {   // (8 transparent pens: where the stepping ends, nothing drawn)
+								const int t = xmod1 + 8 * zoomx;
+								xpos2 = xpos1 + (t >> 6);
+								xmod2 = t & 0x3f;
+							} else
 							for (int zx = 0; zx < 8; zx++) {
 								xmod2 += zoomx;
 								while (xmod2 >= 0x40) {
@@ -1214,6 +1402,7 @@ static void draw_sprites(int y0, int y1, const int *spri)
 										const int zx1 = flipx ? 7 - zx : zx;
 										int c = (int)(rw >> (28 - 4 * zx1)) & 0xf;
 										uint8_t *pri = prow + xpos2;
+										SC(s_ct);
 										if (!(*pri & pm[c])) {
 											c = colors[c];
 											if (c) {
@@ -1245,20 +1434,32 @@ static void draw_sprites(int y0, int y1, const int *spri)
 			y = ypos1;
 			ymod = ymod1;
 		}
+
 	}
+#ifdef S24_PROF_DEV
+
+
+	__atomic_add_fetch(&s_cv, l_s_cv, __ATOMIC_RELAXED); __atomic_add_fetch(&s_cr, l_s_cr, __ATOMIC_RELAXED);
+	__atomic_add_fetch(&s_czr, l_s_czr, __ATOMIC_RELAXED); __atomic_add_fetch(&s_ct, l_s_ct, __ATOMIC_RELAXED);
+	__atomic_add_fetch(&s_cd, l_s_cd, __ATOMIC_RELAXED); __atomic_add_fetch(&s_cl, l_s_cl, __ATOMIC_RELAXED);
+#endif
 }
 
 #ifdef S24_PROF
 #include <time.h>
-static double s_ph[4];
+static double s_ph[5];
 static int s_prof_n;
-static void prof_print(void) { int n = s_prof_n ? s_prof_n : 1; fprintf(stderr, "S24PROF %d frames clr %.3f opq %.3f trn %.3f spr %.3f\n", s_prof_n, s_ph[0] / n, s_ph[1] / n, s_ph[2] / n, s_ph[3] / n); }
+static void prof_print(void) { int n = s_prof_n ? s_prof_n : 1; fprintf(stderr, "S24PROF %d frames clr %.3f opq %.3f trn %.3f spr %.3f\n", s_prof_n, s_ph[0] / n, s_ph[1] / n, s_ph[2] / n, s_ph[3] / n);
+	for (int l = 0; l < 8; l++) fprintf(stderr, "S24PROF layer %d tiles/frame opaque %llu transparent %llu\n", l, s_lt[l][1] / n, s_lt[l][0] / n); }
+#ifdef S24_PROF_DEV
+static double prof_now(void) { return rbx_clock_us() / 1000.0; }
+#else
 static double prof_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+#endif
 #define PROF_T(v) const double v = prof_now()
 #else
 #define PROF_T(v)
 #endif
-#define BANDS 8
 static void s24_draw(int y0, int y1)
 {
 	if (s_snap->mixer[13] & 1) {
@@ -1287,26 +1488,55 @@ static void s24_draw(int y0, int y1)
 			later |= layer_cover(el[k], y);
 		}
 	}
-	for (int k = 0; k < ne; k++)
+	const int band = y0 / (SH / BANDS);
+	unsigned mark[8];
+	int odrawn[8] = { 0 };
+	for (int k = 0; k < ne; k++) {
 		draw_layer(el[k], 0, 1, y0, y1, s_skip[k]);
+		mark[el[k]] = s_bdraw[band];   // (what was drawn up to its opaque draw)
+		odrawn[el[k]] = 1;
+	}
 	PROF_T(t2);
 	int spri[4] = { 0, 0, 0, 0 }, level = 0;
 	// the first layer of the order when it is the last opaque one (category 0, level 0): it would write again the
 	// pixels and priority bit its opaque draw wrote last, left out
 	for (int i = (ne && order[0] == el[ne - 1]) ? 1 : 0; i < 12; i++) {
-		if (order[i] < 8)
+		if (order[i] < 8) {
+			// (a layer drawn opaque at level 0 with nothing drawn since: its transparent draw writes the same pixels
+			// and the same priority bit again: left out; Scramble Spirits' playfield drew twice)
+			if (level == 0 && odrawn[order[i]] && s_bdraw[band] == mark[order[i]])
+				continue;
 			draw_layer(order[i], level, 0, y0, y1, NULL);
-		else
+		} else
 			spri[order[i] - 8] = level++;
 	}
 	PROF_T(t3);
+#ifndef S24_NOSPR   /* (measuring only: the sprites left out) */
 	draw_sprites(y0, y1, spri);
+#endif
 #ifdef S24_PROF
+#ifndef S24_PROF_DEV
+	if (y0 == 0 && (s_prof_n % 200) == 0) { fprintf(stderr, "S24ORD"); for (int i = 0; i < 12; i++) fprintf(stderr, " %d", order[i]); fprintf(stderr, " | el"); for (int k = 0; k < ne; k++) fprintf(stderr, " %d", el[k]); fprintf(stderr, "\n"); }
+#endif
 	PROF_T(t4);
+#ifndef S24_PROF_DEV
 	static int reg;
 	if (!reg) { reg = 1; atexit(prof_print); }
+#endif
 	s_ph[0] += t1 - t0; s_ph[1] += t2 - t1; s_ph[2] += t3 - t2; s_ph[3] += t4 - t3;
 	if (y0 == 0) s_prof_n++;
+#ifdef S24_PROF_DEV
+	if (y0 == 0 && s_prof_n == 300) {
+		rbx_log("S24PROF spr/frame: visits %u rows %u zoomed rows %u tested %u drawn %u blocks %u", s_cv / 300, s_cr / 300, s_czr / 300, s_ct / 300, s_cd / 300, s_cl / 300);
+		s_cv = s_cr = s_czr = s_ct = s_cd = s_cl = 0;
+
+
+		rbx_log("S24PROF clr %.2f opq %.2f trn %.2f spr %.2f out %.2f ms/frame", s_ph[0] / 300, s_ph[1] / 300, s_ph[2] / 300,
+		        s_ph[3] / 300, s_ph[4] / 300);
+		s_ph[0] = s_ph[1] = s_ph[2] = s_ph[3] = s_ph[4] = 0;
+		s_prof_n = 0;
+	}
+#endif
 #endif
 }
 
@@ -1315,7 +1545,7 @@ static void s24_draw(int y0, int y1)
 // each band's rows written with it. The same pixels as video_out
 static uint32_t *s_olut, *s_olut_src;
 static uint32_t (*s_olut_fn)(int, int, int);   // (no parameter names: b is the board macro)
-static int s_olut_bpp, s_out;
+static int s_olut_bpp, s_out, s_olut_stale = 1;
 static void band_out(int y0, int y1)
 {
 	const int mask = rbx_video.palette_size - 1;
@@ -1333,15 +1563,45 @@ static void band_out(int y0, int y1)
 		}
 	}
 }
+#ifdef S24_PROF
+static uint64_t s_band_us, s_band_n;   // (measuring: the bands' drawing time summed over the threads)
+#endif
 static void s24_band(int band)
 {
+#ifdef S24_PROF
+	const uint64_t t0 = rbx_clock_us();
+#endif
 	const int y0 = SH * band / BANDS, y1 = SH * (band + 1) / BANDS;
 	s24_draw(y0, y1);
+#ifdef S24_PROF
+	PROF_T(o0);
+#endif
 	if (s_out)
 		band_out(y0, y1);
+#ifdef S24_PROF
+	PROF_T(o1);
+	s_ph[4] += o1 - o0;
+#endif
+#ifdef S24_PROF
+	__atomic_add_fetch(&s_band_us, rbx_clock_us() - t0, __ATOMIC_RELAXED);
+	if (__atomic_add_fetch(&s_band_n, 1, __ATOMIC_RELAXED) % (BANDS * 300) == 0) {
+		rbx_log("s24: bands %.2f ms/frame", __atomic_exchange_n(&s_band_us, 0, __ATOMIC_RELAXED) / 300000.0);
+	}
+#endif
 }
 static decoband_t s_bands = { 0, 0, 0, 0, BANDS, s24_band };
-static int s24_help(int helper) { return decoband_help(&s_bands, helper); }
+// (the sampled activity marks, ADR-155: the two 68000s, the bands drawn helping, the rest of the driver)
+enum { S24_PA_MAIN = RBX_PA_DRV, S24_PA_SUB, S24_PA_HELP, S24_PA_OTHER, S24_PA_END };
+static const char *const s_s24_pa_names[] = { "68000 main", "68000 sub", "draw help", "s24 other" };
+static int s24_help(int helper)
+{
+	if ((helper & 0xff) != 1)   // (only the emulation thread marks: rbx_prof.h)
+		return decoband_help(&s_bands, helper);
+	const unsigned pa = rbx_prof_enter(S24_PA_HELP);
+	const int r = decoband_help(&s_bands, helper);
+	rbx_prof_leave(pa);
+	return r;
+}
 
 static void out_table(void)   // (video_out's table: the entries that changed, all of them for another format)
 {
@@ -1360,6 +1620,7 @@ static void out_table(void)   // (video_out's table: the entries that changed, a
 
 static void s24_render(void)
 {
+	s_snap = s_snapv[rbx_video_render_seq() & 1];
 	if (s_snap->pal_dirty || !s_pal_valid) {
 		for (int i = 0; i < NPAL; i++) {
 			const uint16_t v = s_snap->paletteram[i];
@@ -1371,6 +1632,7 @@ static void s24_render(void)
 		rbx_video.palette[PAL_BLACK] = 0;
 		s_pal_valid = 1;
 		s_snap->pal_dirty = 0;
+		s_olut_stale = 1;
 	}
 	if (!s_pen2[1])
 		pen_tables();
@@ -1384,8 +1646,12 @@ static void s24_render(void)
 		s_cat1[r >> 6][r & 63] = (uint64_t)hi << 32 | lo;
 	}
 	s_out = rbx_video.out && !rbx_video.blank && s_olut && (rbx_video.out_bpp == 2 || rbx_video.out_bpp == 4);
-	if (s_out)
+	// (the output table follows rbx_video.palette, which changes only above: walked again only then or for another
+	// format; its 32768 entries walked every frame took the render thread ~1 ms before the bands, the others waiting)
+	if (s_out && (s_olut_stale || s_olut_fn != rbx_video.out_color || s_olut_bpp != rbx_video.out_bpp)) {
 		out_table();
+		s_olut_stale = 0;
+	}
 	decoband_run(&s_bands);
 	if (s_out)
 		rbx_video.out_done = 1;
@@ -1393,19 +1659,22 @@ static void s24_render(void)
 
 static void vblank_draw(void)   // (screen_update at the vblank's end)
 {
-	rbx_video_wait_idle();
-	if (memcmp(s_snap->paletteram, b.paletteram, sizeof(b.paletteram))) {
-		memcpy(s_snap->paletteram, b.paletteram, sizeof(b.paletteram));
-		s_snap->pal_dirty = 1;
-	}
-	memcpy(s_snap->tileram, b.tileram, sizeof(b.tileram));
-	memcpy(s_snap->charram, b.charram, sizeof(b.charram));
-	memcpy(s_snap->spriteram, b.spriteram, sizeof(b.spriteram));
-	memcpy(s_snap->mixer, b.mixer, sizeof(b.mixer));
-	sprite_list();
+	rbx_video_wait_slot();   // (a free snapshot: the frame before this one may still be being drawn)
+	const int slot = (int)(rbx_video_post_seq() & 1);
+	s24_snap *const sn = s_snapv[slot];
+	// (the palette changed against the frame posted last, whose palette render converted last)
+	const int dirty = memcmp(s_snapv[s_snap_last]->paletteram, b.paletteram, sizeof(b.paletteram)) != 0;
+	if (dirty || (slot != s_snap_last && memcmp(sn->paletteram, b.paletteram, sizeof(b.paletteram))))
+		memcpy(sn->paletteram, b.paletteram, sizeof(b.paletteram));
+	sn->pal_dirty = dirty;
+	memcpy(sn->tileram, b.tileram, sizeof(b.tileram));
+	memcpy(sn->charram, b.charram, sizeof(b.charram));
+	memcpy(sn->spriteram, b.spriteram, sizeof(b.spriteram));
+	memcpy(sn->mixer, b.mixer, sizeof(b.mixer));
+	sprite_list(sn);
 	// the layers' order: by the mixer's priorities, then the default one (higher first)
 	static const int default_pri[12] = { 0, 1, 2, 3, 4, 5, 6, 7, -4, -3, -2, -1 };
-	int *order = s_snap->order;
+	int *order = sn->order;
 	for (int i = 0; i < 12; i++)
 		order[i] = i;
 	for (int i = 1; i < 12; i++) {   // (insertion sort on a total order: std::sort's result)
@@ -1421,6 +1690,7 @@ static void vblank_draw(void)   // (screen_update at the vblank's end)
 		}
 		order[j + 1] = v;
 	}
+	s_snap_last = slot;
 	rbx_video_frame_done();
 }
 
@@ -1523,6 +1793,52 @@ static uint64_t next_timer(void)
 }
 
 // device_scheduler::timeslice: the CPUs to the next timer (a CPU's slice cut short moves the target back)
+// A CPU spinning in "tst.b flag; beq.s back" (abs.l 4a39 / abs.w 4a38, Scramble Spirits' two wait loops: half the
+// 68000s' instructions) at its slice's start, the flag 0 in RAM and no interrupt to take: nothing can change in its
+// slice (the other CPU and the timers run apart, interrupts come between slices), so the slice's cycles are eaten as
+// Musashi would run them: the instructions' cycles to the first sum past the slice, the PC and flags where it would
+// stop. Returns the cycles run, 0 = not a wait loop (RBX_S24_NOIDLE=1: never)
+static int s_idle_on = -1;
+static int idle_slice(int cycles)
+{
+	const uint32_t pc = m68k_get_reg(NULL, M68K_REG_PC) & 0xffffff;
+	const unsigned op = m68k_read_memory_16(pc);
+	uint32_t flag;
+	int len, c1;
+	if (op == 0x4a39) {   // tst.b (xxx).l
+		flag = ((uint32_t)m68k_read_memory_16(pc + 2) << 16 | m68k_read_memory_16(pc + 4)) & 0xffffff;
+		len = 6;
+		c1 = 16;
+	} else if (op == 0x4a38) {   // tst.b (xxx).w
+		flag = (uint32_t)(int32_t)(int16_t)m68k_read_memory_16(pc + 2) & 0xffffff;
+		len = 4;
+		c1 = 12;
+	} else
+		return 0;
+	if (m68k_read_memory_16(pc + len) != (0x6700u | (uint8_t)(-(len + 2))))   // beq.s back to pc
+		return 0;
+	if (!((flag & 0xff0000) == 0xff0000 || flag < 0x40000))   // (RAM only: no read side effects)
+		return 0;
+	if (m68k_read_memory_8(flag))
+		return 0;
+	const uint32_t sr = m68k_get_reg(NULL, M68K_REG_SR), asserted = bus_of(s_cur)->irq_asserted & 0xfe;
+	if (asserted) {
+		const int level = 31 - __builtin_clz(asserted);
+		if (level == 7 || level > (int)((sr >> 8) & 7))
+			return 0;
+	}
+	const int per = c1 + 10, q = cycles / per, r = cycles % per;   // (beq.s taken: 10)
+	int ran = q * per;
+	uint32_t npc = pc;
+	if (r > 0 && r <= c1) {   // (stopped after a tst: at the beq)
+		ran += c1;
+		npc = pc + (uint32_t)len;
+	} else if (r > 0)
+		ran += per;
+	m68k_set_reg(M68K_REG_PC, npc);
+	m68k_set_reg(M68K_REG_SR, (sr & ~0x0fu) | 0x04u);   // (tst of 0: Z set, N V C clear)
+	return ran;
+}
 static void timeslice(void)
 {
 	while (b.base < next_timer()) {
@@ -1542,7 +1858,13 @@ static void timeslice(void)
 				cpu_switch(i);
 				s_exec = 1;
 				s_target = target;
-				ran = m68k_execute(cycles);
+				rbx_prof_set(i ? S24_PA_SUB : S24_PA_MAIN);
+				if (s_idle_on < 0)
+					s_idle_on = !getenv("RBX_S24_NOIDLE");
+				ran = s_idle_on ? idle_slice(cycles) : 0;
+				if (!ran)
+					ran = m68k_execute(cycles);
+				rbx_prof_set(S24_PA_OTHER);
 				s_exec = 0;
 			}
 			b.lt[i] += (uint64_t)ran * per;
@@ -1617,6 +1939,12 @@ static void s24_exit(void);
 
 static int s24_init(const rbx_game *g)
 {
+	rbx_prof_name(RBX_PA_DRV, s_s24_pa_names, S24_PA_END - RBX_PA_DRV);
+	rbx_render_set_help_cpu1(1);   // (the bands are heavy, CPU1 has only the YM2151: Scramble Spirits' sprites)
+	// the next frame's snapshot taken while this one is drawn (the emulation and the drawing overlap: Scramble Spirits'
+	// heaviest scenes); RBX_S24_DEPTH=1: the vblank waits for the drawing as before
+	if (!getenv("RBX_S24_DEPTH") || atoi(getenv("RBX_S24_DEPTH")) != 1)
+		rbx_video_set_depth(2);
 	char prefix[48];
 	{
 		const char *c = strchr(g->machine, ':');
@@ -1686,10 +2014,13 @@ static int s24_init(const rbx_game *g)
 		}
 		fd1094_init(&s_fd1094, b.subram, 0x40000, s_key);
 	}
-	s_snap = calloc(1, sizeof(*s_snap));
+	s_snapv[0] = calloc(1, sizeof(s24_snap));
+	s_snapv[1] = calloc(1, sizeof(s24_snap));
+	s_snap = s_snapv[0];
+	s_snap_last = 0;
 	s_pal_conv = (uint16_t *)calloc(NPAL, sizeof(uint16_t));
 	s_pri = (uint8_t *)calloc(SW * SH, 1);
-	if (!s_snap || !s_pal_conv || !s_pri) {
+	if (!s_snapv[0] || !s_snapv[1] || !s_pal_conv || !s_pri) {
 		rbx_fail("%s: out of memory", g->set);
 		s24_exit();
 		return -1;
@@ -1736,6 +2067,7 @@ static int s24_init(const rbx_game *g)
 	s_olut_src = (uint32_t *)calloc((size_t)rbx_video.palette_size, sizeof(uint32_t));
 	s_olut_fn = NULL;
 	s_olut_bpp = 0;
+	s_olut_stale = 1;
 	if (!s_olut || !s_olut_src) {
 		free(s_olut);
 		free(s_olut_src);
@@ -1777,8 +2109,9 @@ static void s24_exit(void)
 	free(s_mix_l);
 	free(s_mix_r);
 	s_mix_l = s_mix_r = NULL;
-	free(s_snap);
-	s_snap = NULL;
+	free(s_snapv[0]);
+	free(s_snapv[1]);
+	s_snapv[0] = s_snapv[1] = s_snap = NULL;
 	free(s_pal_conv);
 	s_pal_conv = NULL;
 	free(s_olut);

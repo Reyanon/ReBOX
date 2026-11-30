@@ -47,4 +47,14 @@ uint32_t adsp_get_ibase(int n);
 void adsp_load_boot_data(const uint8_t *src, uint32_t *dst);
 int adsp_state(void *ctx, int load);
 
+// the program memory written by the board, not through the core (a state loaded into its RAM): call after it
+void adsp_program_changed(void);
+
+// the ADSP run by a worker thread that cannot write code (the Vita): its JIT blocks compiled by the host's thread,
+// which calls adsp_jit_service now and then (a pc without one is interpreted meanwhile). Set before the worker runs
+void adsp_jit_set_queued(int on);
+void adsp_jit_service(void);
+
+void adsp_jit_log(void);   // (profiling: the JIT's counts since the last call)
+
 #endif

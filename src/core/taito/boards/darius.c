@@ -506,6 +506,7 @@ static int darius_init(const rbx_game *g)
 		darius_exit();
 		return -1;
 	}
+	rbx_video_set_screens(SCREENS);   // (three 4:3 monitors side by side: the frontend keeps that shape)
 	// 68000s
 	m68k_init();
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);

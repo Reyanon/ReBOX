@@ -1,0 +1,9 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Clones": "Clones",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Masquer : seuls les jeux parents sont listés (et recherchés), pas leurs clones"
+ }
+}

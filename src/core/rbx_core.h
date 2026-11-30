@@ -96,6 +96,9 @@ int rbx_running_game(void);            // index of the running game (-1 = none)
 
 // visible size of the unrotated screen. Rotation is rbx_game_rot()
 void rbx_screen(int *w, int *h);
+// monitors the running game's cabinet has side by side in that screen (Darius, The Ninja Warriors: 3, Warrior Blade: 2;
+// 1 for the others): each a 4:3 CRT, so the whole picture is screens * 4:3 wide
+int rbx_screens(void);
 // the running board's frame rate in milli-Hz (its own, or the rate its sound shows; 60000 until known)
 uint32_t rbx_frame_mhz(void);
 // on: the frontend runs the board's frames at their own rate (a display frame without one shows the last again), so
@@ -164,6 +167,7 @@ void rbx_render_stop(void);
 // another frontend thread (a spare core) helps draw the frame the render thread is drawing; 0 = nothing to do now
 int rbx_render_help(void);
 int rbx_render_help_one(int helper);   // (rbx.h)
+int rbx_render_help_cpu1(void);   // the board asks for a second helper on the sound threads' core (rbx.h)
 int rbx_video_depth(void);   // frames the emulation may post ahead of the render thread (1, or 2: show frame n - 2)
 int rbx_render_can_help(void);   // the running game splits its drawing (a helper thread is worth starting)
 // worker thread for a driver's own job (rbx.h rbx_aux_*): a thread loops on rbx_aux_run until it returns 0. Turn it on

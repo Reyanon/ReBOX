@@ -1,0 +1,13 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "CONTROLS (THIS GAME)": "조작 (이 게임)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "여기서 정한 버튼·스틱·연사·조합 키는 이 게임에만 저장됩니다",
+  "Use global controls": "전체 조작 설정 사용",
+  "Use global controls - press again": "전체 조작 설정 사용 - 한 번 더 누르세요",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "이 게임만의 조작 설정을 지우고 전체 설정(게임 목록의 옵션에서 정함)을 다시 씁니다",
+  "%s uses the global controls": "%s: 전체 조작 설정을 씁니다"
+ }
+}

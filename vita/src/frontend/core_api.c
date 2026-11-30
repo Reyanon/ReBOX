@@ -97,6 +97,8 @@ void rbx_core_screen(int *w, int *h, int *flags)
 	// (MAME ROTn: shown turned n degrees clockwise; VERTICAL is a quarter turn counter-clockwise, FLIPPED a half turn)
 	*flags = rot == 90 ? (RBX_SCREEN_VERTICAL | RBX_SCREEN_FLIPPED) : rot == 180 ? RBX_SCREEN_FLIPPED
 	       : rot == 270 ? RBX_SCREEN_VERTICAL : 0;
+	const int across = g >= 0 ? rbx_screens() : 1;
+	*flags |= ((across > 16 ? 16 : across) - 1) << RBX_SCREEN_ACROSS_SHIFT;
 }
 
 int rbx_core_run_frame(void *fb, int pitch, int16_t *audio, int max)

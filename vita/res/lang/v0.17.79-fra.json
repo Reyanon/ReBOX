@@ -1,0 +1,13 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "CONTROLS (THIS GAME)": "COMMANDES (CE JEU)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Les boutons, le stick, le turbo et les touches combo réglés ici ne valent que pour ce jeu",
+  "Use global controls": "Utiliser les commandes globales",
+  "Use global controls - press again": "Utiliser les commandes globales - appuyez à nouveau",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Supprime les commandes propres à ce jeu : il reprend les commandes globales (réglées dans les options de la liste des jeux)",
+  "%s uses the global controls": "%s utilise les commandes globales"
+ }
+}

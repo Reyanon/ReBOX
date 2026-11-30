@@ -1,0 +1,13 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "CONTROLS (THIS GAME)": "OHJAIMET (TÄMÄ PELI)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Tässä asetetut painikkeet, sauva, turbo ja yhdistelmänäppäimet koskevat vain tätä peliä",
+  "Use global controls": "Käytä yleisiä ohjaimia",
+  "Use global controls - press again": "Käytä yleisiä ohjaimia - paina uudelleen",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Poista tämän pelin omat ohjaimet: se käyttää taas yleisiä (asetetaan pelilistan asetuksissa)",
+  "%s uses the global controls": "%s käyttää yleisiä ohjaimia"
+ }
+}

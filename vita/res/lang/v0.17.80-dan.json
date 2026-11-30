@@ -1,0 +1,9 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Clones": "Kloner",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Skjul: kun de oprindelige sæt vises (og søges i), ikke deres kloner"
+ }
+}

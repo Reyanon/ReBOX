@@ -17,7 +17,7 @@
 
 #define SETTINGS_PATH RBX_DATA_DIR "settings.cfg"
 #define FAV_PATH RBX_DATA_DIR "favorites.cfg"
-#define GAME_CFG_DIR RBX_DATA_DIR "cfg/"   // (the games' files: <set>.cfg, <set>_game.cfg, <set>_touch.cfg)
+#define GAME_CFG_DIR RBX_DATA_DIR "cfg/"   // (the games' files: <set>.cfg, <set>_game.cfg, <set>_keys.cfg, <set>_touch.cfg)
 
 // Defaults (set 2026-10-28): FPS off, 4:3, Smooth, scanlines off (Medium when on), confirm X, art border, Graphite,
 // attack □ jump △ coin SELECT start START, turbo off (button 1 when set), DIP 2 bytes (157, 247)
@@ -57,6 +57,7 @@ rbx_settings g_settings = {
 	.theme_music_vol = -1,   // (the theme's own volume)
 	.theme_sfx = 1,
 	.list_marquee = RBX_MARQUEE_THEME,
+	.snap_fit = RBX_SNAPFIT_THEME,
 };
 
 static const char *const s_keymap_keys[RBX_ACT_COUNT] = { "key_attack", "key_jump", "key_coin", "key_start",
@@ -322,7 +323,7 @@ typedef struct {
 } game_part;
 static game_part s_global;   // values from the global settings file (written back to it while per-game settings are on)
 static int s_game_on;        // per-game settings are on for the current game
-static char s_game[16];      // current game's set name (per-game files <set>.cfg / <set>_game.cfg)
+static char s_game[16];      // current game's set name (per-game files <set>.cfg / <set>_game.cfg / <set>_keys.cfg)
 static void part_get(game_part *g)
 {
 	g->show_fps = g_settings.show_fps; g->aspect = g_settings.aspect; g->filter = g_settings.filter;
@@ -342,6 +343,41 @@ static void part_set(const game_part *g)
 	g_settings.rotate = g->rotate;
 	g_settings.touch_keys = g->touch_keys; g_settings.touch_show = g->touch_show;
 	g_settings.frame_buffer = g->frame_buffer;
+}
+// A game's own controls (issue #25: controls changed in a game's menu are that game's): <set>_keys.cfg, the ports and the
+// touch buttons on / shown, read after <set>_game.cfg. While a game is loaded the global file keeps the global controls
+static int s_keys_on;        // the current game has its own controls file
+static void keys_path(char *buf, int len)
+{
+	snprintf(buf, len, GAME_CFG_DIR "%s_keys.cfg", s_game);
+}
+// the controls in use differ from the global ones
+static int keys_differ(void)
+{
+	return memcmp(g_settings.port, s_global.port, sizeof(s_global.port)) != 0 ||
+		g_settings.touch_keys != s_global.touch_keys || g_settings.touch_show != s_global.touch_show;
+}
+// the global controls back in use
+static void keys_restore(void)
+{
+	memcpy(g_settings.port, s_global.port, sizeof(s_global.port));
+	g_settings.touch_keys = s_global.touch_keys;
+	g_settings.touch_show = s_global.touch_show;
+}
+// the values in use become the global ones (not while the game has its own settings; in a game not the controls: those
+// are the game's)
+static void global_take(void)
+{
+	if (s_game_on)
+		return;
+	game_part g;
+	part_get(&g);
+	if (s_game[0]) {
+		memcpy(g.port, s_global.port, sizeof(g.port));
+		g.touch_keys = s_global.touch_keys;
+		g.touch_show = s_global.touch_show;
+	}
+	s_global = g;
 }
 // Old turbo lines (turbo_attack / turbo_jump, one key per button) seen in the file being read. If the file has no turbo_key,
 // parse_end maps them to the single turbo key: attack -> button 1, else jump -> button 2
@@ -482,14 +518,11 @@ static int read_part(const char *key, int val)
 		return read_port(key, val);
 	return 1;
 }
-static void write_part(FILE *f, const game_part *g)
+// the controls' lines: every device's profile, then the touch buttons on / shown
+static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch_show)
 {
-	fprintf(f, "keyver=5\n"); // (first: the keys below are read with it; 3: a profile per device, 4, 5: the sticks)
-	fprintf(f, "show_fps=%d\naspect=%d\nfilter=%d\n", g->show_fps, g->aspect, g->filter);
-	fprintf(f, "scan_type=%d\nscan_strength=%d\n", g->scan_type, g->scan_strength);
-	fprintf(f, "border=%d\nborder_color=%d\n", g->border, g->border_color);
 	for (int i = 0; i < RBX_PROFILES; i++) {
-		const rbx_port *p = &g->port[i];
+		const rbx_port *p = &port[i];
 		char pre[16];
 		snprintf(pre, sizeof(pre), "%s.", re_pad_profile_key(i));
 		for (int a = 0; a < RBX_ACT_COUNT; a++)
@@ -507,7 +540,18 @@ static void write_part(FILE *f, const game_part *g)
 			if (s_combo_keys[k])
 				fprintf(f, "%scombo_%s=%d\n", pre, s_combo_keys[k], p->combo[k]);
 	}
-	fprintf(f, "rotate=%d\ntouch_keys=%d\ntouch_show=%d\n", g->rotate, g->touch_keys, g->touch_show);
+	fprintf(f, "touch_keys=%d\ntouch_show=%d\n", touch_keys, touch_show);
+}
+// ports = 0: without the controls (a game's <set>_game.cfg: its controls are in <set>_keys.cfg)
+static void write_part(FILE *f, const game_part *g, int ports)
+{
+	fprintf(f, "keyver=5\n"); // (first: the keys below are read with it; 3: a profile per device, 4, 5: the sticks)
+	fprintf(f, "show_fps=%d\naspect=%d\nfilter=%d\n", g->show_fps, g->aspect, g->filter);
+	fprintf(f, "scan_type=%d\nscan_strength=%d\n", g->scan_type, g->scan_strength);
+	fprintf(f, "border=%d\nborder_color=%d\n", g->border, g->border_color);
+	if (ports)
+		write_ports(f, g->port, g->touch_keys, g->touch_show);
+	fprintf(f, "rotate=%d\n", g->rotate);
 	fprintf(f, "frame_buffer=%d\n", g->frame_buffer);
 }
 
@@ -620,6 +664,7 @@ void rbx_settings_load(void)
 		else if (!strcmp(key, "list_filter")) g_settings.list_filter = clampi(val, 0, RBX_LIST_FILTER_COUNT - 1);
 		else if (!strcmp(key, "list_group")) g_settings.list_group = clampi(val, 0, RBX_GROUP_COUNT - 1);
 		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, 1);
+		else if (!strcmp(key, "list_clones")) g_settings.list_clones = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
 		else if (!strcmp(key, "theme")) g_settings.theme = clampi(val, 0, RBX_THEME_COUNT - 1);
 		else if (!strcmp(key, "snd_normalize")) g_settings.snd_normalize = val != 0;
@@ -630,6 +675,7 @@ void rbx_settings_load(void)
 			g_settings.theme_music_vol = val < 0 ? -1 : clampi(val, 0, 100) / 10 * 10;
 		else if (!strcmp(key, "theme_sfx")) g_settings.theme_sfx = val != 0;
 		else if (!strcmp(key, "list_marquee")) g_settings.list_marquee = clampi(val, 0, RBX_MARQUEE_COUNT - 1);
+		else if (!strcmp(key, "snap_fit")) g_settings.snap_fit = clampi(val, 0, RBX_SNAPFIT_COUNT - 1);
 		else if (!strcmp(key, "pad_p1")) g_settings.pad_src[0] = clampi(val, 0, RE_PAD_SRC_COUNT - 1);
 		else if (!strcmp(key, "pad_p2")) g_settings.pad_src[1] = clampi(val, 0, RE_PAD_SRC_COUNT - 1);
 		else if (!strcmp(key, "pad_p2_added")) g_settings.p2_added = val != 0;
@@ -659,17 +705,56 @@ void rbx_settings_touch_follow(int keep)
 	rbx_touch_select(s_game[0] && s_game_on ? p : NULL, keep);
 }
 
+// a game's own controls: the ports' lines and the touch buttons' on / shown (keyver first, as in the global file)
+static int keys_load(void)
+{
+	char p[96], key[32], sval[32];
+	keys_path(p, sizeof(p));
+	FILE *f = fopen(p, "r");
+	if (!f)
+		return 0;
+	parse_begin();
+	while (read_kv(f, key, sizeof(key), sval, sizeof(sval))) {
+		const int val = atoi(sval);
+		if (!strcmp(key, "keyver")) s_keyver = val;
+		else if (!strcmp(key, "touch_keys")) g_settings.touch_keys = val != 0;
+		else if (!strcmp(key, "touch_show")) g_settings.touch_show = val != 0;
+		else read_port(key, val);
+	}
+	fclose(f);
+	parse_end();
+	RBX_LOG("settings: game controls %s", p);
+	return 1;
+}
+// a game's controls to <set>_keys.cfg: once it has its own, or they differ from the global ones (force: always)
+static void keys_save(int force)
+{
+	if (!s_game[0] || !(force || s_keys_on || keys_differ()))
+		return;
+	char p[96];
+	keys_path(p, sizeof(p));
+	FILE *f = fopen(p, "w");
+	if (!f) {
+		RBX_LOG("settings: game controls save failed %s", p);
+		return;
+	}
+	fprintf(f, "keyver=5\n");
+	write_ports(f, g_settings.port, g_settings.touch_keys, g_settings.touch_show);
+	fclose(f);
+	s_keys_on = 1;
+}
+
 void rbx_settings_load_game(const char *set)
 {
+	char p[96];
+	// Per-game settings and controls: back to the global values first (the previous game's own ones dropped), then
+	// this game's if present
+	if (!s_game_on)
+		global_take();   // (the display values in use are the global ones; the controls kept from s_global)
+	part_set(&s_global);
+	s_game_on = s_keys_on = 0;
 	snprintf(s_game, sizeof(s_game), "%s", set);
 	snprintf(g_settings.last_game, sizeof(g_settings.last_game), "%s", set);
-	char p[96];
-	// Per-game settings: if the previous game's were on, revert to global values, then apply this game's if present
-	if (s_game_on) {
-		part_set(&s_global);
-		s_game_on = 0;
-	} else
-		part_get(&s_global);
 	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_game.cfg", s_game);
 	FILE *f = fopen(p, "r");
 	if (f) {
@@ -682,6 +767,9 @@ void rbx_settings_load_game(const char *set)
 		s_game_on = 1;
 		RBX_LOG("settings: game settings %s", p);
 	}
+	// its own controls over them (a <set>_game.cfg from before <set>_keys.cfg keeps its controls: written to
+	// <set>_keys.cfg at the next save)
+	s_keys_on = keys_load();
 	rbx_settings_touch_follow(0); // (the game's touch layout with its settings, else the global one)
 	game_path(p, sizeof(p));
 	f = fopen(p, "r");
@@ -705,10 +793,10 @@ void rbx_settings_save(void)
 		RBX_LOG("settings: save failed %s", SETTINGS_PATH);
 		return;
 	}
-	// While per-game settings are on, those items go to the per-game file (below); the global file keeps the global values
-	if (!s_game_on)
-		part_get(&s_global);
-	write_part(f, &s_global);
+	// While per-game settings are on, those items go to the per-game file (below); the global file keeps the global values.
+	// While a game is loaded its controls go to its own file (keys_save below): the global file keeps the global ones
+	global_take();
+	write_part(f, &s_global, 1);
 	fprintf(f, "menu_confirm=%d\n", g_settings.menu_confirm);
 	// Cheats (start stage, infinite health) are not saved: every launch starts with them off
 	if (g_settings.last_game[0])
@@ -718,9 +806,11 @@ void rbx_settings_save(void)
 	fprintf(f, "list_filter=%d\nlist_group=%d\ntheme=%d\n", g_settings.list_filter, g_settings.list_group, g_settings.theme);
 	if (g_settings.list_sort)
 		fprintf(f, "list_sort=1\n");
+	if (g_settings.list_clones)
+		fprintf(f, "list_clones=1\n");
 	fprintf(f, "snd_normalize=%d\nsnd_volume=%d\n", g_settings.snd_normalize, g_settings.snd_volume);
-	fprintf(f, "theme_music=%d\ntheme_music_vol=%d\ntheme_sfx=%d\nlist_marquee=%d\n", g_settings.theme_music,
-		g_settings.theme_music_vol, g_settings.theme_sfx, g_settings.list_marquee);
+	fprintf(f, "theme_music=%d\ntheme_music_vol=%d\ntheme_sfx=%d\nlist_marquee=%d\nsnap_fit=%d\n", g_settings.theme_music,
+		g_settings.theme_music_vol, g_settings.theme_sfx, g_settings.list_marquee, g_settings.snap_fit);
 #ifdef RBX_ENABLE_LOG
 	for (int k = 0; k < 7; k++)
 		fprintf(f, "neon_list%d=%d\n", k, g_settings.neon_list[k]);
@@ -738,7 +828,9 @@ void rbx_settings_save(void)
 	if (!s_game[0])
 		return;
 	if (s_game_on)
-		rbx_settings_save_game();
+		rbx_settings_save_game();   // (its controls too)
+	else
+		keys_save(0);
 	char p[96];
 	game_path(p, sizeof(p));
 	f = fopen(p, "w");
@@ -755,14 +847,33 @@ int rbx_settings_has_game(void)
 	return s_game_on;
 }
 
+int rbx_settings_has_keys(void)
+{
+	return s_game[0] && s_keys_on;
+}
+
 void rbx_settings_use_global(void)
 {
-	if (s_game_on) {
-		part_set(&s_global);
-		s_game_on = 0;
-	}
+	if (!s_game_on)
+		global_take();   // (display values in use kept as the global ones; a game's own controls are not)
+	part_set(&s_global); // (the global controls back, the game's own ones or not)
+	s_game_on = s_keys_on = 0;
 	s_game[0] = 0; // (no per-game files written until the next rbx_settings_load_game)
 	rbx_settings_touch_follow(0);
+}
+
+int rbx_settings_keys_global(void)
+{
+	if (!s_game[0])
+		return 0;
+	char p[96];
+	keys_path(p, sizeof(p));
+	remove(p);   // (none yet: the controls changed in this menu only)
+	s_keys_on = 0;
+	keys_restore();
+	if (s_game_on)
+		rbx_settings_save_game();   // (a <set>_game.cfg from before <set>_keys.cfg: written again without its controls)
+	return 1;
 }
 
 int rbx_settings_save_game(void)
@@ -778,8 +889,9 @@ int rbx_settings_save_game(void)
 	}
 	game_part g;
 	part_get(&g);
-	write_part(f, &g);
+	write_part(f, &g, 0);   // (its controls: <set>_keys.cfg)
 	fclose(f);
+	keys_save(0);
 	if (!s_game_on) {
 		s_game_on = 1;
 		rbx_settings_touch_follow(1); // (the touch layout now is the game's too)
@@ -797,10 +909,12 @@ int rbx_settings_delete_game(void)
 		RBX_LOG("settings: game delete failed %s", p);
 		return 0;
 	}
-	s_game_on = 0;
+	s_game_on = s_keys_on = 0;
 	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_touch.cfg", s_game);
 	remove(p);
-	part_set(&s_global); // (straight to global values)
+	keys_path(p, sizeof(p));
+	remove(p);
+	part_set(&s_global); // (straight to global values, the controls too)
 	rbx_settings_touch_follow(0);
 	return 1;
 }

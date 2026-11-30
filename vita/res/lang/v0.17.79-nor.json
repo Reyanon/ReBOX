@@ -1,0 +1,13 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "CONTROLS (THIS GAME)": "KONTROLLER (DETTE SPILLET)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Knapper, spak, turbo og kombitaster satt her gjelder bare for dette spillet",
+  "Use global controls": "Bruk globale kontroller",
+  "Use global controls - press again": "Bruk globale kontroller - trykk igjen",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Slett dette spillets egne kontroller: det bruker de globale (satt i spillistens valg) igjen",
+  "%s uses the global controls": "%s bruker de globale kontrollene"
+ }
+}

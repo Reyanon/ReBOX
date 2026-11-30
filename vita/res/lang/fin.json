@@ -407,6 +407,16 @@
   "Key In": "Key In",
   "Key Out": "Key Out",
   "One more key for this input. Confirm: press another. Triangle: delete it": "Yksi näppäin lisää tälle syötteelle. Vahvista: paina toista. Kolmio: poista se",
-  "Screen size, rotation, filter, scanlines, border and FPS": "Näytön koko, kierto, suodatin, scanlinet, reunus ja FPS"
+  "Screen size, rotation, filter, scanlines, border and FPS": "Näytön koko, kierto, suodatin, scanlinet, reunus ja FPS",
+  "Take screenshot": "Ota kuvakaappaus",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Tallentaa keskeytetyn pelinäkymän screenshot-kansioon; pelilista näyttää sen, kun pelillä ei ole snapia",
+  "Screenshot saved: %s": "Kuvakaappaus tallennettu: %s",
+  "Could not save the screenshot": "Kuvakaappausta ei voitu tallentaa",
+  "Snap display": "Snapin näyttö",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "Snap ruudussaan: Alkuperäinen omassa koossaan, Zoomaus täyttää ruudun (rajattu), Venytys täyttää sen (vääristyy), Sovita näyttää kaiken. Teema: kuten teema määrää",
+  "Original": "Alkuperäinen",
+  "Zoom": "Zoomaus",
+  "Stretch": "Venytys",
+  "Fit": "Sovita"
  }
 }

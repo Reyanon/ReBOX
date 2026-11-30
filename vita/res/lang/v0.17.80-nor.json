@@ -1,0 +1,9 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Clones": "Kloner",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Skjul: bare de opprinnelige settene vises (og søkes i), ikke klonene deres"
+ }
+}

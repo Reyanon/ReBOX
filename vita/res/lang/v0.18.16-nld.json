@@ -1,0 +1,17 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Take screenshot": "Screenshot maken",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Slaat het gepauzeerde spelscherm op in de map screenshot; de spellijst toont het als het spel geen snap heeft",
+  "Screenshot saved: %s": "Screenshot opgeslagen: %s",
+  "Could not save the screenshot": "Kon de screenshot niet opslaan",
+  "Snap display": "Snapweergave",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "De snap in zijn kader: Origineel op eigen grootte, Zoom vult het kader (bijgesneden), Uitrekken vult het (vervormd), Passend toont alles. Thema: zoals het thema het instelt",
+  "Original": "Origineel",
+  "Zoom": "Zoom",
+  "Stretch": "Uitrekken",
+  "Fit": "Passend"
+ }
+}

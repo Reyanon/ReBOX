@@ -1,0 +1,9 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Clones": "Klonen",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Verbergen: alleen de oorspronkelijke sets worden getoond (en doorzocht), niet hun klonen"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Clones": "クローン",
+  "Hide: only the parent sets are listed (and searched), not their clones": "非表示: 親セットだけを一覧と検索に出し、クローンは出しません"
+ }
+}

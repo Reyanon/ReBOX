@@ -1,0 +1,9 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Clones": "Clones",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Ocultar: só os conjuntos originais são listados (e pesquisados), não os seus clones"
+ }
+}

@@ -407,6 +407,16 @@
   "Key In": "Key In",
   "Key Out": "Key Out",
   "One more key for this input. Confirm: press another. Triangle: delete it": "Endnu en tast til dette input. Bekræft: tryk på en anden. Trekant: slet den",
-  "Screen size, rotation, filter, scanlines, border and FPS": "Skærmstørrelse, rotation, filter, scanlines, kant og FPS"
+  "Screen size, rotation, filter, scanlines, border and FPS": "Skærmstørrelse, rotation, filter, scanlines, kant og FPS",
+  "Take screenshot": "Tag skærmbillede",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Gemmer den pauserede spilskærm i mappen screenshot; spillisten viser det, når spillet ikke har et snap",
+  "Screenshot saved: %s": "Skærmbillede gemt: %s",
+  "Could not save the screenshot": "Kunne ikke gemme skærmbilledet",
+  "Snap display": "Snap-visning",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "Snappet i sin boks: Original i egen størrelse, Zoom fylder boksen (beskåret), Stræk fylder den (forvrænget), Tilpas viser det hele. Tema: som temaet angiver",
+  "Original": "Original",
+  "Zoom": "Zoom",
+  "Stretch": "Stræk",
+  "Fit": "Tilpas"
  }
 }

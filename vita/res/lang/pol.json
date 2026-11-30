@@ -407,6 +407,16 @@
   "Key In": "Key In",
   "Key Out": "Key Out",
   "One more key for this input. Confirm: press another. Triangle: delete it": "Kolejny klawisz dla tego wejścia. Potwierdź: naciśnij inny. Trójkąt: usuń go",
-  "Screen size, rotation, filter, scanlines, border and FPS": "Rozmiar ekranu, obrót, filtr, scanlines, ramka i FPS"
+  "Screen size, rotation, filter, scanlines, border and FPS": "Rozmiar ekranu, obrót, filtr, scanlines, ramka i FPS",
+  "Take screenshot": "Zrób zrzut ekranu",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Zapisuje ekran wstrzymanej gry w folderze screenshot; lista gier pokazuje go, gdy gra nie ma snapa",
+  "Screenshot saved: %s": "Zapisano zrzut: %s",
+  "Could not save the screenshot": "Nie udało się zapisać zrzutu",
+  "Snap display": "Wyświetlanie snapa",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "Snap w ramce: Oryginał we własnym rozmiarze, Powiększ wypełnia ramkę (przycięty), Rozciągnij wypełnia ją (zniekształcony), Dopasuj pokazuje całość. Motyw: jak ustawia motyw",
+  "Original": "Oryginał",
+  "Zoom": "Powiększ",
+  "Stretch": "Rozciągnij",
+  "Fit": "Dopasuj"
  }
 }

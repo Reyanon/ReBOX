@@ -1,0 +1,13 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "CONTROLS (THIS GAME)": "操作 (このゲーム)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "ここで設定したボタン・スティック・連射・コンボキーはこのゲームだけに保存されます",
+  "Use global controls": "共通の操作設定を使う",
+  "Use global controls - press again": "共通の操作設定を使う - もう一度押してください",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "このゲーム専用の操作設定を削除し、共通の設定 (ゲームリストのオプションで設定) に戻します",
+  "%s uses the global controls": "%s: 共通の操作設定を使います"
+ }
+}

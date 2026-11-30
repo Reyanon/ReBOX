@@ -1,0 +1,13 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "CONTROLS (THIS GAME)": "CONTROLOS (ESTE JOGO)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Os botões, o stick, o turbo e as teclas combo definidos aqui ficam só para este jogo",
+  "Use global controls": "Usar os controlos globais",
+  "Use global controls - press again": "Usar os controlos globais - prima outra vez",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Apaga os controlos próprios deste jogo: volta a usar os globais (definidos nas opções da lista de jogos)",
+  "%s uses the global controls": "%s usa os controlos globais"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "CONTROLS (THIS GAME)": "CONTROLLI (QUESTO GIOCO)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Tasti, stick, turbo e tasti combo impostati qui valgono solo per questo gioco",
+  "Use global controls": "Usa i controlli globali",
+  "Use global controls - press again": "Usa i controlli globali - premi di nuovo",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Elimina i controlli propri di questo gioco: torna a usare quelli globali (impostati nelle opzioni dell'elenco giochi)",
+  "%s uses the global controls": "%s usa i controlli globali"
+ }
+}

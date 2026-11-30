@@ -11,6 +11,9 @@
 #define RBX_SCREEN_H 240
 #define RBX_SCREEN_VERTICAL 1   // shown turned 90 degrees counter-clockwise (MAME ROT270)
 #define RBX_SCREEN_FLIPPED  2   // 180 degrees
+// bits 4..7: monitors side by side in the screen, less one (rbx_screens: Darius 3 -> 2); each a 4:3 CRT
+#define RBX_SCREEN_ACROSS_SHIFT 4
+#define RBX_SCREEN_ACROSS(flags) ((((flags) >> RBX_SCREEN_ACROSS_SHIFT) & 15) + 1)
 
 // logical inputs of the frontend (per player buttons, passed to the core as rbx_set_input bits)
 enum {

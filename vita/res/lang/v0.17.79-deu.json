@@ -1,0 +1,13 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "CONTROLS (THIS GAME)": "STEUERUNG (DIESES SPIEL)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Hier eingestellte Tasten, Stick, Turbo und Kombitasten gelten nur für dieses Spiel",
+  "Use global controls": "Globale Steuerung verwenden",
+  "Use global controls - press again": "Globale Steuerung verwenden - erneut drücken",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Die eigene Steuerung dieses Spiels löschen: es verwendet wieder die globale (in den Optionen der Spieleliste eingestellt)",
+  "%s uses the global controls": "%s verwendet die globale Steuerung"
+ }
+}

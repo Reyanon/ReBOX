@@ -6,9 +6,12 @@
 #include <math.h>
 #include <png.h>
 #include <stdio.h>
+#include <jpeglib.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <psp2/io/stat.h>
+#include <psp2/io/fcntl.h>
 #include <psp2/gxm.h>
 #include <psp2/kernel/cpu.h>
 #include <psp2/kernel/sysmem.h>
@@ -43,6 +46,13 @@ static int s_rot;
 int rbx_input_rot;
 #define DISP_W (s_rot & 1 ? s_vh : s_vw) // visible game screen (after rotation)
 #define DISP_H (s_rot & 1 ? s_vw : s_vh)
+// the picture's shape (width over height, after rotation): its monitors side by side, each a 4:3 CRT (Darius, The Ninja
+// Warriors: three, 4:1; Warrior Blade: two, 8:3). Turned a quarter, the inverse
+static float pic_shape(void)
+{
+	const float s = 4.0f / 3.0f * RBX_SCREEN_ACROSS(s_gflags);
+	return (s_rot & 1) ? 1.0f / s : s;
+}
 static void update_rotation(void)
 {
 	const int vert = (s_gflags & RBX_SCREEN_VERTICAL) != 0, flip = (s_gflags & RBX_SCREEN_FLIPPED) != 0;
@@ -106,14 +116,18 @@ static int s_scan_h, s_scan_type = -1, s_scan_strength = -1, s_scan_dest_h;
 // Integer: the largest whole-number scale that fits, the same across and down (as ReST-V; usually 2x, 3x for the small
 // screens). A board drawing each pixel twice across (Sega System 1/2: 512 x 224; a game pixel under 0.7 of its height
 // wide on the 4:3 CRT, or over 1.43 turned a quarter) takes the largest scale down and the whole number nearest to its
-// pixels' shape across: 512 x 448, not 512 x 224 (v0.16.87 rounded every game's width up: 256 x 224 went 3x wide)
+// pixels' shape across: 512 x 448, not 512 x 224 (v0.16.87 rounded every game's width up: 256 x 224 went 3x wide).
+// A cabinet of several monitors side by side takes their shape (pic_shape): Darius / The Ninja Warriors' 864 x 224 is
+// three 288 x 224 4:3 screens, square pixels near enough (par 1.04): 1x / 1x = 864 x 224 (it was 864 x 448, treated as
+// one 4:3 screen: twice too tall). Warrior Blade's 640 x 240 (Darius II dual: 640 x 232) is two 320 x 240 screens, par
+// 1.0 (1.03): 1x / 1x as well, the shape kept exactly; 2x down would need 2x across, past 960
 static void int_scales(int *kx, int *ky)
 {
 	*kx = *ky = 1;
 	if (DISP_W <= 0 || DISP_H <= 0)
 		return;
 	const int kw = SCREEN_W / DISP_W, kh = SCREEN_H / DISP_H;
-	const float shape = (s_rot & 1) ? 3.0f / 4.0f : 4.0f / 3.0f;
+	const float shape = pic_shape();
 	const float par = shape * (float)DISP_H / (float)DISP_W;   // (a game pixel's width over its height on the CRT)
 	if (par < 0.7f || par > 1.43f) {
 		*ky = kh;
@@ -132,7 +146,11 @@ static int int_scale_y(void) { int kx, ky; int_scales(&kx, &ky); return ky; }
 
 static int dest_height(void)
 {
-	return g_settings.aspect == RBX_ASPECT_INT2X ? DISP_H * int_scale_y() : SCREEN_H;
+	if (g_settings.aspect == RBX_ASPECT_INT2X)
+		return DISP_H * int_scale_y();
+	if (g_settings.aspect != RBX_ASPECT_FULL && SCREEN_H * pic_shape() > SCREEN_W)   // (as draw_scaled: 960 across)
+		return (int)(SCREEN_W / pic_shape() + 0.5f);
+	return SCREEN_H;
 }
 
 static void build_scanlines(void)
@@ -372,10 +390,15 @@ static void draw_scaled(vita2d_texture *tex)
 		w = (float)DISP_W * int_scale_x();
 		h = (float)DISP_H * int_scale_y();
 		break;
-	default: // fit height 544 and keep 4:3 (3:4 when turned a quarter) -> 725x544 / 408x544
+	default: // fit height 544 and keep 4:3 (3:4 when turned a quarter) -> 725x544 / 408x544; several monitors side by
+		// side keep their shape (pic_shape), narrowed to 960 across: three 4:3 -> 960x240, two -> 960x360
 		h = SCREEN_H;
-		w = h * ((s_rot & 1) ? 3.0f / 4.0f : 4.0f / 3.0f);
-		if (g_settings.aspect == RBX_ASPECT_WIDE)   // 14:9 (as ReST-V): half of 4:3's side bars filled
+		w = h * pic_shape();
+		if (w > SCREEN_W) {
+			w = SCREEN_W;
+			h = w / pic_shape();
+		}
+		if (g_settings.aspect == RBX_ASPECT_WIDE)   // 14:9 (as ReST-V): half of 4:3's side bars filled (none left: as is)
 			w = (w + SCREEN_W) * 0.5f;
 		break;
 	}
@@ -457,6 +480,7 @@ static int render_thread(SceSize args, void *argp)
 // render thread's priority it held the system off CPU3 and the whole Vita froze (2026-10-31)
 #define CPU_MASK_USER_3 0x00080000
 #define HELPER_PRIORITY 191
+#define SOUND_PRIORITY_BELOW 90   // (the CPU1 helper: below the sound threads' 80, threads.c)
 static SceUID s_helper = -1;
 static volatile int s_helper_running, s_helper_paused;
 static int helper_thread(SceSize args, void *argp)
@@ -465,6 +489,20 @@ static int helper_thread(SceSize args, void *argp)
 	(void)argp;
 	while (s_helper_running)
 		if (s_helper_paused || !rbx_render_help())
+			sceKernelDelayThread(500);
+	return sceKernelExitDeleteThread(0);
+}
+// A second drawing helper on CPU1 when the board asks (rbx_render_help_cpu1: heavy drawing, light CPU1 jobs), below the
+// sound threads and one band at a time: what they leave of CPU1 draws bands. (Above them it held the sound back: frames
+// of 30 ms. Taking bands until none was left it came late on boards whose CPU1 is busy: moomesa 60 -> 45 fps.)
+// RBX_DATA_DIR "help1" = on for any board, "nohelp1" = off (testing). Scramble Spirits' heavy scene: 18.2 -> 16.7 ms
+static SceUID s_helper1 = -1;
+static int helper1_thread(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	while (s_helper_running)   // (one band at a time: the sound threads get CPU1 between them)
+		if (s_helper_paused || !rbx_render_help_one(2))
 			sceKernelDelayThread(500);
 	return sceKernelExitDeleteThread(0);
 }
@@ -494,7 +532,27 @@ int rbx_video_start_render_thread(void)
 		RBX_LOG("video: drawing helper off (CPU3 closed: the bands by the render thread and the waiting emulation)");
 		return 0;
 	}
+	{	// (testing: RBX_DATA_DIR "nohelp3" = no drawing helper on CPU3)
+		SceIoStat st;
+		if (sceIoGetstat(RBX_DATA_DIR "nohelp3", &st) >= 0) {
+			RBX_LOG("video: drawing helper off (nohelp3)");
+			return 0;
+		}
+	}
 	s_helper_running = 1;
+	{
+		SceIoStat st1;
+		const int on = (rbx_render_help_cpu1() || sceIoGetstat(RBX_DATA_DIR "help1", &st1) >= 0) &&
+		               sceIoGetstat(RBX_DATA_DIR "nohelp1", &st1) < 0;
+		if (on) {
+			s_helper1 = sceKernelCreateThread("rbx_rhelp1", helper1_thread, SOUND_PRIORITY_BELOW, 256 * 1024, 0,
+			                                  SCE_KERNEL_CPU_MASK_USER_1, NULL);
+			if (s_helper1 >= 0) {
+				sceKernelStartThread(s_helper1, 0, NULL);
+				RBX_LOG("video: second drawing helper on CPU1");
+			}
+		}
+	}
 	s_helper = sceKernelCreateThread("rbx_rhelp", helper_thread, HELPER_PRIORITY, 256 * 1024, 0, CPU_MASK_USER_3, NULL);
 	if (s_helper >= 0) {
 		sceKernelStartThread(s_helper, 0, NULL);
@@ -514,6 +572,11 @@ void rbx_video_stop_render_thread(void)
 		s_helper_running = 0;
 		sceKernelWaitThreadEnd(s_helper, NULL, NULL);
 		s_helper = -1;
+	}
+	if (s_helper1 >= 0) {
+		s_helper_running = 0;
+		sceKernelWaitThreadEnd(s_helper1, NULL, NULL);
+		s_helper1 = -1;
 	}
 	s_render_running = 0;
 	rbx_core_stop();
@@ -547,6 +610,87 @@ void rbx_video_dump_rendered(const char *path)
 	}
 	free(row);
 	fclose(f);
+}
+
+// Take screenshot (issue #27): the game's last frame, the part shown, turned upright as the game's monitor stood (a
+// vertical game stands, as MAME's snaps; Display > Rotate left out), as a JPEG at quality 80 in RBX_DATA_DIR
+// screenshot/<set>.jpg, or <set>_1.jpg, <set>_2.jpg ... when taken. 0: saved (its path in out)
+int rbx_video_screenshot(const char *set, char *out, int size)
+{
+	vita2d_texture *t;
+	const uint64_t n = __atomic_load_n(&s_rendered, __ATOMIC_ACQUIRE);
+	if (s_render_running && n)
+		t = s_tex[(n - 1) % NTEX];
+	else
+		t = s_tex[(s_cur + 1) % 2];   // (single thread: rbx_video_draw moved s_cur past the one drawn)
+	if (!t || !set || !set[0])
+		return -1;
+	vita2d_wait_rendering_done();
+	const uint16_t *px = (const uint16_t *)vita2d_texture_get_datap(t);
+	const int stride = (int)vita2d_texture_get_stride(t) / 2, vw = s_vw, vh = s_vh;
+	const int vert = (s_gflags & RBX_SCREEN_VERTICAL) != 0, flip = (s_gflags & RBX_SCREEN_FLIPPED) != 0;
+	const int q = vert ? (flip ? 1 : 3) : (flip ? 2 : 0);   // (quarter turns clockwise, as update_rotation's base)
+	const int ow = (q & 1) ? vh : vw, oh = (q & 1) ? vw : vh;
+	sceIoMkdir(RBX_DATA_DIR "screenshot", 0777);
+	SceIoStat st;
+	for (int i = 0; i < 1000; i++) {   // (the first free name)
+		if (i)
+			snprintf(out, (size_t)size, RBX_DATA_DIR "screenshot/%s_%d.jpg", set, i);
+		else
+			snprintf(out, (size_t)size, RBX_DATA_DIR "screenshot/%s.jpg", set);
+		if (sceIoGetstat(out, &st) < 0)
+			break;
+		if (i == 999)
+			return -1;
+	}
+	FILE *f = fopen(out, "wb");
+	if (!f)
+		return -1;
+	uint8_t *row = (uint8_t *)malloc((size_t)ow * 3);
+	if (!row) {
+		fclose(f);
+		sceIoRemove(out);
+		return -1;
+	}
+	struct jpeg_compress_struct c;
+	struct jpeg_error_mgr err;
+	c.err = jpeg_std_error(&err);
+	jpeg_create_compress(&c);
+	jpeg_stdio_dest(&c, f);
+	c.image_width = (JDIMENSION)ow;
+	c.image_height = (JDIMENSION)oh;
+	c.input_components = 3;
+	c.in_color_space = JCS_RGB;
+	jpeg_set_defaults(&c);
+	jpeg_set_quality(&c, 80, TRUE);
+	jpeg_start_compress(&c, TRUE);
+	for (int oy = 0; oy < oh; oy++) {
+		for (int ox = 0; ox < ow; ox++) {
+			int sx, sy;
+			switch (q) {
+			case 1: sx = oy; sy = vh - 1 - ox; break;
+			case 2: sx = vw - 1 - ox; sy = vh - 1 - oy; break;
+			case 3: sx = vw - 1 - oy; sy = ox; break;
+			default: sx = ox; sy = oy; break;
+			}
+			const uint16_t p = px[sy * stride + sx];
+			const int r = p >> 11, g = (p >> 5) & 63, b = p & 31;
+			row[ox * 3] = (uint8_t)(r << 3 | r >> 2);
+			row[ox * 3 + 1] = (uint8_t)(g << 2 | g >> 4);
+			row[ox * 3 + 2] = (uint8_t)(b << 3 | b >> 2);
+		}
+		JSAMPROW rp = row;
+		jpeg_write_scanlines(&c, &rp, 1);
+	}
+	jpeg_finish_compress(&c);
+	jpeg_destroy_compress(&c);
+	free(row);
+	const int bad = ferror(f);
+	if (fclose(f) != 0 || bad) {
+		sceIoRemove(out);
+		return -1;
+	}
+	return 0;
 }
 
 void rbx_video_reset_rendered(void)
@@ -1001,11 +1145,22 @@ static void draw_snap_box(vita2d_texture *snap)
 	const float tw = (float)vita2d_texture_get_width(snap), th = (float)vita2d_texture_get_height(snap);
 	const float fit = s_snap_box.w / tw < s_snap_box.h / th ? s_snap_box.w / tw : s_snap_box.h / th;
 	const float cover = s_snap_box.w / tw > s_snap_box.h / th ? s_snap_box.w / tw : s_snap_box.h / th;
-	const float sc = fit + (cover - fit) * s_snap_box.zoom;
+	// the scale across and down: Settings > Theme > Snap display (issue #27), else the theme's (between fit and cover)
+	float sc = fit + (cover - fit) * s_snap_box.zoom, scy;
+	switch (g_settings.snap_fit) {
+	case RBX_SNAPFIT_ORIGINAL: sc = 1.0f; break;
+	case RBX_SNAPFIT_ZOOM: sc = cover; break;
+	case RBX_SNAPFIT_FIT: sc = fit; break;
+	}
+	scy = sc;
+	if (g_settings.snap_fit == RBX_SNAPFIT_STRETCH) {
+		sc = s_snap_box.w / tw;
+		scy = s_snap_box.h / th;
+	}
 	// the picture's part in the box: its size on the screen, at most the box, centred
-	const float dw = tw * sc < s_snap_box.w ? tw * sc : s_snap_box.w, dh = th * sc < s_snap_box.h ? th * sc : s_snap_box.h;
+	const float dw = tw * sc < s_snap_box.w ? tw * sc : s_snap_box.w, dh = th * scy < s_snap_box.h ? th * scy : s_snap_box.h;
 	float dx = s_snap_box.x + (s_snap_box.w - dw) * 0.5f, dy = s_snap_box.y + (s_snap_box.h - dh) * 0.5f;
-	float sx0 = (tw - dw / sc) * 0.5f, sy0 = (th - dh / sc) * 0.5f, sw = dw / sc, sh = dh / sc;
+	float sx0 = (tw - dw / sc) * 0.5f, sy0 = (th - dh / scy) * 0.5f, sw = dw / sc, sh = dh / scy;
 	const float a = s_snap_box.a * (blank ? 1.0f : rbx_snap_fade()) * (1.0f - s_ui_fade);
 	const int a8 = (int)(a * 255.0f + 0.5f);
 	if (s_frame.w > 0 || (s_frame.fill >> 24)) {   // the theme's frame round the box (only with a picture: none without)
@@ -1035,22 +1190,22 @@ static void draw_snap_box(vita2d_texture *snap)
 	}
 	if (dy < (float)s_snap_box.y0) {
 		const float cut = (float)s_snap_box.y0 - dy;
-		sy0 += cut / sc;
-		sh -= cut / sc;
+		sy0 += cut / scy;
+		sh -= cut / scy;
 		dy = (float)s_snap_box.y0;
 	}
-	if (dy + sh * sc > (float)s_snap_box.y1)
-		sh = ((float)s_snap_box.y1 - dy) / sc;
+	if (dy + sh * scy > (float)s_snap_box.y1)
+		sh = ((float)s_snap_box.y1 - dy) / scy;
 	if (sh <= 0.0f || sw <= 0.0f) {
 		s_snap_at.ok = 0;
 		return;
 	}
 	vita2d_texture_set_filters(snap, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
-	vita2d_draw_texture_tint_part_scale(snap, dx, dy, sx0, sy0, sw, sh, sc, sc, RGBA8(a8, a8, a8, a8));
+	vita2d_draw_texture_tint_part_scale(snap, dx, dy, sx0, sy0, sw, sh, sc, scy, RGBA8(a8, a8, a8, a8));
 	s_snap_at.x = dx;
 	s_snap_at.y = dy;
 	s_snap_at.w = sw * sc;
-	s_snap_at.h = sh * sc;
+	s_snap_at.h = sh * scy;
 	s_snap_at.ok = !blank && (got == RBX_MEDIA_VIDEO || got == RBX_MEDIA_SNAP);   // (a box art shown as the snap: nothing on it)
 }
 // the theme's pictures and objects with z in [z0, z1), in z order (the snap among them unless the Info has it)

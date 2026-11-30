@@ -42,6 +42,7 @@ typedef enum {
 	RBX_MENU_SAVE,        // save to rbx_menu_state_slot() slot (stay in menu)
 	RBX_MENU_LOAD,        // load from rbx_menu_state_slot() slot, then return
 	RBX_MENU_REFRESH,     // game list options: read the ROM folders again
+	RBX_MENU_SHOT,        // the menu hidden a moment, the paused game's screen saved (screenshot/<set>.jpg), back in it
 } rbx_menu_result;
 
 // Called every frame while the menu is open: input handling (buttons = SceCtrlData.buttons)

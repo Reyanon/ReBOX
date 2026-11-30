@@ -373,6 +373,20 @@ static int open_media(const char *const names[2], int m)
 			return 1;
 		}
 	}
+	if (m == RBX_MEDIA_SNAP)   // (issue #27: no snap, the set's or its parent's: the first screenshot taken, Take screenshot)
+		for (int k = 0; k < 2; k++) {
+			if (!names[k][0])
+				continue;
+			char path[160];
+			snprintf(path, sizeof(path), RBX_DATA_DIR "screenshot/%s.jpg", names[k]);
+			SceIoStat st;
+			if (sceIoGetstat(path, &st) < 0 || (s_img = vita2d_load_JPEG_file(path)) == NULL)
+				continue;
+			vita2d_texture_set_filters(s_img, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+			rbx_video_tex_premul(s_img);
+			s_kind = RBX_SNAP_IMAGE;
+			return 1;
+		}
 	return 0;
 }
 static void open_game(const char *game, const char *parent)

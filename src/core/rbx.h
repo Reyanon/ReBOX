@@ -221,6 +221,8 @@ typedef struct {
 } rbx_video_t;
 extern rbx_video_t rbx_video;
 int rbx_video_setup(int width, int height, int palette_size);
+// a board drawing n monitors side by side into its bitmap (rbx_core.h rbx_screens), from its init; 1 at every rbx_init
+void rbx_video_set_screens(int n);
 // frame drawing in two halves: at vblank the driver waits for the previous drawing (rbx_video_wait_idle), copies what
 // drawing needs (its snapshot) and calls rbx_video_frame_done; driver.render then draws from the snapshot, right away or
 // on the render thread. The driver also waits before touching state the drawing side writes (sprite frame buffer)
@@ -246,6 +248,9 @@ void rbx_aux_set_spin(int us);
 // the first job's thread beside the render thread (CPU2 on the Vita, below the render thread's priority: a board whose
 // drawing is light, whose CPU1 is crowded; set before the game starts, cleared with the job)
 void rbx_aux_set_by_render(int on);
+// a second drawing helper on the sound threads' core (CPU1 on the Vita, below them, one band at a time): a board whose
+// drawing is heavy and whose CPU1 jobs are light (System 24: its YM2151). Set in init, cleared at the exit
+void rbx_render_set_help_cpu1(int on);
 // a second job on its own worker thread, the same way (the F3 ES5505 voices), and a third (the F3 sound board)
 void rbx_aux2_set_job(void (*job)(void));
 void rbx_aux2_kick(void);

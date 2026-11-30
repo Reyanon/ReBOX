@@ -39,6 +39,7 @@ void rbx_video_wait_rendered(uint64_t frame_n);
 // Call after a game reset before restarting the render thread (frame numbers restart at 0)
 void rbx_video_reset_rendered(void);
 void rbx_video_dump_rendered(const char *path);
+int rbx_video_screenshot(const char *set, char *out, int size);   // Take screenshot (issue #27): 0 saved, its path in out
 
 // Apply option changes (aspect ratio, filter, scanlines, rotation) to the textures
 void rbx_video_apply_settings(void);

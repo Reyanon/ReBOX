@@ -6,6 +6,7 @@
 */
 #include "adsp2100.h"
 #include "../../rbx.h"
+#include "../armjit.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +72,19 @@ static struct {
 	adsp_core m_alt;
 	uint64_t total;
 } A;
+// (moved by a write into a program word a JIT block was compiled from, and by every change of the program map: the
+// blocks check their words then. The DCS keeps data in its program RAM: ~570 writes a frame, none into its code)
+static volatile uint32_t s_aj_gen = 1;
+static uint32_t s_aj_code[0x4000 / 32];   // (bit: a block holds this program word)
+static inline void aj_written(uint32_t paddr)
+{
+	if (s_aj_code[(paddr >> 5) & 0x1ff] >> (paddr & 31) & 1)
+		s_aj_gen++;
+}
+static void aj_written_mem(const uint32_t *q);   // (a program word written through its memory: below)
+#if defined(__arm__)
+static void aj_exit(void);
+#endif
 
 // tables and register maps (not saved)
 static struct {
@@ -88,7 +102,7 @@ static int s_req, s_stolen, s_executing;
 
 // ---- memory (page tables of 1K words) ----
 enum { PG_NONE, PG_MEM, PG_ROM, PG_HI, PG_IO };
-typedef struct {
+typedef struct __attribute__((aligned(32))) {   // (a power of two: the page's address is a shift, not a multiply)
 	uint8_t type;
 	uint16_t *p16;   // (PG_MEM, PG_ROM)
 	uint16_t *w16;   // (PG_MEM: the fast write path)
@@ -104,29 +118,46 @@ typedef struct {
 } ppage_t;
 static dpage_t s_dpage[16];
 static ppage_t s_ppage[16];
-
-static inline uint16_t data_read(uint32_t addr)
+static void aj_written_mem(const uint32_t *q)
 {
-	const dpage_t *p = &s_dpage[(addr >> 10) & 15];
-	if (p->p16)
-		return p->p16[addr & 0x3ff];
+	for (int pg = 0; pg < 16; pg++) {
+		const ppage_t *pp = &s_ppage[pg];
+		if (pp->type == PG_MEM && q >= pp->p32 && q < pp->p32 + 0x400)
+			aj_written((uint32_t)(pg << 10) | (uint32_t)(q - pp->p32));
+	}
+}
+
+// (the pages that are not plain memory out of line: the inlined accessors stay small)
+static __attribute__((noinline)) uint16_t data_read_slow(const dpage_t *p, uint32_t addr)
+{
 	switch (p->type) {
 	case PG_HI: return (uint16_t)(p->p32[addr & 0x3ff] >> 8);
 	case PG_IO: return p->r(addr & 0x3fff);
 	}
 	return 0;
 }
+static __attribute__((noinline)) void data_write_slow(const dpage_t *p, uint32_t addr, uint16_t data)
+{
+	switch (p->type) {
+	case PG_HI: { uint32_t *q = &p->p32[addr & 0x3ff]; *q = ((uint32_t)data << 8) | (*q & 0xff); aj_written_mem(q); break; }
+	case PG_IO: p->w(addr & 0x3fff, data); break;
+	}
+}
+static inline uint16_t data_read(uint32_t addr)
+{
+	const dpage_t *p = &s_dpage[(addr >> 10) & 15];
+	if (__builtin_expect(p->p16 != NULL, 1))
+		return p->p16[addr & 0x3ff];
+	return data_read_slow(p, addr);
+}
 static inline void data_write(uint32_t addr, uint16_t data)
 {
 	const dpage_t *p = &s_dpage[(addr >> 10) & 15];
-	if (p->w16) {
+	if (__builtin_expect(p->w16 != NULL, 1)) {
 		p->w16[addr & 0x3ff] = data;
 		return;
 	}
-	switch (p->type) {
-	case PG_HI: { uint32_t *q = &p->p32[addr & 0x3ff]; *q = ((uint32_t)data << 8) | (*q & 0xff); break; }
-	case PG_IO: p->w(addr & 0x3fff, data); break;
-	}
+	data_write_slow(p, addr, data);
 }
 static inline uint16_t io_read(uint32_t addr) { (void)addr; return 0; }
 static inline void io_write(uint32_t addr, uint16_t data) { (void)addr; (void)data; }
@@ -141,7 +172,7 @@ static inline void program_write(uint32_t addr, uint32_t data)
 {
 	const ppage_t *p = &s_ppage[(addr >> 10) & 15];
 	data &= 0xffffff;
-	if (p->type == PG_MEM) p->p32[addr & 0x3ff] = data;
+	if (p->type == PG_MEM) { p->p32[addr & 0x3ff] = data; aj_written(addr & 0x3fff); }
 	else if (p->type == PG_IO) p->w(addr & 0x3fff, data);
 }
 static inline uint32_t opcode_read(void) { return program_read(A.m_pc); }
@@ -2615,10 +2646,12 @@ static void execute_set_input(int inputnum, int state)
 }
 
 
-static AINLINE void exec_op(uint32_t op)
+// (cls: the opcode's top byte, or for the predecoded handlers a constant of the same case group, so that the
+// compiler keeps that case alone)
+static AINLINE void exec_op_c(uint32_t op, const uint32_t cls)
 {
 	uint32_t temp;
-	switch (BIT(op, 16, 8))
+	switch (cls)
 	{
 		case 0x00:
 			// 00000000 00000000 00000000  NOP
@@ -3324,25 +3357,45 @@ static AINLINE void exec_op(uint32_t op)
 
 }
 
+static AINLINE void exec_op(uint32_t op) { exec_op_c(op, BIT(op, 16, 8)); }
+
 /*===========================================================================
     Predecoded instruction cache (ReBOX, results identical to the interpreter; RBX_ADSP_NOJIT=1 = off). Per program
-    address: the opcode word seen there, a pointer to that word in the board's memory, and its handler. An entry is
-    used only while the memory word still holds the opcode (every write path - program writes, the data-space view
-    of the program RAM's upper bits, the board's boot loader, a state load - is covered by that check), and a page's
-    entries are dropped when the board maps the page again. The handlers of the multifunction classes (conditional
-    ALU/MAC, with register move, with DAG1/DAG2 data read or write) are compiled once per ALU/MAC kind, so the
-    kind's switch, the DAG accessors and the register writes are inlined; everything else runs exec_op. The fetch,
+    address: the opcode word seen there and its handler (8 bytes; the handler is always pd_select(op), a function of
+    the opcode alone). An entry is used only while the program memory word at its address still holds the opcode
+    (every write path - program writes, the data-space view of the program RAM's upper bits, the board's boot
+    loader, a state load - is covered by that check; s_pd_src gives each page's words, a page that is not memory
+    reads PD_NOMEM there, which no entry holds), and a page's entries are dropped when the board maps the page
+    again. The handlers of the multifunction classes (conditional ALU/MAC, with register move, with DAG1/DAG2 data
+    read or write) are compiled once per ALU/MAC kind, so the kind's switch, the DAG accessors and the register
+    writes are inlined; the common single-function classes (register loads, direct data memory reads and writes,
+    immediate writes through a DAG, jumps, calls, returns, do-until, shifts, register moves) are exec_op compiled
+    for that class alone (and register, where the opcode names one), the rest runs the whole exec_op. The fetch,
     the do-until loop handling, the cycle count and the interrupt checks are the interpreter's.
 ===========================================================================*/
 
 typedef void (*adsp_op_fn)(uint32_t op);
-typedef struct { const uint32_t *src; uint32_t op; adsp_op_fn fn; } adsp_pd;
+typedef struct { uint32_t op; adsp_op_fn fn; } adsp_pd;
 enum { PD_N = 0x4000 };
 static adsp_pd *s_pd;                   // NULL = off
 static int s_pd_on = -1;
-static const uint32_t s_pd_none = 0xffffffffu;   // (an invalid entry's word: never equal to its op 0)
+#define PD_NONE 0xffffffffu             // an invalid entry's op (its fn is pd_select(PD_NONE), so a match is harmless)
+#define PD_NOMEM 0xfffffffeu            // the words of a page that is not memory: never an entry's op
+static const uint32_t *s_pd_src[16];    // per program page: its words (PG_MEM) or s_pd_nomem
+static uint32_t s_pd_nomem[0x400];
 
 static void exec_generic(uint32_t op) { exec_op(op); }
+
+// write_reg0 for the multifunction handlers: the plain 16-bit registers through the read pointers (no jump table),
+// SE, MR1 and MR2 (which extend into a neighbour) through write_reg0
+static __attribute__((noinline)) void write_reg0_ext(int regnum, int32_t val) { write_reg0(regnum, val); }
+static AINLINE void write_reg0_pd(int regnum, int32_t val)
+{
+	if (__builtin_expect((0x3200 >> regnum) & 1, 0))
+		write_reg0_ext(regnum, val);
+	else
+		*T.m_read0_ptr[regnum] = (int16_t)val;
+}
 
 // the unit: 0 MAC to MR, 1 ALU to AR, 2 MAC to MF, 3 ALU to AF
 #define PD_UNIT(u, k) do { switch (u) { case 0: mac_op_mr_k(op, k); break; case 1: alu_op_ar_k(op, k); break; \
@@ -3358,11 +3411,11 @@ static AINLINE void pd_class(uint32_t op, const int c, const int k)
 	case 0x05:   // 0x28-0x2f  ALU/MAC with internal data register move
 		temp = read_reg0(BIT(op, 0, 4));
 		PD_UNIT(c & 3, k);
-		write_reg0(BIT(op, 4, 4), temp);
+		write_reg0_pd(BIT(op, 4, 4), temp);
 		break;
 	case 0x0c:   // 0x60-0x67  ALU/MAC with data memory read DAG1
 		PD_UNIT(c & 3, k);
-		write_reg0(BIT(op, 4, 4), data_read_dag1(op));
+		write_reg0_pd(BIT(op, 4, 4), data_read_dag1(op));
 		break;
 	case 0x0d:   // 0x68-0x6f  ALU/MAC with data memory write DAG1
 		data_write_dag1(op, read_reg0(BIT(op, 4, 4)));
@@ -3370,7 +3423,7 @@ static AINLINE void pd_class(uint32_t op, const int c, const int k)
 		break;
 	case 0x0e:   // 0x70-0x77  ALU/MAC with data memory read DAG2
 		PD_UNIT(c & 3, k);
-		write_reg0(BIT(op, 4, 4), data_read_dag2(op));
+		write_reg0_pd(BIT(op, 4, 4), data_read_dag2(op));
 		break;
 	case 0x0f:   // 0x78-0x7f  ALU/MAC with data memory write DAG2
 		data_write_dag2(op, read_reg0(BIT(op, 4, 4)));
@@ -3390,13 +3443,68 @@ PD_CLASSES(PD_DEFS)
 #define PD_ROW(c) [c] = { PD_K16(PD_REF, c) },
 static const adsp_op_fn s_pd_tab[0x40][16] = { PD_CLASSES(PD_ROW) };   // [opcode bits 17-22][kind]
 
+// exec_op for one class: the handler is chosen only for opcodes whose top byte is lo..hi, one case group of
+// exec_op's switch, so exec_op_c runs with lo, a constant, and only that case is compiled; the variants below also
+// fix the opcode bits that name a register or a move's groups (the handler is chosen only for those values, so the
+// opcode passed on is the same)
+#define PD_GEN(name, lo, hi) static void name(uint32_t op) { exec_op_c(op, lo); }
+PD_GEN(pdg_cond_return, 0x0a, 0x0a)
+PD_GEN(pdg_cond_shift, 0x0e, 0x0e)
+PD_GEN(pdg_shift_imm, 0x0f, 0x0f)
+PD_GEN(pdg_shift_move, 0x10, 0x10)
+PD_GEN(pdg_shift_dag1, 0x12, 0x12)
+PD_GEN(pdg_shift_dag2, 0x13, 0x13)
+PD_GEN(pdg_do_until, 0x14, 0x17)
+PD_GEN(pdg_jump, 0x18, 0x1b)
+PD_GEN(pdg_call, 0x1c, 0x1f)
+PD_GEN(pdg_dm_write_dag1, 0xa0, 0xaf)
+PD_GEN(pdg_dm_write_dag2, 0xb0, 0xbf)
+
+#define PD_R16(F, a, b) F(a, b, 0) F(a, b, 1) F(a, b, 2) F(a, b, 3) F(a, b, 4) F(a, b, 5) F(a, b, 6) F(a, b, 7) \
+	F(a, b, 8) F(a, b, 9) F(a, b, 10) F(a, b, 11) F(a, b, 12) F(a, b, 13) F(a, b, 14) F(a, b, 15)
+// register loads (immediate, direct data memory read) and direct data memory writes: per register (bits 0-3)
+#define PD_RGROUPS(F) F(0x30, 0x33) F(0x34, 0x37) F(0x38, 0x3b) F(0x3c, 0x3f) F(0x40, 0x4f) \
+	F(0x80, 0x83) F(0x84, 0x87) F(0x88, 0x8b) F(0x8c, 0x8f) F(0x90, 0x93) F(0x94, 0x97) F(0x98, 0x9b) F(0x9c, 0x9f)
+#define PD_RDEF(lo, hi, r) static void pdr_##lo##_##r(uint32_t op) { exec_op_c((op & ~0xfu) | r, lo); }
+#define PD_RDEFS(lo, hi) PD_R16(PD_RDEF, lo, hi)
+PD_RGROUPS(PD_RDEFS)
+#define PD_RREF(lo, hi, r) pdr_##lo##_##r,
+#define PD_RROW(lo, hi) { PD_R16(PD_RREF, lo, hi) },
+static const adsp_op_fn s_pd_reg[13][16] = { PD_RGROUPS(PD_RROW) };   // [group][register]
+// internal data move: per destination and source group (bits 8-11)
+#define PD_MDEF(lo, hi, g) static void pdm_##g(uint32_t op) { exec_op_c((op & ~0xf00u) | (g << 8), lo); }
+PD_R16(PD_MDEF, 0x0d, 0x0d)
+#define PD_MREF(lo, hi, g) pdm_##g,
+static const adsp_op_fn s_pd_move[16] = { PD_R16(PD_MREF, 0x0d, 0x0d) };
+
 static adsp_op_fn pd_select(uint32_t op)
 {
-	if (BIT(op, 16, 8) < 0x80) {
+	const uint32_t c = BIT(op, 16, 8);
+	if (c < 0x80) {
 		const adsp_op_fn f = s_pd_tab[BIT(op, 17, 6)][BIT(op, 13, 4)];
 		if (f)
 			return f;
 	}
+	if (c >= 0x30 && c <= 0x4f)
+		return s_pd_reg[c >= 0x40 ? 4 : (c - 0x30) >> 2][BIT(op, 0, 4)];
+	if (c >= 0x80 && c <= 0x9f)
+		return s_pd_reg[5 + ((c - 0x80) >> 2)][BIT(op, 0, 4)];
+	switch (c) {
+	case 0x0a: return pdg_cond_return;
+	case 0x0d: return s_pd_move[BIT(op, 8, 4)];
+	case 0x0e: return pdg_cond_shift;
+	case 0x0f: return pdg_shift_imm;
+	case 0x10: return pdg_shift_move;
+	case 0x12: return pdg_shift_dag1;
+	case 0x13: return pdg_shift_dag2;
+	case 0x14: case 0x15: case 0x16: case 0x17: return pdg_do_until;
+	case 0x18: case 0x19: case 0x1a: case 0x1b: return pdg_jump;
+	case 0x1c: case 0x1d: case 0x1e: case 0x1f: return pdg_call;
+	}
+	if (c >= 0xa0 && c <= 0xaf)
+		return pdg_dm_write_dag1;
+	if (c >= 0xb0 && c <= 0xbf)
+		return pdg_dm_write_dag2;
 	return exec_generic;
 }
 
@@ -3405,8 +3513,9 @@ static void pd_flush_page(int page)
 	if (!s_pd)
 		return;
 	adsp_pd *e = &s_pd[(page & 15) << 10];
+	const adsp_op_fn f = pd_select(PD_NONE);
 	for (int i = 0; i < 0x400; i++)
-		e[i].src = &s_pd_none, e[i].op = 0;
+		e[i].op = PD_NONE, e[i].fn = f;
 }
 
 static void pd_init(void)
@@ -3415,12 +3524,19 @@ static void pd_init(void)
 		s_pd_on = !getenv("RBX_ADSP_NOJIT");
 	if (s_pd_on && !s_pd)
 		s_pd = (adsp_pd *)malloc(PD_N * sizeof(adsp_pd));
-	for (int p = 0; p < 16; p++)
+	for (int i = 0; i < 0x400; i++)
+		s_pd_nomem[i] = PD_NOMEM;
+	for (int p = 0; p < 16; p++) {
+		s_pd_src[p] = s_pd_nomem;
 		pd_flush_page(p);
+	}
 }
 
 void adsp_exit(void)
 {
+#if defined(__arm__)
+	aj_exit();
+#endif
 	free(s_pd);
 	s_pd = NULL;
 }
@@ -3430,53 +3546,69 @@ static adsp_op_fn pd_fill(adsp_pd *e, uint32_t pc, uint32_t op)
 	const ppage_t *p = &s_ppage[(pc >> 10) & 15];
 	const adsp_op_fn f = pd_select(op);
 	if (p->type == PG_MEM) {
-		e->src = &p->p32[pc & 0x3ff];
 		e->op = op;
 		e->fn = f;
 	}
 	return f;
 }
 
-static void execute_pd(void)
+// one step of the predecoded interpreter (the cycle count lowered by the caller)
+static inline __attribute__((always_inline)) void pd_step(adsp_pd *const pd)
 {
-	do
+	const uint32_t pc = A.m_pc;
+	A.m_ppc = pc;   // copy PC to previous PC
+
+	// instruction fetch: the predecoded entry while its word is unchanged
+	adsp_pd *e = &pd[pc & (PD_N - 1)];
+	uint32_t op = e->op;
+	adsp_op_fn fn = e->fn;
+	if (__builtin_expect(s_pd_src[(pc >> 10) & 15][pc & 0x3ff] != op, 0)) {
+		op = opcode_read();
+		fn = pd_fill(e, pc, op);
+	}
+
+	// advance to the next instruction
+	if (pc != A.m_loop)
+		A.m_pc = pc + 1;
+
+	// handle looping
+	else
 	{
-		const uint32_t pc = A.m_pc;
-		A.m_ppc = pc;   // copy PC to previous PC
-
-		// instruction fetch: the predecoded entry while its word is unchanged
-		adsp_pd *e = &s_pd[pc & (PD_N - 1)];
-		uint32_t op = e->op;
-		adsp_op_fn fn = e->fn;
-		if (*e->src != op) {
-			op = opcode_read();
-			fn = pd_fill(e, pc, op);
+		// condition not met, keep looping (condition() with slow_condition inlined: CE ends most loops)
+		const uint32_t lc = A.m_loop_condition;
+		int keep;
+		if (lc != 14)
+			keep = T.m_condition_table[(lc << 8) | A.m_astat];
+		else if ((int32_t)--A.m_cntr > 0)
+			keep = 1;
+		else {
+			cntr_stack_pop();
+			keep = 0;
 		}
+		if (keep)
+			A.m_pc = pc_stack_top();
 
-		// advance to the next instruction
-		if (pc != A.m_loop)
-			A.m_pc = pc + 1;
-
-		// handle looping
+		// condition met; pop the PC and loop stacks and fall through
 		else
 		{
-			// condition not met, keep looping
-			if (condition(A.m_loop_condition))
-				A.m_pc = pc_stack_top();
-
-			// condition met; pop the PC and loop stacks and fall through
-			else
-			{
-				loop_stack_pop();
-				pc_stack_pop_val();
-				A.m_pc++;
-			}
+			loop_stack_pop();
+			pc_stack_pop_val();
+			A.m_pc++;
 		}
+	}
 
-		fn(op);
-		A.m_icount--;
-	} while (A.m_icount > 0);
+	fn(op);
 }
+
+static void execute_pd(void)
+{
+	adsp_pd *const pd = s_pd;
+	do
+		pd_step(pd);
+	while (--A.m_icount > 0);
+}
+
+#include "adsp2100_jit.inc"
 
 static void execute_run()
 {
@@ -3490,6 +3622,14 @@ static void execute_run()
 	}
 
 	if (s_pd) {
+#if defined(__arm__)
+		if (s_aj_on < 0)
+			aj_setup();
+		if (s_aj_on) {
+			aj_run();
+			return;
+		}
+#endif
 		execute_pd();
 		return;
 	}
@@ -3532,6 +3672,10 @@ static void execute_run()
 
 void adsp2105_init(const adsp_callbacks *cb)
 {
+#if defined(__arm__)
+	s_aj_on = -1;
+#endif
+	s_aj_gen++;
 	memset(&A, 0, sizeof(A));
 	memset(s_dpage, 0, sizeof(s_dpage));
 	memset(s_ppage, 0, sizeof(s_ppage));
@@ -3665,6 +3809,7 @@ void adsp_map_data_mem(int page, uint16_t *mem, int writable)
 }
 void adsp_map_data_hi(int page, uint32_t *mem)
 {
+	s_aj_gen++;   // (the JIT's blocks check their words again)
 	dpage_t *p = &s_dpage[page & 15];
 	memset(p, 0, sizeof(*p));
 	p->type = PG_HI;
@@ -3681,22 +3826,32 @@ void adsp_map_data_io(int page, uint16_t (*r)(uint32_t a), void (*w)(uint32_t a,
 void adsp_map_data_none(int page) { memset(&s_dpage[page & 15], 0, sizeof(dpage_t)); }
 void adsp_map_prog_mem(int page, uint32_t *mem)
 {
+	s_aj_gen++;   // (the JIT's blocks check their words again)
 	pd_flush_page(page);
 	ppage_t *p = &s_ppage[page & 15];
 	memset(p, 0, sizeof(*p));
 	p->type = PG_MEM;
 	p->p32 = mem;
+	s_pd_src[page & 15] = mem;
 }
 void adsp_map_prog_io(int page, uint32_t (*r)(uint32_t a), void (*w)(uint32_t a, uint32_t d))
 {
+	s_aj_gen++;   // (the JIT's blocks check their words again)
 	pd_flush_page(page);
 	ppage_t *p = &s_ppage[page & 15];
 	memset(p, 0, sizeof(*p));
 	p->type = PG_IO;
 	p->r = r;
 	p->w = w;
+	s_pd_src[page & 15] = s_pd_nomem;
 }
-void adsp_map_prog_none(int page) { pd_flush_page(page); memset(&s_ppage[page & 15], 0, sizeof(ppage_t)); }
+void adsp_map_prog_none(int page)
+{
+	s_aj_gen++;   // (the JIT's blocks check their words again)
+	pd_flush_page(page);
+	memset(&s_ppage[page & 15], 0, sizeof(ppage_t));
+	s_pd_src[page & 15] = s_pd_nomem;
+}
 uint16_t adsp_data_read(uint32_t a) { return data_read(a & 0x3fff); }
 uint32_t adsp_prog_read(uint32_t a) { return program_read(a & 0x3fff); }
 
@@ -3742,6 +3897,7 @@ uint32_t adsp_get_ibase(int n) { return A.m_base[n & 7]; }
 
 void adsp_load_boot_data(const uint8_t *srcdata, uint32_t *dstdata)
 {
+	s_aj_gen++;   // (the JIT's blocks check their words again)
 	// see how many words we need to copy
 	int pagelen = (srcdata[3] + 1) * 8;
 	for (int i = 0; i < pagelen; i++) {
@@ -3752,6 +3908,7 @@ void adsp_load_boot_data(const uint8_t *srcdata, uint32_t *dstdata)
 
 int adsp_state(void *ctx, int load)
 {
+	s_aj_gen++;   // (the JIT's blocks check their words again)
 	(void)load;
 	return rbx_state_io(ctx, "adsp", &A, sizeof(A));
 }
@@ -3760,3 +3917,39 @@ void adsp_skip(int cycles) { if (cycles > 0) A.total += (uint64_t)cycles; }
 void adsp_state_time_reset(void) { A.total = 0; }
 uint32_t adsp_pc(void) { return A.m_pc; }
 uint64_t adsp_insns(void) { return s_ran_cyc - s_skip_cyc; }
+
+// the program memory written from outside (a state loaded into the board's RAM, a boot copy by the board): the JIT's
+// blocks check their words again
+void adsp_program_changed(void) { s_aj_gen++; }
+
+// the JIT's blocks compiled by the host's thread, the ADSP running on a worker (adsp2100_jit.inc); the host calls
+// adsp_jit_service now and then (each line it runs the board). Set before the worker runs
+void adsp_jit_set_queued(int on)
+{
+#if defined(__arm__)
+	s_aj_queued = on;
+	s_aj_full = s_aj_ack = 0;
+	s_aj_qh = s_aj_qt = 0;
+	memset(s_aj_qd, 0, sizeof(s_aj_qd));
+#else
+	(void)on;
+#endif
+}
+void adsp_jit_service(void)
+{
+#if defined(__arm__)
+	aj_service();
+#endif
+}
+// (profiling: the JIT's counts since the last call, in the log)
+void adsp_jit_log(void)
+{
+#if defined(__arm__)
+	static uint64_t r0, s0, m0, f0;
+	rbx_log("adsp jit: %s, %llu block runs, %llu interpreter steps, %llu blocks made, %llu flushes, gen %u, code %u KB",
+	        s_aj_on == 1 ? "on" : "off", (unsigned long long)(s_aj_runs - r0), (unsigned long long)(s_aj_steps - s0),
+	        (unsigned long long)(s_aj_made - m0), (unsigned long long)(s_aj_flushes - f0), (unsigned)s_aj_gen,
+	        s_ajc.used / 256);
+	r0 = s_aj_runs; s0 = s_aj_steps; m0 = s_aj_made; f0 = s_aj_flushes;
+#endif
+}

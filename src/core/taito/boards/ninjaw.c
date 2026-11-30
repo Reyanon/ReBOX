@@ -415,6 +415,7 @@ static int ninjaw_init(const rbx_game *g)
 		ninjaw_exit();
 		return -1;
 	}
+	rbx_video_set_screens(SCREENS);   // (ninjaw, darius2: three 4:3 monitors side by side)
 	s_pal_valid = 0;
 	m68k_init();
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);

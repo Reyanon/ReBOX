@@ -1,0 +1,17 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Take screenshot": "スクリーンショット撮影",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "一時停止中のゲーム画面を screenshot フォルダーに保存します。スナップのないゲームはゲーム一覧でこの画像を表示します",
+  "Screenshot saved: %s": "スクリーンショット保存: %s",
+  "Could not save the screenshot": "スクリーンショットを保存できませんでした",
+  "Snap display": "スナップ表示",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "枠内のスナップ: オリジナルは元のサイズ、ズームは枠を埋める（切れる）、ストレッチは枠を埋める（比率無視）、フィットは全体を表示。テーマ: テーマの設定どおり",
+  "Original": "オリジナル",
+  "Zoom": "ズーム",
+  "Stretch": "ストレッチ",
+  "Fit": "フィット"
+ }
+}

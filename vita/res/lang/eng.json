@@ -407,6 +407,16 @@
   "Key In": "Key In",
   "Key Out": "Key Out",
   "One more key for this input. Confirm: press another. Triangle: delete it": "One more key for this input. Confirm: press another. Triangle: delete it",
-  "Screen size, rotation, filter, scanlines, border and FPS": "Screen size, rotation, filter, scanlines, border, FPS and menu colors"
+  "Screen size, rotation, filter, scanlines, border and FPS": "Screen size, rotation, filter, scanlines, border, FPS and menu colors",
+  "Take screenshot": "Take screenshot",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap",
+  "Screenshot saved: %s": "Screenshot saved: %s",
+  "Could not save the screenshot": "Could not save the screenshot",
+  "Snap display": "Snap display",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it",
+  "Original": "Original",
+  "Zoom": "Zoom",
+  "Stretch": "Stretch",
+  "Fit": "Fit"
  }
 }

@@ -13,6 +13,8 @@
 #include <string.h>
 
 #define FIFO_SIZE 32768            // dmadac BUFFER_SIZE
+static void pipe_clear(void);      // (the samples a frame late: below, issue #26)
+static int s_pipe = -1;
 #define LCTRL_OUTPUT_EMPTY 0x400
 #define LCTRL_INPUT_EMPTY  0x800
 
@@ -450,6 +452,9 @@ void dcs_reset(void)
 	// (the board's time restarts with the machine's)
 	adsp_state_time_reset();
 	memset(&D, 0, sizeof(D));
+	if (s_pipe < 0)
+		s_pipe = !getenv("RBX_DCS_NOPIPE");
+	pipe_clear();
 	D.cps = DCS_CLOCK / 31250u;
 	rbx_audio.rate = 31250;
 	D.stream_at = D.cps;
@@ -485,8 +490,29 @@ static void run_now(uint64_t target);
     line changes are queued in their order and done by the job, so the board does exactly what it does inline, the
     host's CPU meanwhile running on. Its reads (data, control), the state, the reset and the frame's end (the samples)
     wait for the queue to be done first (dcs_sync). Without a worker thread the kick runs the job at once. */
-enum { Q_RUN, Q_DATA, Q_RESET };
+enum { Q_RUN, Q_DATA, Q_RESET, Q_MARK };
 #define QSIZE 1024
+
+/*  The samples a frame late (issue #26, RBX_DCS_NOPIPE=1 = off): the board's samples go to a ring, and a frame's end
+    gives the audio the samples of the frame before (its end marked in the queue: Q_MARK), so the host's CPU does not
+    wait for the board to finish its frame (in umk3's speech the ADSP needs ~16 ms of its core a frame, the main CPU
+    10 ms, which waited 5-7 ms a frame). It waits only when the board is a whole frame behind. The board's emulation
+    is unchanged (its reads still sync); the audio is the same samples one frame later. */
+#define RING 8192
+static int16_t s_ring[RING];
+static unsigned s_rw, s_rr;                 // (the board's write count / the host's read count, wrapping)
+static unsigned s_mk_pos[4], s_mk_done;     // (the ring's write count at each frame's end mark; marks done)
+static unsigned s_mk_put;                   // (marks queued by the host)
+static void mark_now(unsigned seq)
+{
+	s_mk_pos[seq & 3] = __atomic_load_n(&s_rw, __ATOMIC_RELAXED);
+	__atomic_store_n(&s_mk_done, seq + 1, __ATOMIC_RELEASE);
+}
+static void pipe_clear(void)
+{
+	s_rw = s_rr = s_mk_done = s_mk_put = 0;
+	memset(s_mk_pos, 0, sizeof(s_mk_pos));
+}
 static struct { uint8_t kind; uint16_t v; uint64_t t; } s_q[QSIZE];
 static unsigned s_qhead, s_qtail;   // (the job's / the host's: atomics)
 static int s_async;
@@ -500,6 +526,7 @@ static void dcs_job(void)
 		case Q_RUN: run_now(s_q[h].t); break;
 		case Q_DATA: data_w_now(s_q[h].v); break;
 		case Q_RESET: reset_w_now(s_q[h].v); break;
+		case Q_MARK: mark_now((unsigned)s_q[h].t); break;
 		}
 		__atomic_store_n(&s_qhead, (h + 1) % QSIZE, __ATOMIC_RELEASE);
 	}
@@ -533,6 +560,7 @@ static void dcs_stat(void)
 	        s_sy[SY_FRAME] / 300.0, s_sy[SY_FULL] / 300.0, s_sy_q / 300.0, (wait - wait0) / 300000.0);
 	insns0 = insns;
 	wait0 = wait;
+	adsp_jit_log();
 	memset(s_sy, 0, sizeof(s_sy));
 	s_sy_q = 0;
 }
@@ -556,7 +584,9 @@ void dcs_set_async(int on)
 		s_async = 0;
 	}
 	s_qhead = s_qtail = 0;
+	adsp_jit_set_queued(0);
 	if (on && !getenv("RBX_DCS_NOTHREAD")) {
+		adsp_jit_set_queued(1);   // (the worker cannot write code on the Vita: this thread compiles, adsp_jit_service)
 		s_async = 1;
 		rbx_aux_set_job(dcs_job);
 		rbx_aux_set_spin(300);   // (a job every scanline)
@@ -565,7 +595,24 @@ void dcs_set_async(int on)
 
 void dcs_frame_end(void)
 {
-	dcs_sync_k(SY_FRAME);
+	if (!s_pipe) {
+		dcs_sync_k(SY_FRAME);
+		dcs_stat();
+		return;
+	}
+	// this frame's end marked; the frame before's samples given (waiting only when its mark is not done yet)
+	const unsigned seq = s_mk_put++;
+	if (s_async)
+		q_put(Q_MARK, 0, seq);
+	else
+		mark_now(seq);
+	if (seq >= 1) {
+		if ((int)(__atomic_load_n(&s_mk_done, __ATOMIC_ACQUIRE) - seq) < 0)   // (the mark seq - 1 not done)
+			dcs_sync_k(SY_FRAME);
+		const unsigned end = s_mk_pos[(seq - 1) & 3];
+		for (; s_rr != end; s_rr++)
+			rbx_audio_put(s_ring[s_rr % RING]);
+	}
 	dcs_stat();
 }
 
@@ -587,6 +634,8 @@ void dcs_data_w(uint16_t data)
 
 void dcs_run(uint64_t target)
 {
+	if (s_async)
+		adsp_jit_service();
 	if (s_async)
 		q_put(Q_RUN, 0, target);
 	else
@@ -647,7 +696,11 @@ static void run_now(uint64_t target)
 			s = s_fifo[D.bufout];
 			D.bufout = (D.bufout + 1) % FIFO_SIZE;
 		}
-		rbx_audio_put(s);
+		if (s_pipe) {   // (to the ring: the host gives them at the next frame's end)
+			s_ring[s_rw % RING] = s;
+			__atomic_store_n(&s_rw, s_rw + 1, __ATOMIC_RELEASE);
+		} else
+			rbx_audio_put(s);
 		D.stream_at += D.cps;
 	}
 }
@@ -661,6 +714,9 @@ int dcs_state(void *ctx, int load)
 		adsp_state(ctx, load))
 		return -1;
 	if (load) {
+		adsp_program_changed();   // (its program RAM read in above)
+		pipe_clear();   // (the samples of the frame before the load, not in the state: a frame of silence; the state
+		                // format stays, so older states still load)
 		set_data_bank();
 		if (D.cps)
 			rbx_audio.rate = (DCS_CLOCK + D.cps / 2) / D.cps;

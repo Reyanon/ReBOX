@@ -1,0 +1,13 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "CONTROLS (THIS GAME)": "KONTROLLER (DETTE SPIL)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Knapper, stik, turbo og kombitaster sat her gælder kun for dette spil",
+  "Use global controls": "Brug globale kontroller",
+  "Use global controls - press again": "Brug globale kontroller - tryk igen",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Slet dette spils egne kontroller: det bruger igen de globale (sat i spillistens indstillinger)",
+  "%s uses the global controls": "%s bruger de globale kontroller"
+ }
+}

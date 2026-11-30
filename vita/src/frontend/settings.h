@@ -153,6 +153,7 @@ typedef struct {
 	int list_filter;                    // game list filter: RBX_LIST_*
 	int list_group;                     // game list grouping: RBX_GROUP_*
 	int list_sort;                      // the games by name: 0 A to Z, 1 Z to A                     // the groups not shown (Settings > Group tabs: every game in one list)
+	int list_clones;                    // the clone sets (a parent in the list): 0 shown, 1 hidden (the search too)
 	int show_list;                      // show the list next start even with one game (options screen Select game)
 	int rotate;                         // RBX_ROT_*
 	int touch_keys;                     // the touch screen buttons press their keys
@@ -172,8 +173,11 @@ typedef struct {
 	int theme_music_vol;
 	int theme_sfx;
 	int list_marquee;
+	int snap_fit;   // RBX_SNAPFIT_*: the game list's snap in its box (Settings > Theme > Snap display)
 } rbx_settings;
 enum { RBX_MARQUEE_THEME, RBX_MARQUEE_ON, RBX_MARQUEE_OFF, RBX_MARQUEE_COUNT };   // (Title scrolling: the theme's, on, off)
+// (Snap display: as the theme sets it, its own size, filling the box (cut), filling it (out of shape), all of it in the box)
+enum { RBX_SNAPFIT_THEME, RBX_SNAPFIT_ORIGINAL, RBX_SNAPFIT_ZOOM, RBX_SNAPFIT_STRETCH, RBX_SNAPFIT_FIT, RBX_SNAPFIT_COUNT };
 
 extern rbx_settings g_settings;
 
@@ -186,14 +190,20 @@ void rbx_settings_load(void);
 void rbx_settings_save(void);
 // After picking a game: its DIP (if none, 157/247 for the nbbatman family, driver defaults for other games)
 void rbx_settings_load_game(const char *set);
-// Per-game settings (<set>_game.cfg: display, filter, scanlines, margin, FPS, button mapping, turbo). If present, rbx_settings_load_game
+// Per-game settings (<set>_game.cfg: display, filter, scanlines, margin, FPS; its controls in <set>_keys.cfg). If present, rbx_settings_load_game
 // overlays them on the global settings. While active, rbx_settings_save writes those items only to that file and keeps global values in the global file
 int rbx_settings_has_game(void);     // current game has its own settings
 int rbx_settings_save_game(void);    // save current values as this game's settings (global file untouched). 1 on success
 int rbx_settings_delete_game(void);  // delete per-game settings and revert to global values. 1 on success
-// Game list options: drop the current game's settings (if any) so menus edit and rbx_settings_save writes only the global
-// values. The next rbx_settings_load_game applies that game's file again
+// Game list options: drop the current game's settings and controls (if any; the global controls back in use) so menus edit
+// and rbx_settings_save writes only the global values. The next rbx_settings_load_game applies that game's files again
 void rbx_settings_use_global(void);
+// A game's own controls (cfg/<set>_keys.cfg: every device's ports, the touch buttons on / shown; issue #25). While a game
+// is loaded rbx_settings_save writes its controls there (once they differ from the global ones) and keeps the global
+// controls in settings.cfg; rbx_settings_load_game reads it after <set>_game.cfg (whose controls, from older versions,
+// it overrides). Delete game settings removes it too
+int rbx_settings_has_keys(void);     // the current game has its own controls file
+int rbx_settings_keys_global(void);  // delete the game's controls file, the global controls back in use. 1 in a game
 
 // the touch button layout file that goes with the settings in use: the game's (<set>_touch.cfg, when it has its own settings)
 // or the global touch.cfg (keep = 1: the layout now is written to it; else it is read). Called by the settings functions

@@ -533,8 +533,9 @@ enum { SET_LANG, SET_THEME, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };   // (
 // tabs removed: the grouping is the options' Group games by, or the theme's)
 // Settings > Theme (user 11-29: a page of its own): the theme, its music on / off and volume, its cursor sound, the
 // focused title's scrolling, the Theme Store
-enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_STORE, TH_BACK, TH_COUNT };
+enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_SNAPFIT, TH_STORE, TH_BACK, TH_COUNT };
 static const char *const s_marquee_name[RBX_MARQUEE_COUNT] = { "Theme", "On", "Off" };
+static const char *const s_snapfit_name[RBX_SNAPFIT_COUNT] = { "Theme", "Original", "Zoom", "Stretch", "Fit" };
 #define TH_HAS_MUSIC (LT->music[0] && LT->dir[0])   // (the theme in use has music: its volume row not greyed)
 static int th_music_vol(void)   // the music's volume as used (percent): the setting, else the theme's
 {
@@ -559,7 +560,7 @@ static int s_mt_wait_up; // the finger that left the touch layout editor: not a 
 // rows in groups (a gap before M_STATES, M_DISPLAY and M_ABOUT): game, states, settings, about / leave.
 // M_REFRESH (read the ROM folders again) only in the game list options
 enum { M_RESUME, M_RESET, M_STATES, M_DISPLAY, M_CONTROLS, M_DIPS, M_CHEATS, M_GAME_SAVE, M_GAME_DEL, M_ABOUT, M_SELECT_GAME,
-	M_EXIT, M_BACK, M_REFRESH, M_GROUP, M_SETTINGS, M_CONTENT, M_SOUND, M_SORT, M_COUNT };
+	M_EXIT, M_BACK, M_REFRESH, M_GROUP, M_SETTINGS, M_CONTENT, M_SOUND, M_SORT, M_CLONES, M_SHOT, M_COUNT };
 #define GROUP_GAP 10
 // game list options (START in the list): no game. Only Display / Controls / Refresh / Back, global settings only
 static int s_list_mode;
@@ -579,6 +580,7 @@ static int main_list(int *k)
 		if (!LT->grp_lock)   // (a theme that fixes the grouping: no Group row)
 			k[n++] = M_GROUP;
 		k[n++] = M_SORT;
+		k[n++] = M_CLONES;
 		k[n++] = M_REFRESH;
 		k[n++] = M_ABOUT;
 		k[n++] = M_EXIT;   // (user 11-15: the app can be closed from the list's options too; no Back: START / the
@@ -586,6 +588,8 @@ static int main_list(int *k)
 		return n;
 	}
 	for (int m = 0; m < M_BACK; m++) {
+		if (m == M_ABOUT)
+			k[n++] = M_SHOT;   // (under the game settings' row, issue #27)
 		if (m == (rbx_settings_has_game() ? M_GAME_SAVE : M_GAME_DEL))
 			continue;
 		k[n++] = m;
@@ -639,7 +643,7 @@ static int disp_kind(int row)
 // Turbo page: turbo key, turbo button, turbo speed, back (the port's). Touch page: on, show, edit, clear, back
 enum { CK_ACT, CK_TURBO_KEY, CK_TURBO_BTN, CK_TURBO_SPEED, CK_TURBO, CK_STICK, CK_CONFIRM, CK_COMBO, CK_DEFAULTS, CK_BACK,
 	CK_TOUCH, CK_T_ON, CK_T_SHOW, CK_T_EDIT, CK_T_CLEAR, CK_PORT1, CK_PORT2, CK_DEVICE, CK_BIND_ALL, CK_RESET_PORT, CK_ENGINE,
-	CK_SMAP_SET, CK_SMAP_DIR, CK_ACT2, CK_GENERAL };
+	CK_SMAP_SET, CK_SMAP_DIR, CK_ACT2, CK_GENERAL, CK_GLOBAL };
 // Analog sticks page: per stick its row and the four directions; act = the row (stick = act / STICK_ROWS)
 #define STICK_ROWS (1 + RBX_SDIR_COUNT)
 #define STICK_PAGE_ROWS (2 * STICK_ROWS + 1)
@@ -659,18 +663,21 @@ static uint64_t s_bind_t;   // when the wait began: 5 s without a button cancels
 // game button rows (button 1..6) -> RBX_ACT_*
 static int button_act(int i) { return i < 2 ? i : RBX_ACT_B3 + (i - 2); }
 // Controls page rows
-static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK_TOUCH, CK_CONFIRM, CK_DEFAULTS, CK_BACK };
+// (CK_GLOBAL, Use global controls: in a game only, whose controls are its own: issue #25)
+static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK_TOUCH, CK_CONFIRM, CK_GLOBAL, CK_DEFAULTS,
+	CK_BACK };
 #define CTRL_ROWS ((int)(sizeof(s_ctrl_list) / sizeof(s_ctrl_list[0])))
 // the 2P Controller row: there with a second device to play with (re_pad_devices), or added by hand (Add on the 1P row,
 // its device None until one is picked); only a hand-added one without a controller can be deleted (Delete on its row)
 static int p2_shown(void) { return re_pad_player_shown(1) || g_settings.p2_added; }
 static int p2_deletable(void) { return g_settings.p2_added && !re_pad_player_shown(1); }
-// Controls rows now: Port 2 only while it is shown (p2_shown). k may be NULL
+// Controls rows now: Port 2 only while it is shown (p2_shown), Use global controls only in a game. k may be NULL
 static int ctrl_list(int *k)
 {
 	int n = 0;
 	for (int j = 0; j < (int)(sizeof(s_ctrl_list) / sizeof(s_ctrl_list[0])); j++)
-		if (s_ctrl_list[j] != CK_PORT2 || p2_shown()) { // (hidden while 2P's controller is away and not added)
+		if ((s_ctrl_list[j] != CK_PORT2 || p2_shown()) && // (hidden while 2P's controller is away and not added)
+		    (s_ctrl_list[j] != CK_GLOBAL || !s_list_mode)) {
 			if (k)
 				k[n] = s_ctrl_list[j];
 			n++;
@@ -1006,6 +1013,7 @@ static const char *row_help(int kind)
 	case CK_TOUCH: return "On-screen touch buttons: on or off, shown or not, their layout";
 	case CK_CONFIRM: return "The button that confirms in the menus (the other one goes back)";
 	case CK_DEFAULTS: return "Every player's buttons, analog stick, turbo and combo keys back to the defaults";
+	case CK_GLOBAL: return "Delete this game's own controls: it uses the global ones (set in the game list's options) again";
 	case CK_DEVICE: return "The device this player reads. Auto: the Vita for 1P, then the controllers in order";
 	case CK_STICK: return "What each direction of the left and right analog stick presses";
 	case CK_SMAP_SET: return "The whole stick as the d-pad, or off. Or set each direction below";
@@ -1044,6 +1052,7 @@ static const char *page_row_help(void)
 		case M_CHEATS: return "Start stage, infinite health and the cheats of cheats/<set>.xml";
 		case M_GAME_SAVE: return "Keep the display and control settings as they are now for this game only";
 		case M_GAME_DEL: return "This game uses the global settings again";
+		case M_SHOT: return "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap";
 		case M_ABOUT: return "Version, credits and licenses";
 		case M_SELECT_GAME: return "Back to the game list";
 		case M_EXIT: return "Close the app";
@@ -1051,6 +1060,7 @@ static const char *page_row_help(void)
 		case M_REFRESH: return "Read the ROM folders again (ROMs copied while the app runs)";
 		case M_GROUP: return "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)";
 		case M_SORT: return "The games' order: by name, A to Z or Z to A";
+		case M_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
 		}
 		return NULL;
 	case PAGE_DISPLAY:
@@ -1087,6 +1097,7 @@ static const char *page_row_help(void)
 		case TH_MVOL: return TH_HAS_MUSIC ? "The volume of the theme's music (at first the theme's own)" : "This theme has no music";
 		case TH_SFX: return "The sound the cursor makes when it moves in the game list";
 		case TH_MARQ: return "A title too long for its row scrolls when it is selected. Theme: as the theme sets it";
+		case TH_SNAPFIT: return "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it";
 		case TH_STORE: return "UI themes made for ReBOX, each with its picture: download one and choose it here";
 		}
 		return NULL;
@@ -1652,6 +1663,7 @@ static void apply_video(void)
 static void change(int dir);
 static const char *const s_group_name[RBX_GROUP_COUNT] = { "Machine", "Year", "Genre", "Publisher", "All", "Hardware" };
 static const char *const s_sort_name[2] = { "Name A-Z", "Name Z-A" };
+static const char *const s_clones_name[2] = { "Show", "Hide" };
 static void engine_pick(int engine);
 static int engine_list(int *e);
 // an item with several values opens a window listing them all on the confirm button. The values of the selected item:
@@ -1719,6 +1731,13 @@ static int item_choices(const char **out, int *cur, const char **title)
 		out[1] = s_sort_name[1];
 		*cur = g_settings.list_sort;
 		*title = "Sort games";
+		return 2;
+	}
+	if (s_page == PAGE_MAIN && main_kind(s_sel) == M_CLONES) {
+		out[0] = s_clones_name[0];
+		out[1] = s_clones_name[1];
+		*cur = g_settings.list_clones;
+		*title = "Clones";
 		return 2;
 	}
 	if (s_page == PAGE_DISPLAY) {
@@ -1841,6 +1860,12 @@ static int item_choices(const char **out, int *cur, const char **title)
 			out[i] = s_marquee_name[i];
 		*cur = g_settings.list_marquee;
 		*title = "Title scrolling";
+	} else if (s_page == PAGE_THEME && th_kind(s_sel) == TH_SNAPFIT) {
+		n = RBX_SNAPFIT_COUNT;
+		for (int i = 0; i < n; i++)
+			out[i] = s_snapfit_name[i];
+		*cur = g_settings.snap_fit;
+		*title = "Snap display";
 	} else if (s_page == PAGE_SETTINGS && s_sel == SET_LANG && rbx_lang_count() > 0) {
 		// the languages by their own names (user 11-23: the row's choice window, as the other rows)
 		n = rbx_lang_count() < MAX_CHOICES ? rbx_lang_count() : MAX_CHOICES;
@@ -2002,6 +2027,10 @@ static void change(int dir)
 			g_settings.list_sort = !g_settings.list_sort;
 			s_changed = 1;
 		}
+		if (main_kind(s_sel) == M_CLONES) {
+			g_settings.list_clones = !g_settings.list_clones;
+			s_changed = 1;
+		}
 		break;
 	case PAGE_DISPLAY:
 		switch (disp_kind(s_sel)) {
@@ -2126,6 +2155,7 @@ static void change(int dir)
 		}
 		case TH_SFX: g_settings.theme_sfx = !g_settings.theme_sfx; break;
 		case TH_MARQ: g_settings.list_marquee = wrap(g_settings.list_marquee + dir, RBX_MARQUEE_COUNT); break;
+		case TH_SNAPFIT: g_settings.snap_fit = wrap(g_settings.snap_fit + dir, RBX_SNAPFIT_COUNT); break;
 		default: return;
 		}
 		s_changed = 1;
@@ -2518,9 +2548,11 @@ static rbx_menu_result confirm(void)
 			s_about_scroll = 0;
 			break;
 		case M_SELECT_GAME: return RBX_MENU_SELECT_GAME;
+		case M_SHOT: return RBX_MENU_SHOT;
 		case M_REFRESH: return RBX_MENU_REFRESH;
 		case M_GROUP: change(+1); break;
 		case M_SORT: change(+1); break;
+		case M_CLONES: change(+1); break;
 		case M_EXIT: return RBX_MENU_EXIT;
 		case M_BACK: return RBX_MENU_CLOSE;
 		}
@@ -2580,6 +2612,14 @@ static rbx_menu_result confirm(void)
 		else if (k == CK_DEFAULTS) {
 			rbx_settings_default_keys();
 			s_changed = 1;
+		} else if (k == CK_GLOBAL) {
+			if (!s_reset_armed) {
+				s_reset_armed = 1; // (press again: the game's own controls are deleted)
+				break;
+			}
+			s_reset_armed = 0;
+			if (rbx_settings_keys_global())
+				rbx_osd_show(T("%s uses the global controls"), s_set);
 		} else change(+1);
 		break;
 	}
@@ -3870,9 +3910,10 @@ static void menu_paint(UiCanvas *c, int overlay)
 		break;
 	}
 	case PAGE_CONTROLS:
-		title = "CONTROLS";
+		// (in a game: the buttons, stick, turbo, combo keys and touch buttons set here are that game's, issue #25)
+		title = s_list_mode ? "CONTROLS" : "CONTROLS (THIS GAME)";
 		foot = s_list_mode ? "Each player: its device, buttons, stick, turbo, combo keys   (global settings)"
-			: "Each player: its device, buttons, stick, turbo, combo keys";
+			: "Buttons, stick, turbo and combo keys set here are kept for this game only";
 		break;
 	case PAGE_GENERAL:
 		title = "GENERAL KEY MAPPING";
@@ -3992,7 +4033,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		case PAGE_MAIN: {
 			static const char *const names[M_COUNT] = { "Resume game", "Reset game", "Save / Load state  >", "Display  >",
 				"Controls  >", "DIP switches  >", "Cheats  >", "Save game settings", "Delete game settings", "About  >",
-				"Select game", "Exit", "Back", "Refresh ROM list", "Group games by", "Settings  >", "Content Download  >", "Sound  >", "Sort games" };
+				"Select game", "Exit", "Back", "Refresh ROM list", "Group games by", "Settings  >", "Content Download  >", "Sound  >", "Sort games", "Clones", "Take screenshot" };
 			const int k = main_kind(i);
 			const char *name = names[k];
 			char rbuf[64];
@@ -4004,7 +4045,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 				name = "Cheats (none for this game)";
 			if (k == M_DIPS && !dips_open())
 				name = "DIP switches (none)";
-			item(c, px, ty, i, s_sel, name, k == M_GROUP ? s_group_name[g_settings.list_group] : k == M_SORT ? s_sort_name[g_settings.list_sort] : NULL);
+			item(c, px, ty, i, s_sel, name, k == M_GROUP ? s_group_name[g_settings.list_group] : k == M_SORT ? s_sort_name[g_settings.list_sort]
+				: k == M_CLONES ? s_clones_name[g_settings.list_clones] : NULL);
 			break;
 		}
 		case PAGE_DISPLAY: {
@@ -4141,6 +4183,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item_key(c, px, ty, i, s_sel, "Menu confirm button", o_ok ? RBX_KEY_CIRCLE : RBX_KEY_CROSS);
 			else if (k == CK_COMBO)
 				item(c, px, ty, i, s_sel, "Combo keys  >", NULL);
+			else if (k == CK_GLOBAL)
+				item(c, px, ty, i, s_sel, s_reset_armed && i == s_sel ? "Use global controls - press again" :
+					"Use global controls", NULL);
 			else
 				item(c, px, ty, i, s_sel, k == CK_DEFAULTS ? "Restore defaults (every player)" : "Back", NULL);
 			break;
@@ -4255,6 +4300,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 			}
 			case TH_SFX: item(c, px, ty, i, s_sel, "Cursor sound", g_settings.theme_sfx ? VAL_ON : VAL_OFF); break;
 			case TH_MARQ: item(c, px, ty, i, s_sel, "Title scrolling", s_marquee_name[g_settings.list_marquee]); break;
+			case TH_SNAPFIT: item(c, px, ty, i, s_sel, "Snap display", s_snapfit_name[g_settings.snap_fit]); break;
 			case TH_STORE: item(c, px, ty, i, s_sel, "Theme Store  >", NULL); break;
 			default: item(c, px, ty, i, s_sel, "Back", NULL); break;
 			}
@@ -5357,8 +5403,11 @@ static int gl_maker(int i)
 static const char *const s_gl_filter_name[RBX_LIST_FILTER_COUNT] = { "Playable", "All", "Favorites" };
 
 // games visible under the current filter
+static unsigned char s_gl_clone[RBX_GAMES_MAX];   // (gl_scan: a clone whose parent is in the list)
 static int gl_visible(int i)
 {
+	if (g_settings.list_clones && s_gl_clone[i])   // (Clones: Hide, the search too)
+		return 0;
 	if (s_search[0] && !gl_search_match(i))
 		return 0;
 	if (g_settings.list_filter == RBX_LIST_ALL)
@@ -5566,6 +5615,55 @@ static int gl_goto(int *idx, int *sel, int mkc, int tab)
 	return gl_fill(idx, -1, sel);
 }
 
+// the clones the list's Clones: Hide leaves out: a built-in game with a parent set (MAME's cloneof) that is in the list
+// too (a clone whose parent is not listed stays: it would be gone altogether). Not a user's set (ADR-235: its list
+// "parent" is the game it is made from, it is the user's own choice) nor a game of a board not ported yet (the list
+// gives no parent for those). The parents found by a hash of the listed sets' names
+#define CLONE_HASH 16384   // (a power of two over RBX_GAMES_MAX)
+static unsigned clone_hash(const char *n)   // (FNV-1a, as sys_hash, all its bits)
+{
+	unsigned h = 2166136261u;
+	while (*n)
+		h = (h ^ (unsigned char)*n++) * 16777619u;
+	return h & (CLONE_HASH - 1);
+}
+static void gl_mark_clones(void)
+{
+	static short slot[CLONE_HASH];   // listed game + 1, 0 = empty
+	memset(slot, 0, sizeof(slot));
+	memset(s_gl_clone, 0, sizeof(s_gl_clone));
+	for (int i = 0; i < s_gl_n; i++) {
+		unsigned h = clone_hash(gl_set(i));   // (the same set twice: the first kept)
+		while (slot[h] && strcmp(gl_set(slot[h] - 1), gl_set(i)))
+			h = (h + 1) & (CLONE_HASH - 1);
+		if (!slot[h])
+			slot[h] = (short)(i + 1);
+	}
+	for (int i = 0; i < s_gl_n; i++) {
+		if (gl_unported(i) || (s_gl_e[i] && s_gl_e[i]->parent))
+			continue;
+		const char *p = rbx_core_game_parent(s_found[i].game);
+		if (!p || !p[0])
+			continue;
+		unsigned h = clone_hash(p);
+		while (slot[h] && strcmp(gl_set(slot[h] - 1), p))
+			h = (h + 1) & (CLONE_HASH - 1);
+		s_gl_clone[i] = slot[h] != 0;
+	}
+}
+
+// a game the list leaves out as a clone (Clones: Hide): its parent instead (the cursor there), else the game
+static int gl_unclone(int i)
+{
+	if (i < 0 || i >= s_gl_n || !g_settings.list_clones || !s_gl_clone[i])
+		return i;
+	const char *p = rbx_core_game_parent(s_found[i].game);
+	for (int k = 0; p && k < s_gl_n; k++)
+		if (!strcmp(gl_set(k), p))
+			return k;
+	return i;
+}
+
 // the listed games and which ROM zips are in the ROM folders (start, and Refresh ROM list: ROMs copied while the app
 // runs). Returns the games that can run
 static int gl_scan(const char *const *dirs, int ndirs)
@@ -5597,6 +5695,7 @@ static int gl_scan(const char *const *dirs, int ndirs)
 			s_gl_e[s_gl_n++] = e;
 		}
 	}
+	gl_mark_clones();
 	int nplay = 0;
 	for (int i = 0; i < s_gl_n; i++)
 		nplay += gl_playable(i);
@@ -6227,8 +6326,11 @@ static void card_span(int px, int w, int g, float shift, int *x0, int *x1)
 	foc_snap_box(FOC_EXT3, w, &sx, &sy, &sw, &sh);
 	const int right = LT->foc_snap == RBX_LT_RSNAP_RIGHT;
 	const int fav = LT->star && rbx_fav_is(gl_set(g)), edge = sx + sw + 2;
-	const int tx_to = right ? 48 : fav ? edge + 10 + 14 + 10 : edge + 14;
-	*x0 = px + 48 + (int)(shift * (float)(tx_to - 48) + 0.5f);
+	// (from where the row's title is when not focused, gl_row_span: the theme's indent, after a favourite's star; a
+	// favourite's title came 22 px left of it when the row had no snap)
+	const int base = LT->row_indent + (fav ? 22 : 0);
+	const int tx_to = right ? base : fav ? edge + 10 + 14 + 10 : edge + 14;
+	*x0 = px + base + (int)(shift * (float)(tx_to - base) + 0.5f);
 	*x1 = px + w - 24 - (right ? (int)(shift * (float)(sw + 14) + 0.5f) : 0);
 }
 static void card_draw(UiCanvas *c, int px, int w, int ty, int g, int selected, int off, int ext, float shift)
@@ -6243,10 +6345,10 @@ static void card_draw(UiCanvas *c, int px, int w, int ty, int g, int selected, i
 	// only for a favourite: user 11-22. The snap at the right: the text stays, cut before the snap)
 	const int right = LT->foc_snap == RBX_LT_RSNAP_RIGHT;
 	const int fav = LT->star && rbx_fav_is(gl_set(g)), edge = sx + sw + 2;
-	const int star_to = right ? 36 : edge + 10 + 7;
+	const int star0 = LT->row_indent + 7, star_to = right ? star0 : edge + 10 + 7;   // (as gl_row's star, unfocused)
 	int tx, clip1;
 	card_span(px, w, g, shift, &tx, &clip1);
-	const float star_x = (float)px + 36.0f + shift * (float)(star_to - 36);
+	const float star_x = (float)px + (float)star0 + shift * (float)(star_to - star0);
 	// (three lines: the two lines of text in the bar's middle)
 	const int tyc = ty + (ext > FOC_EXT2 ? (ext - FOC_EXT2) / 2 : 0);
 	if (fav)
@@ -6565,6 +6667,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	for (int i = 0; i < s_gl_n && want < 0; i++) // (no last game: the first game with a ROM)
 		if (gl_playable(i))
 			want = i;
+	want = gl_unclone(want);
 	int auto_all = 0; // the filter went to All only because no game could run
 	if (!nplay && g_settings.list_filter == RBX_LIST_PLAYABLE) {
 		g_settings.list_filter = RBX_LIST_ALL; // (show everything if no game can run)
@@ -6574,6 +6677,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		g_settings.list_filter = RBX_LIST_PLAYABLE; // (the cursor goes to the last game, so it must be on screen)
 	static int idx[RBX_GAMES_MAX];
 	int sel = 0, dirty = 1, upd = 0, group0 = gl_group(), lgen0 = rbx_lt_gen(), sort0 = g_settings.list_sort;
+	int clones0 = g_settings.list_clones;
 	lt_snap_media();
 	int info_on = 0, info_g = -1, info_t = 0;   // the Info shown: its game, frames since it opened
 	float info_scr = 0.0f, info_from[4] = { 0 };   // (the description's scroll; the snap's box it grows from)
@@ -7025,13 +7129,15 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_page = PAGE_MAIN;
 				ui_clear(c);
 				lt_apply_group();
-				if (gl_group() != group0 || rbx_lt_gen() != lgen0 || g_settings.list_sort != sort0) {   // (another grouping, layout or order: the same game, in its group)
+				if (gl_group() != group0 || rbx_lt_gen() != lgen0 || g_settings.list_sort != sort0 ||
+				    g_settings.list_clones != clones0) {   // (another grouping, layout, order or clones: the same game, in its group)
 					sort0 = g_settings.list_sort;
+					clones0 = g_settings.list_clones;
 					group0 = gl_group();
 					lgen0 = rbx_lt_gen();
 					lt_snap_media();
 					s_gl_tab = s_gl_mkc = 0;
-					n = gl_build(idx, n ? idx[sel] : -1, &sel);
+					n = gl_build(idx, n ? gl_unclone(idx[sel]) : -1, &sel);
 					scr = -1;
 					s_sys_scr = -1;
 					fast_ok = 0;

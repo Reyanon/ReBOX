@@ -1,0 +1,17 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Take screenshot": "스크린샷 촬영",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "일시정지된 게임 화면을 screenshot 폴더에 저장합니다. 스냅이 없는 게임은 게임 목록에서 이 그림을 보여 줍니다",
+  "Screenshot saved: %s": "스크린샷 저장: %s",
+  "Could not save the screenshot": "스크린샷을 저장하지 못했습니다",
+  "Snap display": "스냅 표시",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "상자 안의 스냅: 원본은 원래 크기, 확대는 상자를 채움(잘림), 늘이기는 상자를 채움(비율 무시), 맞춤은 전체가 보임. 테마: 테마 설정대로",
+  "Original": "원본",
+  "Zoom": "확대",
+  "Stretch": "늘이기",
+  "Fit": "맞춤"
+ }
+}

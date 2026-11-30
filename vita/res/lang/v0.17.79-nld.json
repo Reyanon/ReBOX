@@ -1,0 +1,13 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "CONTROLS (THIS GAME)": "BEDIENING (DIT SPEL)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Knoppen, stick, turbo en combotoetsen die je hier instelt gelden alleen voor dit spel",
+  "Use global controls": "Algemene bediening gebruiken",
+  "Use global controls - press again": "Algemene bediening gebruiken - druk nogmaals",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Verwijder de eigen bediening van dit spel: het gebruikt weer de algemene (ingesteld in de opties van de spellijst)",
+  "%s uses the global controls": "%s gebruikt de algemene bediening"
+ }
+}

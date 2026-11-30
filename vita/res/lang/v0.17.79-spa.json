@@ -1,0 +1,13 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "CONTROLS (THIS GAME)": "CONTROLES (ESTE JUEGO)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Los botones, el stick, el turbo y las teclas combo ajustados aquí solo se guardan para este juego",
+  "Use global controls": "Usar los controles globales",
+  "Use global controls - press again": "Usar los controles globales - pulsa otra vez",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Borra los controles propios de este juego: vuelve a usar los globales (ajustados en las opciones de la lista de juegos)",
+  "%s uses the global controls": "%s usa los controles globales"
+ }
+}

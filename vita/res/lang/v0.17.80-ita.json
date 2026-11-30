@@ -1,0 +1,9 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Clones": "Cloni",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Nascondi: sono elencati (e cercati) solo i set originali, non i loro cloni"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Clones": "Klony",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Ukryj: na liście (i w wyszukiwaniu) są tylko zestawy nadrzędne, bez ich klonów"
+ }
+}

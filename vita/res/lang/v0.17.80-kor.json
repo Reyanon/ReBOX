@@ -1,0 +1,9 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Clones": "클론",
+  "Hide: only the parent sets are listed (and searched), not their clones": "숨기기: 원본(부모) 세트만 목록과 검색에 나오고 클론은 나오지 않습니다"
+ }
+}

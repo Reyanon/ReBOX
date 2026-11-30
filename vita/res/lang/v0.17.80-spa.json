@@ -1,0 +1,9 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Clones": "Clones",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Ocultar: solo se listan (y buscan) los juegos originales, no sus clones"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "CONTROLS (THIS GAME)": "STEROWANIE (TA GRA)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Przyciski, gałka, turbo i klawisze combo ustawione tutaj obowiązują tylko w tej grze",
+  "Use global controls": "Użyj globalnego sterowania",
+  "Use global controls - press again": "Użyj globalnego sterowania - naciśnij ponownie",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Usuń własne sterowanie tej gry: znów używa globalnego (ustawianego w opcjach listy gier)",
+  "%s uses the global controls": "%s używa globalnego sterowania"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Clones": "Klone",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Ausblenden: nur die Original-Sets werden aufgelistet (und durchsucht), nicht ihre Klone"
+ }
+}

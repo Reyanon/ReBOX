@@ -449,15 +449,21 @@ void *rbx_jit_alloc(unsigned size)
 	static uint8_t *base;
 	static unsigned used;
 	static int none;
+	static volatile int lock;   // (JITs set up on several threads: the sound worker's ADSP, the emulation thread's)
+	while (__atomic_exchange_n(&lock, 1, __ATOMIC_ACQUIRE))
+		;
+	void *r = NULL;
 	if (!base && !none) {
 		base = s_cfg.jit_alloc ? (uint8_t *)s_cfg.jit_alloc(RBX_JIT_BLOCK) : NULL;
 		none = !base;
 	}
 	size = (size + 63) & ~63u;
-	if (!base || size > RBX_JIT_BLOCK - used)
-		return NULL;
-	used += size;
-	return base + used - size;
+	if (base && size <= RBX_JIT_BLOCK - used) {
+		used += size;
+		r = base + used - size;
+	}
+	__atomic_store_n(&lock, 0, __ATOMIC_RELEASE);
+	return r;
 }
 void *rbx_big_alloc(size_t size, int *big)
 {
@@ -2300,6 +2306,9 @@ void rbx_screen(int *w, int *h)
 	if (w) *w = rbx_video.width;
 	if (h) *h = rbx_video.height;
 }
+static int s_screens = 1;   // (rbx_screens: set by the driver's init, 1 again at every rbx_init)
+void rbx_video_set_screens(int n) { s_screens = n < 1 ? 1 : n > 8 ? 8 : n; }
+int rbx_screens(void) { return s_screens; }
 double rbx_fps(void) { return 60.0; }
 
 // the driver's render with the frontend's frame on offer (rbx_video.out), then the conversion if it did not write it
@@ -2542,6 +2551,9 @@ int rbx_aux_has_job(void) { return s_aux[0].job != NULL; }
 static int s_aux_by_render;
 void rbx_aux_set_job(void (*job)(void)) { aux_sync(&s_aux[0]); s_aux[0].job = job; if (!job) { s_aux_by_render = 0; s_aux[0].spin_us = 0; } }
 void rbx_aux_set_by_render(int on) { s_aux_by_render = on; }
+static int s_help_cpu1;
+void rbx_render_set_help_cpu1(int on) { s_help_cpu1 = on; }
+int rbx_render_help_cpu1(void) { return s_help_cpu1; }
 int rbx_aux_by_render(void) { return s_aux_by_render; }
 void rbx_aux_set_spin(int us) { s_aux[0].spin_us = us; }
 void rbx_set_aux_thread(int on) { aux_set_thread(&s_aux[0], on); }
@@ -2879,6 +2891,7 @@ int rbx_init(const rbx_config *cfg)
 	update_ports();
 	const uint64_t tl1 = rbx_clock_us();
 	s_rt_depth = 1;
+	s_screens = 1;   // (a multi-screen board's init sets its own)
 	if (!drv->init) {   // (a board without its init (scumimon, bkungfu): an error, not a crash)
 		rbx_fail("%s: board not emulated", g->set);
 		release();
@@ -2909,6 +2922,7 @@ void rbx_exit(void)
 	if (s_drv)
 		s_drv->exit();
 	s_drv = NULL;
+	s_help_cpu1 = 0;
 	release();
 	s_game = NULL;
 	s_game_index = -1;

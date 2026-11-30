@@ -1,0 +1,13 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "CONTROLS (THIS GAME)": "KONTROLLER (DETTA SPEL)",
+  "Buttons, stick, turbo and combo keys set here are kept for this game only": "Knappar, spak, turbo och kombitangenter som ställs in här gäller bara för detta spel",
+  "Use global controls": "Använd globala kontroller",
+  "Use global controls - press again": "Använd globala kontroller - tryck igen",
+  "Delete this game's own controls: it uses the global ones (set in the game list's options) again": "Radera detta spels egna kontroller: det använder de globala (inställda i spellistans alternativ) igen",
+  "%s uses the global controls": "%s använder de globala kontrollerna"
+ }
+}

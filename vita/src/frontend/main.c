@@ -37,7 +37,9 @@
 #include "frontend/touch.h"
 
 // the emulation thread helps draw the frame only when its frame so far took less than this (us)
+#ifndef RENDER_HELP_US
 #define RENDER_HELP_US 11000
+#endif
 #include "frontend/update.h"
 #include "frontend/gamelist.h"
 #include "frontend/video.h"
@@ -215,14 +217,20 @@ static void *jit_alloc(unsigned size)
 	s_jit_size = size;
 	return s_jit_base;
 }
-// (ReST-V ADR-043: the VM domain opened once, by the emulation thread, and left open; only the written bytes synced)
+// (ReST-V ADR-043: the VM domain opened once by a thread and left open; only the written bytes synced. Each thread
+// that writes code opens it once: the ADSP JIT compiles on the sound worker, the TMS34010's on the emulation thread,
+// and the worker's first block written without it crashed, issue #26)
 static void jit_write_begin(void)
 {
-	static int open;
-	if (!open) {
-		sceKernelOpenVMDomain();
-		open = 1;
-	}
+	static SceUID opened[8];
+	static int n;
+	const SceUID me = sceKernelGetThreadId();
+	for (int i = 0; i < n; i++)
+		if (opened[i] == me)
+			return;
+	sceKernelOpenVMDomain();
+	if (n < 8)
+		opened[n++] = me;
 }
 static void jit_write_end(void *code, unsigned size)
 {
@@ -245,7 +253,7 @@ static void core_log(const char *msg)
 // "frames rounds warmup 1": from there player 1 also plays: a coin, start, then moves and buttons (sw_play); the
 // measurement starts at "switchtest: playing" (in the game)
 #define SW_MAX 1024
-static struct { char set[SW_MAX][24]; int n, frames, warmup, total, done, active, play; } s_sw;
+static struct { char set[SW_MAX][24]; int n, frames, warmup, total, done, active, play, play_from; } s_sw;
 
 static const char *s_play_set = "";
 // the inputs of player 1 at frame f of the play (after the measuring point)
@@ -286,7 +294,7 @@ static void switchtest_load(void)
 		return;
 	int rounds = 0;
 	char line[64] = "";
-	if (fgets(line, sizeof(line), f) && sscanf(line, "%d %d %d %d", &s_sw.frames, &rounds, &s_sw.warmup, &s_sw.play) >= 2)
+	if (fgets(line, sizeof(line), f) && sscanf(line, "%d %d %d %d %d", &s_sw.frames, &rounds, &s_sw.warmup, &s_sw.play, &s_sw.play_from) >= 2)
 		while (s_sw.n < SW_MAX && fscanf(f, "%23s", s_sw.set[s_sw.n]) == 1)
 			s_sw.n++;
 	fclose(f);
@@ -435,6 +443,32 @@ static int with_threads_stopped(const fe_config *cfg, uint64_t *emu_frames, cons
 // the frame buffer (ADR-195) as the settings want it now: the present thread started or stopped, and the sound's ring
 // a frame fuller with it. At the game's start and when the options close (only with the render thread: the frames
 // it posts are the render thread's)
+// Take screenshot (issue #27): the menu away, the paused game alone a moment, its frame saved (the menu is not in it:
+// the game's own picture), then the menu back with the file's path, or the failure, in a toast
+static void take_screenshot(const fe_config *cfg, const char *set, uint64_t emu_frames)
+{
+	rbx_menu_hide();
+	for (int i = 0; i < 8; i++) {
+		vita2d_start_drawing();
+		vita2d_clear_screen();
+		if (cfg->render_threaded)
+			rbx_video_draw_rendered(emu_frames);
+		else
+			rbx_video_redraw();
+		rbx_video_draw_layers();
+		vita2d_end_drawing();
+		vita2d_swap_buffers();
+	}
+	char spath[160];
+	if (rbx_video_screenshot(set, spath, sizeof(spath)) == 0) {
+		rbx_osd_show(T("Screenshot saved: %s"), spath);
+		RBX_LOG("menu: screenshot %s", spath);
+	} else {
+		rbx_osd_show("Could not save the screenshot");
+		RBX_LOG("menu: screenshot failed");
+	}
+}
+
 static void frame_buffer_apply(const fe_config *cfg)
 {
 	const int want = cfg->render_threaded && rbx_present_wanted();
@@ -693,6 +727,8 @@ static int run_game(const rbx_game_found *game)
 				reset_game(&cfg, &emu_frames);
 			if (r == RBX_MENU_SAVE)
 				save_state(rbx_menu_state_slot());
+			if (r == RBX_MENU_SHOT)
+				take_screenshot(&cfg, set, emu_frames);
 			if (r == RBX_MENU_LOAD)
 				load_state(&cfg, &emu_frames, rbx_menu_state_slot());
 			if (r != RBX_MENU_STAY)
@@ -735,8 +771,14 @@ static int run_game(const rbx_game_found *game)
 				RBX_LOG("switchtest: measuring");
 			}
 			s_play_set = set;
+			if (tframes == (uint64_t)s_sw.warmup + 300) {   // (testing: RBX_DATA_DIR "shottest" = Take screenshot here)
+				SceIoStat sst;
+				if (sceIoGetstat(RBX_DATA_DIR "shottest", &sst) >= 0)
+					take_screenshot(&cfg, set, emu_frames);
+			}
 			if (s_sw.play && tframes >= (uint64_t)s_sw.warmup)
-				sw_play(tframes - (uint64_t)s_sw.warmup);
+				sw_play(tframes - (uint64_t)s_sw.warmup + (uint64_t)s_sw.play_from);   // (a 5th number: the play's frame at
+				// the measuring point, a state made by the harness's RBX_SWPLAY --state at that frame: the same scene)
 			if (tframes >= (uint64_t)(s_sw.warmup + s_sw.frames))
 				break;
 		} else if (s_sw.active && s_sw.frames > 0) { // (switchtest: a save and a load, then back to the list)
@@ -838,7 +880,9 @@ static int run_game(const rbx_game_found *game)
 		// thread is drawing, for the boards that split it)
 		// (only while the frame left this thread time: after a long emulation the render thread and its helper finish
 		// the bands, this thread goes on to the next frame; the bands come out the same whoever draws them)
-		if (cfg.render_threaded && rbx_time_us() - t0 < RENDER_HELP_US) {
+		// (not with the CPU1 helper, rbx_render_help_cpu1: the bands it took here held up the present thread on this
+		// core, a frame shown late now and then: Scramble Spirits 57 fps in light scenes; the helpers draw them)
+		if (cfg.render_threaded && !rbx_render_help_cpu1() && rbx_time_us() - t0 < RENDER_HELP_US) {
 			rbx_prof_set(RBX_PA_VIDEO_OUT);   // (the sampled activity, ADR-155)
 			while (rbx_render_help_one(1))
 				;

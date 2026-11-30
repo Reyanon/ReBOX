@@ -1,0 +1,17 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Take screenshot": "Prendre une capture",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Enregistre l'écran du jeu en pause dans le dossier screenshot ; la liste des jeux l'affiche quand le jeu n'a pas de snap",
+  "Screenshot saved: %s": "Capture enregistrée : %s",
+  "Could not save the screenshot": "Impossible d'enregistrer la capture",
+  "Snap display": "Affichage du snap",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "Le snap dans son cadre : Original à sa taille, Zoom remplit le cadre (rogné), Étirer le remplit (déformé), Ajuster le montre en entier. Thème : comme le thème le définit",
+  "Original": "Original",
+  "Zoom": "Zoom",
+  "Stretch": "Étirer",
+  "Fit": "Ajuster"
+ }
+}

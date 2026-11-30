@@ -1,0 +1,9 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Clones": "Kloonit",
+  "Hide: only the parent sets are listed (and searched), not their clones": "Piilota: vain alkuperäiset setit näytetään (ja haetaan), ei niiden klooneja"
+ }
+}

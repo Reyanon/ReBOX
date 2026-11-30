@@ -372,7 +372,9 @@ static void esc_alert(int srcoffs, int count, int mode)
 		i <<= 2;
 		hoffs = (int)(wram32(src + 5) >> 16) - hcorr;
 		voffs = (int)(wram32(src + 6) >> 16) - vcorr;
-		for (obj = src + 8; obj < src + 8 + i; obj += 4) {
+		const int objend = src + 8 + i;   // (before the loop, as MAME: EXTRACT_EVEN reuses i; the bound on i stopped each
+		                                  // group after its first object: Salamander 2's intro pictures in pieces)
+		for (obj = src + 8; obj < objend; obj += 4) {
 			EXTRACT_EVEN
 		}
 	}

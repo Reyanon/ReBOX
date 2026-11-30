@@ -1,0 +1,17 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Take screenshot": "Ta skärmbild",
+  "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap": "Sparar den pausade spelskärmen i mappen screenshot; spellistan visar den när spelet saknar snap",
+  "Screenshot saved: %s": "Skärmbild sparad: %s",
+  "Could not save the screenshot": "Kunde inte spara skärmbilden",
+  "Snap display": "Snap-visning",
+  "The snap in its box: Original its own size, Zoom fills the box (cut), Stretch fills it (out of shape), Fit all of it. Theme: as the theme sets it": "Snappen i sin ruta: Original i egen storlek, Zoom fyller rutan (beskuren), Sträck fyller den (förvrängd), Anpassa visar allt. Tema: som temat anger",
+  "Original": "Original",
+  "Zoom": "Zoom",
+  "Stretch": "Sträck",
+  "Fit": "Anpassa"
+ }
+}
