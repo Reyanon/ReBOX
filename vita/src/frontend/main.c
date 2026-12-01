@@ -257,6 +257,7 @@ static struct { char set[SW_MAX][24]; int n, frames, warmup, total, done, active
 
 static const char *s_play_set = "";
 // the inputs of player 1 at frame f of the play (after the measuring point)
+static uint64_t s_sw_gf;   // (game frames run since the measuring point)
 static void sw_play(uint64_t f)
 {
 	// (the game may still be starting, or lost its lives: a coin and start every 10 s, or the measurement is of the attract
@@ -320,18 +321,15 @@ static const rbx_game_found *choose_game(const char *notice)
 #ifdef RBX_ENABLE_LOG
 	s_sw.active = 0;
 	if (s_sw.done < s_sw.total) {
-		static rbx_game_found found[RBX_GAMES_MAX];
-		int present = 0;
-		const int n = rbx_games_scan(k_rom_dirs, ROM_DIRS, found, RBX_GAMES_MAX, &present);
+		static rbx_game_found found;   // (the switchtest's sets looked up by name: the ROM folder is not listed)
 	sw_next:;
 		const char *want = s_sw.set[s_sw.done % s_sw.n];
 		s_sw.done++;
-		for (int i = 0; i < n; i++)
-			if (found[i].present && !strcmp(rbx_core_game_set(found[i].game), want)) {
-				RBX_LOG("switchtest: game %d/%d %s", s_sw.done, s_sw.total, want);
-				s_sw.active = 1;
-				return &found[i];
-			}
+		if (rbx_games_find(k_rom_dirs, ROM_DIRS, want, &found) == 0) {
+			RBX_LOG("switchtest: game %d/%d %s", s_sw.done, s_sw.total, want);
+			s_sw.active = 1;
+			return &found;
+		}
 		RBX_LOG("switchtest: %s not found", want);
 		if (s_sw.done < s_sw.total)
 			goto sw_next;   // (the next set)
@@ -341,18 +339,15 @@ static const rbx_game_found *choose_game(const char *notice)
 		autostart_done = 1;
 		FILE *f = fopen(RBX_DATA_DIR "rbx_game", "r");
 		if (f) {
-			static rbx_game_found found[RBX_GAMES_MAX];
+			static rbx_game_found found;
 			char want[24] = { 0 };
 			if (fgets(want, sizeof(want), f))
 				want[strcspn(want, "\r\n")] = 0;
 			fclose(f);
-			int present = 0;
-			const int n = rbx_games_scan(k_rom_dirs, ROM_DIRS, found, RBX_GAMES_MAX, &present);
-			for (int i = 0; i < n; i++)
-				if (found[i].present && !strcmp(rbx_core_game_set(found[i].game), want)) {
-					RBX_LOG("games: %s (rbx_game)", want);
-					return &found[i];
-				}
+			if (rbx_games_find(k_rom_dirs, ROM_DIRS, want, &found) == 0) {
+				RBX_LOG("games: %s (rbx_game)", want);
+				return &found;
+			}
 		}
 	}
 #endif
@@ -771,13 +766,34 @@ static int run_game(const rbx_game_found *game)
 				RBX_LOG("switchtest: measuring");
 			}
 			s_play_set = set;
+			static FILE *s_adump;   // (testing: RBX_DATA_DIR "auddump" = the driver's samples from the measuring point,
+			                        // perf/<set>_aud.raw, compared with the harness's RBX_ADUMP)
+			if (tframes == (uint64_t)s_sw.warmup + 1) {
+				SceIoStat ast;
+				if (!s_adump && sceIoGetstat(RBX_DATA_DIR "auddump", &ast) >= 0) {
+					char ap[160];
+					snprintf(ap, sizeof(ap), RBX_DATA_DIR "perf/%s_aud.raw", set);
+					s_adump = fopen(ap, "wb");
+					rbx_audio_dump(s_adump);
+					RBX_LOG("switchtest: audio dump %s %s", ap, s_adump ? "on" : "failed");
+				}
+			}
+			if (s_adump && tframes >= (uint64_t)(s_sw.warmup + s_sw.frames)) {
+				rbx_audio_dump(NULL);
+				fclose(s_adump);
+				s_adump = NULL;
+			}
 			if (tframes == (uint64_t)s_sw.warmup + 300) {   // (testing: RBX_DATA_DIR "shottest" = Take screenshot here)
 				SceIoStat sst;
 				if (sceIoGetstat(RBX_DATA_DIR "shottest", &sst) >= 0)
 					take_screenshot(&cfg, set, emu_frames);
 			}
+			// the play by the game's frames from the measuring point (a display frame without one, ADR-211, keeps the
+			// inputs: the harness's RBX_SWPLAY gives the same inputs to the same frames)
+			if (tframes == (uint64_t)s_sw.warmup + 1)
+				s_sw_gf = 0;
 			if (s_sw.play && tframes >= (uint64_t)s_sw.warmup)
-				sw_play(tframes - (uint64_t)s_sw.warmup + (uint64_t)s_sw.play_from);   // (a 5th number: the play's frame at
+				sw_play(s_sw_gf + 1 + (uint64_t)s_sw.play_from);   // (a 5th number: the play's frame at
 				// the measuring point, a state made by the harness's RBX_SWPLAY --state at that frame: the same scene)
 			if (tframes >= (uint64_t)(s_sw.warmup + s_sw.frames))
 				break;
@@ -802,6 +818,7 @@ static int run_game(const rbx_game_found *game)
 			rbx_video_kick_border();   // (ADR-181: the corridor's moving parts made on CPU1 while the frame runs)
 		const int ran = pace_run(&pace);
 #ifdef RBX_ENABLE_LOG
+		s_sw_gf += ran != 0;   // (switchtest: the game's frames run, the play's clock)
 		{	// (the game's frames per second against the display's)
 			static uint32_t n, nr;
 			static uint64_t t;
@@ -1068,8 +1085,26 @@ int main(int argc, char *argv[])
 	sceIoMkdir(RBX_DATA_DIR, 0777);
 	sceIoMkdir(ROM_DIR, 0777);
 	sceIoMkdir(RBX_DATA_DIR "nvram", 0777);  // EEPROM / NVRAM of the games
+	sceIoMkdir(RBX_DATA_DIR "cache", 0777);  // the ROM folders' zip names (rbx_games_set_cache)
 	sceIoMkdir(RBX_DATA_DIR "cheats", 0777);  // user cheat file <set>.ini
 	sceIoMkdir(RBX_DATA_DIR "artwork", 0777); // user bezel artwork <set>.png (.jpg .bmp)
+#ifdef RBX_ENABLE_LOG
+	{   // (testing: RBX_DATA_DIR "envset" = lines NAME=VALUE set as environment variables, the harness's switches)
+		FILE *ef = fopen(RBX_DATA_DIR "envset", "r");
+		char el[128];
+		while (ef && fgets(el, sizeof(el), ef)) {
+			char *eq = strchr(el, '=');
+			if (!eq)
+				continue;
+			*eq = 0;
+			eq[1 + strcspn(eq + 1, "\r\n")] = 0;
+			setenv(el, eq + 1, 1);
+			RBX_LOG("envset: %s=%s", el, eq + 1);
+		}
+		if (ef)
+			fclose(ef);
+	}
+#endif
 	{   // (testing: RBX_DATA_DIR "e12scalar" = the CV1000 blitter without its NEON rows, ADR-105)
 		SceIoStat st_e12;
 		if (sceIoGetstat(RBX_DATA_DIR "e12scalar", &st_e12) >= 0) {

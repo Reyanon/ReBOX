@@ -104,6 +104,8 @@ uint32_t rbx_frame_mhz(void);
 // on: the frontend runs the board's frames at their own rate (a display frame without one shows the last again), so
 // a frame's sound is played in 1 / its rate, not stretched to a 60 Hz frame (ADR-211)
 void rbx_set_native_pace(int on);
+// (testing) the driver's own samples of each frame, before resampling, written to f as 16-bit mono (NULL = off)
+void rbx_audio_dump(void *f);
 // frames per second of the board (60.0 for most)
 double rbx_fps(void);
 

@@ -12,6 +12,7 @@
 #include <psp2/kernel/threadmgr.h>
 
 #include "platform/log.h"
+#include "rbx_games.h"
 
 #define GRAIN 512
 #define MAX_BYTES (8 * 1024 * 1024)
@@ -26,8 +27,9 @@ static char s_path[160];
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
-// the file's samples (malloc'd), its channels and rate; NULL when it is not a WAV we play
-static int16_t *load_wav(const char *path, uint32_t *frames, int *ch, int *rate)
+// the file's samples (malloc'd), its channels and rate; NULL when it is not a WAV we play, or the music was stopped while
+// it was read (on the music's thread: a 6 MB file took 1.6 s, and much longer while the card was busy, user 12-01)
+static int16_t *load_wav(const char *path, uint32_t *frames, int *ch, int *rate, volatile int *go)
 {
 	FILE *f = fopen(path, "rb");
 	if (!f)
@@ -54,7 +56,14 @@ static int16_t *load_wav(const char *path, uint32_t *frames, int *ch, int *rate)
 		} else if (!memcmp(c, "data", 4) && fmt_ok) {
 			const uint32_t n = len > MAX_BYTES ? MAX_BYTES : len;
 			pcm = (int16_t *)malloc(n ? n : 2);
-			if (pcm && fread(pcm, 1, n, f) == n)
+			uint32_t got = 0;
+			while (pcm && got < n && *go) {   // (in pieces: a stop does not wait for the whole file)
+				const uint32_t k = n - got < 256 * 1024 ? n - got : 256 * 1024;
+				if (fread((uint8_t *)pcm + got, 1, k, f) != k)
+					break;
+				got += k;
+			}
+			if (pcm && got == n)
 				*frames = n / (2u * (uint32_t)*ch);
 			else {
 				free(pcm);
@@ -66,7 +75,7 @@ static int16_t *load_wav(const char *path, uint32_t *frames, int *ch, int *rate)
 	}
 out:
 	fclose(f);
-	if (!pcm)
+	if (!pcm && *go)
 		RBX_LOG("bgm: %s: not a 16-bit PCM WAV (mono / stereo, 8-48 kHz)", path);
 	return pcm;
 }
@@ -75,6 +84,14 @@ static int bgm_thread(SceSize args, void *argp)
 {
 	(void)args;
 	(void)argp;
+	rbx_games_check_pause(1);   // (the ROM folders' check behind the list waits: the card is ours a moment)
+	s_pcm = load_wav(s_path, &s_frames, &s_ch, &s_rate, &s_run);
+	rbx_games_check_pause(0);
+	if (!s_pcm || !s_frames) {
+		s_run = 0;
+		return 0;
+	}
+	RBX_LOG("bgm: %s, %u frames, %d ch, %d Hz", s_path, (unsigned)s_frames, s_ch, s_rate);
 	// (the main port plays 48 kHz only: 0x80260008 for the file's 22050)
 	const int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, GRAIN, 48000, SCE_AUDIO_OUT_MODE_STEREO);
 	if (port < 0) {
@@ -82,12 +99,17 @@ static int bgm_thread(SceSize args, void *argp)
 		s_run = 0;
 		return 0;
 	}
-	static int16_t buf[GRAIN * 2];
+	// (three buffers in turn: sceAudioOutOutput returns before the hardware has read all of one, and writing it again at
+	// once broke its end, a crackle; audio.c's port does the same)
+	static int16_t bufs[3][GRAIN * 2] __attribute__((aligned(64)));
+	int cur = 0;
 	uint32_t pos = 0, frac = 0;   // (the file's frame, and the step's part past it in 1/65536)
 	const uint32_t inc = (uint32_t)(((uint64_t)s_rate << 16) / 48000);
 	int gain = 0;   // (the fade: 0..4096 towards the target)
 	const int step = 4096 * GRAIN / (48000 * 3 / 10);
 	while (s_run || gain > 0) {
+		int16_t *const buf = bufs[cur];
+		cur = (cur + 1) % 3;
 		const int target = s_run && !s_hold ? 4096 : 0;
 		for (int i = 0; i < GRAIN; i++) {
 			const uint32_t nx = pos + 1 < s_frames ? pos + 1 : 0;
@@ -139,10 +161,8 @@ void rbx_bgm_set(const char *path, int volume, int hold)
 		return;
 	rbx_bgm_stop();
 	snprintf(s_path, sizeof(s_path), "%s", path);   // (kept when it cannot play: not read again each frame)
-	s_pcm = load_wav(path, &s_frames, &s_ch, &s_rate);
-	if (!s_pcm || !s_frames)
-		return;
-	s_run = 1;
+	s_frames = 0;
+	s_run = 1;   // (the file is read by the thread: the list goes on meanwhile)
 	s_thread = sceKernelCreateThread("rbx_bgm", bgm_thread, 0x40, 0x4000, 0, 0, NULL);
 	if (s_thread < 0 || sceKernelStartThread(s_thread, 0, NULL) < 0) {
 		RBX_LOG("bgm: thread %08x", (unsigned)s_thread);
@@ -152,7 +172,6 @@ void rbx_bgm_set(const char *path, int volume, int hold)
 		s_thread = -1;
 		return;
 	}
-	RBX_LOG("bgm: %s, %u frames, %d ch, %d Hz", path, (unsigned)s_frames, s_ch, s_rate);
 }
 
 // ---- the list's sounds (UI theme "sounds"): a short WAV played once on a port of its own (rbx_sfx_*) ----
@@ -171,7 +190,8 @@ static int sfx_thread(SceSize args, void *argp)
 		RBX_LOG("sfx: audio port %08x", (unsigned)port);
 		return 0;
 	}
-	static int16_t buf[GRAIN * 2];
+	static int16_t bufs[3][GRAIN * 2] __attribute__((aligned(64)));   // (three in turn, as the music's)
+	int cur = 0;
 	for (;;) {
 		sceKernelWaitSema(s_sfx_sema, 1, NULL);
 		if (s_sfx_go < 0)
@@ -183,6 +203,8 @@ static int sfx_thread(SceSize args, void *argp)
 		int vol[2] = { s_sfx_vol, s_sfx_vol };
 		sceAudioOutSetVolume(port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vol);
 		while (pcm && pos < frames && !s_sfx_go) {   // (a new press starts it again)
+			int16_t *const buf = bufs[cur];
+			cur = (cur + 1) % 3;
 			for (int i = 0; i < GRAIN; i++) {
 				for (int c = 0; c < 2; c++) {
 					const int cc = s_sfx_ch == 2 ? c : 0;
@@ -215,7 +237,8 @@ void rbx_sfx_set(const char *path, int volume)
 		return;
 	uint32_t frames = 0;
 	int ch = 1, rate = 22050;
-	int16_t *pcm = load_wav(path, &frames, &ch, &rate);
+	static volatile int always = 1;
+	int16_t *pcm = load_wav(path, &frames, &ch, &rate, &always);
 	if (!pcm)
 		return;
 	s_sfx_ch = ch;

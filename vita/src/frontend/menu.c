@@ -1594,7 +1594,10 @@ static uint32_t key_repeat(uint32_t held, uint32_t pressed, uint64_t *next)
 {
 	const uint32_t dir = held & REPEAT_KEYS;
 	const uint64_t now = rbx_time_us();
-	if (!dir || (pressed & REPEAT_KEYS)) {
+	// (the repeat's time passed by far: a long stop, a theme loading, not a key held that long; one right press changed
+	// the theme four times, each load 0.6 s)
+	const int stalled = now > *next + 100000;
+	if (!dir || (pressed & REPEAT_KEYS) || stalled) {
 		*next = now + 300000;
 		return pressed;
 	}
@@ -5669,7 +5672,9 @@ static int gl_unclone(int i)
 static int gl_scan(const char *const *dirs, int ndirs)
 {
 	int present = 0;
+	const uint64_t s0 = sceKernelGetProcessTimeWide();
 	s_gl_n = rbx_games_scan(dirs, ndirs, s_found, RBX_GAMES_MAX, &present);
+	RBX_LOG("games: scan %u ms", (unsigned)((sceKernelGetProcessTimeWide() - s0) / 1000));
 	if (s_gl_n < 0)
 		s_gl_n = 0;
 	{	// only the games of the boards that run, and with a list only those it names
@@ -6644,6 +6649,35 @@ static void lt_panel(UiCanvas *c, const uint32_t *bg, int la, int lb, int g, int
 	ui_clip_y(c, 0, SCREEN_H);
 }
 
+// the ROM folders read again behind the list (the list started from the names kept last time, rbx_games_set_cache):
+// 1 reading, 2 a folder's zips changed (the list is made again), 3 the same
+static volatile int s_rc_state;
+static const char *const *s_rc_dirs;
+static int s_rc_n;
+static int rc_thread(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	const uint64_t t0 = sceKernelGetProcessTimeWide();
+	const int ch = rbx_games_check_dirs(s_rc_dirs, s_rc_n);
+	RBX_LOG("games: ROM folders read behind the list in %u ms: %s", (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000),
+	        ch ? "changed" : "the same");
+	__atomic_store_n(&s_rc_state, ch ? 2 : 3, __ATOMIC_RELEASE);
+	return sceKernelExitDeleteThread(0);
+}
+static void rc_start(const char *const *dirs, int ndirs)
+{
+	if (s_rc_state == 1)
+		return;
+	s_rc_dirs = dirs;
+	s_rc_n = ndirs;
+	const SceUID th = sceKernelCreateThread("rbx_romcheck", rc_thread, 0xa0, 0x8000, 0, 0, NULL);   // (low priority)
+	if (th >= 0) {
+		s_rc_state = 1;
+		sceKernelStartThread(th, 0, NULL);
+	}
+}
+
 const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const char *rom_dir, const char *notice)
 {
 	ensure_canvases();
@@ -6652,12 +6686,22 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	// the ROM folders are read at the first list only (~0.3 s for 700 zips on the device: the app stopped that long on
 	// each Select game). ROMs copied later: Refresh ROM list
 	static int scanned, nplay_kept;
+	static int game_paused;   // (the ROM folders' check behind the list waited while a game ran: on again here)
+	if (game_paused) {
+		rbx_games_check_pause(0);
+		game_paused = 0;
+	}
 	if (rbx_folders_rom_changed()) {   // (a ROM folder chosen in the game's menu: the folders read again)
 		ndirs = rbx_rom_dirs_refresh(&dirs);
 		scanned = 0;
 	}
 	if (!scanned || !s_gl_n) {
+		// (from the names kept last time when there: a folder of 40,848 zips takes ~135 s to read; read behind the list)
+		rbx_games_set_cache(RBX_DATA_DIR "cache/", s_rc_state != 1);
 		nplay_kept = gl_scan(dirs, ndirs);
+		if (rbx_games_cache_used())
+			rc_start(dirs, ndirs);
+		rbx_games_set_cache(RBX_DATA_DIR "cache/", 0);
 		scanned = 1;
 	}
 	const int nplay = nplay_kept;
@@ -6717,6 +6761,29 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		snprintf(msg, sizeof(msg), "%s", notice);
 	uint32_t prev = 0xffffffffu; // ignore until released once, so the press that launched the app does not pick right away
 	for (;;) {
+		if (s_rc_state >= 2) {   // (the ROM folders read behind the list: changed, the list made again, the cursor kept)
+			const int ch = s_rc_state == 2;
+			s_rc_state = 0;
+			if (ch) {
+				char cur[24] = "";
+				if (n)
+					snprintf(cur, sizeof(cur), "%s", gl_set(idx[sel]));
+				rbx_games_set_cache(RBX_DATA_DIR "cache/", 1);
+				nplay_kept = gl_scan(dirs, ndirs);
+				rbx_games_set_cache(RBX_DATA_DIR "cache/", 0);
+				if (auto_all && nplay_kept && g_settings.list_filter == RBX_LIST_ALL) {
+					g_settings.list_filter = RBX_LIST_PLAYABLE;
+					auto_all = 0;
+				}
+				int w2 = -1;
+				for (int i = 0; cur[0] && i < s_gl_n; i++)
+					if (!strcmp(cur, gl_set(i)))
+						w2 = i;
+				n = gl_build(idx, w2, &sel);
+				scr = -1;
+				dirty = 1;
+			}
+		}
 		s_lt = rbx_lt();   // (the layout theme: read again when another was chosen in the options)
 		{	// its pictures under the list (loaded when it changed) and its music (held while a preview video plays its own)
 			static int img_ok = -1;   // (the confirm button its pictures were chosen for)
@@ -7297,6 +7364,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				rbx_video_snap_box(0, 0, 0, 0, 0, 0, 0, 0);   // (closed: the snap back to its row at once, user 11-22; a search
 				                                             // dialog opened next drew it where the Info had it)
 					rbx_video_list_neon(0);
+					if (!game_paused) {   // (the ROM folders' check behind the list waits while the game runs)
+						rbx_games_check_pause(1);
+						game_paused = 1;
+					}
 					return &s_found[g];
 				}
 				if (gl_unported(g))

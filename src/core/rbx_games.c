@@ -12,9 +12,13 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#ifdef __vita__
+#include <psp2/io/dirent.h>
+#include <psp2/kernel/threadmgr.h>
+#endif
 
 #define NAME_LEN 24
-#define MAX_NAMES 8192
+#define MAX_NAMES 262144   // (a whole MAME set in one folder: 40,848 zips read only the first 8192 at 8192, 280 games found)
 
 typedef struct {
 	char (*names)[NAME_LEN];
@@ -23,20 +27,105 @@ typedef struct {
 
 static int cmp_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
 
-static void read_dir(const char *path, dir_list *out)
+/*  The folders' zip names kept in a file (rbx_games_set_cache): the Vita reads a folder of 40,848 zips in ~135 s
+    (sceIoDread and newlib's readdir alike), so the list starts from the names read last time and the frontend reads
+    the folders again behind it (rbx_games_check_dirs) */
+static char s_cache_dir[160];
+static int s_cache_on, s_cache_hit;
+void rbx_games_set_cache(const char *dir, int use)
 {
+	snprintf(s_cache_dir, sizeof(s_cache_dir), "%s", dir ? dir : "");
+	s_cache_on = use && s_cache_dir[0];
+	s_cache_hit = 0;
+}
+int rbx_games_cache_used(void) { return s_cache_hit; }
+
+static void cache_path(const char *dir, char *out, size_t n)
+{
+	uint32_t h = 2166136261u;
+	for (const char *c = dir; *c; c++)
+		h = (h ^ (uint8_t)*c) * 16777619u;
+	snprintf(out, n, "%sroms_%08x.bin", s_cache_dir, (unsigned)h);
+}
+
+static int cache_load(const char *dir, dir_list *out)
+{
+	char cp[200];
+	cache_path(dir, cp, sizeof(cp));
+	FILE *f = fopen(cp, "rb");
+	if (!f)
+		return -1;
+	char magic[4];
+	int32_t n = 0;
+	int ok = fread(magic, 1, 4, f) == 4 && !memcmp(magic, "RBXR", 4) && fread(&n, 4, 1, f) == 1 && n >= 0 && n <= MAX_NAMES;
+	if (ok && n) {
+		out->names = (char (*)[NAME_LEN])malloc((size_t)n * NAME_LEN);
+		ok = out->names && fread(out->names, NAME_LEN, (size_t)n, f) == (size_t)n;
+		if (ok)
+			out->count = n;
+		else {
+			free(out->names);
+			out->names = NULL;
+		}
+	}
+	fclose(f);
+	return ok ? 0 : -1;
+}
+
+static void cache_save(const char *dir, const dir_list *l)
+{
+	if (!s_cache_dir[0])
+		return;
+	char cp[200], tmp[210];
+	cache_path(dir, cp, sizeof(cp));
+	static unsigned seq;   // (two threads may write it: the list's Refresh and the check behind the list)
+	snprintf(tmp, sizeof(tmp), "%s.%u.tmp", cp, __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
+	FILE *f = fopen(tmp, "wb");
+	if (!f)
+		return;
+	const int32_t n = l->count;
+	int ok = fwrite("RBXR", 1, 4, f) == 4 && fwrite(&n, 4, 1, f) == 1 &&
+	         (!n || fwrite(l->names, NAME_LEN, (size_t)n, f) == (size_t)n);
+	ok = fclose(f) == 0 && ok;
+	remove(cp);
+	if (!ok || rename(tmp, cp) != 0)
+		remove(tmp);
+}
+
+static volatile int s_check_pause;   // (rbx_games_check_pause: others reading the card)
+void rbx_games_check_pause(int on) { __atomic_add_fetch(&s_check_pause, on ? 1 : -1, __ATOMIC_ACQ_REL); }
+
+// the folder's zip names, read now, sorted. gentle: a short rest every 64 names (the check behind the list: reading a
+// folder of 40,848 names took the card from the rest, a theme's 6 MB music took 28 s to read meanwhile)
+static void list_dir(const char *path, dir_list *out, int gentle)
+{
+	(void)gentle;
 	out->names = NULL;
 	out->count = 0;
 	struct stat st;   // (stat first: some missing devices pass opendir and hang in readdir)
 	if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode))
 		return;
+	int cap = 0;
+#ifdef __vita__
+	static SceIoDirent de;   // (the Vita's own calls: no faster than newlib's readdir, but no stat of each name)
+	const SceUID d = sceIoDopen(path);
+	if (d < 0)
+		return;
+	unsigned seen = 0;
+	while (sceIoDread(d, &de) > 0) {
+		const char *n = de.d_name;
+		if (gentle && !(++seen & 63))
+			sceKernelDelayThread(2000);
+		while (gentle && __atomic_load_n(&s_check_pause, __ATOMIC_ACQUIRE) > 0)   // (a theme's files, its music, a game)
+			sceKernelDelayThread(20000);
+#else
 	DIR *d = opendir(path);
 	if (!d)
 		return;
-	int cap = 0;
 	struct dirent *e;
 	while ((e = readdir(d)) != NULL) {
 		const char *n = e->d_name;
+#endif
 		const size_t len = strlen(n);
 		if (len < 5 || len - 4 >= NAME_LEN)
 			continue;
@@ -53,13 +142,47 @@ static void read_dir(const char *path, dir_list *out)
 			out->names = (char (*)[NAME_LEN])p;
 		}
 		char *dst = out->names[out->count++];
+		memset(dst, 0, NAME_LEN);
 		for (size_t i = 0; i < len - 4; i++)
 			dst[i] = (n[i] >= 'A' && n[i] <= 'Z') ? (char)(n[i] | 0x20) : n[i];
-		dst[len - 4] = 0;
 	}
+#ifdef __vita__
+	sceIoDclose(d);
+#else
 	closedir(d);
+#endif
 	if (out->count)
 		qsort(out->names, out->count, NAME_LEN, cmp_name);
+}
+
+// the names from the cache when it is on and has them, else the folder read now (and kept)
+static void read_dir(const char *path, dir_list *out)
+{
+	out->names = NULL;
+	out->count = 0;
+	if (s_cache_on && cache_load(path, out) == 0) {
+		s_cache_hit = 1;
+		return;
+	}
+	list_dir(path, out, 0);
+	cache_save(path, out);
+}
+
+int rbx_games_check_dirs(const char *const *dirs, int ndirs)
+{
+	int changed = 0;
+	for (int i = 0; i < ndirs; i++) {
+		dir_list now, kept = { NULL, 0 };
+		list_dir(dirs[i], &now, 1);
+		if (cache_load(dirs[i], &kept) != 0 || kept.count != now.count ||
+		    (now.count && memcmp(kept.names, now.names, (size_t)now.count * NAME_LEN))) {
+			cache_save(dirs[i], &now);
+			changed = 1;
+		}
+		free(now.names);
+		free(kept.names);
+	}
+	return changed;
 }
 
 static int has(const dir_list *l, const char *set)
@@ -94,6 +217,37 @@ static int cmp_found(const void *a, const void *b)
 	// within a tab: by game title, then table order
 	int t = strcasecmp(rbx_game_title(x->game), rbx_game_title(y->game));
 	return t ? t : x->game - y->game;
+}
+
+// one set by its name, its zip (and its parent's) looked up by name in the folders, no folder read: 0 = found
+int rbx_games_find(const char *const *dirs, int ndirs, const char *set, rbx_game_found *out)
+{
+	int g = 0;
+	while (g < rbx_game_count() && strcmp(rbx_game_set(g), set))
+		g++;
+	if (g >= rbx_game_count())
+		return -1;
+	memset(out, 0, sizeof(*out));
+	out->game = g;
+	out->supported = !(rbx_game_flags(g) & RBX_GF_UNSUPPORTED);
+	const char *p = rbx_game_parent(g);
+	struct stat st;
+	for (int i = 0; i < ndirs; i++) {
+		snprintf(out->zip, sizeof(out->zip), "%s%s.zip", dirs[i], set);
+		if (stat(out->zip, &st) != 0)
+			continue;
+		out->present = 1;
+		for (int k = 0; p && k < ndirs; k++) {
+			const int j = (i + k) % ndirs;
+			snprintf(out->parent, sizeof(out->parent), "%s%s.zip", dirs[j], p);
+			if (stat(out->parent, &st) == 0)
+				break;
+			out->parent[0] = 0;
+		}
+		return 0;
+	}
+	out->zip[0] = 0;
+	return -1;
 }
 
 int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int max, int *npresent)

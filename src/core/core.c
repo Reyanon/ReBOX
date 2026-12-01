@@ -2617,6 +2617,8 @@ static int s_native_pace;               // (ADR-211) the frontend runs the board
 
 uint32_t rbx_frame_mhz(void) { return s_frame_mhz; }
 void rbx_set_native_pace(int on) { s_native_pace = on; }
+static FILE *s_adump;
+void rbx_audio_dump(void *f) { s_adump = (FILE *)f; }
 
 int rbx_audio_setup(uint32_t rate)
 {
@@ -2682,6 +2684,8 @@ static int audio_out(int16_t *out, int max)
 	uint32_t step = (uint32_t)(((uint64_t)rbx_audio.rate << 16) * play_mhz / ((uint64_t)s_cfg.sample_rate * fmhz));
 	int n = 0;
 	int cnt = rbx_audio.count;
+	if (s_adump && cnt > 0)
+		fwrite(rbx_audio.buf, 2, (size_t)cnt, s_adump);
 	while (n < max) {
 		uint32_t i = s_rs_pos >> 16;
 		if ((int)i >= cnt)

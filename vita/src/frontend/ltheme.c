@@ -11,6 +11,9 @@
 #include <psp2/io/dirent.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
+#include <psp2/kernel/threadmgr.h>
+#include "frontend/bgm.h"
+#include "rbx_games.h"
 #include "frontend/settings.h"
 #include "platform/log.h"
 #include "zip.h"
@@ -1072,6 +1075,7 @@ static char s_ids[RBX_LT_MAX][32], s_names[RBX_LT_MAX][48];
 static int s_n;
 static rbx_ltheme s_cur;
 static int s_cur_ok, s_gen;
+static char s_cur_zip[160];   // (the theme in use is zipped: its zip, else "")
 
 static char *read_file(const char *path)
 {
@@ -1293,8 +1297,70 @@ int rbx_lt_list(void)
 const char *rbx_lt_id(int i) { return i >= 0 && i < s_n ? s_ids[i] : "rebox"; }
 const char *rbx_lt_name(int i) { return i >= 0 && i < s_n ? s_names[i] : "ReBOX"; }
 
+/*  A zipped theme's pictures and music put out in themes/.zip/<id>/ by a thread of its own (user 12-01: a theme copied
+    while the app ran, its 6 MB WAV written on the list's thread while the card was busy, stopped the app for a long
+    time). The theme is used at once from its JSON; when the files are out the list loads them again (s_gen) */
+static volatile int s_unz;   // 0 none, 1 putting out, 2 done
+static char s_unz_zip[160], s_unz_id[32], s_unz_dir[96];
+static int unz_thread(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	rbx_games_check_pause(1);   // (the ROM folders' check behind the list waits)
+	free(zip_theme(s_unz_zip, s_unz_id, s_unz_dir));
+	rbx_games_check_pause(0);
+	__atomic_store_n(&s_unz, 2, __ATOMIC_RELEASE);
+	return sceKernelExitDeleteThread(0);
+}
+// a file of the zip not put out yet (at its size)
+static int zip_missing(const char *zpath, const char *out_dir)
+{
+	rbx_zip *z = rbx_zip_open(zpath);
+	if (!z)
+		return 0;
+	int miss = 0;
+	for (int i = 0; !miss && i < rbx_zip_count(z); i++) {
+		const char *n = rbx_zip_entry_path(z, i), *b = strrchr(n, '/');
+		b = b ? b + 1 : n;
+		const size_t l = strlen(b);
+		const uint32_t sz = rbx_zip_entry_size(z, i);
+		if (!b[0] || sz == 0 || sz > 32u * 1024 * 1024 || (l > 5 && !strcasecmp(b + l - 5, ".json")))
+			continue;
+		char to[200];
+		SceIoStat st;
+		snprintf(to, sizeof(to), "%s%s", out_dir, b);
+		miss = sceIoGetstat(to, &st) < 0 || (uint32_t)st.st_size != sz;
+	}
+	rbx_zip_close(z);
+	return miss;
+}
+static void unz_start(const char *zpath, const char *id, const char *out_dir)
+{
+	if (s_unz == 1 || !zip_missing(zpath, out_dir))
+		return;
+	snprintf(s_unz_zip, sizeof(s_unz_zip), "%s", zpath);
+	snprintf(s_unz_id, sizeof(s_unz_id), "%s", id);
+	snprintf(s_unz_dir, sizeof(s_unz_dir), "%s", out_dir);
+	const SceUID th = sceKernelCreateThread("rbx_themeunz", unz_thread, 0xa0, 0x8000, 0, 0, NULL);   // (low priority)
+	if (th >= 0) {
+		s_unz = 1;
+		sceKernelStartThread(th, 0, NULL);
+		LT_LOG("theme %s: its files put out behind the list", id);
+	} else
+		free(zip_theme(zpath, id, out_dir));   // (no thread: here, as before)
+}
+
 const rbx_ltheme *rbx_lt(void)
 {
+	if (s_unz == 2) {   // (a zipped theme's files are out: the list loads its pictures and music again)
+		s_unz = 0;
+		LT_LOG("theme %s: files put out", s_unz_id);
+		if (s_cur_ok && s_cur_zip[0]) {
+			rbx_bgm_stop();   // (its music read again from the folder now that it is there)
+			s_gen++;
+			unz_start(s_cur_zip, s_cur.id, s_cur.dir);   // (another theme chosen meanwhile: its own files)
+		}
+	}
 	// (the built-in look is the theme "rebox": themes/rebox.zip; "" and the old "default" are it)
 	const char *want = g_settings.layout[0] && strcasecmp(g_settings.layout, "default") ? g_settings.layout : "rebox";
 	if (!s_cur_ok || strcasecmp(s_cur.id, want)) {
@@ -1302,7 +1368,10 @@ const rbx_ltheme *rbx_lt(void)
 		const int kind = theme_path(want, path, sizeof(path));
 		if (kind == 2)   // (zipped: its files put out in themes/.zip/<id>/, used from there as a folder's)
 			snprintf(zdir, sizeof(zdir), USER_DIR ".zip/%s/", want);
-		char *j = kind == 2 ? zip_theme(path, want, zdir) : kind ? read_file(path) : NULL;
+		char *j = kind == 2 ? zip_theme(path, want, NULL) : kind ? read_file(path) : NULL;   // (the JSON only: the files
+		if (kind == 2 && j)                                                                     // behind the list)
+			unz_start(path, want, zdir);
+		snprintf(s_cur_zip, sizeof(s_cur_zip), "%s", kind == 2 && j ? path : "");
 		rbx_lt_free(&s_cur);
 		snprintf(s_cur.id, sizeof(s_cur.id), "%s", want);
 		if (!j || rbx_lt_parse(&s_cur, j, 1) < 0) {
