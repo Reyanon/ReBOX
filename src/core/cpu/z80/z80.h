@@ -47,6 +47,7 @@ extern int z80_break;   // ReBOX: z80_run ends after the instruction that sets i
 extern void (*z80_reti_hook)(z80* z);   // ReBOX: after a RETI (the daisy chain), NULL = none
 void z80_debug_output(z80* const z);
 void z80_gen_nmi(z80* const z);
+void z80_check_interrupts(z80* const z, int int_line);   // ReBOX: take a pending NMI / INT before the next instruction (MAME's order)
 void z80_gen_int(z80* const z, uint8_t data);
 
 #endif // Z80_Z80_H_

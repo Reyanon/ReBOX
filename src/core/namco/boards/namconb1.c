@@ -105,16 +105,26 @@ typedef struct {
 #define NSNAP (VIS_H + 1)
 #define VPOOL 8
 #define RPOOL 4
-static snap_t (*s_snap_hp)[NSNAP];
-#define s_snap (*s_snap_hp)
-static int s_nsnap, s_frame_nsnap, s_last_line;
-static uint8_t *s_vpool[VPOOL], *s_rpool[RPOOL];
+// a frame's copies for the drawing; two of them (rbx_video_set_depth(2)): the render thread draws one while the next
+// frame's is taken (it waited for the drawing at its first copy: The Outfoxies' 13 ms drawing held the emulation
+// ~12 ms a frame). Taken into rbx_video_post_seq() & 1, drawn from rbx_video_render_seq() & 1; without the render
+// thread both 0 (the frame drawn at once: the same frames)
+typedef struct {
+	snap_t snap[NSNAP];
+	int nsnap;
+	uint8_t *vpool[VPOOL], *rpool[RPOOL];
+	uint16_t *sprbm;              // (the sprites' bitmap of the frame: the C355's, rendered at the vblank before)
+	uint8_t pal_r[0x2000], pal_g[0x2000], pal_b[0x2000];
+	unsigned pal_gen;             // (its palette's: s_pal_gen when copied)
+} fset_t;
+static fset_t *s_fs[2], *s_fe;   // (the two; the one the frame is taken into)
+static int s_frame_nsnap, s_last_line;
 static int s_nvp, s_nrp;          // (the copies made this frame)
 static int s_vram_w, s_roz_w;     // (the RAMs written since their last copy)
-static uint16_t *s_sprbm;        // (the sprites' bitmap of the frame drawn: the C355's, rendered at the vblank before)
 static uint8_t *s_pri;
-static uint8_t s_pal_r[0x2000], s_pal_g[0x2000], s_pal_b[0x2000];
-static int s_pal_dirty, s_pal_valid;
+static int s_pal_dirty;
+static unsigned s_pal_gen, s_pal_drawn;   // (the palette's changes taken; the one the drawing converted)
+static int s_rnsnap;              // (the drawing's frame: its copies)
 static const snap_t *s_draw_sn;  // (the copy being drawn: the C169's tile callback reads its ROZ banks)
 
 static int32_t s_mix_l[SND_FRAME + 64], s_mix_r[SND_FRAME + 64];
@@ -138,12 +148,89 @@ static uint32_t mrand(void)
 // ---- sound: the C352 made up to the MCU's time ----
 static int64_t mcu_now(void) { return s_mcu.cycles + (s_mcu.insn_icount - s_mcu.icount); }
 
+static uint64_t s_c352_us;   // (NB1_PROF: the C352's time a frame)
+static int s_c352_prof;
+
+/*  The C352 on the second worker thread (rbx_aux2; NB1_NOSNDJOB=1: here): its runs (made up to a sample) and the MCU's
+    writes queued in their order and done there, the MCU's reads (4 to 25 a frame) waiting for the queue first: the
+    same samples. A frame's samples go to one of two buffers, given at the next frame's end (the sound a frame late;
+    the C352 took 1.5-3 ms of the emulation thread on the Vita). Without a worker thread the kick runs it at once. */
+enum { SQ_RUN, SQ_WRITE, SQ_MARK };
+#define SQN 2048
+static struct { uint8_t kind; uint16_t off, data, mask; int32_t n; } s_sq[SQN];
+static unsigned s_sqh, s_sqt;       // (the job's / the host's: atomics)
+static int s_sndjob;
+static int32_t (*s_smix)[2][SND_FRAME + 64];   // [frame & 1][left / right]
+static int s_wcur, s_wdone;         // (the job's: the frame's buffer, its samples made)
+static unsigned s_wmarks, s_hmarks; // (the frames' ends done by the job / queued by the host)
+
+static void snd_job(void)
+{
+	unsigned h = __atomic_load_n(&s_sqh, __ATOMIC_ACQUIRE);
+	const unsigned t = __atomic_load_n(&s_sqt, __ATOMIC_ACQUIRE);
+	for (; h != t; h = (h + 1) % SQN) {
+		switch (s_sq[h].kind) {
+		case SQ_RUN:
+			if (s_sq[h].n > s_wdone) {
+				c352_render(&s_c352, s_smix[s_wcur][0] + s_wdone, s_smix[s_wcur][1] + s_wdone, s_sq[h].n - s_wdone);
+				s_wdone = s_sq[h].n;
+			}
+			break;
+		case SQ_WRITE: c352_write(&s_c352, s_sq[h].off, s_sq[h].data, s_sq[h].mask); break;
+		case SQ_MARK:
+			s_wcur ^= 1;
+			s_wdone = 0;
+			__atomic_store_n(&s_wmarks, s_wmarks + 1, __ATOMIC_RELEASE);
+			break;
+		}
+		__atomic_store_n(&s_sqh, (h + 1) % SQN, __ATOMIC_RELEASE);
+	}
+}
+static void sq_put(int kind, uint16_t off, uint16_t data, uint16_t mask, int32_t n)
+{
+	const unsigned t = s_sqt, next = (t + 1) % SQN;
+	if (next == __atomic_load_n(&s_sqh, __ATOMIC_ACQUIRE))
+		rbx_aux2_sync();   // (full: the job catches up)
+	s_sq[t].kind = (uint8_t)kind;
+	s_sq[t].off = off;
+	s_sq[t].data = data;
+	s_sq[t].mask = mask;
+	s_sq[t].n = n;
+	__atomic_store_n(&s_sqt, next, __ATOMIC_RELEASE);
+	rbx_aux2_kick();
+}
+static void snd_sync(void)
+{
+	if (s_sndjob)
+		rbx_aux2_sync();
+}
+// (the pipeline emptied: a load, a reset)
+static void snd_pipe_clear(void)
+{
+	snd_sync();
+	s_sqh = s_sqt = 0;
+	s_wcur = s_wdone = 0;
+	s_wmarks = s_hmarks = 0;
+	if (s_smix)
+		memset(s_smix, 0, sizeof(*s_smix) * 2);
+}
+
 static void snd_to(int n)
 {
 	if (n > SND_FRAME)
 		n = SND_FRAME;
+	if (s_sndjob) {
+		if (n > b.snd_done) {
+			sq_put(SQ_RUN, 0, 0, 0, n);
+			b.snd_done = n;
+		}
+		return;
+	}
 	if (n > b.snd_done) {
+		const uint64_t t0 = s_c352_prof ? rbx_clock_us() : 0;
 		c352_render(&s_c352, s_mix_l + b.snd_done, s_mix_r + b.snd_done, n - b.snd_done);
+		if (s_c352_prof)
+			s_c352_us += rbx_clock_us() - t0;
 		b.snd_done = n;
 	}
 }
@@ -456,6 +543,7 @@ static uint16_t mcu_r16(void *ctx, uint32_t a)
 	(void)ctx;
 	if (a >= 0x2000 && a < 0x3000) {
 		snd_catchup();
+		snd_sync();   // (the queue done: the chip as it is now)
 		return c352_read(&s_c352, ((a - 0x2000) >> 1) & 0x7ff);
 	}
 	return 0;
@@ -484,7 +572,10 @@ static void mcu_w16(void *ctx, uint32_t a, uint16_t v)
 	(void)ctx;
 	if (a >= 0x2000 && a < 0x3000) {
 		snd_catchup();
-		c352_write(&s_c352, ((a - 0x2000) >> 1) & 0x7ff, v, 0xffff);
+		if (s_sndjob)
+			sq_put(SQ_WRITE, (uint16_t)(((a - 0x2000) >> 1) & 0x7ff), v, 0xffff, 0);
+		else
+			c352_write(&s_c352, ((a - 0x2000) >> 1) & 0x7ff, v, 0xffff);
 	} else if (a >= 0x4000 && a < 0xc000) {
 		wr16(b.share, a - 0x4000, v, 0xffff);
 		share_flag(a, v, 0xffff);
@@ -496,7 +587,11 @@ static void mcu_w(void *ctx, uint32_t a, uint8_t v)
 	(void)ctx;
 	if (a >= 0x2000 && a < 0x3000) {
 		snd_catchup();
-		c352_write(&s_c352, ((a - 0x2000) >> 1) & 0x7ff, (a & 1) ? (uint16_t)(v << 8) : v, (a & 1) ? 0xff00 : 0x00ff);
+		if (s_sndjob)
+			sq_put(SQ_WRITE, (uint16_t)(((a - 0x2000) >> 1) & 0x7ff), (a & 1) ? (uint16_t)(v << 8) : v,
+			       (a & 1) ? 0xff00 : 0x00ff, 0);
+		else
+			c352_write(&s_c352, ((a - 0x2000) >> 1) & 0x7ff, (a & 1) ? (uint16_t)(v << 8) : v, (a & 1) ? 0xff00 : 0x00ff);
 	} else if (a >= 0x4000 && a < 0xc000) {
 		b.share[a - 0x4000] = v;
 		share_flag(a & ~1u, (a & 1) ? (uint16_t)(v << 8) : v, (a & 1) ? 0xff00 : 0x00ff);
@@ -541,18 +636,25 @@ static uint16_t mcu_an_r(void *ctx, int ch)
 
 
 // ---- the screen updates: copies for the drawing ----
+// the frame's first copy: a free set (the frame before this one may still be being drawn), the sprites' bitmap
+static void sprite_sync(void);
+static c355spr_t *s_c355j;   // (sprite_job's: below)
+static int s_sprjob;
+static void frame_begin(void)
+{
+	rbx_video_wait_slot();
+	s_fe = s_fs[rbx_video_post_seq() & 1];
+	s_nvp = s_nrp = 0;   // (the sprites' bitmap: taken at the frame's end, frame_capture)
+}
 static void capture(int y1)
 {
 	if (y1 > VIS_H - 1)
 		y1 = VIS_H - 1;
 	if (s_frame_nsnap >= NSNAP || y1 < s_last_line)
 		return;
-	if (s_frame_nsnap == 0) {
-		rbx_video_wait_idle();
-		memcpy(s_sprbm, s_c355.bitmap, (size_t)VIS_W * VIS_H * sizeof(uint16_t));
-		s_nvp = s_nrp = 0;
-	}
-	snap_t *sn = &s_snap[s_frame_nsnap];
+	if (s_frame_nsnap == 0)
+		frame_begin();
+	snap_t *sn = &s_fe->snap[s_frame_nsnap];
 	sn->y0 = s_last_line;
 	sn->y1 = y1;
 	s_last_line = y1 + 1;
@@ -561,10 +663,10 @@ static void capture(int y1)
 	if (s_vram_w || !s_nvp) {   // (a new copy; past the pool's end the last one taken again)
 		if (s_nvp < VPOOL)
 			s_nvp++;
-		memcpy(s_vpool[s_nvp - 1], b.c123vram, sizeof(b.c123vram));
+		memcpy(s_fe->vpool[s_nvp - 1], b.c123vram, sizeof(b.c123vram));
 		s_vram_w = 0;
 	}
-	sn->c123vram = s_vpool[s_nvp - 1];
+	sn->c123vram = s_fe->vpool[s_nvp - 1];
 	if (s_nb2) {
 		memcpy(sn->c169ctl, b.c169ctl, sizeof(sn->c169ctl));
 		memcpy(sn->tilebank, b.tilebank, sizeof(sn->tilebank));
@@ -572,10 +674,10 @@ static void capture(int y1)
 		if (s_roz_w || !s_nrp) {
 			if (s_nrp < RPOOL)
 				s_nrp++;
-			memcpy(s_rpool[s_nrp - 1], b.c169ram, sizeof(b.c169ram));
+			memcpy(s_fe->rpool[s_nrp - 1], b.c169ram, sizeof(b.c169ram));
 			s_roz_w = 0;
 		}
-		sn->c169ram = s_rpool[s_nrp - 1];
+		sn->c169ram = s_fe->rpool[s_nrp - 1];
 	}
 	s_frame_nsnap++;
 }
@@ -584,15 +686,21 @@ static void frame_capture(void)
 {
 	capture(VIS_H - 1);
 	if (!s_frame_nsnap)
-		rbx_video_wait_idle();
+		frame_begin();
 	if (s_pal_dirty) {
-		memcpy(s_pal_r, b.pal_r, sizeof(s_pal_r));
-		memcpy(s_pal_g, b.pal_g, sizeof(s_pal_g));
-		memcpy(s_pal_b, b.pal_b, sizeof(s_pal_b));
+		s_pal_gen++;
 		s_pal_dirty = 0;
-		s_pal_valid = 0;
 	}
-	s_nsnap = s_frame_nsnap;
+	if (s_fe->pal_gen != s_pal_gen) {   // (the palette now, in this set: the other may hold an older one)
+		memcpy(s_fe->pal_r, b.pal_r, sizeof(s_fe->pal_r));
+		memcpy(s_fe->pal_g, b.pal_g, sizeof(s_fe->pal_g));
+		memcpy(s_fe->pal_b, b.pal_b, sizeof(s_fe->pal_b));
+		s_fe->pal_gen = s_pal_gen;
+	}
+	s_fe->nsnap = s_frame_nsnap;
+	// the sprites' bitmap of the vblank before (the same all frame long: drawn by the worker meanwhile, sprite_job)
+	sprite_sync();
+	memcpy(s_fe->sprbm, s_c355.bitmap, (size_t)VIS_W * VIS_H * sizeof(uint16_t));
 	s_frame_nsnap = 0;
 	s_last_line = 0;
 	rbx_video_frame_done();
@@ -601,18 +709,18 @@ static void frame_capture(void)
 // ---- the sprites' tile banks (objcode2tile) ----
 static int objcode2tile(void *user, int code)
 {
-	(void)user;
+	const uint16_t *sb = user ? (const uint16_t *)user : b.spritebank_delayed;   // (the job's copy: sprite_job)
 	switch (s_mode) {
 	case MODE_NB2_MACHBRKR: case MODE_NB2_OUTFXIES: {
 		const int n = (code >> 11) & 0xf;
-		const int bank = n < 8 ? be8(b.spritebank_delayed, n) : 0;   // (MAME: past its 8 bytes)
+		const int bank = n < 8 ? be8(sb, n) : 0;   // (MAME: past its 8 bytes)
 		int bits = (bank & 0x1f) | ((bank & 0x40) >> 1);   // (bitswap<6>(bank & 0x5f, 6, 4, 3, 2, 1, 0))
 		if (s_mode == MODE_NB2_OUTFXIES)   // (bitswap<6>(bank, 6, 4, 3, 1, 2, 0): bits 1 and 2 crossed)
 			bits = (bits & ~6) | ((bits & 2) << 1) | ((bits & 4) >> 1);
 		return (code & 0x7ff) | (bits << 11);
 	}
 	default: {
-		const int bank = b.spritebank_delayed[(code >> 11) & 7];
+		const int bank = sb[(code >> 11) & 7];
 		return (code & 0x7ff) | (bank << 11);
 	}
 	}
@@ -634,10 +742,42 @@ static int sprite_mix(void *user, uint16_t *dest, uint8_t *destpri, uint16_t col
 	return 0;
 }
 
+/*  The sprites' drawing at the vblank (c355spr_vblank, triple buffered: the copy of the frame before drawn, then the
+    RAM copied for the next) on the worker thread (rbx_aux; NB1_NOSPRJOB=1: here): the copy drawn, the position
+    registers and the banks taken for it (s_c355j, s_jbank), the emulation going on meanwhile (2-3 ms a frame on the
+    Vita). Its bitmap is read at the next frame's first copy (frame_begin), the save and the reset: each waits for it.
+    Without a worker thread the kick runs it at once: the same frames */
+static c355spr_t *s_c355j;
+static uint16_t s_jbank[8];
+static int s_sprjob;
+static volatile int s_sprpend;   // (a vblank's drawing to do: the worker may run the job again when nothing is
+                                 // asked, e.g. right after a sync, while the next vblank's copies are being taken)
+static void sprite_job(void)
+{
+	static const c355spr_rect vis = { 0, VIS_W - 1, 0, VIS_H - 1 };
+	if (__atomic_exchange_n(&s_sprpend, 0, __ATOMIC_ACQ_REL))
+		c355spr_build_list_and_render(s_c355j, &vis);
+}
+static void sprite_sync(void)
+{
+	if (s_sprjob)
+		rbx_aux_sync();
+}
+
 static void screen_vblank(void)
 {
 	static const c355spr_rect vis = { 0, VIS_W - 1, 0, VIS_H - 1 };
-	c355spr_vblank(&s_c355, 1, &vis);
+	if (s_sprjob) {
+		rbx_aux_sync();   // (the frame before's: done long ago)
+		memcpy(s_c355j->ram[1], s_c355.ram[1], sizeof(s_c355.ram[1]));
+		memcpy(&s_c355j->position, &s_c355.position, sizeof(c355spr_t) - offsetof(c355spr_t, position));
+		memcpy(s_jbank, b.spritebank_delayed, sizeof(s_jbank));
+		s_c355j->user = s_jbank;
+		memcpy(s_c355.ram[1], s_c355.ram[0], sizeof(s_c355.ram[0]));   // (c355spr_vblank's copy, buffer 2)
+		__atomic_store_n(&s_sprpend, 1, __ATOMIC_RELEASE);
+		rbx_aux_kick();
+	} else
+		c355spr_vblank(&s_c355, 1, &vis);
 	if (s_nb2)
 		memcpy(b.spritebank_delayed, b.spritebank, 8);   // (NB-2: 8 bytes)
 	else
@@ -760,7 +900,7 @@ static void run_band(int band)
 	const int r0 = VIS_H * band / BANDS, r1 = VIS_H * (band + 1) / BANDS - 1;
 	uint16_t *bm = rbx_video.bitmap;
 	const int pitch = rbx_video.pitch;
-	for (int si = 0; si < s_nsnap; si++) {
+	for (int si = 0; si < s_rnsnap; si++) {
 		const seg_t *g = &s_seg[si];
 		const snap_t *sn = g->sn;
 		const int y0 = g->y0 > r0 ? g->y0 : r0, y1 = g->y1 < r1 ? g->y1 : r1;
@@ -809,22 +949,25 @@ static decoband_t s_bands = { 0, 0, 0, 0, BANDS, run_band };
 
 static void nb_render(void)
 {
-	if (!s_pal_valid) {
+	const fset_t *fr = s_fs[rbx_video_render_seq() & 1];
+	if (s_pal_drawn != fr->pal_gen) {
 		uint32_t *pal = rbx_video.palette;
 		for (int i = 0; i < 0x2000; i++) {
-			const uint32_t r = s_pal_r[i], g = s_pal_g[i], bb = s_pal_b[i];
+			const uint32_t r = fr->pal_r[i], g = fr->pal_g[i], bb = fr->pal_b[i];
 			pal[i] = r << 16 | g << 8 | bb;
 			pal[i + 0x2000] = (r * 6 / 10) << 16 | (g * 6 / 10) << 8 | (bb * 6 / 10);   // (the shadows: unused)
 		}
 		for (int i = 0x4000; i < NPENS; i++)
 			pal[i] = 0;
-		s_pal_valid = 1;
+		s_pal_drawn = fr->pal_gen;
 	}
-	if (!s_nsnap)
+	s_rnsnap = fr->nsnap;
+	if (!s_rnsnap)
 		return;
-	for (int i = 0; i < s_nsnap; i++) {
+	s_c355v.bitmap = fr->sprbm;
+	for (int i = 0; i < s_rnsnap; i++) {
 		seg_t *g = &s_seg[i];
-		const snap_t *sn = &s_snap[i];
+		const snap_t *sn = &fr->snap[i];
 		g->sn = sn;
 		g->y0 = sn->y0;
 		g->y1 = sn->y1;
@@ -845,7 +988,7 @@ static void nb_render(void)
 		if (g->cy0 < 0) g->cy0 = 0;
 		if (g->cy1 > VIS_H - 1) g->cy1 = VIS_H - 1;
 	}
-	s_draw_sn = &s_snap[s_nsnap - 1];   // (the C169's banks: the last copy's; see c169_tile)
+	s_draw_sn = &fr->snap[s_rnsnap - 1];   // (the C169's banks: the last copy's; see c169_tile)
 	decoband_run(&s_bands);
 }
 
@@ -889,6 +1032,10 @@ static void mcu_run_until(int64_t t68)
 // (the games' main loops waiting for their interrupts):
 //   [NOP | MOVE.B / MOVE.W #i,abs.L | TST.x abs / (An) / d16(An)]...  BEQ / BNE (to the top)
 // (the reads: plain memory or the CPU registers, which read 0xff; the writes: plain memory, the same value each turn)
+// and two loops that change their state each turn, done here as the CPU would (form_lcg16, form_rand). A slice that
+// starts inside a known loop (its body, its subroutine) or in code that goes back to one (an interrupt's handler: the
+// slices end at its sync points) steps there one instruction at a time first. 68020 instructions run (2500 frames
+// attract): nebulray 141 -> 38 M, ptblank 177 -> 56 M, outfxies 105 -> 28 M, hashes the same (user 12-01)
 static int s_noidle;
 
 static int plain_rd(uint32_t a) { return m68k_bus.rd[(a & 0xffffff) >> M68K_PAGE_BITS] != NULL; }
@@ -898,33 +1045,47 @@ static int cpureg_rd(uint32_t a)
 	a &= 0xffffff;
 	return s_nb2 ? (a >= 0xf00000 && a < 0xf00020) : (a >= 0x400000 && a < 0x400020);
 }
+static uint32_t areg(int r) { return m68k_get_reg(NULL, (m68k_register_t)(M68K_REG_A0 + r)); }
 
-static void idle68(int64_t t)
+// (an interrupt it would take: no skipping)
+static int irq_due(void)
 {
-	const uint32_t pc = m68k_get_reg(NULL, M68K_REG_PC) & 0xffffff;
-	if (pc + 64 > s_prg_size)
-		return;
-	{	// (an interrupt it would take: run)
-		const uint32_t lines = m68k_bus.irq_pending | m68k_bus.irq_asserted;
-		for (int l = 7; l > 0; l--)
-			if (lines & (1u << l)) {
-				if (l == 7 || l > (int)((m68k_get_reg(NULL, M68K_REG_SR) >> 8) & 7))
-					return;
-				break;
-			}
-	}
-	uint32_t o = pc;
+	const uint32_t lines = m68k_bus.irq_pending | m68k_bus.irq_asserted;
+	for (int l = 7; l > 0; l--)
+		if (lines & (1u << l))
+			return l == 7 || l > (int)((m68k_get_reg(NULL, M68K_REG_SR) >> 8) & 7);
+	return 0;
+}
+
+/*  The loop forms at a top T (its words in the program ROM). check: its exit condition read too (0: the form only);
+    *len: the loop's bytes from T (the branch back included). LF_PLAIN: the form above. LF_LCG16 (Nebulas Ray):
+        T: BSR.W S; TST.W f(A6); BEQ.S T        S: MOVE.W x(A6),D0; LSL.W #2,D0; ADD.W x(A6),D0; ADDQ.W #1,D0;
+                                                   MOVE.W D0,x(A6); RTS
+    a turn: x = x * 5 + 1 (a word of RAM). LF_RAND (Point Blank, Gun Bullet):
+        T: MOVE.B #i,abs.L; MOVE.L R.L,D0; MOVE.L D0,-(SP); JSR S.L; MOVE.W D0,2(SP); MOVE.L (SP)+,D0; TST.W f(A6);
+           BEQ.S T
+        S: MOVE.L D1,-(SP); MOVEQ #0,D1; MOVE.B R.L,D1; MOVE.L y(A6),D0; ADD.L D0,D1; ADD.L D0,D0; ADD.L D0,D0;
+           ADD.L D1,D0; ADDQ.L #1,D0; MOVE.L D0,y(A6); MOVE.L (SP)+,D1; RTS
+    a turn: the random generator read twice (R: the hardware's), y = y * 5 + byte + 1 (a long of RAM) */
+enum { LF_NONE, LF_PLAIN, LF_LCG16, LF_RAND };
+typedef struct { int kind; uint32_t len, f, x, sub, sublen, r, wa, wv; } loopf;
+
+static uint16_t pw(uint32_t a) { return rd16(s_prg, a); }
+static uint32_t pl(uint32_t a) { return ((uint32_t)pw(a) << 16 | pw(a + 2)) & 0xffffff; }
+
+static int form_plain(uint32_t T, int check, loopf *L)
+{
+	uint32_t o = T;
 	int z = -1;   // (the last test's Z flag)
 	for (int step = 0; step < 12; step++) {
-		const uint16_t w = rd16(s_prg, o);
+		const uint16_t w = pw(o);
 		if (w == 0x4e71) {   // NOP
 			o += 2;
 			continue;
 		}
 		if (w == 0x13fc || w == 0x33fc) {   // MOVE.B / MOVE.W #i,abs.L
-			const uint32_t a = ((uint32_t)rd16(s_prg, o + 4) << 16 | rd16(s_prg, o + 6)) & 0xffffff;
-			if (!plain_wr(a))
-				return;
+			if (!plain_wr(pl(o + 4)))
+				return 0;
 			o += 8;
 			continue;
 		}
@@ -933,52 +1094,278 @@ static void idle68(int64_t t)
 			const int mode = (w >> 3) & 7, reg = w & 7;
 			uint32_t a;
 			if (mode == 7 && reg == 0) {   // abs.W
-				a = (uint32_t)(int32_t)(int16_t)rd16(s_prg, o + 2) & 0xffffff;
+				a = (uint32_t)(int32_t)(int16_t)pw(o + 2) & 0xffffff;
 				o += 4;
 			} else if (mode == 7 && reg == 1) {   // abs.L
-				a = ((uint32_t)rd16(s_prg, o + 2) << 16 | rd16(s_prg, o + 4)) & 0xffffff;
+				a = pl(o + 2);
 				o += 6;
 			} else if (mode == 2) {   // (An)
-				a = m68k_get_reg(NULL, (m68k_register_t)(M68K_REG_A0 + reg)) & 0xffffff;
+				a = areg(reg) & 0xffffff;
 				o += 2;
 			} else if (mode == 5) {   // d16(An)
-				a = (m68k_get_reg(NULL, (m68k_register_t)(M68K_REG_A0 + reg)) + (uint32_t)(int16_t)rd16(s_prg, o + 2)) & 0xffffff;
+				a = (areg(reg) + (uint32_t)(int16_t)pw(o + 2)) & 0xffffff;
 				o += 4;
 			} else
-				return;
+				return 0;
 			uint32_t v;
 			if (cpureg_rd(a))
 				v = sz == 0 ? 0xff : sz == 1 ? 0xffff : 0xffffffffu;
 			else if (plain_rd(a) && plain_rd(a + 3))
-				v = sz == 0 ? m68k_read_memory_8(a) : sz == 1 ? m68k_read_memory_16(a) : m68k_read_memory_32(a);
+				v = !check ? 1 : sz == 0 ? m68k_read_memory_8(a) : sz == 1 ? m68k_read_memory_16(a) : m68k_read_memory_32(a);
 			else
-				return;
+				return 0;
 			z = v == 0;
 			continue;
 		}
 		if ((w & 0xff00) == 0x6700 || (w & 0xff00) == 0x6600) {   // BEQ / BNE to the top
 			const int8_t d8 = (int8_t)(w & 0xff);
-			if (!d8 || o + 2 + (uint32_t)(int32_t)d8 != pc || z < 0)
-				return;
-			if ((w & 0xff00) == 0x6700 ? !z : z)
-				return;   // (it leaves)
-			break;
+			if (!d8 || o + 2 + (uint32_t)(int32_t)d8 != T || z < 0)
+				return 0;
+			if (check && ((w & 0xff00) == 0x6700 ? !z : z))
+				return 0;   // (it leaves)
+			L->kind = LF_PLAIN;
+			L->len = o + 2 - T;
+			L->sub = L->sublen = 0;
+			return 1;
 		}
-		return;
+		return 0;
 	}
-	// one turn, its clocks measured
+	return 0;
+}
+
+static int form_lcg16(uint32_t T, int check, loopf *L)
+{
+	if (pw(T) != 0x6100 || pw(T + 4) != 0x4a6e || pw(T + 8) != 0x67f6)
+		return 0;
+	const uint32_t S = T + 2 + (uint32_t)(int32_t)(int16_t)pw(T + 2), x = pw(S + 2);
+	if (S + 16 > s_prg_size || pw(S) != 0x302e || pw(S + 4) != 0xe548 || pw(S + 6) != 0xd06e || pw(S + 8) != x ||
+	    pw(S + 10) != 0x5240 || pw(S + 12) != 0x3d40 || pw(S + 14) != x || pw(S + 16) != 0x4e75)
+		return 0;
+	L->kind = LF_LCG16;
+	L->len = 10;
+	L->sublen = 18;
+	L->f = pw(T + 6);
+	L->x = x;
+	L->sub = S;
+	if (!check)
+		return 1;
+	const uint32_t a6 = areg(6), fa = (a6 + (uint32_t)(int16_t)L->f) & 0xffffff, xa = (a6 + (uint32_t)(int16_t)x) & 0xffffff;
+	return plain_rd(fa) && plain_rd(xa) && plain_wr(xa) && plain_wr(areg(7) - 4) && m68k_read_memory_16(fa) == 0;
+}
+
+static int form_rand(uint32_t T, int check, loopf *L)
+{
+	if (pw(T) != 0x13fc || pw(T + 8) != 0x2039 || pw(T + 14) != 0x2f00 || pw(T + 16) != 0x4eb9 ||
+	    pw(T + 22) != 0x3f40 || pw(T + 24) != 0x0002 || pw(T + 26) != 0x201f || pw(T + 28) != 0x4a6e ||
+	    pw(T + 32) != (0x6700 | (uint8_t)(-(int)34)))
+		return 0;
+	const uint32_t r = pl(T + 10), S = pl(T + 18);
+	if (S + 30 > s_prg_size || pw(S) != 0x2f01 || pw(S + 2) != 0x7200 || pw(S + 4) != 0x1239 || pl(S + 6) != r ||
+	    pw(S + 10) != 0x202e || pw(S + 14) != 0xd280 || pw(S + 16) != 0xd080 || pw(S + 18) != 0xd080 ||
+	    pw(S + 20) != 0xd081 || pw(S + 22) != 0x5280 || pw(S + 24) != 0x2d40 || pw(S + 26) != pw(S + 12) ||
+	    pw(S + 28) != 0x221f || pw(S + 30) != 0x4e75)
+		return 0;
+	if (r < 0x1e4000 || r >= 0x1e4004)   // (the hardware's random generator)
+		return 0;
+	L->kind = LF_RAND;
+	L->len = 34;
+	L->sublen = 32;
+	L->f = pw(T + 30);
+	L->x = pw(S + 12);
+	L->sub = S;
+	L->r = r;
+	L->wa = pl(T + 4);
+	L->wv = pw(T + 2) & 0xff;
+	if (!plain_wr(L->wa))
+		return 0;
+	if (!check)
+		return 1;
+	const uint32_t a6 = areg(6), fa = (a6 + (uint32_t)(int16_t)L->f) & 0xffffff, ya = (a6 + (uint32_t)(int16_t)L->x) & 0xffffff;
+	return plain_rd(fa) && plain_rd(ya) && plain_wr(ya) && plain_wr(areg(7) - 12) && m68k_read_memory_16(fa) == 0;
+}
+
+static int loop_at(uint32_t T, int check, loopf *L)
+{
+	if (T + 64 > s_prg_size)
+		return 0;
+	return form_plain(T, check, L) || form_lcg16(T, check, L) || form_rand(T, check, L);
+}
+
+// n turns of a loop that changes its state, done here as the CPU would (the turn just run left the rest as it is each
+// turn: the stack's words, the written constant)
+static void skip_turns(const loopf *L, int64_t n)
+{
+	const uint32_t a6 = areg(6);
+	uint32_t sr = m68k_get_reg(NULL, M68K_REG_SR), X = (sr >> 4) & 1;
+	if (L->kind == LF_LCG16) {
+		const uint32_t xa = (a6 + (uint32_t)(int16_t)L->x) & 0xffffff;
+		uint32_t x = m68k_read_memory_16(xa);
+		for (int64_t i = 0; i < n; i++) {
+			const uint32_t m = (x * 5) & 0xffff;
+			X = m == 0xffff;
+			x = (m + 1) & 0xffff;
+		}
+		m68k_write_memory_16(xa, x);
+		m68k_set_reg(M68K_REG_D0, (m68k_get_reg(NULL, M68K_REG_D0) & 0xffff0000u) | x);
+	} else if (L->kind == LF_RAND) {
+		const uint32_t ya = (a6 + (uint32_t)(int16_t)L->x) & 0xffffff, sp = areg(7);
+		uint32_t y = m68k_read_memory_32(ya), r = 0;
+		for (int64_t i = 0; i < n; i++) {
+			m68k_write_memory_8(L->wa, L->wv);
+			r = m68k_read_memory_32(L->r);
+			const uint32_t bb = m68k_read_memory_8(L->r) & 0xff;
+			const uint32_t d0 = y * 4u + (bb + y);
+			X = d0 == 0xffffffffu;
+			y = d0 + 1u;
+		}
+		m68k_write_memory_32(ya, y);
+		const uint32_t d0 = (r & 0xffff0000u) | (y & 0xffff);
+		m68k_write_memory_32(sp - 4, d0);   // (the long pushed and popped: its low word the new value's)
+		m68k_set_reg(M68K_REG_D0, d0);
+	}
+	// the flags as the turn's end leaves them: TST.W of a zero word, X from the last ADDQ
+	sr = (sr & ~0x1fu) | (X << 4) | 0x04;
+	m68k_set_reg(M68K_REG_SR, sr);
+}
+
+// a loop's top known from an earlier slice: a slice starting inside it steps to the top first
+static uint32_t s_ltop[8];
+static loopf s_lform[8];   // (their forms, read once: the program ROM's)
+static int s_nltop;
+// the known loop pc is in (its body or its subroutine): its top, or 0
+static uint32_t known_loop(uint32_t pc)
+{
+	for (int i = 0; i < s_nltop; i++) {
+		const loopf *L = &s_lform[i];
+		if ((pc > s_ltop[i] && pc < s_ltop[i] + L->len) || (L->sublen && pc >= L->sub && pc < L->sub + L->sublen))
+			return s_ltop[i];
+	}
+	return 0;
+}
+
+// the runs learned: from a pc to a pc (a loop's top) in so many clocks, the instructions one at a time the first time
+// (m68k_execute(1) a few dozen times a slice was most of the 68020's time on the Vita), then in one m68k_execute of
+// those clocks: the same instructions run (a fixed path: the same clocks); the pc is checked after, one at a time again
+// if it is not there (another path)
+#define NLEARN 64
+static uint32_t s_lr_from[NLEARN], s_lr_to[NLEARN];
+static int s_lr_cyc[NLEARN], s_nlr;
+static uint32_t pc68(void) { return m68k_get_reg(NULL, M68K_REG_PC) & 0xffffff; }
+static int learned(uint32_t from, uint32_t *to)
+{
+	for (int i = 0; i < s_nlr; i++)
+		if (s_lr_from[i] == from) {
+			*to = s_lr_to[i];
+			return s_lr_cyc[i];
+		}
+	return 0;
+}
+static void learn(uint32_t from, uint32_t to, int cyc)
+{
+	for (int i = 0; i < s_nlr; i++)
+		if (s_lr_from[i] == from) {
+			s_lr_to[i] = to;
+			s_lr_cyc[i] = cyc;
+			return;
+		}
+	const int i = s_nlr < NLEARN ? s_nlr++ : (int)(from >> 1) % NLEARN;
+	s_lr_from[i] = from;
+	s_lr_to[i] = to;
+	s_lr_cyc[i] = cyc;
+}
+// one turn from the top T back to it, the instructions one at a time (learned): its clocks, or 0 when it went elsewhere
+static int turn_steps(uint32_t T, int64_t t)
+{
 	int tc = 0;
-	for (int k = 0; k < 16; k++) {
+	for (int k = 0; k < 40 && b.t68 + tc < t; k++) {
 		tc += m68k_execute(1);
-		if ((m68k_get_reg(NULL, M68K_REG_PC) & 0xffffff) == pc)
-			break;
+		if (pc68() == T) {
+			learn(T | 0x1000000, T, tc);   // (a turn: from the top, marked apart from a run to it)
+			return tc;
+		}
 	}
 	b.t68 += tc;
-	if ((m68k_get_reg(NULL, M68K_REG_PC) & 0xffffff) != pc || tc <= 0 || b.t68 >= t)
+	return 0;
+}
+
+static void idle68(int64_t t)
+{
+	uint32_t pc = pc68();
+	if (irq_due())
+		return;
+	loopf L;
+	if (!loop_at(pc, 0, &L)) {   // (to a known loop's top: learned, or one instruction at a time)
+		const uint32_t from = pc;
+		uint32_t to = 0;
+		const int c = learned(from, &to);
+		if (c > 0 && b.t68 + c < t) {
+			b.t68 += m68k_execute(c);
+			pc = pc68();
+		}
+		if (!(c > 0 && pc == to)) {
+			uint32_t T = known_loop(pc);
+			int acc = 0;
+			const int fresh = pc == from;   // (no learned run tried: what it takes from here is learned)
+			// (inside a loop, its body or its subroutine, to its top; else a few instructions to see if it goes back to
+			// one: Nebulas Ray's 194 interrupts a frame end the slices in their handler, which returns to the wait loop)
+			for (int k = 0; s_nltop && k < 48 && b.t68 < t; k++) {
+				if (!T)
+					for (int i = 0; i < s_nltop && !T; i++)
+						T = s_ltop[i] == pc ? pc : 0;
+				if (T && pc == T)
+					break;
+				if (!T && k >= 32)
+					break;
+				const int d = m68k_execute(1);
+				acc += d;
+				b.t68 += d;
+				pc = pc68();
+				if (!T)
+					T = known_loop(pc);
+			}
+			if (!T || pc != T)
+				return;
+			if (fresh)
+				learn(from, T, acc);
+		}
+		if (b.t68 >= t || irq_due())
+			return;
+	}
+	if (!loop_at(pc, 1, &L))
+		return;
+	{	// (remembered: the next slice may start inside it)
+		int known = 0;
+		for (int i = 0; i < s_nltop; i++)
+			known |= s_ltop[i] == pc;
+		if (!known && s_nltop < 8) {
+			s_lform[s_nltop] = L;
+			s_ltop[s_nltop++] = pc;
+		}
+	}
+	// one turn (its clocks: learned, else measured)
+	uint32_t to = 0;
+	int tc = learned(pc | 0x1000000, &to);
+	if (tc > 0 && b.t68 + tc < t) {
+		const int d = m68k_execute(tc);
+		b.t68 += d;
+		if (pc68() != pc || d != tc)
+			return;
+	} else {
+		tc = turn_steps(pc, t);
+		if (tc <= 0)
+			return;
+		b.t68 += tc;
+	}
+	if (b.t68 >= t)
+		return;
+	if (!loop_at(pc, 1, &L))   // (it leaves now)
 		return;
 	const int64_t n = (t - b.t68 - 1) / tc;
-	if (n > 0)
-		b.t68 += n * tc;
+	if (n <= 0)
+		return;
+	if (L.kind != LF_PLAIN)
+		skip_turns(&L, n);
+	b.t68 += n * tc;
 }
 
 // the 68020 to the time t (the slices end at its sync points)
@@ -1001,8 +1388,15 @@ static void run68_until(int64_t t)
 	}
 }
 
+// (profiling, NB1_PROF=1, on the device by its envset file: the frame's parts in us, logged every 300 frames)
+static int s_prof = -1;
+static uint64_t s_pt[6];
+#define PROF_T() (s_prof ? rbx_clock_us() : 0)
 static void nb_frame(void)
 {
+	if (s_prof < 0)
+		s_c352_prof = s_prof = getenv("NB1_PROF") != NULL;
+	uint64_t p0 = PROF_T(), pa;
 	rbx_audio.frame_mhz = FRAME_MHZ;
 	for (int i = 0; i < 4; i++)   // (the light guns: the pointer's moves)
 		if (s_port_gun[i] >= 0) {
@@ -1024,18 +1418,50 @@ static void nb_frame(void)
 			m37710_set_input(&s_mcu, M37710_LINE_IRQ2, 1);
 			b.mcuirq_next += MCUIRQ_PERIOD;
 		}
+		pa = PROF_T();
 		run68_until(b.t68_target);
+		uint64_t pb = PROF_T();
 		mcu_run_until(b.t68_target);
-		snd_to((idx + 1) * SND_FRAME / LINES);
+		uint64_t pc = PROF_T();
+		// (the C352 is made up to the MCU's time at its accesses and at the frame's end only: its samples the same)
+		uint64_t pd = PROF_T();
+		s_pt[0] += pb - pa;
+		s_pt[1] += pc - pb;
+		s_pt[2] += pd - pc;
 	}
+	pa = PROF_T();
 	snd_to(SND_FRAME);
 	frame_capture();
+	uint64_t pb = PROF_T();
 	screen_vblank();
-	b.frames++;
-	for (int i = 0; i < SND_FRAME; i++) {
-		rbx_audio_put_stereo(s_mix_l[i], s_mix_r[i]);
-		s_mix_l[i] = s_mix_r[i] = 0;
+	uint64_t pc = PROF_T();
+	s_pt[3] += pb - pa;
+	s_pt[4] += pc - pb;
+	s_pt[5] += pc - p0;
+	if (s_prof && b.frames % 300 == 299) {
+		rbx_log("nb prof us/frame: 68k %.0f mcu %.0f (c352 %.0f) snd %.0f capture %.0f vblank %.0f all %.0f", s_pt[0] / 300.0,
+			s_pt[1] / 300.0, s_c352_us / 300.0, s_pt[2] / 300.0, s_pt[3] / 300.0, s_pt[4] / 300.0, s_pt[5] / 300.0);
+		memset(s_pt, 0, sizeof(s_pt));
+		s_c352_us = 0;
 	}
+	b.frames++;
+	if (s_sndjob) {   // (this frame's end queued; the frame before's samples given, once the job has made them)
+		sq_put(SQ_MARK, 0, 0, 0, 0);
+		s_hmarks++;
+		if (s_hmarks >= 2) {
+			if ((int)(__atomic_load_n(&s_wmarks, __ATOMIC_ACQUIRE) - (s_hmarks - 1)) < 0)
+				rbx_aux2_sync();
+			int32_t *ml = s_smix[(s_hmarks - 2) & 1][0], *mr = s_smix[(s_hmarks - 2) & 1][1];
+			for (int i = 0; i < SND_FRAME; i++) {
+				rbx_audio_put_stereo(ml[i], mr[i]);
+				ml[i] = mr[i] = 0;
+			}
+		}
+	} else
+		for (int i = 0; i < SND_FRAME; i++) {
+			rbx_audio_put_stereo(s_mix_l[i], s_mix_r[i]);
+			s_mix_l[i] = s_mix_r[i] = 0;
+		}
 }
 
 // ---- init / reset ----
@@ -1058,7 +1484,9 @@ static void nb_reset(void)
 	b.t68 = 4;   // (MAME's 68020: the first instruction 4 clocks after the reset)
 	m37710_reset(&s_mcu);
 	s_mcu_t0 = s_mcu.cycles;
+	snd_pipe_clear();
 	c352_reset(&s_c352);
+	sprite_sync();
 	c355spr_reset(&s_c355);
 	s_frame_nsnap = 0;
 	s_last_line = 0;
@@ -1076,10 +1504,13 @@ static void nb_exit(void);
 
 static int nb_init(const rbx_game *g)
 {
-	if (!s_snap_hp && !(s_snap_hp = calloc(1, sizeof(*s_snap_hp)))) {
-		rbx_fail("%s: out of memory", g->set);
-		return -1;
-	}
+	for (int k = 0; k < 2; k++)
+		if (!s_fs[k] && !(s_fs[k] = (fset_t *)calloc(1, sizeof(fset_t)))) {
+			nb_exit();
+			rbx_fail("%s: out of memory", g->set);
+			return -1;
+		}
+	s_fe = s_fs[0];
 	s_prg = rbx_region("maincpu", &s_prg_size);
 	s_data = rbx_region("data", &s_data_size);
 	s_c75data = rbx_region("c75data", &s_c75data_size);
@@ -1128,27 +1559,32 @@ static int nb_init(const rbx_game *g)
 		if (e)
 			memcpy(b.eeprom, e, esz < sizeof(b.eeprom) ? esz : sizeof(b.eeprom));
 	}
-	for (int i = 0; i < VPOOL; i++)
-		if (!s_vpool[i] && !(s_vpool[i] = (uint8_t *)calloc(1, sizeof(b.c123vram)))) {
+	for (int k = 0; k < 2; k++) {
+		fset_t *f = s_fs[k];
+		int bad = !(f->sprbm = (uint16_t *)malloc((size_t)VIS_W * VIS_H * sizeof(uint16_t)));
+		for (int i = 0; i < VPOOL && !bad; i++)
+			bad = !(f->vpool[i] = (uint8_t *)calloc(1, sizeof(b.c123vram)));
+		for (int i = 0; i < RPOOL && s_nb2 && !bad; i++)
+			bad = !(f->rpool[i] = (uint8_t *)calloc(1, sizeof(b.c169ram)));
+		if (bad) {
 			nb_exit();
 			rbx_fail("%s: out of memory", g->set);
 			return -1;
 		}
-	for (int i = 0; i < RPOOL && s_nb2; i++)
-		if (!s_rpool[i] && !(s_rpool[i] = (uint8_t *)calloc(1, sizeof(b.c169ram)))) {
-			nb_exit();
-			rbx_fail("%s: out of memory", g->set);
-			return -1;
-		}
+		memset(f->sprbm, 0xff, (size_t)VIS_W * VIS_H * sizeof(uint16_t));
+		f->nsnap = 0;
+		f->pal_gen = 0;
+	}
+	rbx_video_set_depth(2);
+	if (s_nb2)   // (the ROZ layers: The Outfoxies' drawing ~16.5 ms on the render thread alone; bands on CPU1 too)
+		rbx_render_set_help_cpu1(1);
 	s_pri = (uint8_t *)calloc(1, VIS_W * VIS_H);
-	s_sprbm = (uint16_t *)malloc((size_t)VIS_W * VIS_H * sizeof(uint16_t));
-	if (!s_pri || !s_sprbm || c355spr_init(&s_c355, VIS_W, VIS_H, spr, spr_size) || rbx_audio_setup_stereo(SND_RATE) ||
+	if (!s_pri || c355spr_init(&s_c355, VIS_W, VIS_H, spr, spr_size) || rbx_audio_setup_stereo(SND_RATE) ||
 	    rbx_video_setup(VIS_W, VIS_H, NPENS)) {
 		nb_exit();
 		rbx_fail("%s: out of memory", g->set);
 		return -1;
 	}
-	memset(s_sprbm, 0xff, (size_t)VIS_W * VIS_H * sizeof(uint16_t));
 	s_c355.scrolloffs[0] = 0x26;
 	s_c355.scrolloffs[1] = 0x19;
 	s_c355.buffer = 2;   // (triple buffered)
@@ -1156,7 +1592,27 @@ static int nb_init(const rbx_game *g)
 	s_c355.code2tile = objcode2tile;
 	s_c355.mix_cb = sprite_mix;
 	s_c355v = s_c355;
-	s_c355v.bitmap = s_sprbm;
+	s_c355v.bitmap = s_fs[0]->sprbm;
+	s_sndjob = !getenv("NB1_NOSNDJOB");
+	if (s_sndjob) {
+		if (!s_smix && !(s_smix = calloc(2, sizeof(*s_smix)))) {
+			nb_exit();
+			rbx_fail("%s: out of memory", g->set);
+			return -1;
+		}
+		rbx_aux2_set_job(snd_job);
+		rbx_aux2_set_alone(1);   // (on CPU3: CPU1 has the sprites' job, and NB-2's drawing helper)
+	}
+	s_sprjob = !getenv("NB1_NOSPRJOB") && s_c355.buffer > 1;
+	if (s_sprjob) {
+		if (!s_c355j && !(s_c355j = (c355spr_t *)malloc(sizeof(c355spr_t)))) {
+			nb_exit();
+			rbx_fail("%s: out of memory", g->set);
+			return -1;
+		}
+		*s_c355j = s_c355;   // (its configuration and bitmap: the live one's)
+		rbx_aux_set_job(sprite_job);
+	}
 	memset(&s_c169, 0, sizeof(s_c169));
 	if (s_nb2) {
 		uint32_t gs = 0, ms = 0;
@@ -1210,43 +1666,57 @@ static int nb_init(const rbx_game *g)
 	s_mcu.analog_read = mcu_an_r;
 	m37710_set_clock(&s_mcu, MCU_CLOCK);
 	s_noidle = getenv("NB1_NOIDLE") != NULL;
+	s_nltop = s_nlr = 0;
 	s_mcu.idle_skip = !s_noidle;   // (the BIOS's wait for its interrupts)
 	c352_init(&s_c352, s_c352rom, s_c352rom ? s_c352_size : 0);
-	s_pal_valid = 0;
-	s_nsnap = 0;
+	s_pal_gen = 1;   // (the sets' 0: the first frame's palette copied, the drawing's ~0: converted)
+	s_pal_drawn = ~0u;
+	s_rnsnap = 0;
 	nb_reset();
 	return 0;
 }
 
 static void nb_exit(void)
 {
+	if (s_sprjob)
+		rbx_aux_set_job(NULL);   // (syncs first)
+	s_sprjob = 0;
+	if (s_sndjob)
+		rbx_aux2_set_job(NULL);
+	s_sndjob = 0;
+	free(s_smix);
+	s_smix = NULL;
+	free(s_c355j);
+	s_c355j = NULL;
 	m68k_set_mame_timing(0);
-	for (int i = 0; i < VPOOL; i++) {
-		free(s_vpool[i]);
-		s_vpool[i] = NULL;
-	}
-	for (int i = 0; i < RPOOL; i++) {
-		free(s_rpool[i]);
-		s_rpool[i] = NULL;
-	}
 	c355spr_free(&s_c355);
-	free(s_sprbm);
 	free(s_pri);
-	s_sprbm = NULL;
 	s_pri = NULL;
-	s_nsnap = 0;
+	s_rnsnap = 0;
 	memset(&s_c355, 0, sizeof(s_c355));
 	memset(&s_c355v, 0, sizeof(s_c355v));
 	free(s_bp);   // (last: the render thread and the saves are done with it)
 	s_bp = NULL;
-	free(s_snap_hp);
-	s_snap_hp = NULL;
+	for (int k = 0; k < 2; k++) {
+		if (!s_fs[k])
+			continue;
+		for (int i = 0; i < VPOOL; i++)
+			free(s_fs[k]->vpool[i]);
+		for (int i = 0; i < RPOOL; i++)
+			free(s_fs[k]->rpool[i]);
+		free(s_fs[k]->sprbm);
+		free(s_fs[k]);
+		s_fs[k] = NULL;
+	}
+	s_fe = NULL;
 }
 
 static int nb_state(void *ctx, int load)
 {
 	uint8_t cpu[1024];
 	int rc = 0;
+	sprite_sync();
+	snd_sync();
 	if ((uint32_t)m68k_context_size() > sizeof(cpu))
 		return -1;
 	if (!load)
@@ -1260,6 +1730,7 @@ static int nb_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "nb1_c355", C355SPR_SAVE_PTR(&s_c355), (uint32_t)C355SPR_SAVE_SIZE);
 	rc |= rbx_state_io(ctx, "nb1_c355bm", s_c355.bitmap, (uint32_t)(VIS_W * VIS_H * sizeof(uint16_t)));
 	if (!rc && load) {
+		snd_pipe_clear();   // (the frame before the load not given: a frame of silence)
 		m68k_set_context(cpu);
 		m37710_post_load(&s_mcu);
 		s_pal_dirty = 1;

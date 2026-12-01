@@ -116,6 +116,10 @@
   "Device": "Device",
   "Display  >": "Display  >",
   "Do not turn the Vita off": "Do not turn the Vita off",
+  "Reading the ROM folder": "Reading the ROM folder",
+  "Checking the ROMs": "Checking the ROMs",
+  "Looking in the merged sets": "Looking in the merged sets",
+  "A big folder takes a while: it is kept for the next start": "A big folder takes a while: it is kept for the next start",
   "Done": "Done",
   "Down": "Down",
   "Download failed": "Download failed",
@@ -417,6 +421,12 @@
   "Original": "Original",
   "Zoom": "Zoom",
   "Stretch": "Stretch",
-  "Fit": "Fit"
- }
+  "Fit": "Fit",
+  "Monitor": "Monitor",
+  "Crop": "Crop",
+  "Center": "Center",
+  "This game's monitors side by side: all of them, or only one (kept for this game)": "This game's monitors side by side: all of them, or only one (kept for this game)",
+  "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)": "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)"
+ },
+  "ROM list refresh cancelled": "ROM list refresh cancelled"
 }

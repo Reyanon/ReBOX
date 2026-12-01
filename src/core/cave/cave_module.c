@@ -8,25 +8,28 @@
 
 #include "gen/cave.inc"
 #include "gen/cv1k.inc"
+#include "gen/mcatadv.inc"
 
 extern const rbx_driver rbx_drv_cave;
 extern const rbx_driver rbx_drv_cv1k;
+extern const rbx_driver rbx_drv_mcatadv;
 
 static const rbx_board_tab s_boards[] = {
 	{ cave_games, CAVE_GAME_COUNT, &rbx_drv_cave },
 	{ cv1k_games, CV1K_GAME_COUNT, &rbx_drv_cv1k },
+	{ mcatadv_games, MCATADV_GAME_COUNT, &rbx_drv_mcatadv },   // (Face: the same 038 tilemap chips)
 };
 
-static const char *const s_groups[] = { "Cave", "CV1000" };
+static const char *const s_groups[] = { "Cave", "CV1000", "Face" };
 
 static int group(const rbx_game *g)
 {
-	return !strcmp(g->board, "Cave CV1000") ? 1 : 0;
+	return !strcmp(g->board, "Cave CV1000") ? 1 : !strcmp(g->board, "Face LINDA") ? 2 : 0;
 }
 
 static int board_order(const char *board)
 {
-	return !strcmp(board, "Cave CV1000") ? 1 : 0;
+	return !strcmp(board, "Cave CV1000") ? 1 : !strcmp(board, "Face LINDA") ? 2 : 0;
 }
 
 const rbx_module rbx_mod_cave = {

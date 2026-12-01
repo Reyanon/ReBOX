@@ -44,13 +44,41 @@ static volatile int s_vw = RBX_SCREEN_W, s_vh = RBX_SCREEN_H;
 // quarter turns clockwise the buffer is shown with: the game's monitor (vertical, flipped) and Display > Rotate
 static int s_rot;
 int rbx_input_rot;
-#define DISP_W (s_rot & 1 ? s_vh : s_vw) // visible game screen (after rotation)
-#define DISP_H (s_rot & 1 ? s_vw : s_vh)
+// the part of the buffer drawn (buffer pixels, before rotation): all of it, or one monitor of a cabinet of several
+// (Display > Monitor), less the sides cut (Display > Crop: the picture's sides as shown, so across the buffer for a
+// picture not turned, down it for one turned a quarter). Both the game's own (cfg/<set>_view.cfg), user 12-01
+static void view_rect(int *x, int *y, int *w, int *h)
+{
+	const int n = RBX_SCREEN_ACROSS(s_gflags);
+	*x = 0;
+	*y = 0;
+	*w = s_vw;
+	*h = s_vh;
+	if (n > 1 && g_settings.screen_sel > 0 && g_settings.screen_sel <= n) {
+		*w = s_vw / n;
+		*x = *w * (g_settings.screen_sel - 1);
+	}
+	const int c = RBX_CROP_PX(g_settings.crop);
+	if (c > 0 && !(s_rot & 1) && *w > 4 * c) {
+		*x += c;
+		*w -= 2 * c;
+	} else if (c > 0 && (s_rot & 1) && *h > 4 * c) {
+		*y += c;
+		*h -= 2 * c;
+	}
+}
+static int view_w(void) { int x, y, w, h; view_rect(&x, &y, &w, &h); return w; }
+static int view_h(void) { int x, y, w, h; view_rect(&x, &y, &w, &h); return h; }
+#define DISP_W (s_rot & 1 ? view_h() : view_w()) // visible game screen (after rotation)
+#define DISP_H (s_rot & 1 ? view_w() : view_h())
 // the picture's shape (width over height, after rotation): its monitors side by side, each a 4:3 CRT (Darius, The Ninja
-// Warriors: three, 4:1; Warrior Blade: two, 8:3). Turned a quarter, the inverse
+// Warriors: three, 4:1; Warrior Blade: two, 8:3), the part drawn of it (one monitor: 4:3; the sides cut: narrower).
+// Turned a quarter, the inverse
 static float pic_shape(void)
 {
-	const float s = 4.0f / 3.0f * RBX_SCREEN_ACROSS(s_gflags);
+	int x, y, w, h;
+	view_rect(&x, &y, &w, &h);
+	const float s = 4.0f / 3.0f * RBX_SCREEN_ACROSS(s_gflags) * ((float)w / (float)s_vw) / ((float)h / (float)s_vh);
 	return (s_rot & 1) ? 1.0f / s : s;
 }
 static void update_rotation(void)
@@ -409,14 +437,16 @@ static void draw_scaled(vita2d_texture *tex)
 	s_pic_h = h;
 	s_pic_ok = 1;
 	draw_border();
+	int vx, vy, vw, vh;   // (the part of the buffer drawn: Display > Monitor, Crop)
+	view_rect(&vx, &vy, &vw, &vh);
 	if (!s_rot) {
-		vita2d_draw_texture_part_scale(tex, x, y, 0, 0, s_vw, s_vh, w / s_vw, h / s_vh);
+		vita2d_draw_texture_part_scale(tex, x, y, vx, vy, vw, vh, w / vw, h / vh);
 	} else {
 		// turned clockwise by s_rot quarters around the picture centre; turned a quarter, the buffer width is the
 		// screen height
 		const float rad = 1.5707963f * s_rot;
-		const float sx = (s_rot & 1) ? h / s_vw : w / s_vw, sy = (s_rot & 1) ? w / s_vh : h / s_vh;
-		vita2d_draw_texture_part_scale_rotate(tex, x + w * 0.5f, y + h * 0.5f, 0, 0, s_vw, s_vh, sx, sy, rad);
+		const float sx = (s_rot & 1) ? h / vw : w / vw, sy = (s_rot & 1) ? w / vh : h / vh;
+		vita2d_draw_texture_part_scale_rotate(tex, x + w * 0.5f, y + h * 0.5f, vx, vy, vw, vh, sx, sy, rad);
 	}
 	if (s_scan)
 		vita2d_draw_texture_scale(s_scan, x, y, w / 8.0f, h / (float)s_scan_h);
@@ -1417,7 +1447,9 @@ void rbx_video_draw_layers(void)
 		if (o == 4) {
 			draw_zband(s_ui_z, s_list_z, snap, snap_free);   // (between the canvas and the rows)
 			draw_strips(); // (over slot 0, under the focus outline)
-			draw_zband(s_list_z, 100000, snap, snap_free);   // (over the rows: the snap in its row by default)
+			// (over the rows: the snap in its row by default. From the higher of the two: a list z under ui_z drew the
+			// pictures between them twice, the second time over the menus and dialogs, user 12-02 Midnight)
+			draw_zband(s_list_z > s_ui_z ? s_list_z : s_ui_z, 100000, snap, snap_free);
 		}
 		const ReiTex *t = s_layer[k].t;
 		if (!t)

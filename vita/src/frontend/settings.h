@@ -174,7 +174,14 @@ typedef struct {
 	int theme_sfx;
 	int list_marquee;
 	int snap_fit;   // RBX_SNAPFIT_*: the game list's snap in its box (Settings > Theme > Snap display)
+	// the running game's view (Display, in a game; always that game's alone: cfg/<set>_view.cfg, written when changed,
+	// 0 for a game without it): the monitor shown of a cabinet of several (0 all, 1.. one of them), and the picture's
+	// sides cut by crop_px each (as MAME's cropped view: Neo Geo's 8 px bars)
+	int screen_sel;
+	int crop;
 } rbx_settings;
+#define RBX_CROP_STEPS 5   // (Crop: off, 4, 8, 12, 16 px a side)
+#define RBX_CROP_PX(i) ((i) * 4)
 enum { RBX_MARQUEE_THEME, RBX_MARQUEE_ON, RBX_MARQUEE_OFF, RBX_MARQUEE_COUNT };   // (Title scrolling: the theme's, on, off)
 // (Snap display: as the theme sets it, its own size, filling the box (cut), filling it (out of shape), all of it in the box)
 enum { RBX_SNAPFIT_THEME, RBX_SNAPFIT_ORIGINAL, RBX_SNAPFIT_ZOOM, RBX_SNAPFIT_STRETCH, RBX_SNAPFIT_FIT, RBX_SNAPFIT_COUNT };
@@ -193,6 +200,7 @@ void rbx_settings_load_game(const char *set);
 // Per-game settings (<set>_game.cfg: display, filter, scanlines, margin, FPS; its controls in <set>_keys.cfg). If present, rbx_settings_load_game
 // overlays them on the global settings. While active, rbx_settings_save writes those items only to that file and keeps global values in the global file
 int rbx_settings_has_game(void);     // current game has its own settings
+void rbx_settings_save_view(void);   // the game's view (screen_sel, crop) to cfg/<set>_view.cfg (removed when both 0)
 int rbx_settings_save_game(void);    // save current values as this game's settings (global file untouched). 1 on success
 int rbx_settings_delete_game(void);  // delete per-game settings and revert to global values. 1 on success
 // Game list options: drop the current game's settings and controls (if any; the global controls back in use) so menus edit

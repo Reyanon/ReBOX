@@ -816,6 +816,16 @@ void z80_debug_output(z80* const z) {
       rb(z, z->pc + 2), rb(z, z->pc + 3), z->cyc);
 }
 
+// ReBOX: MAME checks the interrupts at the start of an instruction (z80.lst check_interrupts), this core after one:
+// a board that changes a line between runs calls this before the next run to take a pending NMI, or the INT line
+// (int_line) when enabled and not right after EI, before any instruction, as MAME
+void z80_check_interrupts(z80* const z, int int_line) {
+  z->int_pending = int_line ? 1 : 0;
+  if (z->iff_delay > 0)
+    return;
+  process_interrupts(z);
+}
+
 // function to call when an NMI is to be serviced
 void z80_gen_nmi(z80* const z) {
   z->nmi_pending = 1;

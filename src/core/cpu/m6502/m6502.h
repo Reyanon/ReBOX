@@ -44,6 +44,10 @@ struct m6502_s {
 	// the DECO CPU-16's I/O space (its opcodes 0x4b, 0x67, 0x8f): NULL = 0xff / dropped
 	uint8_t (*io_read)(void *ctx, uint8_t a);
 	void (*io_write)(void *ctx, uint8_t a, uint8_t v);
+	// (configuration) MAME's sync_cb: called at each opcode fetch (the SYNC line rising) before its read; sync is
+	// 1 during that read (MAME get_sync). NULL: none
+	void (*sync_w)(void *ctx);
+	uint8_t sync;
 };
 
 // clear registers and the bus tables (call once, then set the bus and m6502_reset)

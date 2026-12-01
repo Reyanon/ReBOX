@@ -13,6 +13,7 @@
 #include "../../cpu/z80/z80.h"
 #include "../../sound/rbx_ym.h"
 #include "../../sound/okim6295.h"
+#include "../../cpu/tlcs90/tlcs90.h"   // (before "#define b": its pairs have a member b)
 
 #include <stddef.h>
 #include <stdint.h>
@@ -95,7 +96,6 @@ static struct nmk16_state {   // (on the heap while the game runs, ADR-040)
 } *s_bp;
 #define b (*s_bp)
 
-#include "../../cpu/tlcs90/tlcs90.h"
 static tlcs90 s_n4;
 static const uint8_t *s_n4rom, *s_n4ext;
 static uint32_t s_n4ext_size;
@@ -404,7 +404,14 @@ static const uint8_t s_214_spr_bits[13] = { 0, 1, 2, 3, 10, 12, 13, 14, 15, 16, 
 static const uint8_t s_214_bg_bits[13] = { 0, 1, 2, 3, 11, 13, 14, 15, 16, 17, 18, 19, 20 };
 static uint8_t main_r8(uint32_t a);
 static void main_w8(uint32_t a, uint8_t v);
-static uint8_t pm_read(void *u, uint32_t a) { (void)u; return main_r8(a & 0xfffff); }
+static uint8_t pm_read(void *u, uint32_t a)   // mcu_side_shared_r: the 68000's space, its ROM too (host-order words)
+{
+	(void)u;
+	a &= 0xfffff;
+	if (s_lay && a < 0x40000 && a < s_rom_size)
+		return s_rom[a ^ 1];
+	return main_r8(a);
+}
 static void pm_write(void *u, uint32_t a, uint8_t v) { (void)u; main_w8(a & 0xfffff, v); }
 static void decode_nmk214(void)
 {
@@ -449,6 +456,9 @@ static uint8_t pm_port_r(void *u, int port)
 		b.bus_status ^= 0x04;
 		return b.bus_status;
 	}
+	// hachamf_prot: port 7 the constant 0x0c (the NMK-113's code picks Hacha Mecha Fighter's program by it)
+	if (port == 7 && s_lay && !strcmp(s_lay->machine, "hachamf_prot"))
+		return 0x0c;
 	return 0xff;
 }
 static void pm_setup(void)
@@ -995,7 +1005,7 @@ static int kind_of(const char *machine)
 	for (int i = 0; s_layouts[i].machine; i++)
 		if (!strcmp(machine, s_layouts[i].machine) || (!strncmp(machine, s_layouts[i].machine, strlen(s_layouts[i].machine)) &&
 		                                                machine[strlen(s_layouts[i].machine)] == ':'))
-			return s_layouts[i].prot == 1 ? -1 : K_NMK004;   // (the NMK-110 boards: their MCU's protection not right yet)
+			return K_NMK004;
 	return -1;
 }
 static int nmk_supported(const char *machine) { return kind_of(machine) >= 0; }
@@ -1059,6 +1069,16 @@ static int nmk_init(const rbx_game *g)
 	s_oki[0] = rbx_region("oki1", &s_oki_size[0]);
 	s_oki[1] = rbx_region("oki2", &s_oki_size[1]);
 	s_vprom = rbx_region("nmk_irq:vtiming", &s_vprom_size);
+	{   // the timing PROM not in the set (MAME 0.260's hachamf: dumped later, BAD_DUMP): no interrupt at all from it;
+	    // MAME's set_hacky_interrupt_timing instead, as before the PROMs were dumped
+		uint32_t i = 0;
+		while (s_vprom && i < s_vprom_size && !s_vprom[i])
+			i++;
+		if (!s_vprom || i == s_vprom_size) {
+			s_vprom_size = 0;
+			s_hacky_irq = 1;
+		}
+	}
 	if (!s_rom || !s_fg || !s_bg || !s_spr || !s_oki[1] || (s_kind != K_BJTWIN && s_kind != K_NMK004 && !s_zrom) ||
 	    (s_kind == K_NMK004 && (!s_n4ext || !s_n4rom))) {
 		rbx_fail("%s: ROM regions missing", g->set);

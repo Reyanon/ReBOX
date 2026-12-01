@@ -7,6 +7,9 @@
 */
 #include "e132xs.h"
 
+#ifdef E132XS_PCPROF
+#include <stdio.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -132,8 +135,13 @@ static inline uint32_t rd32(e132xs_t *c, uint32_t a)
 		return *(const uint32_t *)(p->base + (a & p->mask));
 	return c->read32 ? c->read32(c->user, a) : 0;
 }
+// a write in page a's counted (the JIT's blocks there tested again before they run)
+#define PGW(c, a) do { if ((c)->pgw) (c)->pgw[(uint32_t)(a) >> E132XS_PAGE_SHIFT]++; } while (0)
+// a single write: its 4 KB line's count (the stack and the data near the code no longer test the code's blocks)
+#define LGW(c, a) do { if ((c)->lgw) (c)->lgw[E132XS_LINE(a)]++; } while (0)
 static inline void wr8(e132xs_t *c, uint32_t a, uint8_t v)
 {
+	LGW(c, a);
 	const e132xs_page *p = &c->wr[a >> E132XS_PAGE_SHIFT];
 	if (p->base)
 		p->base[(a & p->mask) ^ 3] = v;
@@ -149,6 +157,7 @@ static inline void wq16(const e132xs_page *q, uint32_t a, uint16_t v)
 static inline void wr16(e132xs_t *c, uint32_t a, uint16_t v)
 {
 	a &= ~1u;
+	LGW(c, a);
 	const e132xs_page *p = &c->wr[a >> E132XS_PAGE_SHIFT];
 	if (p->base)
 		*(uint16_t *)(p->base + ((a & p->mask) ^ 2)) = v;
@@ -160,6 +169,7 @@ static inline void wr16(e132xs_t *c, uint32_t a, uint16_t v)
 static inline void wr32(e132xs_t *c, uint32_t a, uint32_t v)
 {
 	a &= ~3u;
+	LGW(c, a);
 	const e132xs_page *p = &c->wr[a >> E132XS_PAGE_SHIFT];
 	if (p->base)
 		*(uint32_t *)(p->base + (a & p->mask)) = v;
@@ -227,6 +237,9 @@ static void io_write(e132xs_t *c, uint32_t addr, uint32_t data)
 
 void e132xs_map(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size, int readable, int writable)
 {
+	if (c->pgw)   // (the pages' memory changes: the JIT's blocks there tested again)
+		for (uint32_t pg = start >> E132XS_PAGE_SHIFT; pg <= end >> E132XS_PAGE_SHIFT; pg++)
+			c->pgw[pg]++;
 	const uint32_t psize = 1u << E132XS_PAGE_SHIFT;
 	for (uint64_t a = start & ~(uint64_t)(psize - 1); a <= end; a += psize) {
 		const uint32_t page = (uint32_t)(a >> E132XS_PAGE_SHIFT);
@@ -253,6 +266,9 @@ void e132xs_map(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t s
 
 int e132xs_map_skip15(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size)
 {
+	if (c->pgw)   // (the pages' memory changes: the JIT's blocks there tested again)
+		for (uint32_t pg = start >> E132XS_PAGE_SHIFT; pg <= end >> E132XS_PAGE_SHIFT; pg++)
+			c->pgw[pg]++;
 	if (!c->wq && !(c->wq = (e132xs_page *)calloc(E132XS_PAGES, sizeof(e132xs_page))))
 		return -1;
 	const uint32_t psize = 1u << E132XS_PAGE_SHIFT;
@@ -950,13 +966,26 @@ static void op_divsu(e132xs_t *c, const int DG, const int SG, const int SIGNED)
 		execute_exception(c, TRAPNO_RANGE_ERROR);
 	} else {
 		/* TODO: add quotient overflow */
+		// (a dividend of 32 bits: the 32-bit division, the same results; the ARM has no divider and the 64-bit one is
+		// several times slower. Signed: the dividend is not negative here. The remainder from the quotient)
 		uint32_t quotient, rem;
 		if (SIGNED) {
-			quotient = (uint32_t)((int64_t)dividend / (int32_t)sreg);
-			rem = (uint32_t)((int64_t)dividend % (int32_t)sreg);
+			if (dividend <= 0x7fffffffu) {
+				const int32_t q = (int32_t)(uint32_t)dividend / (int32_t)sreg;
+				quotient = (uint32_t)q;
+				rem = (uint32_t)dividend - (uint32_t)q * sreg;
+			} else {
+				const int64_t q = (int64_t)dividend / (int32_t)sreg;
+				quotient = (uint32_t)q;
+				rem = (uint32_t)((int64_t)dividend - q * (int32_t)sreg);
+			}
+		} else if (!(dividend >> 32)) {
+			quotient = (uint32_t)dividend / sreg;
+			rem = (uint32_t)dividend - quotient * sreg;
 		} else {
-			quotient = (uint32_t)(dividend / sreg);
-			rem = (uint32_t)(dividend % sreg);
+			const uint64_t q = dividend / sreg;
+			quotient = (uint32_t)q;
+			rem = (uint32_t)(dividend - q * sreg);
 		}
 		SR &= ~(V_MASK | Z_MASK | N_MASK);
 		if (quotient == 0)
@@ -2609,19 +2638,135 @@ static inline uint32_t fl_page_rounds(uint32_t a, uint32_t inc, uint32_t n)
 	if (!s)
 		return n;
 	uint32_t room;   // (the rounds after the first)
-	if (s > 0)
-		room = ((a | 0xffffu) - a) / (uint32_t)s;
-	else {
+	if (s > 0) {
+		const uint32_t d = (a | 0xffffu) - a;
+		room = !(inc & (inc - 1)) ? d >> __builtin_ctz(inc) : d / inc;
+	} else {
 		uint32_t lo = a & ~0xffffu;
 		if (!lo)
 			lo = 1;
-		room = (a - lo) / (uint32_t)-s;
+		const uint32_t d = a - lo, m = (uint32_t)-s;
+		room = !(m & (m - 1)) ? d >> __builtin_ctz(m) : d / m;
 	}
 	return room < n ? room + 1 : n;
 }
 
 enum { FL_LDWP, FL_LDBS, FL_LDBU, FL_LDHU, FL_LDHS, FL_LDW, FL_LDD };   // the loads (LDD.N: loop_fast2 only)
 enum { FL_STWP, FL_STBU, FL_STHU, FL_STW, FL_STD };                    // the stores (STD.N: loop_fast2 only)
+
+// A word store into an e132xs_map_skip15 page (q15), branchless: the halves whose bit 15 is set are kept
+static inline __attribute__((always_inline)) void lf_stq(uint32_t *d, uint32_t v)
+{
+	const uint32_t keep = ((v >> 15) & 0x00010001u) * 0xffffu;   // (0xffff in each half whose bit 15 is set)
+	*d = (*d & keep) | (v & ~keep);
+}
+
+// n rounds of loop_fast's copy (store v, load the next) with the load kind L, store kind S and page kind q15 fixed
+// (inlined per combination: the per-round kind switches become none); returns the last loaded value
+static inline __attribute__((always_inline)) uint32_t lf_pix(int L, int S, int q15, const uint8_t *rb, uint32_t rm,
+	uint8_t *wb, uint32_t wm, uint32_t *lpp, uint32_t *spp, uint32_t n, uint32_t ld_inc, uint32_t st_step, uint32_t v,
+	uint32_t sconst, int sis)
+{
+	uint32_t lp = *lpp, sp = *spp;
+	for (uint32_t i = 0; i < n; i++) {
+		const uint32_t sreg = sis ? v : sconst;
+		switch (S) {
+		case FL_STBU: wb[(sp & wm) ^ 3] = (uint8_t)sreg; break;
+		case FL_STHU:
+			if (!q15)
+				*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)sreg;
+			else {
+				uint16_t *d = (uint16_t *)(wb + ((sp & ~1u & wm) ^ 2));
+				const uint16_t o = *d;
+				*d = (sreg & 0x8000) ? o : (uint16_t)sreg;
+			}
+			break;
+		default:
+			if (!q15)
+				*(uint32_t *)(wb + (sp & ~3u & wm)) = sreg;
+			else
+				lf_stq((uint32_t *)(wb + (sp & ~3u & wm)), sreg);
+			break;
+		}
+		sp += st_step;
+		switch (L) {
+		case FL_LDW: v = *(const uint32_t *)(rb + (lp & ~3u & rm)); break;
+		case FL_LDBS: v = (uint32_t)(int32_t)(int8_t)rb[(lp & rm) ^ 3]; break;
+		case FL_LDBU: v = rb[(lp & rm) ^ 3]; break;
+		case FL_LDHS: v = (uint32_t)(int32_t)(int16_t)*(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+		default: v = *(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+		}
+		lp += ld_inc;
+	}
+	*lpp = lp;
+	*spp = sp;
+	return v;
+}
+
+// n rounds of a word copy with both pointers stepping 4 (LDW.P / STW.P: the usual blit) when the n words on each side
+// lie in one piece of host memory apart from each other: store v, then the words in a row (memcpy, or the q15 stores
+// without a branch); returns 0 (nothing done) when they do not
+static int lf_wcopy(uint8_t *wb, uint32_t wm, const uint8_t *rb, uint32_t rm, uint32_t sp, uint32_t lp, uint32_t n,
+	int q15, uint32_t *vp)
+{
+	const uint32_t ws = sp & ~3u & wm, rs = lp & ~3u & rm;
+	const uint32_t span = 4 * (n - 1);
+	if (((sp + span) & ~3u & wm) != ws + span || ((lp + span) & ~3u & rm) != rs + span)
+		return 0;
+	uint32_t *d = (uint32_t *)(wb + ws);
+	const uint32_t *s = (const uint32_t *)(rb + rs);
+	if ((const uint8_t *)(d + n) > (const uint8_t *)s && (const uint8_t *)(s + n) > (const uint8_t *)d)
+		return 0;   // (the ranges meet: the rounds' order matters)
+	const uint32_t v = *vp;
+	if (!q15) {
+		d[0] = v;
+		memcpy(d + 1, s, span);
+	} else {
+		lf_stq(d, v);
+		for (uint32_t i = 1; i < n; i++)
+			lf_stq(d + i, s[i - 1]);
+	}
+	*vp = s[n - 1];
+	return 1;
+}
+
+// n rounds of a halfword copy (LDHU.N / STHU.N, both pointers stepping 2: a 16-bit pixel row) when both sides start on
+// a word and lie in one piece of host memory apart from each other. The host stores the halfword pairs swapped, so the
+// row's words are a funnel of the source words: dest word k = (source word k-1) << 16 | (source word k) >> 16.
+// Returns 0 (nothing done) when it does not apply
+static int lf_hcopy(uint8_t *wb, uint32_t wm, const uint8_t *rb, uint32_t rm, uint32_t sp, uint32_t lp, uint32_t n,
+	int q15, uint32_t *vp)
+{
+	const uint32_t ws = sp & ~1u & wm, rs = lp & ~1u & rm;
+	const uint32_t span = 2 * (n - 1);
+	if ((ws | rs) & 3 || ((sp + span) & ~1u & wm) != ws + span || ((lp + span) & ~1u & rm) != rs + span)
+		return 0;
+	uint32_t *d = (uint32_t *)(wb + ws);
+	const uint32_t *s = (const uint32_t *)(rb + rs);
+	if ((const uint8_t *)d + 2 * n > (const uint8_t *)s && (const uint8_t *)s + 2 * n > (const uint8_t *)d)
+		return 0;   // (the ranges meet: the rounds' order matters)
+	uint32_t prev = *vp << 16;   // (the halfword of the store before the row's first load)
+	const uint32_t half = n >> 1;
+	if (!q15)
+		for (uint32_t k = 0; k < half; k++) {
+			d[k] = prev | (s[k] >> 16);
+			prev = s[k] << 16;
+		}
+	else
+		for (uint32_t k = 0; k < half; k++) {
+			lf_stq(d + k, prev | (s[k] >> 16));
+			prev = s[k] << 16;
+		}
+	if (n & 1) {   // (the last round stores the high half of the next word)
+		uint16_t *const h = (uint16_t *)(d + half) + 1;
+		const uint16_t x = (uint16_t)(prev >> 16);
+		if (!q15 || !(x & 0x8000))
+			*h = x;
+	}
+	const uint32_t w = s[(n - 1) >> 1];
+	*vp = (n & 1) ? w >> 16 : w & 0xffffu;
+	return 1;
+}
 
 // The copy loops the Eolith games spend most of their time in (their library's blits), a DBNE back over a load and
 // an ADDI of the count, the store in the delay slot:
@@ -2749,13 +2894,19 @@ static void loop_fast(e132xs_t *c)
 			{   // (the round whose ADDI makes the count 0 falls through: the ones before it)
 				const uint32_t step = (int32_t)imm < 0 ? 0u - imm : imm;
 				const uint32_t m = (int32_t)imm < 0 ? cv : 0u - cv;   // (0 after k rounds: k * step == m mod 2^32)
-				const uint32_t k = m && m % step == 0 ? m / step : 0xffffffffu / step + 1;   // (first k, or past 2^32)
+				uint32_t k;   // (first k, or past 2^32)
+				if (!(step & (step - 1))) {
+					const int sh = __builtin_ctz(step);
+					k = m && !(m & (step - 1)) ? m >> sh : (0xffffffffu >> sh) + 1;
+				} else
+					k = m && m % step == 0 ? m / step : 0xffffffffu / step + 1;
 				if (k - 1 < n)
 					n = k - 1;
 			}
 			n = fl_page_rounds(sp, st_step, n);
 			n = fl_page_rounds(lp, ld_inc, n);
 			const e132xs_page *wp = &c->wr[sp >> E132XS_PAGE_SHIFT], *rp = &c->rd[lp >> E132XS_PAGE_SHIFT];
+			PGW(c, sp);   // (the rounds stay in sp's page)
 			if (!wp->base && c->wq && st != FL_STBU)
 				wp = &c->wq[sp >> E132XS_PAGE_SHIFT];   // (bit 15 set: not stored)
 			else if (!wp->base)
@@ -2767,52 +2918,35 @@ static void loop_fast(e132xs_t *c)
 				const int s_is_v = sts == lds;
 				uint8_t *const wb = wp->base, *const rb = rp->base;
 				const uint32_t wm = wp->mask, rm = rp->mask;
-				if (ld == FL_LDWP && st == FL_STWP && s_is_v) {   // (the usual word copy, without the switches)
-					if (!q15)
-						for (uint32_t i = 0; i < n; i++, sp += 4, lp += 4) {
-							*(uint32_t *)(wb + (sp & ~3u & wm)) = v;
-							v = *(const uint32_t *)(rb + (lp & ~3u & rm));
-						}
-					else
-						for (uint32_t i = 0; i < n; i++, sp += 4, lp += 4) {
-							if (!(v & 0x80000000u))
-								*(uint16_t *)(wb + (((sp & ~3u) & wm) ^ 2)) = (uint16_t)(v >> 16);
-							if (!(v & 0x8000))
-								*(uint16_t *)(wb + ((((sp & ~3u) + 2) & wm) ^ 2)) = (uint16_t)v;
-							v = *(const uint32_t *)(rb + (lp & ~3u & rm));
-						}
-				} else
-				for (uint32_t i = 0; i < n; i++) {
-					const uint32_t sreg = s_is_v ? v : sconst;
-					switch (st) {
-					case FL_STBU:
-						wb[(sp & wm) ^ 3] = (uint8_t)sreg;
-						break;
-					case FL_STHU:
-						if (!q15 || !(sreg & 0x8000))
-							*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)sreg;
-						break;
-					default:
-						if (!q15)
-							*(uint32_t *)(wb + (sp & ~3u & wm)) = sreg;
-						else {
-							if (!(sreg & 0x80000000u))
-								*(uint16_t *)(wb + (((sp & ~3u) & wm) ^ 2)) = (uint16_t)(sreg >> 16);
-							if (!(sreg & 0x8000))
-								*(uint16_t *)(wb + ((((sp & ~3u) + 2) & wm) ^ 2)) = (uint16_t)sreg;
-						}
-						break;
+				if (ld == FL_LDWP && st == FL_STWP && s_is_v && lf_wcopy(wb, wm, rb, rm, sp, lp, n, q15, &v)) {
+					sp += 4 * n;
+					lp += 4 * n;
+				} else if (ld == FL_LDHU && st == FL_STHU && s_is_v && ld_inc == 2 && st_step == 2 &&
+				           lf_hcopy(wb, wm, rb, rm, sp, lp, n, q15, &v)) {
+					sp += 2 * n;
+					lp += 2 * n;
+				} else {
+#define LF_ST(L) \
+					switch (st) { \
+					case FL_STBU: v = lf_pix(L, FL_STBU, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, v, sconst, s_is_v); break; \
+					case FL_STHU: \
+						v = q15 ? lf_pix(L, FL_STHU, 1, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, v, sconst, s_is_v) \
+						        : lf_pix(L, FL_STHU, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, v, sconst, s_is_v); \
+						break; \
+					default: \
+						v = q15 ? lf_pix(L, FL_STW, 1, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, v, sconst, s_is_v) \
+						        : lf_pix(L, FL_STW, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, v, sconst, s_is_v); \
+						break; \
 					}
-					sp += st_step;
 					switch (ld) {
 					case FL_LDWP:
-					case FL_LDW: v = *(const uint32_t *)(rb + (lp & ~3u & rm)); break;
-					case FL_LDBS: v = (uint32_t)(int32_t)(int8_t)rb[(lp & rm) ^ 3]; break;
-					case FL_LDBU: v = rb[(lp & rm) ^ 3]; break;
-					case FL_LDHS: v = (uint32_t)(int32_t)(int16_t)*(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
-					default: v = *(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+					case FL_LDW: LF_ST(FL_LDW) break;
+					case FL_LDBS: LF_ST(FL_LDBS) break;
+					case FL_LDBU: LF_ST(FL_LDBU) break;
+					case FL_LDHS: LF_ST(FL_LDHS) break;
+					default: LF_ST(FL_LDHU) break;
 					}
-					lp += ld_inc;
+#undef LF_ST
 				}
 				cv += n * imm;
 				l[std_] = sp;
@@ -2843,6 +2977,7 @@ static void loop_fast(e132xs_t *c)
 		{
 			const uint32_t sreg = l[sts];
 			const e132xs_page *pg = &c->wr[sp >> E132XS_PAGE_SHIFT];
+			PGW(c, sp);
 			switch (st) {
 			case FL_STWP:
 				l[std_] = sp + 4;
@@ -3093,6 +3228,64 @@ static uint32_t fl_store_at(e132xs_t *c, uint32_t a, uint32_t fp, int *kind, uin
 	return len;
 }
 
+// a word store as wr32 makes it into a host page (q15: an e132xs_map_skip15 page)
+static inline __attribute__((always_inline)) void fl_st32(uint8_t *wb, uint32_t wm, int q15, uint32_t a, uint32_t v)
+{
+	a &= ~3u;
+	if (!q15)
+		*(uint32_t *)(wb + (a & wm)) = v;
+	else {
+		if (!(v & 0x80000000u))
+			*(uint16_t *)(wb + ((a & wm) ^ 2)) = (uint16_t)(v >> 16);
+		if (!(v & 0x8000))
+			*(uint16_t *)(wb + (((a + 2) & wm) ^ 2)) = (uint16_t)v;
+	}
+}
+
+// loop_fast2's rounds with the load kind L, store kind S and page kind q15 fixed when the caller passes constants
+// (inlined per combination: the per-round kind switches become none)
+static inline __attribute__((always_inline)) void f2_rounds(int L, int S, int q15, const uint8_t *rb, uint32_t rm,
+	uint8_t *wb, uint32_t wm, uint32_t *lpp, uint32_t *spp, uint32_t n, uint32_t ld_inc, uint32_t st_step,
+	uint32_t sconst, uint32_t sconst2, int sis, int s2src, uint32_t *vp, uint32_t *v2p)
+{
+	uint32_t lp = *lpp, sp = *spp, v = *vp, v2 = *v2p;
+	for (uint32_t i = 0; i < n; i++) {
+		switch (L) {
+		case FL_LDD:
+			v = *(const uint32_t *)(rb + (lp & ~3u & rm));
+			v2 = *(const uint32_t *)(rb + ((lp + 4) & ~3u & rm));
+			break;
+		case FL_LDWP:
+		case FL_LDW: v = *(const uint32_t *)(rb + (lp & ~3u & rm)); break;
+		case FL_LDBS: v = (uint32_t)(int32_t)(int8_t)rb[(lp & rm) ^ 3]; break;
+		case FL_LDBU: v = rb[(lp & rm) ^ 3]; break;
+		case FL_LDHS: v = (uint32_t)(int32_t)(int16_t)*(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+		default: v = *(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+		}
+		lp += ld_inc;
+		const uint32_t sreg = sis ? v : sconst;
+		switch (S) {
+		case FL_STD: {
+			const uint32_t sreg2 = s2src == 2 ? v2 : s2src == 1 ? v : sconst2;
+			fl_st32(wb, wm, q15, sp, sreg);
+			fl_st32(wb, wm, q15, sp + 4, sreg2);
+			break;
+		}
+		case FL_STBU: wb[(sp & wm) ^ 3] = (uint8_t)sreg; break;
+		case FL_STHU:
+			if (!q15 || !(sreg & 0x8000))
+				*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)sreg;
+			break;
+		default: fl_st32(wb, wm, q15, sp, sreg); break;
+		}
+		sp += st_step;
+	}
+	*lpp = lp;
+	*spp = sp;
+	*vp = v;
+	*v2p = v2;
+}
+
 // The other copy loop shape (Fortress 2 Blue Arcade's blits), a BNE back over a load, a store and an ADDI:
 //     T: LDxx Ls, Ld      (as loop_fast's loads)
 //        STxx Ls', Ld'    (as loop_fast's stores)
@@ -3161,6 +3354,7 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 	if (!n)
 		return;
 	const e132xs_page *wp = &c->wr[sp >> E132XS_PAGE_SHIFT], *rp = &c->rd[lp >> E132XS_PAGE_SHIFT];
+	PGW(c, sp);
 	const int q15 = !wp->base;
 	if (q15) {
 		if (!c->wq || st == FL_STBU)
@@ -3174,59 +3368,18 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 	const uint32_t sconst = l[sts], sconst2 = l[sts2];
 	const int s_is_v = sts == lds;
 	uint32_t v = l[lds], v2 = l[lds2];
-	for (uint32_t i = 0; i < n; i++) {
-		switch (ld) {
-		case FL_LDD:
-			v = *(const uint32_t *)(rb + (lp & ~3u & rm));
-			v2 = *(const uint32_t *)(rb + ((lp + 4) & ~3u & rm));
-			break;
-		case FL_LDWP:
-		case FL_LDW: v = *(const uint32_t *)(rb + (lp & ~3u & rm)); break;
-		case FL_LDBS: v = (uint32_t)(int32_t)(int8_t)rb[(lp & rm) ^ 3]; break;
-		case FL_LDBU: v = rb[(lp & rm) ^ 3]; break;
-		case FL_LDHS: v = (uint32_t)(int32_t)(int16_t)*(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
-		default: v = *(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
-		}
-		lp += ld_inc;
-		const uint32_t sreg = s_is_v ? v : sconst;
-		switch (st) {
-		case FL_STD: {
-			const uint32_t sreg2 = s_is_v && ld == FL_LDD ? v2 : sts2 == lds ? v : sconst2;
-			const uint32_t a0 = sp & ~3u, a1 = (sp + 4) & ~3u;
-			if (!q15) {
-				*(uint32_t *)(wb + (a0 & wm)) = sreg;
-				*(uint32_t *)(wb + (a1 & wm)) = sreg2;
-			} else {
-				if (!(sreg & 0x80000000u))
-					*(uint16_t *)(wb + ((a0 & wm) ^ 2)) = (uint16_t)(sreg >> 16);
-				if (!(sreg & 0x8000))
-					*(uint16_t *)(wb + (((a0 + 2) & wm) ^ 2)) = (uint16_t)sreg;
-				if (!(sreg2 & 0x80000000u))
-					*(uint16_t *)(wb + ((a1 & wm) ^ 2)) = (uint16_t)(sreg2 >> 16);
-				if (!(sreg2 & 0x8000))
-					*(uint16_t *)(wb + (((a1 + 2) & wm) ^ 2)) = (uint16_t)sreg2;
-			}
-			break;
-		}
-		case FL_STBU:
-			wb[(sp & wm) ^ 3] = (uint8_t)sreg;
-			break;
-		case FL_STHU:
-			if (!q15 || !(sreg & 0x8000))
-				*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)sreg;
-			break;
-		default:
-			if (!q15)
-				*(uint32_t *)(wb + (sp & ~3u & wm)) = sreg;
-			else {
-				if (!(sreg & 0x80000000u))
-					*(uint16_t *)(wb + (((sp & ~3u) & wm) ^ 2)) = (uint16_t)(sreg >> 16);
-				if (!(sreg & 0x8000))
-					*(uint16_t *)(wb + ((((sp & ~3u) + 2) & wm) ^ 2)) = (uint16_t)sreg;
-			}
-			break;
-		}
-		sp += st_step;
+	{
+		const int s2src = s_is_v && ld == FL_LDD ? 2 : sts2 == lds ? 1 : 0;   // (the STD's second source: const / v / v2)
+#define F2_ST(L, S) \
+		if (q15) f2_rounds(L, S, 1, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sconst2, s_is_v, s2src, &v, &v2); \
+		else f2_rounds(L, S, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sconst2, s_is_v, s2src, &v, &v2)
+		if (ld == FL_LDD && st == FL_STD) { F2_ST(FL_LDD, FL_STD); }
+		else if (ld == FL_LDHU && st == FL_STHU) { F2_ST(FL_LDHU, FL_STHU); }
+		else if (ld == FL_LDBU && st == FL_STBU) { F2_ST(FL_LDBU, FL_STBU); }
+		else if ((ld == FL_LDW || ld == FL_LDWP) && (st == FL_STW || st == FL_STWP)) { F2_ST(FL_LDW, FL_STW); }
+		else if (ld == FL_LDD && (st == FL_STW || st == FL_STWP)) { F2_ST(FL_LDD, FL_STW); }
+		else { F2_ST(ld, st); }   // (the other combinations: the kinds a run-time switch)
+#undef F2_ST
 	}
 	cv += n * imm;
 	l[lds] = v;
@@ -3245,20 +3398,6 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 	c->icount -= (int32_t)(n * per);
 }
 
-// a word store as wr32 makes it into a host page (q15: an e132xs_map_skip15 page)
-static inline void fl_st32(uint8_t *wb, uint32_t wm, int q15, uint32_t a, uint32_t v)
-{
-	a &= ~3u;
-	if (!q15)
-		*(uint32_t *)(wb + (a & wm)) = v;
-	else {
-		if (!(v & 0x80000000u))
-			*(uint16_t *)(wb + ((a & wm) ^ 2)) = (uint16_t)(v >> 16);
-		if (!(v & 0x8000))
-			*(uint16_t *)(wb + (((a + 2) & wm) ^ 2)) = (uint16_t)v;
-	}
-}
-
 // the store page of a pointer for n rounds of `step` (`words` 32-bit words a round from it): its host page, or NULL
 // (and the rounds cut to those that stay in it)
 static uint8_t *fl_wpage(e132xs_t *c, uint32_t sp, uint32_t step, int words, uint32_t *n, uint32_t *wm, int *q15)
@@ -3270,6 +3409,7 @@ static uint8_t *fl_wpage(e132xs_t *c, uint32_t sp, uint32_t step, int words, uin
 		*n = fl_page_rounds(sp + 4, step, *n);
 	}
 	const e132xs_page *wp = &c->wr[sp >> E132XS_PAGE_SHIFT];
+	PGW(c, sp);
 	*q15 = !wp->base;
 	if (*q15) {
 		if (!c->wq)
@@ -3317,6 +3457,31 @@ static inline void fl_addi_flags(e132xs_t *c, uint32_t cv, uint32_t imm, int cle
 	SR = sr;
 }
 
+// n rounds of loop_fill's store (the kind S and page kind q15 fixed by the caller's constants): returns the pointer after
+static inline __attribute__((always_inline)) uint32_t lf_fill(int S, int q15, uint8_t *wb, uint32_t wm, uint32_t sp,
+	uint32_t st_inc, uint32_t n, uint32_t v, uint32_t v2)
+{
+	if (S == FL_STBU) {
+		for (uint32_t i = 0; i < n; i++, sp += st_inc)
+			wb[(sp & wm) ^ 3] = (uint8_t)v;
+	} else if (S == FL_STHU) {
+		if (!q15 || !(v & 0x8000))
+			for (uint32_t i = 0; i < n; i++, sp += st_inc)
+				*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)v;
+		else
+			sp += n * st_inc;
+	} else if (S == FL_STD) {
+		for (uint32_t i = 0; i < n; i++, sp += st_inc) {
+			fl_st32(wb, wm, q15, sp, v);
+			fl_st32(wb, wm, q15, sp + 4, v2);
+		}
+	} else {
+		for (uint32_t i = 0; i < n; i++, sp += st_inc)
+			fl_st32(wb, wm, q15, sp, v);
+	}
+	return sp;
+}
+
 // loop_fast2's fill form (landbrk, puzzlekg: memset): a store of constant registers, ADDI, BNE back
 //     T: STD.P / STW.P Ls, Ld   or STBU / STHU / STW / STD.N Ls, Ld, dis
 //        ADDI Lc, imm
@@ -3359,23 +3524,11 @@ static void loop_fill(e132xs_t *c, uint32_t A)
 	if (!wb || !n || (q15 && st == FL_STBU))
 		return;
 	const uint32_t v = l[sts], v2 = l[sts2];
-	for (uint32_t i = 0; i < n; i++, sp += st_inc) {
-		switch (st) {
-		case FL_STD:
-			fl_st32(wb, wm, q15, sp, v);
-			fl_st32(wb, wm, q15, sp + 4, v2);
-			break;
-		case FL_STBU:
-			wb[(sp & wm) ^ 3] = (uint8_t)v;
-			break;
-		case FL_STHU:
-			if (!q15 || !(v & 0x8000))
-				*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)v;
-			break;
-		default:
-			fl_st32(wb, wm, q15, sp, v);
-			break;
-		}
+	switch (st) {   // (the kinds and the page kind fixed per loop)
+	case FL_STD: sp = q15 ? lf_fill(FL_STD, 1, wb, wm, sp, st_inc, n, v, v2) : lf_fill(FL_STD, 0, wb, wm, sp, st_inc, n, v, v2); break;
+	case FL_STBU: sp = lf_fill(FL_STBU, 0, wb, wm, sp, st_inc, n, v, v2); break;
+	case FL_STHU: sp = q15 ? lf_fill(FL_STHU, 1, wb, wm, sp, st_inc, n, v, v2) : lf_fill(FL_STHU, 0, wb, wm, sp, st_inc, n, v, v2); break;
+	default: sp = q15 ? lf_fill(FL_STW, 1, wb, wm, sp, st_inc, n, v, v2) : lf_fill(FL_STW, 0, wb, wm, sp, st_inc, n, v, v2); break;
 	}
 	cv += n * imm;
 	l[std_] = sp;
@@ -3484,6 +3637,38 @@ static inline uint32_t decode_pcrel_short(uint32_t op)   // (decode_pcrel's one-
 	return (op & 0x7e) | ((op & 1) ? 0xffffff80u : 0);
 }
 
+// one row's k pixels of loop_rows' copy with the load kind L, store kind S and page kind q15 fixed (inlined per
+// combination: the per-pixel kind switches become none); returns the last loaded value
+static inline __attribute__((always_inline)) uint32_t lr_pix(int L, int S, int q15, const uint8_t *rb, uint32_t rm,
+	uint8_t *wb, uint32_t wm, uint32_t *lpp, uint32_t *spp, uint32_t k, uint32_t ld_inc, uint32_t st_step,
+	uint32_t sconst, int sis)
+{
+	uint32_t lp = *lpp, sp = *spp, v = 0;
+	for (uint32_t i = 0; i < k; i++) {
+		switch (L) {
+		case FL_LDW: v = *(const uint32_t *)(rb + (lp & ~3u & rm)); break;
+		case FL_LDBS: v = (uint32_t)(int32_t)(int8_t)rb[(lp & rm) ^ 3]; break;
+		case FL_LDBU: v = rb[(lp & rm) ^ 3]; break;
+		case FL_LDHS: v = (uint32_t)(int32_t)(int16_t)*(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+		default: v = *(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+		}
+		lp += ld_inc;
+		const uint32_t sreg = sis ? v : sconst;
+		switch (S) {
+		case FL_STBU: wb[(sp & wm) ^ 3] = (uint8_t)sreg; break;
+		case FL_STHU:
+			if (!q15 || !(sreg & 0x8000))
+				*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)sreg;
+			break;
+		default: fl_st32(wb, wm, q15, sp, sreg); break;
+		}
+		sp += st_step;
+	}
+	*lpp = lp;
+	*spp = sp;
+	return v;
+}
+
 static void loop_rows(e132xs_t *c)
 {
 	const uint32_t A = PC - 2, P = c->delay_pc, fp = GET_FP;
@@ -3526,8 +3711,7 @@ static void loop_rows(e132xs_t *c)
 	uint32_t rows = l[cr];
 	int done = 0;
 	for (;;) {
-		if (rows + imm_r == 0)
-			break;   // (the last row: its DBNE falls through)
+		const int last = rows + imm_r == 0;   // (the last row: its DBNE falls through)
 		const uint32_t w = l[width];
 		uint32_t k;   // (the row's pixels: the inner ADDI brings w to 0 after k)
 		{
@@ -3538,12 +3722,27 @@ static void loop_rows(e132xs_t *c)
 			k = m / step;
 		}
 		const int64_t R = (int64_t)(5 + 3 * k) * c1 + (int64_t)k * c2;
-		if (k > 0x10000 || icount - R < 1)
+		if (k > 0x10000)
 			break;
+		// A row the cycles do not cover whole (or the last one): the slot's ADD, the MOV and n pixels of it, each pixel's
+		// instructions up to its store in the DBNE's slot starting with cycles left (the ST of pixel n starts with
+		// icount - c1 - n * per left), n < k (the DBNE taken); it stops where loop_fast's phase 1 does (after that store)
+		uint32_t n = k;
+		const int part = last || icount - R < 1;
+		if (part) {
+			const int64_t per = 3 * (int64_t)c1 + c2, room = (int64_t)icount - c1 - 1;
+			if (room < per)
+				break;
+			const int64_t jn = room / per;
+			n = jn < (int64_t)k - 1 ? (uint32_t)jn : k - 1;
+			if (n < 1)
+				break;
+		}
 		uint32_t sp = l[std_] + l[dstride], lp = l[ldd];
-		if (fl_page_rounds(lp, ld_inc, k) != k || fl_page_rounds(sp, st_step, k) != k)
+		if (fl_page_rounds(lp, ld_inc, n) != n || fl_page_rounds(sp, st_step, n) != n)
 			break;
 		const e132xs_page *rp = &c->rd[lp >> E132XS_PAGE_SHIFT], *wp = &c->wr[sp >> E132XS_PAGE_SHIFT];
+		PGW(c, sp);
 		const int q15 = !wp->base;
 		if (q15 && (!c->wq || st == FL_STBU))
 			break;
@@ -3556,30 +3755,46 @@ static void loop_rows(e132xs_t *c)
 		const uint32_t wm = wp->mask, rm = rp->mask;
 		uint32_t v = l[lds];
 		const uint32_t sconst = l[sts];
-		for (uint32_t i = 0; i < k; i++) {
+		{
+			const int sis = sts == lds;
+#define LR_ST(L) \
+			switch (st) { \
+			case FL_STBU: v = lr_pix(L, FL_STBU, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sis); break; \
+			case FL_STHU: \
+				v = q15 ? lr_pix(L, FL_STHU, 1, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sis) \
+				        : lr_pix(L, FL_STHU, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sis); \
+				break; \
+			default: \
+				v = q15 ? lr_pix(L, FL_STW, 1, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sis) \
+				        : lr_pix(L, FL_STW, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sis); \
+				break; \
+			}
 			switch (ld) {
 			case FL_LDWP:
-			case FL_LDW: v = *(const uint32_t *)(rb + (lp & ~3u & rm)); break;
-			case FL_LDBS: v = (uint32_t)(int32_t)(int8_t)rb[(lp & rm) ^ 3]; break;
-			case FL_LDBU: v = rb[(lp & rm) ^ 3]; break;
-			case FL_LDHS: v = (uint32_t)(int32_t)(int16_t)*(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
-			default: v = *(const uint16_t *)(rb + ((lp & ~1u & rm) ^ 2)); break;
+			case FL_LDW: LR_ST(FL_LDW) break;
+			case FL_LDBS: LR_ST(FL_LDBS) break;
+			case FL_LDBU: LR_ST(FL_LDBU) break;
+			case FL_LDHS: LR_ST(FL_LDHS) break;
+			default: LR_ST(FL_LDHU) break;
 			}
-			lp += ld_inc;
-			const uint32_t sreg = sts == lds ? v : sconst;
-			switch (st) {
-			case FL_STBU: wb[(sp & wm) ^ 3] = (uint8_t)sreg; break;
-			case FL_STHU:
-				if (!q15 || !(sreg & 0x8000))
-					*(uint16_t *)(wb + ((sp & ~1u & wm) ^ 2)) = (uint16_t)sreg;
-				break;
-			default: fl_st32(wb, wm, q15, sp, sreg); break;
-			}
-			sp += st_step;
+#undef LR_ST
 		}
 		l[lds] = v;
-		l[cw] = w + k * imm_w;
+		l[cw] = w + n * imm_w;
 		l[std_] = sp;
+		if (part) {   // (stopped after pixel n's store in the DBNE's slot: loop_fast's phase 1)
+			l[ldd] = lp;
+			c->icount = icount - (int32_t)(2 * c1 + (uint32_t)n * (3 * c1 + c2));
+			SR &= ~H_MASK;   // (MOV)
+			fl_addi_flags(c, l[cw], imm_w, 0);
+			PC = T;
+			c->delay_pc = A1 + 2 + 2 * sl;
+			c->delay_slot = 0;
+			c->delay_slot_taken = 1;
+			c->intblock = 1;
+			c->instruction_length = (int32_t)(sl << ILC_SHIFT);
+			return;
+		}
 		l[ldd] = lp + l[sstride];
 		rows += imm_r;
 		l[cr] = rows;
@@ -3593,15 +3808,989 @@ static void loop_rows(e132xs_t *c)
 	fl_addi_flags(c, rows, imm_r, 0);
 }
 
+// ---------------------------------------------------------------- the library's blend and wait loops
+
+static int s_nolib;   // (E1_NOLIB=1: the interpreter only, for comparisons)
+static inline int pg_rd(const e132xs_t *c, uint32_t a) { return c->rd[a >> E132XS_PAGE_SHIFT].base != NULL; }
+static inline int pg_wr(const e132xs_t *c, uint32_t a)
+{
+	return c->wr[a >> E132XS_PAGE_SHIFT].base != NULL || (c->wq && c->wq[a >> E132XS_PAGE_SHIFT].base);
+}
+
+// The Eolith library's 15-bit alpha blend (Raccoon World, Iron Fortress: two thirds of their time), a DBNE back over a
+// pixel, the ADDI of the destination pointer in its delay slot:
+//     T: LDHU.N L6, L2, 2         CMPBI L6, 0x8000        BNE skip           LDHU.D Lc, La, 0
+//        MASK / EMUL / EMAC / SHRI 8 / MASK / OR       (Ld: each 5-bit channel of L6 * L3 + Lc * Le, >> 8)
+//        STHU.D Ld, La, 0
+//  skip: ADDI L7, -1          A: DBNE T          ADDI La, 2
+// run a pixel at a time with each instruction's effects and cycles, without the interpreter's per-instruction work.
+// Called right after the DBNE at A was taken (its delay slot next), it leaves at the same place (the state as the
+// interpreter leaves it there) before a pixel it cannot run whole: the cycles, a page without memory behind it, a
+// pointer 0 (the exception), the count reaching 0 (the DBNE falls through). No interrupt pending (checked by the caller).
+static const uint16_t s_blend_code[50] = {
+	0x9726, 0x2002, 0x7362, 0x8000, 0xf354, 0x93ac, 0x2000, 0x17f6, 0x8000, 0x7c00, 0xcef3, 0x0100, 0x17fc, 0x8000,
+	0x7c00, 0xcefe, 0x010a, 0x17f6, 0x03e0, 0xa0f8, 0x16df, 0x8000, 0x7c00, 0xcef3, 0x0100, 0x17fc, 0x03e0, 0xcefe,
+	0x010a, 0x17f6, 0x001f, 0xa0f8, 0x14ff, 0x03e0, 0x3adf, 0xcef3, 0x0100, 0x17fc, 0x001f, 0xcefe, 0x010a, 0xa0f8,
+	0x14ff, 0x001f, 0x3adf, 0x9bad, 0x2000, 0x6b7f, 0xe31f, 0x6aa2 };
+static void loop_blend(e132xs_t *c)
+{
+	const uint32_t T = c->delay_pc;
+	for (int i = 0; i < 50; i++)
+		if (pr16(c, T + 2 * (uint32_t)i) != s_blend_code[i])
+			return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r2 = &l[(2 + fp) & 0x3f], *const r3 = &l[(3 + fp) & 0x3f], *const r6 = &l[(6 + fp) & 0x3f];
+	uint32_t *const r7 = &l[(7 + fp) & 0x3f], *const ra = &l[(0xa + fp) & 0x3f], *const rc = &l[(0xc + fp) & 0x3f];
+	uint32_t *const rd = &l[(0xd + fp) & 0x3f], *const re = &l[(0xe + fp) & 0x3f], *const rf = &l[(0xf + fp) & 0x3f];
+	uint32_t *const g15 = &c->g[15];
+	const int32_t c1 = (int32_t)c->cc1, full = 29 * c1, skip = 8 * c1;
+	int32_t icount = c->icount;
+	uint32_t sr = SR, cnt = *r7;
+	int ran = 0;
+	while (icount > full && cnt != 1) {
+		const uint32_t dst = *ra + 2;   // (the delay slot's ADDI)
+		const uint32_t src = *r2;
+		if (!src || !dst || !pg_rd(c, src) || !pg_rd(c, dst) || !pg_wr(c, dst))
+			break;
+		*ra = dst;
+		const uint32_t s = rd16(c, src);
+		*r6 = s;
+		*r2 = src + 2;
+		if (s & 0x8000) {
+			sr &= ~M_MASK;   // (the BNE taken)
+			icount -= skip;
+		} else {
+			const uint32_t d = rd16(c, dst), a = *r3, b = *re;
+			*rc = d;
+			uint32_t g = (((s & 0x7c00) * a + (d & 0x7c00) * b) >> 8);
+			uint32_t o = g & 0x7c00;
+			g = ((((s & 0x3e0) * a + (d & 0x3e0) * b) >> 8) & 0x3e0);
+			o |= g;
+			g = (s & 0x1f) * a + (d & 0x1f) * b;
+			*rf = d & 0x1f;
+			g = (g >> 8) & 0x1f;
+			o |= g;
+			*g15 = g;
+			*rd = o;
+			wr16(c, dst, (uint16_t)o);
+			icount -= full;
+		}
+		cnt--;   // (the ADDI of -1: not 0, the DBNE taken)
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	*r7 = cnt;
+	// the ADDI's flags (cnt + 1 - 1)
+	const uint32_t old = cnt + 1;
+	sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+	sr |= old != 0 ? C_MASK : 0;   // (carry of old + 0xffffffff)
+	sr |= ((0xffffffffu ^ cnt) & (old ^ cnt) & 0x80000000u) >> 28;
+	sr |= SIGN_TO_N(cnt);
+	SR = sr;
+	c->icount = icount;
+}
+
+// The library's wait (Raccoon World: a third of its time, Link Pipe: half; the others: a few percent), a word counted
+// up to a limit (Ga a global, La / Lb locals apart, dis a short word displacement):
+//     T: LDW.D La, Ga, dis      CMPI La, imm16      BLE go      BR out
+//    go: LDW.D Lb, Ga, dis      SUM La, Lb, 1       MOV Lb, La      STW.D Lb, Ga, dis      BR T
+// the turns taken at once (each 10 cycles) when the BR back to T was just taken; the last few to the interpreter.
+static void loop_wait(e132xs_t *c)
+{
+	const uint32_t T = PC;
+	uint16_t w[14];
+	for (int i = 0; i < 14; i++)
+		w[i] = pr16(c, T + 2 * (uint32_t)i);
+	const uint32_t ga = (w[0] >> 4) & 15, ra = w[0] & 15, rb = w[6] & 15, dis = w[1];
+	if ((w[0] >> 8) != 0x91 || ga < 2 || ra == rb || (dis & 0xb003) != 0x3000 || w[2] != (0x6302 | ra << 4) ||
+	    w[4] != 0xfa02 || w[5] != 0xfc10 || w[6] != (0x9100 | ga << 4 | rb) || w[7] != dis ||
+	    w[8] != (0x1b00 | ra << 4 | rb) || w[9] != 0x0001 || w[10] != (0x2700 | rb << 4 | ra) ||
+	    w[11] != (0x9900 | ga << 4 | rb) || w[12] != dis || w[13] != 0xfc65)
+		return;
+	const uint32_t lim = w[3], a = c->g[ga] + ((dis & 0xfff) | ((dis & 0x4000) ? 0xfffff000u : 0));
+	if (!c->g[ga] || !pg_rd(c, a) || !pg_wr(c, a))
+		return;
+	const uint32_t v = rd32(c, a);
+	if ((int32_t)v > (int32_t)lim)
+		return;
+	const int32_t turn = 10 * (int32_t)c->cc1;
+	if (c->icount <= turn)
+		return;
+	uint32_t n = lim - v;   // (the turns through the body but the last: left to the interpreter)
+	const uint32_t room = (uint32_t)((c->icount - 1) / turn);
+	if (n > room)
+		n = room;
+	if (!n)
+		return;
+	const uint32_t x = v + n, fp = GET_FP;
+	wr32(c, a, x);
+	c->l[(ra + fp) & 0x3f] = c->l[(rb + fp) & 0x3f] = x;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK);   // (SUM x - 1 + 1, then MOV: Z, N)
+	sr |= x == 0 ? (C_MASK | Z_MASK) : 0;
+	sr |= x == 0x80000000u ? V_MASK : 0;
+	sr |= SIGN_TO_N(x);
+	SR = sr;
+	c->icount -= (int32_t)n * turn;
+}
+
+// the conditions of the loops below: not in a delay slot, no trace, H clear, no interrupt to look at
+#define LIB_OK(c) (!s_nolib && !(c)->delay_slot_taken && !((c)->g[1] & (T_MASK | H_MASK)) && \
+	!((c)->powerdown | (uint32_t)(c)->intblock | (c)->timer_int_pending | ((c)->g[ISR_REGISTER] & 0x7f)))
+static int lib_code(e132xs_t *c, uint32_t T, const uint16_t *code, int n)
+{
+	for (int i = 0; i < n; i++)
+		if (pr16(c, T + 2 * (uint32_t)i) != code[i])
+			return 0;
+	return 1;
+}
+static inline int pg_rd2(const e132xs_t *c, uint32_t a, uint32_t b) { return pg_rd(c, a) && pg_rd(c, b); }
+
+// A checksum (Hidden Catch, Hidden Catch 2, Land Breaker: a third to two thirds of their time): two bytes of each
+// four added to a 16-bit sum, run when the BN back to T was just taken (each turn 13 cycles, the last to the interpreter)
+//     T: MOV L5, L8      ADDI L8, 4      LDBU.N L4, L5, 1      MASK L3, L9, 0xffff      MASK L4, L4, 0xffff
+//        ADD L3, L4      LDBU.D L4, L5, 0      MASK L4, L4, 0xffff      ADD L3, L4      MASK L9, L3, 0xffff
+//        CMP L8, L0      BN T
+static void loop_csum4(e132xs_t *c)
+{
+	static const uint16_t code[22] = { 0x2758, 0x6a84, 0x9754, 0x1001, 0x1739, 0x8000, 0xffff, 0x1744, 0x8000, 0xffff,
+	                                   0x2b34, 0x9354, 0x1000, 0x1744, 0x8000, 0xffff, 0x2b34, 0x1793, 0x8000, 0xffff,
+	                                   0x2380, 0xf855 };
+	const uint32_t T = PC;
+	if (!lib_code(c, T, code, 22))
+		return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r0 = &l[fp & 0x3f], *const r3 = &l[(3 + fp) & 0x3f], *const r4 = &l[(4 + fp) & 0x3f];
+	uint32_t *const r5 = &l[(5 + fp) & 0x3f], *const r8 = &l[(8 + fp) & 0x3f], *const r9 = &l[(9 + fp) & 0x3f];
+	const int32_t turn = 13 * (int32_t)c->cc1;
+	const uint32_t end = *r0;
+	int32_t icount = c->icount;
+	uint32_t p = *r8, sum = *r9, s3 = 0, b1 = 0;
+	int ran = 0;
+	while (icount > turn && (int32_t)(p + 4) < (int32_t)end) {
+		if (!p || !(p + 1) || !pg_rd2(c, p, p + 1))
+			break;
+		b1 = rd8(c, p + 1);
+		s3 = (sum & 0xffff) + rd8(c, p) + b1;
+		sum = s3 & 0xffff;
+		p += 4;
+		icount -= turn;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	*r5 = p - 3;
+	*r8 = p;
+	*r4 = b1;
+	*r3 = s3;
+	*r9 = sum;
+	// CMP L8, L0 (less: N, the BN taken)
+	const uint64_t tmp = (uint64_t)p - (uint64_t)end;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK);
+	sr |= (uint32_t)(((tmp ^ p) & (p ^ end) & 0x80000000u) >> 28);
+	sr |= p < end ? C_MASK : 0;
+	sr |= N_MASK;
+	SR = sr;
+	c->icount = icount;
+}
+
+// The same with a byte count (Hidden Catch 2000, Penfan Girls: four fifths of their time), when the BR back to T was
+// just taken (each turn 19 cycles, the last to the interpreter):
+//     T: MOVI L5, 2
+//     I: LDBU.N L3, L0, 1      ADD L6, L3      ANDNI L6, 0xffff0000      ADDI L5, -1      BE n      BR I
+//     n: ADDI L4, -4      BE out      ADDI L0, 2      BR T
+static void loop_csum2(e132xs_t *c)
+{
+	static const uint16_t code[13] = { 0x6652, 0x9703, 0x1001, 0x2b63, 0x7763, 0x0000, 0x6b5f, 0xf202, 0xfc71, 0x6b4c,
+	                                   0xf204, 0x6a02, 0xfc67 };
+	const uint32_t T = PC;
+	if (!lib_code(c, T, code, 13))
+		return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r0 = &l[fp & 0x3f], *const r3 = &l[(3 + fp) & 0x3f], *const r4 = &l[(4 + fp) & 0x3f];
+	uint32_t *const r5 = &l[(5 + fp) & 0x3f], *const r6 = &l[(6 + fp) & 0x3f];
+	const int32_t turn = 19 * (int32_t)c->cc1;
+	int32_t icount = c->icount;
+	uint32_t p = *r0, sum = *r6, cnt = *r4, b1 = 0;
+	int ran = 0;
+	while (icount > turn && cnt != 4) {
+		if (!p || !(p + 1) || !pg_rd2(c, p, p + 1))
+			break;
+		b1 = rd8(c, p + 1);
+		sum = (((sum + rd8(c, p)) & 0xffff) + b1) & 0xffff;
+		p += 4;
+		cnt -= 4;
+		icount -= turn;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	*r0 = p;
+	*r3 = b1;
+	*r4 = cnt;
+	*r5 = 0;
+	*r6 = sum;
+	// ADDI L0, 2 (p - 2 + 2)
+	const uint32_t old = p - 2;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK);
+	sr |= (uint32_t)(((uint64_t)old + 2) >> 32);
+	sr |= ((2u ^ p) & (old ^ p) & 0x80000000u) >> 28;
+	sr |= p == 0 ? Z_MASK : 0;
+	sr |= SIGN_TO_N(p);
+	SR = sr;
+	c->icount = icount;
+}
+
+// Half brightness, two RGB555 pixels a word, two words a turn (Hidden Catch: half its time), when the BNE back to T was
+// just taken (each turn 23 cycles, the last to the interpreter):
+//     T: LDD.R L3, L0      MOV L5, L3      ANDNI L5, 0x83e083e0      ANDNI L3, 0xfc1ffc1f      SHRI L5, 1      SHRI L3, 1
+//        ANDNI L5, 0x83e083e0      ANDNI L3, 0xfc1ffc1f      ADD L3, L5      (the same for L4)
+//        STD.N L3, L0, 8      ADDI L6, -1      BNE T
+static void loop_halve(e132xs_t *c)
+{
+	static const uint16_t code[37] = {
+		0xd303, 0x2753, 0x7751, 0x83e0, 0x83e0, 0x7731, 0xfc1f, 0xfc1f, 0xa251, 0xa231, 0x7751, 0x83e0, 0x83e0, 0x7731,
+		0xfc1f, 0xfc1f, 0x2b35, 0x2754, 0x7751, 0x83e0, 0x83e0, 0x7741, 0xfc1f, 0xfc1f, 0xa251, 0xa241, 0x7751, 0x83e0,
+		0x83e0, 0x7741, 0xfc1f, 0xfc1f, 0x2b45, 0x9f03, 0x3009, 0x6b6f, 0xf337 };
+	const uint32_t T = PC;
+	if (!lib_code(c, T, code, 37))
+		return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r0 = &l[fp & 0x3f], *const r3 = &l[(3 + fp) & 0x3f], *const r4 = &l[(4 + fp) & 0x3f];
+	uint32_t *const r5 = &l[(5 + fp) & 0x3f], *const r6 = &l[(6 + fp) & 0x3f];
+	const int32_t turn = 23 * (int32_t)c->cc1;
+	int32_t icount = c->icount;
+	uint32_t p = *r0, cnt = *r6, x3 = 0, x4 = 0, a4 = 0;
+	int ran = 0;
+	while (icount > turn && cnt != 1) {
+		if (!p || !pg_rd2(c, p, p + 4) || !pg_wr(c, p) || !pg_wr(c, p + 4))
+			break;
+		const uint32_t w3 = rd32(c, p), w4 = rd32(c, p + 4);
+		x3 = (((w3 & 0x03e003e0u) >> 1) & 0x03e003e0u) + (((w3 & 0x7c1f7c1fu) >> 1) & 0x7c1f7c1fu);
+		a4 = ((w4 & 0x7c1f7c1fu) >> 1) & 0x7c1f7c1fu;
+		x4 = (((w4 & 0x03e003e0u) >> 1) & 0x03e003e0u) + a4;
+		wr32(c, p, x3);
+		wr32(c, p + 4, x4);
+		p += 8;
+		cnt--;
+		icount -= turn;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	*r0 = p;
+	*r3 = x3;
+	*r4 = x4;
+	*r5 = a4;
+	*r6 = cnt;
+	// ADDI L6, -1 (cnt + 1 - 1, not 0)
+	const uint32_t old = cnt + 1;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK);
+	sr |= old != 0 ? C_MASK : 0;
+	sr |= ((0xffffffffu ^ cnt) & (old ^ cnt) & 0x80000000u) >> 28;
+	sr |= SIGN_TO_N(cnt);
+	SR = sr;
+	c->icount = icount;
+}
+
+// how many of n rounds of bpr bytes from address a stay in one host block (mask a 2^k - 1: a mirrored page wraps)
+static inline uint32_t fl_mask_rounds(uint32_t a, uint32_t mask, uint32_t bpr, uint32_t n)
+{
+	if ((mask + 1) & mask)
+		return 0;
+	if (mask == 0xffffffffu)
+		return n;
+	const uint32_t room = (mask - (a & mask) + 1) / bpr;
+	return room < n ? room : n;
+}
+
+// a word stored to a skip15 page (wq): the 16-bit halves with bit 15 clear stored, the others dropped
+static inline void fl_store_q15(uint32_t *p, uint32_t v)
+{
+	if (!(v & 0x80000000u))
+		((uint16_t *)p)[1] = (uint16_t)(v >> 16);
+	if (!(v & 0x8000))
+		((uint16_t *)p)[0] = (uint16_t)v;
+}
+
+// A double-word copy (Puzzle King, Iron Fortress, Raccoon World), loop_fast's form with LDD.N / STD.N:
+//     T: LDD.N Ls, Ld, 8      ADDI Lc, imm      A: DBNE T      STD.N Ls', Ld', 8
+// called right after the DBNE at A was taken (the store in its delay slot next), rounds of 7 cycles run while the
+// DBNE stays taken, the pointers have memory behind them and are not 0; it leaves at the same place.
+static void loop_dcopy(e132xs_t *c)
+{
+	const uint32_t A = PC - 2, T = c->delay_pc, fp = GET_FP;
+	const uint32_t wl = pr16(c, T), wa = pr16(c, T + 4), ws = pr16(c, A + 2);
+	if ((wl >> 8) != 0x97 || pr16(c, T + 2) != 0x3009 || (ws >> 8) != 0x9f || pr16(c, A + 4) != 0x3009)
+		return;
+	uint32_t imm;
+	if ((wa >> 8) == 0x6a && (wa & 0x0f))
+		imm = wa & 0x0f;
+	else if ((wa >> 8) == 0x6b && ((wa & 0x0f) == 0 || (wa & 0x0f) >= 4))
+		imm = (uint32_t)s_immediate_values[wa & 0x0f];
+	else
+		return;
+	const uint32_t ldd = (((wl >> 4) & 15) + fp) & 0x3f, lds = ((wl & 15) + fp) & 0x3f, lds1 = (lds + 1) & 0x3f;
+	const uint32_t std_ = (((ws >> 4) & 15) + fp) & 0x3f, sts = ((ws & 15) + fp) & 0x3f, sts1 = (sts + 1) & 0x3f;
+	const uint32_t cnt = (((wa >> 4) & 15) + fp) & 0x3f;
+	{   // (the pointers, the count and the loaded pair apart; the stored pair not a pointer or the count)
+		const uint32_t r[5] = { ldd, std_, cnt, lds, lds1 };
+		for (int i = 0; i < 5; i++)
+			for (int j = i + 1; j < 5; j++)
+				if (r[i] == r[j])
+					return;
+		if (sts == ldd || sts == std_ || sts == cnt || sts1 == ldd || sts1 == std_ || sts1 == cnt)
+			return;
+	}
+	uint32_t *const l = c->l;
+	const int32_t round = 7 * (int32_t)c->cc1;
+	int32_t icount = c->icount;
+	uint32_t sp = l[std_], lp = l[ldd], cv = l[cnt];
+	int ran = 0;
+	const int m0 = sts == lds ? 1 : sts == lds1 ? 2 : 0, m1 = sts1 == lds ? 1 : sts1 == lds1 ? 2 : 0;
+	while (icount > round && cv + imm != 0) {
+		if (!sp || !lp)
+			break;
+		{   // whole rounds at once: both pointers (and their second words) inside one page with host memory behind it
+			uint32_t n = (uint32_t)(icount - 1) / (uint32_t)round;
+			n = fl_count_rounds(cv, imm, n);
+			n = fl_page_rounds(sp, 8, n);
+			n = fl_page_rounds(sp + 4, 8, n);
+			n = fl_page_rounds(lp, 8, n);
+			n = fl_page_rounds(lp + 4, 8, n);
+			if (((sp ^ (sp + 4)) | (lp ^ (lp + 4))) >> E132XS_PAGE_SHIFT)
+				n = 0;
+			if (n >= 2) {
+				const e132xs_page *wp = &c->wr[sp >> E132XS_PAGE_SHIFT], *rp = &c->rd[lp >> E132XS_PAGE_SHIFT];
+				const int q15 = !wp->base;
+				if (q15)
+					wp = c->wq ? &c->wq[sp >> E132XS_PAGE_SHIFT] : wp;
+				if (rp->base && wp->base) {
+					const uint32_t as = sp & ~3u, al = lp & ~3u;
+					n = fl_mask_rounds(as, wp->mask, 8, n);
+					n = fl_mask_rounds(al, rp->mask, 8, n);
+					if (n >= 2) {
+						PGW(c, sp);
+						uint32_t *dp = (uint32_t *)(wp->base + (as & wp->mask));
+						const uint32_t *sw = (const uint32_t *)(rp->base + (al & rp->mask));
+						uint32_t s0 = l[sts], s1 = l[sts1], x0 = l[lds], x1 = l[lds1];
+						if (m0 == 1 && m1 == 2 && !q15) {   // (the usual copy: the pair loaded last round is stored)
+							for (uint32_t i = 0; i < n; i++, dp += 2, sw += 2) {
+								dp[0] = s0;
+								dp[1] = s1;
+								s0 = sw[0];
+								s1 = sw[1];
+							}
+							x0 = s0;
+							x1 = s1;
+						} else {
+							for (uint32_t i = 0; i < n; i++, dp += 2, sw += 2) {
+								if (!q15) {
+									dp[0] = s0;
+									dp[1] = s1;
+								} else {
+									fl_store_q15(dp, s0);
+									fl_store_q15(dp + 1, s1);
+								}
+								x0 = sw[0];
+								x1 = sw[1];
+								if (m0)
+									s0 = m0 == 1 ? x0 : x1;
+								if (m1)
+									s1 = m1 == 1 ? x0 : x1;
+							}
+						}
+						l[lds] = x0;
+						l[lds1] = x1;
+						sp += 8 * n;
+						lp += 8 * n;
+						cv += n * imm;
+						icount -= (int32_t)n * round;
+						ran = 1;
+						continue;
+					}
+				}
+			}
+		}
+		if (!pg_wr(c, sp) || !pg_wr(c, sp + 4) || !pg_rd2(c, lp, lp + 4))
+			break;
+		wr32(c, sp, l[sts]);
+		wr32(c, sp + 4, l[sts1]);
+		sp += 8;
+		l[lds] = rd32(c, lp);
+		l[lds1] = rd32(c, lp + 4);
+		lp += 8;
+		cv += imm;
+		icount -= round;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	l[std_] = sp;
+	l[ldd] = lp;
+	l[cnt] = cv;
+	{   // (the last ADDI's flags; not 0)
+		const uint32_t dreg = cv - imm;
+		const uint64_t tmp = (uint64_t)imm + dreg;
+		uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+		sr |= (uint32_t)(tmp >> 32) & 1;
+		sr |= (uint32_t)(((imm ^ tmp) & (dreg ^ tmp) & 0x80000000u) >> 28);
+		sr |= SIGN_TO_N(cv);
+		SR = sr;
+	}
+	c->icount = icount;
+}
+
+// A mirrored row with a transparent pen (Fortress 2 Blue Arcade, Link Pipe, Raccoon World), when the BNE back to T
+// was just taken (each pixel 9 cycles, the last to the interpreter):
+//     T: LDHU.D L5, L2, 0      CMPBI L5, 0x8000      BNE skip      STHU.D L5, L9, 0
+//  skip: ADDI L2, -2      ADDI L9, 2      ADDI L6, -1      BNE T
+static void loop_mirror(e132xs_t *c)
+{
+	static const uint16_t code[11] = { 0x9325, 0x2000, 0x7352, 0x8000, 0xf304, 0x9b95, 0x2000, 0x6b2e, 0x6a92, 0x6b6f,
+	                                   0xf36b };
+	const uint32_t T = PC;
+	if (!lib_code(c, T, code, 11))
+		return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r2 = &l[(2 + fp) & 0x3f], *const r5 = &l[(5 + fp) & 0x3f], *const r6 = &l[(6 + fp) & 0x3f];
+	uint32_t *const r9 = &l[(9 + fp) & 0x3f];
+	const int32_t px = 9 * (int32_t)c->cc1;
+	int32_t icount = c->icount;
+	uint32_t s = *r2, d = *r9, cnt = *r6, v = *r5;
+	int ran = 0;
+	while (icount > px && cnt != 1) {
+		if (!s || !pg_rd(c, s))
+			break;
+		const uint32_t x = rd16(c, s);
+		if (!(x & 0x8000)) {
+			if (!d || !pg_wr(c, d))
+				break;
+			wr16(c, d, (uint16_t)x);
+		}
+		v = x;
+		s -= 2;
+		d += 2;
+		cnt--;
+		icount -= px;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	*r2 = s;
+	*r5 = v;
+	*r6 = cnt;
+	*r9 = d;
+	// ADDI L6, -1 (cnt + 1 - 1, not 0)
+	const uint32_t old = cnt + 1;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK);
+	sr |= old != 0 ? C_MASK : 0;
+	sr |= ((0xffffffffu ^ cnt) & (old ^ cnt) & 0x80000000u) >> 28;
+	sr |= SIGN_TO_N(cnt);
+	SR = sr;
+	c->icount = icount;
+}
+
+// Two sums of bytes kept in memory words (Iron Fortress: half its time), four bytes a turn, a count up to a word:
+//     T: LDBU.N L4, L5, 1      LDW.R L3, Le      ADD L3, L4      STW.R L3, Le      LDBU.N L4, L5, 1      ADD L3, L4
+//        STW.R L3, Le      (the same with L6)      LDW.D L3, Lf, 4      ADDI Lc, 1      CMP Lc, L3
+//     A: DBN T      ADDI Ld, 4
+// called right after the DBN at A was taken (the ADDI in its delay slot next), turns of 20 cycles; it leaves at the
+// same place before a turn whose DBN would fall through (the limit word not one the turn writes) or that it cannot run
+static void loop_csum_pair(e132xs_t *c)
+{
+	static const uint16_t code[24] = { 0x9754, 0x1001, 0xd1e3, 0x2b34, 0xd9e3, 0x9754, 0x1001, 0x2b34, 0xd9e3, 0x9754,
+	                                   0x1001, 0xd163, 0x2b34, 0xd963, 0x9754, 0x1001, 0x2b34, 0xd963, 0x93f3, 0x3004,
+	                                   0x6ac1, 0x23c3, 0xe853, 0x6ad4 };
+	const uint32_t T = c->delay_pc;
+	if (PC - 2 - T != 0x2c || !lib_code(c, T, code, 24))
+		return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r3 = &l[(3 + fp) & 0x3f], *const r4 = &l[(4 + fp) & 0x3f], *const r5 = &l[(5 + fp) & 0x3f];
+	uint32_t *const r6 = &l[(6 + fp) & 0x3f], *const rc = &l[(0xc + fp) & 0x3f], *const rd = &l[(0xd + fp) & 0x3f];
+	uint32_t *const re = &l[(0xe + fp) & 0x3f], *const rf = &l[(0xf + fp) & 0x3f];
+	const int32_t turn = 20 * (int32_t)c->cc1;
+	const uint32_t pe = *re, p6 = *r6, pl = *rf + 4;
+	if (!pe || !p6 || !*rf || ((pl ^ pe) & ~3u) == 0 || ((pl ^ p6) & ~3u) == 0 || !pg_rd(c, pe) || !pg_wr(c, pe) ||
+	    !pg_rd(c, p6) || !pg_wr(c, p6) || !pg_rd(c, pl))
+		return;
+	int32_t icount = c->icount;
+	uint32_t p = *r5, cnt = *rc, lim = 0, b3 = 0;
+	int ran = 0;
+	while (icount > turn) {
+		lim = rd32(c, pl);
+		if ((int32_t)(cnt + 1) >= (int32_t)lim || !p || p + 3 < p || !pg_rd2(c, p, p + 3))
+			break;
+		uint32_t x = rd32(c, pe) + rd8(c, p);
+		wr32(c, pe, x);
+		x += rd8(c, p + 1);
+		wr32(c, pe, x);
+		x = rd32(c, p6) + rd8(c, p + 2);
+		wr32(c, p6, x);
+		b3 = rd8(c, p + 3);
+		wr32(c, p6, x + b3);
+		p += 4;
+		cnt++;
+		*rd += 4;   // (the delay slot's ADDI; its flags the CMP's)
+		icount -= turn;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	lim = rd32(c, pl);
+	*r3 = lim;
+	*r4 = b3;
+	*r5 = p;
+	*rc = cnt;
+	// CMP Lc, L3 (less: N, the DBN taken)
+	const uint64_t tmp = (uint64_t)cnt - (uint64_t)lim;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+	sr |= (uint32_t)(((tmp ^ cnt) & (cnt ^ lim) & 0x80000000u) >> 28);
+	sr |= cnt < lim ? C_MASK : 0;
+	sr |= N_MASK;
+	SR = sr;
+	c->icount = icount;
+}
+
+// A rectangle of words (Hidden Catch: half its time; Steal See, Link Pipe, Hidden Catch 2 / 2000), its rows' width in
+// pixels (two a word):
+//     T: MOV L7, L8
+//     I: LDW.P L5, L2      ADDI L7, -2      DBNE I      STW.P L5, La
+//        ADDI L9, -1      A: DBNE T      ADD La, Lb
+// called right after the DBNE at A was taken (the ADD in its delay slot next), rows of 5 w + 4 cycles (w words) run
+// while that DBNE stays taken; it leaves at the same place
+static void loop_rect(e132xs_t *c)
+{
+	static const uint16_t code[8] = { 0x2778, 0xd525, 0x6b7e, 0xe37b, 0xdda5, 0x6b9f, 0xe373, 0x2bab };
+	const uint32_t T = c->delay_pc;
+	if (!lib_code(c, T, code, 8))
+		return;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+	uint32_t *const r2 = &l[(2 + fp) & 0x3f], *const r5 = &l[(5 + fp) & 0x3f], *const r7 = &l[(7 + fp) & 0x3f];
+	uint32_t *const r9 = &l[(9 + fp) & 0x3f], *const ra = &l[(0xa + fp) & 0x3f];
+	const uint32_t width = l[(8 + fp) & 0x3f], stride = l[(0xb + fp) & 0x3f];
+	if ((width & 1) || width < 2 || width > 0x2000)
+		return;
+	const uint32_t w = width >> 1, c1 = c->cc1;
+	const int32_t row = (int32_t)((5 * w + 4) * c1);
+	int32_t icount = c->icount;
+	uint32_t s = *r2, d = *ra, rows = *r9, v = *r5;
+	int ran = 0;
+	while (icount > row && rows != 1) {
+		const uint32_t d0 = d + stride;   // (the delay slot's ADD)
+		const uint32_t se = s + 4 * (w - 1), de = d0 + 4 * (w - 1);
+		if (!s || !d0 || se < s || de < d0 || !pg_rd2(c, s, se) || !pg_wr(c, d0) || !pg_wr(c, de) ||
+		    (s >> E132XS_PAGE_SHIFT) != (se >> E132XS_PAGE_SHIFT) || (d0 >> E132XS_PAGE_SHIFT) != (de >> E132XS_PAGE_SHIFT))
+			break;
+		d = d0;
+		{
+			const e132xs_page *rp = &c->rd[s >> E132XS_PAGE_SHIFT], *wp = &c->wr[d >> E132XS_PAGE_SHIFT];
+			const int q15 = !wp->base;
+			if (q15 && c->wq)
+				wp = &c->wq[d >> E132XS_PAGE_SHIFT];
+			const uint32_t as = s & ~3u, ad = d & ~3u;
+			if (wp->base && fl_mask_rounds(as, rp->mask, 4 * w, 1) && fl_mask_rounds(ad, wp->mask, 4 * w, 1)) {
+				// the row with host pointers, the page's write count bumped once
+				PGW(c, d);
+				const uint32_t *sw = (const uint32_t *)(rp->base + (as & rp->mask));
+				uint32_t *dw = (uint32_t *)(wp->base + (ad & wp->mask));
+				uint32_t x = v;
+				if (!q15)
+					for (uint32_t i = 0; i < w; i++) {
+						x = sw[i];
+						dw[i] = x;
+					}
+				else
+					for (uint32_t i = 0; i < w; i++) {
+						x = sw[i];
+						fl_store_q15(dw + i, x);
+					}
+				v = x;
+				s += 4 * w;
+				d += 4 * w;
+			} else
+				for (uint32_t i = 0; i < w; i++) {
+					v = rd32(c, s);
+					s += 4;
+					wr32(c, d, v);
+					d += 4;
+				}
+		}
+		rows--;
+		icount -= row;
+		ran = 1;
+	}
+	if (!ran)
+		return;
+	*r2 = s;
+	*r5 = v;
+	*r7 = 0;
+	*r9 = rows;
+	*ra = d;
+	// ADDI L9, -1 (rows + 1 - 1, not 0)
+	const uint32_t old = rows + 1;
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+	sr |= old != 0 ? C_MASK : 0;
+	sr |= ((0xffffffffu ^ rows) & (old ^ rows) & 0x80000000u) >> 28;
+	sr |= SIGN_TO_N(rows);
+	SR = sr;
+	c->icount = icount;
+}
+
 // ---------------------------------------------------------------- the execution loop
 
 
+#ifdef E132XS_PCPROF
+// (harness builds with -DE132XS_PCPROF, E1_PCH=1: the instructions run at each address and their words, printed at
+// the exit: tools e1grp.py / e1dis.py in out/)
+static uint32_t *e1_pch;
+static uint64_t *e1_opw;
+#define E1_PCPROF(c, op) do { if (e1_pch) { const uint32_t i_ = ((PC - 2) >> 1) & 0x3fffff; e1_pch[i_]++; \
+	e1_opw[i_] = (op) | (uint64_t)pr16((c), PC) << 16 | (uint64_t)pr16((c), PC + 2) << 32; } } while (0)
+#else
+#define E1_PCPROF(c, op) ((void)0)
+#endif
 #define G 1
 #define L 0
+// (the sampled profile: the loops' time apart, RBX_PA_CPU + 8 "e1 loops", e132xs_jit.inc)
+#if defined(__arm__) && !defined(E132XS_PCPROF)
+#include "../../rbx_prof.h"
+#define LOOP_MARK(i, call) do { const unsigned m_ = rbx_prof_enter(RBX_PA_CPU + (i)); call; rbx_prof_leave(m_); } while (0)
+#else
+#define LOOP_MARK(i, call) call
+#endif
+// one instruction's work after its fetch (OP set, PC past its first word, instruction_length one word): 1 when ILC and
+// P are not to be updated (RET)
+FI int exec_op(e132xs_t *c, const uint32_t hi)
+{
+	switch (hi) {
+	case 0x00: op_chk(c, G, G); break;
+	case 0x01: op_chk(c, G, L); break;
+	case 0x02: op_chk(c, L, G); break;
+	case 0x03: op_chk(c, L, L); break;
+	case 0x04:
+		op_movd(c, G, G);
+		if ((OP & 0xf0) == 0 && (OP & 0x010e))
+			return 1;   // RET: ILC and P not updated
+		break;
+	case 0x05:
+		op_movd(c, G, L);
+		if ((OP & 0xf0) == 0 && (OP & 0x010e))
+			return 1;
+		break;
+	case 0x06: op_movd(c, L, G); break;
+	case 0x07: op_movd(c, L, L); break;
+	case 0x08: op_divsu(c, G, G, 0); break;
+	case 0x09: op_divsu(c, G, L, 0); break;
+	case 0x0a: op_divsu(c, L, G, 0); break;
+	case 0x0b: op_divsu(c, L, L, 0); break;
+	case 0x0c: op_divsu(c, G, G, 1); break;
+	case 0x0d: op_divsu(c, G, L, 1); break;
+	case 0x0e: op_divsu(c, L, G, 1); break;
+	case 0x0f: op_divsu(c, L, L, 1); break;
+	case 0x10: op_xm(c, G, G); break;
+	case 0x11: op_xm(c, G, L); break;
+	case 0x12: op_xm(c, L, G); break;
+	case 0x13: op_xm(c, L, L); break;
+	case 0x14: op_mask(c, G, G); break;
+	case 0x15: op_mask(c, G, L); break;
+	case 0x16: op_mask(c, L, G); break;
+	case 0x17: op_mask(c, L, L); break;
+	case 0x18: op_sum(c, G, G); break;
+	case 0x19: op_sum(c, G, L); break;
+	case 0x1a: op_sum(c, L, G); break;
+	case 0x1b: op_sum(c, L, L); break;
+	case 0x1c: op_sums(c, G, G); break;
+	case 0x1d: op_sums(c, G, L); break;
+	case 0x1e: op_sums(c, L, G); break;
+	case 0x1f: op_sums(c, L, L); break;
+	case 0x20: op_cmp(c, G, G); break;
+	case 0x21: op_cmp(c, G, L); break;
+	case 0x22: op_cmp(c, L, G); break;
+	case 0x23: op_cmp(c, L, L); break;
+	case 0x24: op_mov(c, G, G); break;
+	case 0x25: op_mov(c, G, L); break;
+	case 0x26: op_mov(c, L, G); break;
+	case 0x27: op_mov(c, L, L); break;
+	case 0x28: op_add(c, G, G); break;
+	case 0x29: op_add(c, G, L); break;
+	case 0x2a: op_add(c, L, G); break;
+	case 0x2b: op_add(c, L, L); break;
+	case 0x2c: op_adds(c, G, G); break;
+	case 0x2d: op_adds(c, G, L); break;
+	case 0x2e: op_adds(c, L, G); break;
+	case 0x2f: op_adds(c, L, L); break;
+	case 0x30: op_cmpb(c, G, G); break;
+	case 0x31: op_cmpb(c, G, L); break;
+	case 0x32: op_cmpb(c, L, G); break;
+	case 0x33: op_cmpb(c, L, L); break;
+	case 0x34: op_logic(c, G, G, 1); break;
+	case 0x35: op_logic(c, G, L, 1); break;
+	case 0x36: op_logic(c, L, G, 1); break;
+	case 0x37: op_logic(c, L, L, 1); break;
+	case 0x38: op_logic(c, G, G, 2); break;
+	case 0x39: op_logic(c, G, L, 2); break;
+	case 0x3a: op_logic(c, L, G, 2); break;
+	case 0x3b: op_logic(c, L, L, 2); break;
+	case 0x3c: op_logic(c, G, G, 3); break;
+	case 0x3d: op_logic(c, G, L, 3); break;
+	case 0x3e: op_logic(c, L, G, 3); break;
+	case 0x3f: op_logic(c, L, L, 3); break;
+	case 0x40: op_subc(c, G, G); break;
+	case 0x41: op_subc(c, G, L); break;
+	case 0x42: op_subc(c, L, G); break;
+	case 0x43: op_subc(c, L, L); break;
+	case 0x44: op_not(c, G, G); break;
+	case 0x45: op_not(c, G, L); break;
+	case 0x46: op_not(c, L, G); break;
+	case 0x47: op_not(c, L, L); break;
+	case 0x48: op_sub(c, G, G); break;
+	case 0x49: op_sub(c, G, L); break;
+	case 0x4a: op_sub(c, L, G); break;
+	case 0x4b: op_sub(c, L, L); break;
+	case 0x4c: op_subs(c, G, G); break;
+	case 0x4d: op_subs(c, G, L); break;
+	case 0x4e: op_subs(c, L, G); break;
+	case 0x4f: op_subs(c, L, L); break;
+	case 0x50: op_addc(c, G, G); break;
+	case 0x51: op_addc(c, G, L); break;
+	case 0x52: op_addc(c, L, G); break;
+	case 0x53: op_addc(c, L, L); break;
+	case 0x54: op_logic(c, G, G, 0); break;
+	case 0x55: op_logic(c, G, L, 0); break;
+	case 0x56: op_logic(c, L, G, 0); break;
+	case 0x57: op_logic(c, L, L, 0); break;
+	case 0x58: op_neg(c, G, G); break;
+	case 0x59: op_neg(c, G, L); break;
+	case 0x5a: op_neg(c, L, G); break;
+	case 0x5b: op_neg(c, L, L); break;
+	case 0x5c: op_negs(c, G, G); break;
+	case 0x5d: op_negs(c, G, L); break;
+	case 0x5e: op_negs(c, L, G); break;
+	case 0x5f: op_negs(c, L, L); break;
+	case 0x60: op_cmpi(c, G, 0); break;
+	case 0x61: op_cmpi(c, G, 1); break;
+	case 0x62: op_cmpi(c, L, 0); break;
+	case 0x63: op_cmpi(c, L, 1); break;
+	case 0x64: op_movi(c, G, 0); break;
+	case 0x65: op_movi(c, G, 1); break;
+	case 0x66: op_movi(c, L, 0); break;
+	case 0x67: op_movi(c, L, 1); break;
+	case 0x68: op_addi(c, G, 0); break;
+	case 0x69: op_addi(c, G, 1); break;
+	case 0x6a: op_addi(c, L, 0); break;
+	case 0x6b: op_addi(c, L, 1); break;
+	case 0x6c: op_addsi(c, G, 0); break;
+	case 0x6d: op_addsi(c, G, 1); break;
+	case 0x6e: op_addsi(c, L, 0); break;
+	case 0x6f: op_addsi(c, L, 1); break;
+	case 0x70: op_cmpbi(c, G, 0); break;
+	case 0x71: op_cmpbi(c, G, 1); break;
+	case 0x72: op_cmpbi(c, L, 0); break;
+	case 0x73: op_cmpbi(c, L, 1); break;
+	case 0x74: op_logici(c, G, 0, 1); break;
+	case 0x75: op_logici(c, G, 1, 1); break;
+	case 0x76: op_logici(c, L, 0, 1); break;
+	case 0x77: op_logici(c, L, 1, 1); break;
+	case 0x78: op_logici(c, G, 0, 2); break;
+	case 0x79: op_logici(c, G, 1, 2); break;
+	case 0x7a: op_logici(c, L, 0, 2); break;
+	case 0x7b: op_logici(c, L, 1, 2); break;
+	case 0x7c: op_logici(c, G, 0, 3); break;
+	case 0x7d: op_logici(c, G, 1, 3); break;
+	case 0x7e: op_logici(c, L, 0, 3); break;
+	case 0x7f: op_logici(c, L, 1, 3); break;
+	case 0x80: op_shrdi(c, 0); break;
+	case 0x81: op_shrdi(c, 1); break;
+	case 0x82: op_shrd(c); break;
+	case 0x83: op_shr(c); break;
+	case 0x84: op_sardi(c, 0); break;
+	case 0x85: op_sardi(c, 1); break;
+	case 0x86: op_sard(c); break;
+	case 0x87: op_sar(c); break;
+	case 0x88: op_shldi(c, 0); break;
+	case 0x89: op_shldi(c, 1); break;
+	case 0x8a: op_shld(c); break;
+	case 0x8b: op_shl(c); break;
+	case 0x8c: case 0x8d: break;   // reserved
+	case 0x8e: op_testlz(c); break;
+	case 0x8f: op_rol(c); break;
+	case 0x90: op_ldxx1(c, G, G); break;
+	case 0x91: op_ldxx1(c, G, L); break;
+	case 0x92: op_ldxx1(c, L, G); break;
+	case 0x93: op_ldxx1(c, L, L); break;
+	case 0x94: op_ldxx2(c, G, G); break;
+	case 0x95: op_ldxx2(c, G, L); break;
+	case 0x96: op_ldxx2(c, L, G); break;
+	case 0x97: op_ldxx2(c, L, L); break;
+	case 0x98: op_stxx1(c, G, G); break;
+	case 0x99: op_stxx1(c, G, L); break;
+	case 0x9a: op_stxx1(c, L, G); break;
+	case 0x9b: op_stxx1(c, L, L); break;
+	case 0x9c: op_stxx2(c, G, G); break;
+	case 0x9d: op_stxx2(c, G, L); break;
+	case 0x9e: op_stxx2(c, L, G); break;
+	case 0x9f: op_stxx2(c, L, L); break;
+	case 0xa0: op_shri(c, 0, G); break;
+	case 0xa1: op_shri(c, 1, G); break;
+	case 0xa2: op_shri(c, 0, L); break;
+	case 0xa3: op_shri(c, 1, L); break;
+	case 0xa4: op_sari(c, 0, G); break;
+	case 0xa5: op_sari(c, 1, G); break;
+	case 0xa6: op_sari(c, 0, L); break;
+	case 0xa7: op_sari(c, 1, L); break;
+	case 0xa8: op_shli(c, 0, G); break;
+	case 0xa9: op_shli(c, 1, G); break;
+	case 0xaa: op_shli(c, 0, L); break;
+	case 0xab: op_shli(c, 1, L); break;
+	case 0xac: case 0xad: case 0xae: case 0xaf: break;   // reserved
+	case 0xb0: op_mulsu(c, G, G, 0); break;
+	case 0xb1: op_mulsu(c, G, L, 0); break;
+	case 0xb2: op_mulsu(c, L, G, 0); break;
+	case 0xb3: op_mulsu(c, L, L, 0); break;
+	case 0xb4: op_mulsu(c, G, G, 1); break;
+	case 0xb5: op_mulsu(c, G, L, 1); break;
+	case 0xb6: op_mulsu(c, L, G, 1); break;
+	case 0xb7: op_mulsu(c, L, L, 1); break;
+	case 0xb8: op_set(c, 0, G); break;
+	case 0xb9: op_set(c, 1, G); break;
+	case 0xba: op_set(c, 0, L); break;
+	case 0xbb: op_set(c, 1, L); break;
+	case 0xbc: op_mul(c, G, G); break;
+	case 0xbd: op_mul(c, G, L); break;
+	case 0xbe: op_mul(c, L, G); break;
+	case 0xbf: op_mul(c, L, L); break;
+	case 0xc0: case 0xc1: case 0xc2: case 0xc3: case 0xc4: case 0xc5: case 0xc6: case 0xc7:
+	case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc: case 0xcd:
+		execute_software(c);   // fadd ... fcvtd
+		break;
+	case 0xce: op_extend(c); break;
+	case 0xcf: break;   // DO (MAME: fatalerror)
+	case 0xd0: op_ldwr(c, G); break;
+	case 0xd1: op_ldwr(c, L); break;
+	case 0xd2: op_lddr(c, G); break;
+	case 0xd3: op_lddr(c, L); break;
+	case 0xd4: op_ldwp(c, G); break;
+	case 0xd5: op_ldwp(c, L); break;
+	case 0xd6: op_lddp(c, G); break;
+	case 0xd7: op_lddp(c, L); break;
+	case 0xd8: op_stwr(c, G); break;
+	case 0xd9: op_stwr(c, L); break;
+	case 0xda: op_stdr(c, G); break;
+	case 0xdb: op_stdr(c, L); break;
+	case 0xdc: op_stwp(c, G); break;
+	case 0xdd: op_stwp(c, L); break;
+	case 0xde: op_stdp(c, G); break;
+	case 0xdf: op_stdp(c, L); break;
+	case 0xe0: op_db(c, 0, 1); break;
+	case 0xe1: op_db(c, 0, 0); break;
+	case 0xe2: op_db(c, 1, 1); break;
+	case 0xe3:
+		op_db(c, 1, 0);
+		if (c->delay_slot && !(OP & 0x80) && !(SR & T_MASK)) {
+			if (PC - 2 - c->delay_pc <= 6) {
+				if (PC - 2 - c->delay_pc == 6 && pr16(c, c->delay_pc + 2) == 0x3009) {
+					if (!s_nolib && !(c->powerdown | c->timer_int_pending | (ISR & 0x7f)))
+						LOOP_MARK(13, loop_dcopy(c));   // (a double-word copy: LDD.N / ADDI / DBNE / STD.N)
+				} else
+					LOOP_MARK(8, loop_fast(c));   // (a copy loop: LD / ADDI / DBNE / ST)
+			}
+			else if (!(c->powerdown | c->timer_int_pending | (ISR & 0x7f))) {
+				if (PC - 2 - c->delay_pc == 0x60 && !s_nolib)
+					LOOP_MARK(12, loop_blend(c));   // (the library's alpha blend)
+				else if (OP == 0xe373 && PC - 2 - c->delay_pc == 0xc && !s_nolib)
+					LOOP_MARK(13, loop_rect(c));   // (a rectangle of words)
+				else if (!s_nolib)
+					LOOP_MARK(11, loop_rows(c));   // (a rectangle: MOV / that loop / ADD / ADDI / DBNE / ADD)
+			}
+		}
+		break;
+	case 0xe4: op_db(c, 2, 1); break;
+	case 0xe5: op_db(c, 2, 0); break;
+	case 0xe6: op_db(c, 3, 1); break;
+	case 0xe7: op_db(c, 3, 0); break;
+	case 0xe8:
+		op_db(c, 4, 1);
+		if (OP == 0xe853 && c->delay_slot && !s_nolib && !(SR & T_MASK) &&
+		    !(c->powerdown | c->timer_int_pending | (ISR & 0x7f)))
+			LOOP_MARK(14, loop_csum_pair(c));   // (two sums of bytes)
+		break;
+	case 0xe9: op_db(c, 4, 0); break;
+	case 0xea: op_db(c, 5, 1); break;
+	case 0xeb: op_db(c, 5, 0); break;
+	case 0xec: {
+		const uint32_t a = PC - 2;
+		const int in_slot = c->delay_slot;
+		op_dbr(c);
+		if (!in_slot && !(OP & 0x80) && !(SR & T_MASK) && !(c->powerdown | c->timer_int_pending | (ISR & 0x7f)))
+			LOOP_MARK(10, loop_fast3(c, a));   // (a double-word copy: CMPI / BN / LDD.P / ADDI / DBR / STD.P)
+		break;
+	}
+	case 0xed: op_frame(c); break;
+	case 0xee: op_call(c, G); break;
+	case 0xef: op_call(c, L); break;
+	case 0xf0: op_b(c, 0, 1); break;
+	case 0xf1: op_b(c, 0, 0); break;
+	case 0xf2: op_b(c, 1, 1); break;
+	case 0xf3: {
+		const uint32_t a = PC - 2;
+		op_b(c, 1, 0);
+		if (PC < a && !(OP & 0x80) && !(SR & T_MASK) &&
+		    !(c->powerdown | (uint32_t)c->intblock | c->timer_int_pending | (ISR & 0x7f)))
+			LOOP_MARK(9, loop_fast2(c, a));   // (a copy loop: LD / ST / ADDI / BNE back)
+		if ((OP == 0xf337 || OP == 0xf36b) && LIB_OK(c)) {
+			if (OP == 0xf337)
+				LOOP_MARK(14, loop_halve(c));   // (half brightness)
+			else
+				LOOP_MARK(14, loop_mirror(c));   // (a mirrored row)
+		}
+		break;
+	}
+	case 0xf4: op_b(c, 2, 1); break;
+	case 0xf5: op_b(c, 2, 0); break;
+	case 0xf6: op_b(c, 3, 1); break;
+	case 0xf7: op_b(c, 3, 0); break;
+	case 0xf8:
+		op_b(c, 4, 1);
+		if (OP == 0xf855 && LIB_OK(c))
+			LOOP_MARK(14, loop_csum4(c));   // (a checksum)
+		break;
+	case 0xf9: op_b(c, 4, 0); break;
+	case 0xfa: op_b(c, 5, 1); break;
+	case 0xfb: op_b(c, 5, 0); break;
+	case 0xfc:
+		op_br(c);
+		if ((OP == 0xfc65 || OP == 0xfc67) && LIB_OK(c)) {
+			if (OP == 0xfc65)
+				LOOP_MARK(14, loop_wait(c));   // (the library's wait: a word counted up)
+			else
+				LOOP_MARK(14, loop_csum2(c));   // (a checksum)
+		}
+		break;
+	case 0xfd: case 0xfe: case 0xff: op_trap(c); break;
+	}
+	return 0;
+}
+
+#include "e132xs_jit.inc"
+
 static void run(e132xs_t *c)
 {
 	if (!c->instruction_length_valid)
 		SET_ILC(get_instruction_length(c, pr16(c, PC)));
+#ifdef E1_JIT
+	if (UNLIKELY(s_ej_on < 0 || (s_ej_on > 0 && s_ej_c != c)))
+		ej_setup(c);
+	if (s_ej_on > 0)
+		rbx_prof_set(EJ_PA_RUNLOOP);
+#endif
 
 	while (c->icount > 0) {
 		// (one test for the usual case: no power down, no interrupt block, no line or timer interrupt pending; MAME's
@@ -3616,288 +4805,30 @@ static void run(e132xs_t *c)
 				check_interrupts(c, c->timer_int_pending != 0);
 			}
 		}
+#ifdef E1_JIT
+		// (a block from here: the test above done for this instruction, and it would do nothing at the next ones)
+		// (an interrupt block of 1 left, after a CALL or a RET: the next instruction's test would take it to 0 and find
+		// nothing, as now; taken now, the tests after go on as before. Not in a delay slot: blocks start outside one)
+		if (s_ej_on > 0 && c->intblock <= 1 && !c->delay_slot && !c->powerdown &&
+		    (!(c->timer_int_pending | (ISR & 0x7f)) || !irq_would_fire(c))) {
+			c->intblock = 0;
+			if (ej_run(c))
+				continue;
+		}
+		if (s_ej_stat)   // (why the interpreter: an interrupt block, an interrupt to take, no block)
+			s_ej_why[c->intblock ? 0 : (c->timer_int_pending | (ISR & 0x7f)) && irq_would_fire(c) ? 1 : 2]++;
+		if (s_ej_on > 0)
+			rbx_prof_set(EJ_PA_INTERP);
+#endif
 
 		const uint32_t op = pr16(c, PC);
 		OP = op;
 		PC += 2;
 		c->instruction_length = 1 << ILC_SHIFT;
+		E1_PCPROF(c, op);
 
-		switch (op >> 8) {
-		case 0x00: op_chk(c, G, G); break;
-		case 0x01: op_chk(c, G, L); break;
-		case 0x02: op_chk(c, L, G); break;
-		case 0x03: op_chk(c, L, L); break;
-		case 0x04:
-			op_movd(c, G, G);
-			if ((OP & 0xf0) == 0 && (OP & 0x010e))
-				goto ilc_done;   // RET: ILC and P not updated
-			break;
-		case 0x05:
-			op_movd(c, G, L);
-			if ((OP & 0xf0) == 0 && (OP & 0x010e))
-				goto ilc_done;
-			break;
-		case 0x06: op_movd(c, L, G); break;
-		case 0x07: op_movd(c, L, L); break;
-		case 0x08: op_divsu(c, G, G, 0); break;
-		case 0x09: op_divsu(c, G, L, 0); break;
-		case 0x0a: op_divsu(c, L, G, 0); break;
-		case 0x0b: op_divsu(c, L, L, 0); break;
-		case 0x0c: op_divsu(c, G, G, 1); break;
-		case 0x0d: op_divsu(c, G, L, 1); break;
-		case 0x0e: op_divsu(c, L, G, 1); break;
-		case 0x0f: op_divsu(c, L, L, 1); break;
-		case 0x10: op_xm(c, G, G); break;
-		case 0x11: op_xm(c, G, L); break;
-		case 0x12: op_xm(c, L, G); break;
-		case 0x13: op_xm(c, L, L); break;
-		case 0x14: op_mask(c, G, G); break;
-		case 0x15: op_mask(c, G, L); break;
-		case 0x16: op_mask(c, L, G); break;
-		case 0x17: op_mask(c, L, L); break;
-		case 0x18: op_sum(c, G, G); break;
-		case 0x19: op_sum(c, G, L); break;
-		case 0x1a: op_sum(c, L, G); break;
-		case 0x1b: op_sum(c, L, L); break;
-		case 0x1c: op_sums(c, G, G); break;
-		case 0x1d: op_sums(c, G, L); break;
-		case 0x1e: op_sums(c, L, G); break;
-		case 0x1f: op_sums(c, L, L); break;
-		case 0x20: op_cmp(c, G, G); break;
-		case 0x21: op_cmp(c, G, L); break;
-		case 0x22: op_cmp(c, L, G); break;
-		case 0x23: op_cmp(c, L, L); break;
-		case 0x24: op_mov(c, G, G); break;
-		case 0x25: op_mov(c, G, L); break;
-		case 0x26: op_mov(c, L, G); break;
-		case 0x27: op_mov(c, L, L); break;
-		case 0x28: op_add(c, G, G); break;
-		case 0x29: op_add(c, G, L); break;
-		case 0x2a: op_add(c, L, G); break;
-		case 0x2b: op_add(c, L, L); break;
-		case 0x2c: op_adds(c, G, G); break;
-		case 0x2d: op_adds(c, G, L); break;
-		case 0x2e: op_adds(c, L, G); break;
-		case 0x2f: op_adds(c, L, L); break;
-		case 0x30: op_cmpb(c, G, G); break;
-		case 0x31: op_cmpb(c, G, L); break;
-		case 0x32: op_cmpb(c, L, G); break;
-		case 0x33: op_cmpb(c, L, L); break;
-		case 0x34: op_logic(c, G, G, 1); break;
-		case 0x35: op_logic(c, G, L, 1); break;
-		case 0x36: op_logic(c, L, G, 1); break;
-		case 0x37: op_logic(c, L, L, 1); break;
-		case 0x38: op_logic(c, G, G, 2); break;
-		case 0x39: op_logic(c, G, L, 2); break;
-		case 0x3a: op_logic(c, L, G, 2); break;
-		case 0x3b: op_logic(c, L, L, 2); break;
-		case 0x3c: op_logic(c, G, G, 3); break;
-		case 0x3d: op_logic(c, G, L, 3); break;
-		case 0x3e: op_logic(c, L, G, 3); break;
-		case 0x3f: op_logic(c, L, L, 3); break;
-		case 0x40: op_subc(c, G, G); break;
-		case 0x41: op_subc(c, G, L); break;
-		case 0x42: op_subc(c, L, G); break;
-		case 0x43: op_subc(c, L, L); break;
-		case 0x44: op_not(c, G, G); break;
-		case 0x45: op_not(c, G, L); break;
-		case 0x46: op_not(c, L, G); break;
-		case 0x47: op_not(c, L, L); break;
-		case 0x48: op_sub(c, G, G); break;
-		case 0x49: op_sub(c, G, L); break;
-		case 0x4a: op_sub(c, L, G); break;
-		case 0x4b: op_sub(c, L, L); break;
-		case 0x4c: op_subs(c, G, G); break;
-		case 0x4d: op_subs(c, G, L); break;
-		case 0x4e: op_subs(c, L, G); break;
-		case 0x4f: op_subs(c, L, L); break;
-		case 0x50: op_addc(c, G, G); break;
-		case 0x51: op_addc(c, G, L); break;
-		case 0x52: op_addc(c, L, G); break;
-		case 0x53: op_addc(c, L, L); break;
-		case 0x54: op_logic(c, G, G, 0); break;
-		case 0x55: op_logic(c, G, L, 0); break;
-		case 0x56: op_logic(c, L, G, 0); break;
-		case 0x57: op_logic(c, L, L, 0); break;
-		case 0x58: op_neg(c, G, G); break;
-		case 0x59: op_neg(c, G, L); break;
-		case 0x5a: op_neg(c, L, G); break;
-		case 0x5b: op_neg(c, L, L); break;
-		case 0x5c: op_negs(c, G, G); break;
-		case 0x5d: op_negs(c, G, L); break;
-		case 0x5e: op_negs(c, L, G); break;
-		case 0x5f: op_negs(c, L, L); break;
-		case 0x60: op_cmpi(c, G, 0); break;
-		case 0x61: op_cmpi(c, G, 1); break;
-		case 0x62: op_cmpi(c, L, 0); break;
-		case 0x63: op_cmpi(c, L, 1); break;
-		case 0x64: op_movi(c, G, 0); break;
-		case 0x65: op_movi(c, G, 1); break;
-		case 0x66: op_movi(c, L, 0); break;
-		case 0x67: op_movi(c, L, 1); break;
-		case 0x68: op_addi(c, G, 0); break;
-		case 0x69: op_addi(c, G, 1); break;
-		case 0x6a: op_addi(c, L, 0); break;
-		case 0x6b: op_addi(c, L, 1); break;
-		case 0x6c: op_addsi(c, G, 0); break;
-		case 0x6d: op_addsi(c, G, 1); break;
-		case 0x6e: op_addsi(c, L, 0); break;
-		case 0x6f: op_addsi(c, L, 1); break;
-		case 0x70: op_cmpbi(c, G, 0); break;
-		case 0x71: op_cmpbi(c, G, 1); break;
-		case 0x72: op_cmpbi(c, L, 0); break;
-		case 0x73: op_cmpbi(c, L, 1); break;
-		case 0x74: op_logici(c, G, 0, 1); break;
-		case 0x75: op_logici(c, G, 1, 1); break;
-		case 0x76: op_logici(c, L, 0, 1); break;
-		case 0x77: op_logici(c, L, 1, 1); break;
-		case 0x78: op_logici(c, G, 0, 2); break;
-		case 0x79: op_logici(c, G, 1, 2); break;
-		case 0x7a: op_logici(c, L, 0, 2); break;
-		case 0x7b: op_logici(c, L, 1, 2); break;
-		case 0x7c: op_logici(c, G, 0, 3); break;
-		case 0x7d: op_logici(c, G, 1, 3); break;
-		case 0x7e: op_logici(c, L, 0, 3); break;
-		case 0x7f: op_logici(c, L, 1, 3); break;
-		case 0x80: op_shrdi(c, 0); break;
-		case 0x81: op_shrdi(c, 1); break;
-		case 0x82: op_shrd(c); break;
-		case 0x83: op_shr(c); break;
-		case 0x84: op_sardi(c, 0); break;
-		case 0x85: op_sardi(c, 1); break;
-		case 0x86: op_sard(c); break;
-		case 0x87: op_sar(c); break;
-		case 0x88: op_shldi(c, 0); break;
-		case 0x89: op_shldi(c, 1); break;
-		case 0x8a: op_shld(c); break;
-		case 0x8b: op_shl(c); break;
-		case 0x8c: case 0x8d: break;   // reserved
-		case 0x8e: op_testlz(c); break;
-		case 0x8f: op_rol(c); break;
-		case 0x90: op_ldxx1(c, G, G); break;
-		case 0x91: op_ldxx1(c, G, L); break;
-		case 0x92: op_ldxx1(c, L, G); break;
-		case 0x93: op_ldxx1(c, L, L); break;
-		case 0x94: op_ldxx2(c, G, G); break;
-		case 0x95: op_ldxx2(c, G, L); break;
-		case 0x96: op_ldxx2(c, L, G); break;
-		case 0x97: op_ldxx2(c, L, L); break;
-		case 0x98: op_stxx1(c, G, G); break;
-		case 0x99: op_stxx1(c, G, L); break;
-		case 0x9a: op_stxx1(c, L, G); break;
-		case 0x9b: op_stxx1(c, L, L); break;
-		case 0x9c: op_stxx2(c, G, G); break;
-		case 0x9d: op_stxx2(c, G, L); break;
-		case 0x9e: op_stxx2(c, L, G); break;
-		case 0x9f: op_stxx2(c, L, L); break;
-		case 0xa0: op_shri(c, 0, G); break;
-		case 0xa1: op_shri(c, 1, G); break;
-		case 0xa2: op_shri(c, 0, L); break;
-		case 0xa3: op_shri(c, 1, L); break;
-		case 0xa4: op_sari(c, 0, G); break;
-		case 0xa5: op_sari(c, 1, G); break;
-		case 0xa6: op_sari(c, 0, L); break;
-		case 0xa7: op_sari(c, 1, L); break;
-		case 0xa8: op_shli(c, 0, G); break;
-		case 0xa9: op_shli(c, 1, G); break;
-		case 0xaa: op_shli(c, 0, L); break;
-		case 0xab: op_shli(c, 1, L); break;
-		case 0xac: case 0xad: case 0xae: case 0xaf: break;   // reserved
-		case 0xb0: op_mulsu(c, G, G, 0); break;
-		case 0xb1: op_mulsu(c, G, L, 0); break;
-		case 0xb2: op_mulsu(c, L, G, 0); break;
-		case 0xb3: op_mulsu(c, L, L, 0); break;
-		case 0xb4: op_mulsu(c, G, G, 1); break;
-		case 0xb5: op_mulsu(c, G, L, 1); break;
-		case 0xb6: op_mulsu(c, L, G, 1); break;
-		case 0xb7: op_mulsu(c, L, L, 1); break;
-		case 0xb8: op_set(c, 0, G); break;
-		case 0xb9: op_set(c, 1, G); break;
-		case 0xba: op_set(c, 0, L); break;
-		case 0xbb: op_set(c, 1, L); break;
-		case 0xbc: op_mul(c, G, G); break;
-		case 0xbd: op_mul(c, G, L); break;
-		case 0xbe: op_mul(c, L, G); break;
-		case 0xbf: op_mul(c, L, L); break;
-		case 0xc0: case 0xc1: case 0xc2: case 0xc3: case 0xc4: case 0xc5: case 0xc6: case 0xc7:
-		case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc: case 0xcd:
-			execute_software(c);   // fadd ... fcvtd
-			break;
-		case 0xce: op_extend(c); break;
-		case 0xcf: break;   // DO (MAME: fatalerror)
-		case 0xd0: op_ldwr(c, G); break;
-		case 0xd1: op_ldwr(c, L); break;
-		case 0xd2: op_lddr(c, G); break;
-		case 0xd3: op_lddr(c, L); break;
-		case 0xd4: op_ldwp(c, G); break;
-		case 0xd5: op_ldwp(c, L); break;
-		case 0xd6: op_lddp(c, G); break;
-		case 0xd7: op_lddp(c, L); break;
-		case 0xd8: op_stwr(c, G); break;
-		case 0xd9: op_stwr(c, L); break;
-		case 0xda: op_stdr(c, G); break;
-		case 0xdb: op_stdr(c, L); break;
-		case 0xdc: op_stwp(c, G); break;
-		case 0xdd: op_stwp(c, L); break;
-		case 0xde: op_stdp(c, G); break;
-		case 0xdf: op_stdp(c, L); break;
-		case 0xe0: op_db(c, 0, 1); break;
-		case 0xe1: op_db(c, 0, 0); break;
-		case 0xe2: op_db(c, 1, 1); break;
-		case 0xe3:
-			op_db(c, 1, 0);
-			if (c->delay_slot && !(OP & 0x80) && !(SR & T_MASK)) {
-				if (PC - 2 - c->delay_pc <= 6)
-					loop_fast(c);   // (a copy loop: LD / ADDI / DBNE / ST)
-				else if (!(c->powerdown | c->timer_int_pending | (ISR & 0x7f)))
-					loop_rows(c);   // (a rectangle: MOV / that loop / ADD / ADDI / DBNE / ADD)
-			}
-			break;
-		case 0xe4: op_db(c, 2, 1); break;
-		case 0xe5: op_db(c, 2, 0); break;
-		case 0xe6: op_db(c, 3, 1); break;
-		case 0xe7: op_db(c, 3, 0); break;
-		case 0xe8: op_db(c, 4, 1); break;
-		case 0xe9: op_db(c, 4, 0); break;
-		case 0xea: op_db(c, 5, 1); break;
-		case 0xeb: op_db(c, 5, 0); break;
-		case 0xec: {
-			const uint32_t a = PC - 2;
-			const int in_slot = c->delay_slot;
-			op_dbr(c);
-			if (!in_slot && !(OP & 0x80) && !(SR & T_MASK) && !(c->powerdown | c->timer_int_pending | (ISR & 0x7f)))
-				loop_fast3(c, a);   // (a double-word copy: CMPI / BN / LDD.P / ADDI / DBR / STD.P)
-			break;
-		}
-		case 0xed: op_frame(c); break;
-		case 0xee: op_call(c, G); break;
-		case 0xef: op_call(c, L); break;
-		case 0xf0: op_b(c, 0, 1); break;
-		case 0xf1: op_b(c, 0, 0); break;
-		case 0xf2: op_b(c, 1, 1); break;
-		case 0xf3: {
-			const uint32_t a = PC - 2;
-			op_b(c, 1, 0);
-			if (PC < a && !(OP & 0x80) && !(SR & T_MASK) &&
-			    !(c->powerdown | (uint32_t)c->intblock | c->timer_int_pending | (ISR & 0x7f)))
-				loop_fast2(c, a);   // (a copy loop: LD / ST / ADDI / BNE back)
-			break;
-		}
-		case 0xf4: op_b(c, 2, 1); break;
-		case 0xf5: op_b(c, 2, 0); break;
-		case 0xf6: op_b(c, 3, 1); break;
-		case 0xf7: op_b(c, 3, 0); break;
-		case 0xf8: op_b(c, 4, 1); break;
-		case 0xf9: op_b(c, 4, 0); break;
-		case 0xfa: op_b(c, 5, 1); break;
-		case 0xfb: op_b(c, 5, 0); break;
-		case 0xfc: op_br(c); break;
-		case 0xfd: case 0xfe: case 0xff: op_trap(c); break;
-		}
-
-		// anything other than RET updates ILC and sets P
-		SR = (SR & 0xffe7ffffu) | (uint32_t)c->instruction_length | P_MASK;
-	ilc_done:
+		if (!exec_op(c, op >> 8))   // anything other than RET updates ILC and sets P
+			SR = (SR & 0xffe7ffffu) | (uint32_t)c->instruction_length | P_MASK;
 		if (UNLIKELY(SR & T_MASK) && GET_P && !c->delay_slot) {   // Not in a Delayed Branch instructions
 			c->delay_slot_taken = 0;
 			execute_exception(c, TRAPNO_TRACE_EXCEPTION);
@@ -3907,8 +4838,29 @@ static void run(e132xs_t *c)
 #undef G
 #undef L
 
+#ifdef E132XS_PCPROF
+static void e1_pch_dump(void)
+{
+	uint64_t t = 0;
+	for (uint32_t i = 0; i < 0x400000; i++)
+		t += e1_pch[i];
+	for (uint32_t i = 0; i < 0x400000; i++)
+		if (e1_pch[i] * 2000 > t)
+			fprintf(stderr, "e1op %06x %5.2f%% %04x %04x %04x\n", i << 1, 100.0 * (double)e1_pch[i] / (double)t,
+			        (unsigned)(e1_opw[i] & 0xffff), (unsigned)(e1_opw[i] >> 16 & 0xffff), (unsigned)(e1_opw[i] >> 32 & 0xffff));
+}
+#endif
+
 int e132xs_execute(e132xs_t *c, int cycles)
 {
+#ifdef E1_JIT
+	if (s_ej_on > 0)
+		rbx_prof_set(EJ_PA_EXEC);
+#endif
+#ifdef E132XS_PCPROF
+	if (!e1_pch && getenv("E1_PCH") && (e1_pch = calloc(0x400000, 4)) && (e1_opw = calloc(0x400000, 8)))
+		atexit(e1_pch_dump);
+#endif
 	const int64_t start = c->clock;
 	c->target += cycles;
 	c->abort = 0;
@@ -3934,6 +4886,9 @@ int e132xs_execute(e132xs_t *c, int cycles)
 
 void e132xs_eat(e132xs_t *c, int cycles)
 {
+#ifdef E1_JIT
+	const unsigned m = s_ej_on > 0 ? rbx_prof_enter(EJ_PA_EAT) : 0;
+#endif
 	c->target += cycles;
 	while (c->clock < c->target) {
 		if (c->timer_at <= c->target) {
@@ -3944,6 +4899,10 @@ void e132xs_eat(e132xs_t *c, int cycles)
 			c->clock = c->target;
 		}
 	}
+#ifdef E1_JIT
+	if (s_ej_on > 0)
+		rbx_prof_leave(m);
+#endif
 }
 
 void e132xs_abort(e132xs_t *c)
@@ -3967,8 +4926,8 @@ void e132xs_burn(e132xs_t *c, int cycles)
 
 int e132xs_skip_rounds(e132xs_t *c, int round)
 {
-	if (!c->running || round <= 0)
-		return 0;
+	if (!c->running || round <= 0 || c->intblock || c->timer_int_pending || (c->g[ISR_REGISTER] & 0x7f))
+		return 0;   // (an interrupt to look at between the rounds: the interpreter)
 	// (this round's `round` cycles are still to be counted; the rounds after it that end with cycles left in the
 	// segment are taken, the interpreter runs the rest as it would)
 	const int32_t n = (c->icount - round - 1) / round;
@@ -3983,6 +4942,7 @@ int e132xs_skip_rounds(e132xs_t *c, int round)
 int e132xs_init(e132xs_t *c, int type, int bus16)
 {
 	memset(c, 0, sizeof(*c));
+	s_nolib = getenv("E1_NOLIB") != NULL;
 	c->rd = (e132xs_page *)calloc(E132XS_PAGES, sizeof(e132xs_page));
 	c->wr = (e132xs_page *)calloc(E132XS_PAGES, sizeof(e132xs_page));
 	if (!c->rd || !c->wr) {
@@ -4001,6 +4961,10 @@ int e132xs_init(e132xs_t *c, int type, int bus16)
 
 void e132xs_exit(e132xs_t *c)
 {
+#ifdef E1_JIT
+	if (s_ej_c == c)
+		ej_exit();
+#endif
 	free(c->rd);
 	free(c->wr);
 	free(c->wq);
@@ -4033,6 +4997,10 @@ void e132xs_reset(e132xs_t *c)
 
 void e132xs_post_load(e132xs_t *c)
 {
+#ifdef E1_JIT
+	if (s_ej_c == c && s_ej_on > 0)
+		ej_flush();   // (the memory replaced)
+#endif
 	c->fetch_page = ~0u;
 	c->running = 0;
 	c->abort = 0;

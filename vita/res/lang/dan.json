@@ -417,6 +417,11 @@
   "Original": "Original",
   "Zoom": "Zoom",
   "Stretch": "Stræk",
-  "Fit": "Tilpas"
+  "Fit": "Tilpas",
+  "Monitor": "Skærm",
+  "Crop": "Beskær",
+  "Center": "Midte",
+  "This game's monitors side by side: all of them, or only one (kept for this game)": "Spillets skærme side om side: alle eller kun én (kun dette spil)",
+  "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)": "Skærer billedets sider af, som MAMEs beskårne visning (Neo Geo-bjælker i kanten; kun dette spil)"
  }
 }

@@ -755,6 +755,17 @@ void rbx_settings_load_game(const char *set)
 	s_game_on = s_keys_on = 0;
 	snprintf(s_game, sizeof(s_game), "%s", set);
 	snprintf(g_settings.last_game, sizeof(g_settings.last_game), "%s", set);
+	g_settings.screen_sel = g_settings.crop = 0;   // (the game's view: its own file only)
+	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_view.cfg", s_game);
+	FILE *vf = fopen(p, "r");
+	if (vf) {
+		char key[32], sval[32];
+		while (read_kv(vf, key, sizeof(key), sval, sizeof(sval))) {
+			if (!strcmp(key, "screen")) g_settings.screen_sel = clampi(atoi(sval), 0, 8);
+			else if (!strcmp(key, "crop")) g_settings.crop = clampi(atoi(sval), 0, RBX_CROP_STEPS - 1);
+		}
+		fclose(vf);
+	}
 	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_game.cfg", s_game);
 	FILE *f = fopen(p, "r");
 	if (f) {
@@ -850,6 +861,24 @@ int rbx_settings_has_game(void)
 int rbx_settings_has_keys(void)
 {
 	return s_game[0] && s_keys_on;
+}
+
+void rbx_settings_save_view(void)
+{
+	if (!s_game[0])
+		return;
+	char p[96];
+	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_view.cfg", s_game);
+	if (!g_settings.screen_sel && !g_settings.crop) {
+		sceIoRemove(p);
+		return;
+	}
+	sceIoMkdir(GAME_CFG_DIR, 0777);
+	FILE *f = fopen(p, "w");
+	if (!f)
+		return;
+	fprintf(f, "screen=%d\ncrop=%d\n", g_settings.screen_sel, g_settings.crop);
+	fclose(f);
 }
 
 void rbx_settings_use_global(void)

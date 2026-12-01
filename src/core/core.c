@@ -106,6 +106,9 @@ extern const rbx_module rbx_mod_midway;
 #ifdef RBX_MOD_METRO
 extern const rbx_module rbx_mod_metro;
 #endif
+#ifdef RBX_MOD_FUUKI
+extern const rbx_module rbx_mod_fuuki;
+#endif
 #ifdef RBX_MOD_EOLITH
 extern const rbx_module rbx_mod_eolith;
 #endif
@@ -179,6 +182,9 @@ static const rbx_module *const s_modules[] = {
 #ifdef RBX_MOD_METRO
 	&rbx_mod_metro,
 #endif
+#ifdef RBX_MOD_FUUKI
+	&rbx_mod_fuuki,
+#endif
 #ifdef RBX_MOD_EOLITH
 	&rbx_mod_eolith,
 #endif
@@ -204,23 +210,49 @@ static int builtin_count(void)
 	return s_builtin;
 }
 
+// the boards' first game numbers, made once: a game's board by a binary search (the walk over every module's boards
+// was in each name / title / flags lookup: thousands of them in the list's scan and sort at start)
+#define MAX_BOARD_IDX 1024
+static struct { int start; const rbx_board_tab *t; int m; } s_bidx[MAX_BOARD_IDX];
+static int s_nbidx = -1;
+static void board_index(void)
+{
+	int n = 0, at = 0;
+	for (int m = 0; m < NMODULES; m++)
+		for (int b = 0; b < s_modules[m]->nboards && n < MAX_BOARD_IDX; b++) {
+			s_bidx[n].start = at;
+			s_bidx[n].t = &s_modules[m]->boards[b];
+			s_bidx[n].m = m;
+			at += s_modules[m]->boards[b].count;
+			n++;
+		}
+	s_nbidx = n;
+}
 static const rbx_game *game_at_mod(int i, const rbx_driver **drv, int *mod)
 {
 	if (i >= builtin_count() && i - builtin_count() < s_nuser)
 		i = s_user[i - builtin_count()].base;
-	for (int m = 0; m < NMODULES; m++)
-		for (int b = 0; b < s_modules[m]->nboards; b++) {
-			const rbx_board_tab *t = &s_modules[m]->boards[b];
-			if (i < t->count) {
-				if (drv)
-					*drv = t->drv;
-				if (mod)
-					*mod = m;
-				return &t->games[i];
-			}
-			i -= t->count;
-		}
-	return NULL;
+	if (s_nbidx < 0)
+		board_index();
+	if (i < 0 || !s_nbidx)
+		return NULL;
+	int lo = 0, hi = s_nbidx - 1;   // (the last board whose start is <= i)
+	while (lo < hi) {
+		const int mid = (lo + hi + 1) / 2;
+		if (s_bidx[mid].start <= i)
+			lo = mid;
+		else
+			hi = mid - 1;
+	}
+	const rbx_board_tab *t = s_bidx[lo].t;
+	i -= s_bidx[lo].start;
+	if (i >= t->count)
+		return NULL;
+	if (drv)
+		*drv = t->drv;
+	if (mod)
+		*mod = s_bidx[lo].m;
+	return &t->games[i];
 }
 static const rbx_game *game_at(int i, const rbx_driver **drv) { return game_at_mod(i, drv, NULL); }
 
@@ -295,6 +327,48 @@ const char *rbx_game_parent(int i)
 	const rbx_game *g = game_at(i, NULL);
 	return g ? g->parent : NULL;
 }
+static const rbx_game *find_game(const char *set);
+int rbx_game_in_merged_zip(int i, const char *parent_zip)
+{
+	if (user_of(i) >= 0)
+		return 0;
+	const rbx_game *g = game_at(i, NULL);
+	const rbx_game *p = g && g->parent ? find_game(g->parent) : NULL;
+	if (!g || !p || !g->loads)
+		return 0;
+	// the clone's first ROM file that its parent does not load: in a merged set it is in the parent's zip
+	uint32_t crc = 0;
+	for (const rbx_rom_load *l = g->loads; l->op != RBX_ROM_END && !crc; l++) {
+		if (l->op != RBX_ROM_LOAD || !l->file || !l->crc)
+			continue;
+		int shared = 0;
+		for (const rbx_rom_load *q = p->loads; q && q->op != RBX_ROM_END && !shared; q++)
+			shared = q->op == RBX_ROM_LOAD && q->crc == l->crc;
+		if (!shared)
+			crc = l->crc;
+	}
+	if (!crc)
+		return 0;
+	// (the parent's zips one at a time: the clones of a parent come together in the tables, so keep the last one;
+	// the list's refresh and the check behind it may both scan: a lock)
+	static rbx_zip *z;
+	static char zpath[256];
+	static int lock;
+	while (__atomic_exchange_n(&lock, 1, __ATOMIC_ACQUIRE))
+		;
+	if (strcmp(zpath, parent_zip)) {
+		if (z)
+			rbx_zip_close(z);
+		z = rbx_zip_open(parent_zip);
+		snprintf(zpath, sizeof(zpath), "%s", parent_zip);
+	}
+	int found = 0;
+	for (int k = 0; z && k < rbx_zip_count(z) && !found; k++)
+		found = rbx_zip_get(z, k) && rbx_zip_get(z, k)->crc == crc;
+	__atomic_store_n(&lock, 0, __ATOMIC_RELEASE);
+	return found;
+}
+
 const char *rbx_game_title(int i)
 {
 	if (user_of(i) >= 0)
@@ -306,13 +380,17 @@ const char *rbx_game_year(int i) { const rbx_game *g = game_at(i, NULL); return 
 const char *rbx_game_maker(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->maker : NULL; }
 const char *rbx_game_board(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->board : NULL; }
 int rbx_game_rot(int i) { const rbx_game *g = game_at(i, NULL); return g ? g->rot : 0; }
+#include "mahjong_sets.inc"
+static int cmp_set(const void *k, const void *e) { return strcmp((const char *)k, *(const char *const *)e); }
 int rbx_game_flags(int i)
 {
 	const rbx_driver *drv;
 	const rbx_game *g = game_at(i, &drv);
 	if (!g)
 		return 0;
-	return g->flags | (drv->supported && !drv->supported(g->machine) ? RBX_GF_UNSUPPORTED : 0);
+	const int mahjong = bsearch(g->set, k_mahjong_sets, sizeof(k_mahjong_sets) / sizeof(k_mahjong_sets[0]),
+	                            sizeof(k_mahjong_sets[0]), cmp_set) != NULL;   // (no mahjong keys: mahjong_sets.inc)
+	return g->flags | (mahjong || (drv->supported && !drv->supported(g->machine)) ? RBX_GF_UNSUPPORTED : 0);
 }
 int rbx_game_find(const char *set)
 {

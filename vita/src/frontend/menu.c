@@ -529,8 +529,9 @@ enum { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_CONTROLS, PAGE_DIPS, PAGE_CHEA
 enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // the Settings page (user 11-22) and its sub-pages (user 11-25): Folders (ROM, snap, marquee: 11-24), BIOS (Neo Geo: its
 // list of BIOSes)
-enum { SET_LANG, SET_THEME, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };   // (SET_THEME: the UI theme, user 11-29; Group
-// tabs removed: the grouping is the options' Group games by, or the theme's)
+// (SET_THEME: the UI theme, user 11-29. Group, Sort, Clones: the game list's, in its options only, moved here from the
+// options' first page, user 12-01; set_list)
+enum { SET_LANG, SET_THEME, SET_GROUP, SET_SORT, SET_CLONES, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
 // Settings > Theme (user 11-29: a page of its own): the theme, its music on / off and volume, its cursor sound, the
 // focused title's scrolling, the Theme Store
 enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_SNAPFIT, TH_STORE, TH_BACK, TH_COUNT };
@@ -575,12 +576,8 @@ static int main_list(int *k)
 		k[n++] = M_DISPLAY;
 		k[n++] = M_SOUND;
 		k[n++] = M_CONTROLS;
-		k[n++] = M_SETTINGS;
 		k[n++] = M_CONTENT;   // (Content Download: the list's options only, user 11-25)
-		if (!LT->grp_lock)   // (a theme that fixes the grouping: no Group row)
-			k[n++] = M_GROUP;
-		k[n++] = M_SORT;
-		k[n++] = M_CLONES;
+		k[n++] = M_SETTINGS;   // (above Refresh ROM list; Group, Sort and Clones in it, user 12-01)
 		k[n++] = M_REFRESH;
 		k[n++] = M_ABOUT;
 		k[n++] = M_EXIT;   // (user 11-15: the app can be closed from the list's options too; no Back: START / the
@@ -601,6 +598,40 @@ static int main_list(int *k)
 	return n;
 }
 static int main_rows(void) { int k[M_COUNT]; return main_list(k); }
+// the Settings page's rows -> SET_* (the list's Group, Sort, Clones in its options only; no Group with a theme that
+// fixes the grouping)
+static int set_list(int *k)
+{
+	int n = 0;
+	k[n++] = SET_LANG;
+	k[n++] = SET_THEME;
+	if (s_list_mode) {
+		if (!LT->grp_lock)
+			k[n++] = SET_GROUP;
+		k[n++] = SET_SORT;
+		k[n++] = SET_CLONES;
+	}
+	k[n++] = SET_FOLDERS;
+	k[n++] = SET_BIOS;
+	k[n++] = SET_BACK;
+	return n;
+}
+static int set_rows(void) { int k[SET_COUNT]; return set_list(k); }
+static int set_kind(int row)
+{
+	int k[SET_COUNT];
+	const int n = set_list(k);
+	return row >= 0 && row < n ? k[row] : SET_BACK;
+}
+static int set_row(int kind)
+{
+	int k[SET_COUNT];
+	const int n = set_list(k);
+	for (int i = 0; i < n; i++)
+		if (k[i] == kind)
+			return i;
+	return 0;
+}
 static int main_kind(int row)
 {
 	int k[M_COUNT];
@@ -610,7 +641,8 @@ static int main_kind(int row)
 enum { S_SLOT, S_SAVE, S_LOAD, S_BACK, S_COUNT };
 
 #define D_NEON_N 7   // (user 11-22: the list's corridor knobs, in the list's options for now; the games' stay fixed)
-enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_THEME, D_LAYOUT, D_NEON,
+enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_MONITOR, D_CROP, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_THEME,
+	D_LAYOUT, D_NEON,
 	D_NEONGAP = D_NEON + D_NEON_N, D_BACK, D_COUNT };   // (D_NEONGAP: the list corridor's walls apart, user 11-22)
 // the rows shown: Border color only with a border that shows it (Color, Marquee); the list's neon only in builds with
 // the logger (user 11-23: fixed, debug only)
@@ -624,6 +656,8 @@ static int disp_list(int *k)
 	int n = 0;
 	for (int d = 0; d < D_COUNT; d++)
 		if (d != D_LAYOUT && d != D_THEME &&   // (the theme: Settings > Theme, user 11-29; its colours too: the UI theme's)
+			// (the game's view, in a game only: Monitor for a cabinet of several, Crop; user 12-01)
+			(d != D_MONITOR || (!s_list_mode && rbx_screens() > 1)) && (d != D_CROP || !s_list_mode) &&
 			(d != D_BORDER_COL || g_settings.border == RBX_BORDER_COLOR || g_settings.border == RBX_BORDER_MARQUEE) &&
 			(d < D_NEON || d > D_NEONGAP || NEON_ROWS))
 			k[n++] = d;
@@ -1069,6 +1103,8 @@ static const char *page_row_help(void)
 		case D_FRAMEBUF: return "1 frame: the game may run a frame ahead to even out slow frames (input about 17 ms later). Auto: on for the games that need it";
 		case D_ASPECT: return "4:3, 14:9 (between 4:3 and full), the full screen, or the largest whole-number scale";
 		case D_ROTATE: return "Auto: vertical games upright. Vertical L / R: hold the Vita turned, the controls turn with it";
+		case D_MONITOR: return "This game's monitors side by side: all of them, or only one (kept for this game)";
+		case D_CROP: return "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)";
 		case D_FILTER: return "Smooth or sharp pixels";
 		case D_SCAN: return "Scanlines over the game picture, as on an arcade monitor";
 		case D_SCAN_STR: return "How dark the scanlines are";
@@ -1083,13 +1119,16 @@ static const char *page_row_help(void)
 			return "The game list's neon background (for now: to be fixed once set)";
 		return NULL;
 	case PAGE_SETTINGS:
-		if (s_sel == SET_FOLDERS)
-			return "Other folders for ROMs, snaps and marquees (e.g. RetroArch's)";
-		if (s_sel == SET_BIOS)
-			return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
-		if (s_sel == SET_THEME)
-			return "The game list's theme, its music and sounds, and the Theme Store";
-		return s_sel == SET_LANG ? "The language of the menus and messages" : NULL;
+		switch (set_kind(s_sel)) {
+		case SET_FOLDERS: return "Other folders for ROMs, snaps and marquees (e.g. RetroArch's)";
+		case SET_BIOS: return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
+		case SET_THEME: return "The game list's theme, its music and sounds, and the Theme Store";
+		case SET_LANG: return "The language of the menus and messages";
+		case SET_GROUP: return "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)";
+		case SET_SORT: return "The games' order: by name, A to Z or Z to A";
+		case SET_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
+		}
+		return NULL;
 	case PAGE_THEME:
 		switch (th_kind(s_sel)) {
 		case TH_LAYOUT: return "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)";
@@ -1499,7 +1538,7 @@ static int page_items(void)
 	case PAGE_DIPS: return dip_items();
 	case PAGE_CHEATS: return cheat_rows();
 	case PAGE_STATES: return S_COUNT;
-	case PAGE_SETTINGS: return SET_COUNT;
+	case PAGE_SETTINGS: return set_rows();
 	case PAGE_THEME: return TH_ROWS;
 	case PAGE_FOLDERS: return FD_COUNT;
 	case PAGE_FOLDER_LIST: return fl_count() + 2;
@@ -1581,7 +1620,7 @@ static void page_back(void)
 	}
 	if (from == PAGE_FOLDERS || from == PAGE_BIOS || from == PAGE_THEME) {   // (Settings' sub-pages: back to their row)
 		go_page(PAGE_SETTINGS);
-		s_sel = from == PAGE_FOLDERS ? SET_FOLDERS : from == PAGE_BIOS ? SET_BIOS : SET_THEME;
+		s_sel = set_row(from == PAGE_FOLDERS ? SET_FOLDERS : from == PAGE_BIOS ? SET_BIOS : SET_THEME);
 		return;
 	}
 	go_page(PAGE_MAIN);
@@ -1625,6 +1664,29 @@ static int aspect_pos(int a)
 }
 static const char *const filter[] = { "Smooth", "Sharp" };
 static const char *const rotate[] = { "Auto", "Off", "Vertical L", "Vertical R" };
+// Monitor (a cabinet of several side by side: Outrunners, Darius ...): all of them, or one; its names by the count
+static const char *monitor_name(int i)
+{
+	static const char *const two[] = { "All", "Left", "Right" }, *const three[] = { "All", "Left", "Center", "Right" };
+	static char k[16];
+	const int n = rbx_screens();
+	if (n == 2 && i < 3)
+		return two[i];
+	if (n == 3 && i < 4)
+		return three[i];
+	if (!i)
+		return "All";
+	snprintf(k, sizeof(k), "%d", i);
+	return k;
+}
+static const char *crop_name(int i)
+{
+	static char k[RBX_CROP_STEPS][16];
+	if (!i)
+		return "Off";
+	snprintf(k[i], sizeof(k[i]), T("%d px"), RBX_CROP_PX(i));
+	return k[i];
+}
 static const char *const framebuf[] = { "Auto", "Off", "1 frame" };
 // Frame buffer's value as shown: Auto with what it means for the running game
 static const char *framebuf_text(void)
@@ -1722,21 +1784,21 @@ static int item_choices(const char **out, int *cur, const char **title)
 	*cur = 0;
 	*title = "";
 	s_choice_kind = CH_TEXT;
-	if (s_page == PAGE_MAIN && main_kind(s_sel) == M_GROUP) {
+	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_GROUP) {
 		for (int i = 0; i < RBX_GROUP_COUNT; i++)
 			out[i] = s_group_name[i];
 		*cur = g_settings.list_group;
 		*title = "Group games by";
 		return RBX_GROUP_COUNT;
 	}
-	if (s_page == PAGE_MAIN && main_kind(s_sel) == M_SORT) {
+	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_SORT) {
 		out[0] = s_sort_name[0];
 		out[1] = s_sort_name[1];
 		*cur = g_settings.list_sort;
 		*title = "Sort games";
 		return 2;
 	}
-	if (s_page == PAGE_MAIN && main_kind(s_sel) == M_CLONES) {
+	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_CLONES) {
 		out[0] = s_clones_name[0];
 		out[1] = s_clones_name[1];
 		*cur = g_settings.list_clones;
@@ -1748,6 +1810,26 @@ static int item_choices(const char **out, int *cur, const char **title)
 		switch (disp_kind(s_sel)) {
 		case D_ASPECT: v = aspect; n = RBX_ASPECT_COUNT; *cur = aspect_pos(g_settings.aspect); *title = "Screen"; break;
 		case D_ROTATE: v = rotate; n = RBX_ROT_COUNT; *cur = g_settings.rotate; *title = "Rotate"; break;
+		case D_MONITOR: {
+			static const char *mv[9];
+			n = rbx_screens() + 1;
+			for (int i = 0; i < n && i < 9; i++)
+				mv[i] = monitor_name(i);
+			v = mv;
+			*cur = g_settings.screen_sel;
+			*title = "Monitor";
+			break;
+		}
+		case D_CROP: {
+			static const char *cv[RBX_CROP_STEPS];
+			for (int i = 0; i < RBX_CROP_STEPS; i++)
+				cv[i] = crop_name(i);
+			v = cv;
+			n = RBX_CROP_STEPS;
+			*cur = g_settings.crop;
+			*title = "Crop";
+			break;
+		}
 		case D_FRAMEBUF: v = framebuf; n = RBX_FRAMEBUF_COUNT; *cur = g_settings.frame_buffer; *title = "Frame buffer"; break;
 		case D_FILTER: v = filter; n = RBX_FILTER_COUNT; *cur = g_settings.filter; *title = "Filter"; break;
 		case D_SCAN: v = scan; n = RBX_SCAN_COUNT; *cur = g_settings.scan_type; *title = "Scanlines"; break;
@@ -1869,7 +1951,7 @@ static int item_choices(const char **out, int *cur, const char **title)
 			out[i] = s_snapfit_name[i];
 		*cur = g_settings.snap_fit;
 		*title = "Snap display";
-	} else if (s_page == PAGE_SETTINGS && s_sel == SET_LANG && rbx_lang_count() > 0) {
+	} else if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_LANG && rbx_lang_count() > 0) {
 		// the languages by their own names (user 11-23: the row's choice window, as the other rows)
 		n = rbx_lang_count() < MAX_CHOICES ? rbx_lang_count() : MAX_CHOICES;
 		for (int i = 0; i < n; i++)
@@ -1973,7 +2055,7 @@ static void set_choice(int idx)
 		}
 		return;
 	}
-	if (s_page == PAGE_SETTINGS && s_sel == SET_LANG) {
+	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_LANG) {
 		// the language directly (stepping would load each language on the way)
 		if (idx >= 0 && idx < n && idx != cur) {
 			snprintf(g_settings.language, sizeof(g_settings.language), "%s", rbx_lang_at(idx)->code);
@@ -2022,24 +2104,20 @@ static void change(int dir)
 {
 	switch (s_page) {
 	case PAGE_MAIN:
-		if (main_kind(s_sel) == M_GROUP) {
-			g_settings.list_group = wrap(g_settings.list_group + dir, RBX_GROUP_COUNT);
-			s_changed = 1;
-		}
-		if (main_kind(s_sel) == M_SORT) {
-			g_settings.list_sort = !g_settings.list_sort;
-			s_changed = 1;
-		}
-		if (main_kind(s_sel) == M_CLONES) {
-			g_settings.list_clones = !g_settings.list_clones;
-			s_changed = 1;
-		}
 		break;
 	case PAGE_DISPLAY:
 		switch (disp_kind(s_sel)) {
 		case D_FPS: g_settings.show_fps = !g_settings.show_fps; break;
 		case D_ASPECT: g_settings.aspect = s_aspect_order[wrap(aspect_pos(g_settings.aspect) + dir, RBX_ASPECT_COUNT)]; break;
 		case D_ROTATE: g_settings.rotate = wrap(g_settings.rotate + dir, RBX_ROT_COUNT); break;
+		case D_MONITOR:   // (the game's alone: its view file at once)
+			g_settings.screen_sel = wrap(g_settings.screen_sel + dir, rbx_screens() + 1);
+			rbx_settings_save_view();
+			break;
+		case D_CROP:
+			g_settings.crop = wrap(g_settings.crop + dir, RBX_CROP_STEPS);
+			rbx_settings_save_view();
+			break;
 		case D_FRAMEBUF: g_settings.frame_buffer = wrap(g_settings.frame_buffer + dir, RBX_FRAMEBUF_COUNT); break;
 		case D_FILTER: g_settings.filter = wrap(g_settings.filter + dir, RBX_FILTER_COUNT); break;
 		case D_SCAN: g_settings.scan_type = wrap(g_settings.scan_type + dir, RBX_SCAN_COUNT); break;
@@ -2164,7 +2242,19 @@ static void change(int dir)
 		s_changed = 1;
 		break;
 	case PAGE_SETTINGS:
-		if (s_sel == SET_LANG && rbx_lang_count() > 0) {   // (the next language: every text drawn again in it)
+		if (set_kind(s_sel) == SET_GROUP) {
+			g_settings.list_group = wrap(g_settings.list_group + dir, RBX_GROUP_COUNT);
+			s_changed = 1;
+		}
+		if (set_kind(s_sel) == SET_SORT) {
+			g_settings.list_sort = !g_settings.list_sort;
+			s_changed = 1;
+		}
+		if (set_kind(s_sel) == SET_CLONES) {
+			g_settings.list_clones = !g_settings.list_clones;
+			s_changed = 1;
+		}
+		if (set_kind(s_sel) == SET_LANG && rbx_lang_count() > 0) {   // (the next language: every text drawn again in it)
 			int i = rbx_lang_index(g_settings.language);
 			i = wrap((i < 0 ? 0 : i) + dir, rbx_lang_count());
 			snprintf(g_settings.language, sizeof(g_settings.language), "%s", rbx_lang_at(i)->code);
@@ -2663,10 +2753,10 @@ static rbx_menu_result confirm(void)
 		else change(+1);
 		break;
 	case PAGE_SETTINGS:
-		if (s_sel == SET_BACK) go_page(PAGE_MAIN);
-		else if (s_sel == SET_FOLDERS) go_page(PAGE_FOLDERS);
-		else if (s_sel == SET_BIOS) go_page(PAGE_BIOS);
-		else if (s_sel == SET_THEME) go_page(PAGE_THEME);
+		if (set_kind(s_sel) == SET_BACK) go_page(PAGE_MAIN);
+		else if (set_kind(s_sel) == SET_FOLDERS) go_page(PAGE_FOLDERS);
+		else if (set_kind(s_sel) == SET_BIOS) go_page(PAGE_BIOS);
+		else if (set_kind(s_sel) == SET_THEME) go_page(PAGE_THEME);
 		else change(+1);
 		break;
 	case PAGE_THEME:   // (Theme, Music volume, Title scrolling: their dropdowns, item_choices)
@@ -3718,6 +3808,100 @@ static void content_progress(const char *stage, int pct)
 	ui_commit(c);
 	rbx_video_present();
 }
+// the ROM list's scan with a progress window (user 12-02: a Refresh looked frozen; a folder of 40,848 zips takes
+// minutes to read on the Vita)
+static uint64_t s_sp_last;
+static int s_sp_cancel;   // (Refresh: the back button stops the scan; 2: pressed before, waiting for its release)
+static int scan_progress(int stage, int done, int total)
+{
+	ps_poll();   // (the PS button: a double press still goes home during a long scan, user 12-02)
+	if (s_sp_cancel) {
+		SceCtrlData pad;
+		const uint32_t back = g_settings.menu_confirm == RBX_CONFIRM_CIRCLE ? SCE_CTRL_CROSS : SCE_CTRL_CIRCLE;
+		const int down = sceCtrlPeekBufferPositive(0, &pad, 1) >= 0 && (pad.buttons & back);
+		if (s_sp_cancel == 2 && !down)
+			s_sp_cancel = 1;
+		else if (s_sp_cancel == 1 && down)
+			return 1;
+	}
+	const uint64_t now = sceKernelGetProcessTimeWide();
+	static int last_stage = -1;
+	if (stage != last_stage) {   // (the start's timing: each stage's start in the log)
+		RBX_LOG("games: scan stage %d", stage);
+		last_stage = stage;
+	}
+	if (now - s_sp_last < 100000 || !s_cv)   // (a window 10 times a second)
+		return 0;
+	s_sp_last = now;
+	UiCanvas *c = s_cv;
+	const int mw = 640, mh = 130, mx = (SCREEN_W - mw) / 2, my = (SCREEN_H - mh) / 2;
+	if (s_ct_under)
+		ui_blit(c, s_ct_under);
+	window_box(c, mx, my, mw, mh, COL_SEL, COL_PANEL);
+	static const char *const stages[3] = { "Reading the ROM folder", "Checking the ROMs", "Looking in the merged sets" };
+	const char *st = T(stages[stage < 0 || stage > 2 ? 1 : stage]);
+	int pct = total > 0 ? (int)((int64_t)done * 100 / total) : -1;
+	if (pct > 99)
+		pct = 99;
+	char t[128];
+	if (pct >= 0)
+		snprintf(t, sizeof(t), "%s  %d%%", st, pct);
+	else
+		snprintf(t, sizeof(t), "%s  (%d)", st, done);
+	ui_text(c, mx + 24, my + 46, COL_TEXT, 1.0f, t);
+	rrect(c, mx + 24, my + 70, mw - 48, 14, 6, UI_RGBA(0xFF, 0xFF, 0xFF, 0x20));
+	if (pct > 0)
+		rrect(c, mx + 24, my + 70, (mw - 48) * pct / 100, 14, 6, COL_SEL);
+	if (stage == 0)
+		ui_text(c, mx + 24, my + mh - 18, COL_DIM, 0.8f, T("A big folder takes a while: it is kept for the next start"));
+	if (s_sp_cancel) {
+		const char *cl = T("Cancel");
+		char h[64];
+		snprintf(h, sizeof(h), "%s %s", g_settings.menu_confirm == RBX_CONFIRM_CIRCLE ? "\xc3\x97" : "\xe2\x97\x8b", cl);
+		ui_text(c, mx + mw - 24 - (int)(strlen(cl) * 9) - 30, my + 22, COL_DIM, 0.8f, h);
+	}
+	{   // (the window opaque: the theme's panel colour may be see-through, and the GPU's rows are behind the canvas)
+		uint32_t *px = ui_pixels(c);
+		for (int y = my; y < my + mh; y++)
+			for (int x = mx; x < mx + mw; x++)
+				px[y * SCREEN_W + x] |= 0xFF000000u;
+	}
+	ui_commit(c);
+	rbx_video_present();
+	return 0;
+}
+static int gl_scan(const char *const *dirs, int ndirs);
+// gl_scan behind the progress window (the screen as it is under it)
+// can_cancel: the back button stops it, the list as it was kept (-1 returned)
+static int gl_scan_progress(const char *const *dirs, int ndirs, int can_cancel)
+{
+	ensure_canvases();
+	s_ct_under = (uint32_t *)malloc((size_t)SCREEN_W * SCREEN_H * 4);
+	if (s_ct_under) {   // the screen as shown (the list's rows are the GPU's, not on the canvas: user 12-02), opaque
+		SceDisplayFrameBuf dfb;
+		memset(&dfb, 0, sizeof(dfb));
+		dfb.size = sizeof(dfb);
+		const uint32_t *fb = sceDisplayGetFrameBuf(&dfb, SCE_DISPLAY_SETBUF_NEXTFRAME) >= 0 ? (const uint32_t *)dfb.base : NULL;
+		if (fb)
+			for (int y = 0; y < SCREEN_H; y++)
+				for (int x = 0; x < SCREEN_W; x++)
+					s_ct_under[y * SCREEN_W + x] = fb[y * (int)dfb.pitch + x] | 0xFF000000u;
+		else
+			memcpy(s_ct_under, ui_pixels(s_cv), (size_t)SCREEN_W * SCREEN_H * 4);
+	}
+	s_sp_last = sceKernelGetProcessTimeWide() - 60000;   // (the first window after 40 ms: not for a quick scan)
+	rbx_video_strips_keep(1);   // (the list's GPU rows are drawn over the canvas: off under the window, user 12-02)
+	s_sp_cancel = can_cancel ? 2 : 0;
+	rbx_games_set_progress(scan_progress);
+	const int r = gl_scan(dirs, ndirs);
+	rbx_games_set_progress(NULL);
+	s_sp_cancel = 0;
+	rbx_video_strips_keep(0);
+	free(s_ct_under);
+	s_ct_under = NULL;
+	return r;
+}
+
 static void content_get(int row)
 {
 	static const struct { const char *name, *file, *dest; } k_ct[] = {
@@ -4053,8 +4237,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 			break;
 		}
 		case PAGE_DISPLAY: {
-			static const char *const names[D_NEON] = { "Show FPS", "Frame buffer", "Screen", "Rotate", "Filter", "Scanlines",
-				"Scanline strength", "Border (4:3 / 2x)", "Border color", "Menu colors", "Layout" };
+			static const char *const names[D_NEON] = { "Show FPS", "Frame buffer", "Screen", "Rotate", "Monitor", "Crop", "Filter",
+				"Scanlines", "Scanline strength", "Border (4:3 / 2x)", "Border color", "Menu colors", "Layout" };
 			const int d = disp_kind(i);
 			static char nn[48];
 			if (d == D_NEONGAP)
@@ -4074,6 +4258,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 			case D_FPS: v = g_settings.show_fps ? VAL_ON : VAL_OFF; break;
 			case D_ASPECT: v = aspect[aspect_pos(g_settings.aspect)]; break;
 			case D_ROTATE: v = rotate[g_settings.rotate]; break;
+			case D_MONITOR: v = monitor_name(g_settings.screen_sel); break;
+			case D_CROP: v = crop_name(g_settings.crop); break;
 			case D_FRAMEBUF: v = framebuf_text(); break;
 			case D_FILTER: v = filter[g_settings.filter]; break;
 			case D_SCAN: v = scan[g_settings.scan_type]; break;
@@ -4265,13 +4451,20 @@ static void menu_paint(UiCanvas *c, int overlay)
 			break;
 		case PAGE_SETTINGS: {
 			const int li = rbx_lang_index(g_settings.language);
-			if (i == SET_LANG)
+			const int sk = set_kind(i);
+			if (sk == SET_LANG)
 				item(c, px, ty, i, s_sel, "Language", li >= 0 ? rbx_lang_at(li)->name : "English");
-			else if (i == SET_THEME)
+			else if (sk == SET_THEME)
 				item(c, px, ty, i, s_sel, "Theme  >", NULL);
-			else if (i == SET_FOLDERS)
+			else if (sk == SET_GROUP)
+				item(c, px, ty, i, s_sel, "Group games by", s_group_name[g_settings.list_group]);
+			else if (sk == SET_SORT)
+				item(c, px, ty, i, s_sel, "Sort games", s_sort_name[g_settings.list_sort]);
+			else if (sk == SET_CLONES)
+				item(c, px, ty, i, s_sel, "Clones", s_clones_name[g_settings.list_clones]);
+			else if (sk == SET_FOLDERS)
 				item(c, px, ty, i, s_sel, "Folders  >", NULL);
-			else if (i == SET_BIOS)
+			else if (sk == SET_BIOS)
 				item(c, px, ty, i, s_sel, "BIOS  >", NULL);
 			else
 				item(c, px, ty, i, s_sel, "Back", NULL);
@@ -5673,10 +5866,20 @@ static int gl_scan(const char *const *dirs, int ndirs)
 {
 	int present = 0;
 	const uint64_t s0 = sceKernelGetProcessTimeWide();
-	s_gl_n = rbx_games_scan(dirs, ndirs, s_found, RBX_GAMES_MAX, &present);
-	RBX_LOG("games: scan %u ms", (unsigned)((sceKernelGetProcessTimeWide() - s0) / 1000));
-	if (s_gl_n < 0)
-		s_gl_n = 0;
+	static rbx_game_found *kept;   // (a cancelled scan: the list as it was, put back)
+	const int n0 = s_gl_n;
+	kept = s_sp_cancel && n0 > 0 ? (rbx_game_found *)malloc(sizeof(rbx_game_found) * (size_t)n0) : NULL;
+	if (kept)
+		memcpy(kept, s_found, sizeof(rbx_game_found) * (size_t)n0);
+	const int sn = rbx_games_scan(dirs, ndirs, s_found, RBX_GAMES_MAX, &present);
+	RBX_LOG("games: scan %u ms%s", (unsigned)((sceKernelGetProcessTimeWide() - s0) / 1000), sn == -2 ? " (cancelled)" : "");
+	if (sn == -2 && kept) {
+		memcpy(s_found, kept, sizeof(rbx_game_found) * (size_t)n0);
+		free(kept);
+		return -1;
+	}
+	free(kept);
+	s_gl_n = sn < 0 ? 0 : sn;
 	{	// only the games of the boards that run, and with a list only those it names
 		const int listed = rbx_gamelist_load();
 		int m = 0;
@@ -6113,11 +6316,49 @@ static void battery(UiCanvas *c, int x, int y, int pct, int chg, uint32_t col)
 			ui_rect(c, bx + bolt[r][0], by + r, bolt[r][1], 1, COL_STAR);
 	}
 }
+// the header's count (user 12-02): the games with a ROM / all the games of the view (the search, all games, or the
+// maker's system), whatever the filter shows; kept until the view changes
+static void gl_view_counts(int *have, int *total)
+{
+	static int k_n = -1, k_mk, k_tab, k_all, k_clones, h, t;
+	static char k_search[sizeof(s_search)];
+	const int m = s_gl_nmk ? s_gl_mk[s_gl_mkc] : -2, all = gl_group() == RBX_GROUP_ALL;
+	if (k_n != s_gl_n || k_mk != m || k_tab != s_gl_tab || k_all != all || k_clones != g_settings.list_clones ||
+	    strcmp(k_search, s_search)) {
+		k_n = s_gl_n;
+		k_mk = m;
+		k_tab = s_gl_tab;
+		k_all = all;
+		k_clones = g_settings.list_clones;
+		snprintf(k_search, sizeof(k_search), "%s", s_search);
+		h = t = 0;
+		for (int i = 0; i < s_gl_n; i++) {
+			if (g_settings.list_clones && s_gl_clone[i])
+				continue;
+			if (s_search[0]) {
+				if (!gl_search_match(i))
+					continue;
+			} else if (!all && (!s_gl_ntabs || gl_maker(i) != m || strcmp(gl_board(i), s_gl_tabs[s_gl_tab])))
+				continue;
+			t++;
+			h += gl_playable(i);
+		}
+	}
+	*have = h;
+	*total = t;
+}
+
 static void gl_header(UiCanvas *c, int n, int sel)
 {
 	char title[160];
 	if (!LT->hdr_show)
 		return;
+	{   // (not the position: the games with a ROM / all, user 12-02)
+		int have, total;
+		gl_view_counts(&have, &total);
+		sel = have - 1;
+		n = total;
+	}
 	const int base = GL_HDR * 32 / 56;   // (user 11-22: the text in the middle of the header band)
 	const int tx = LT->hdr_title_x + draw_brand(c, LT->hdr_title_x, base, 1.1f);   // (the name always shown, user 11-29)
 	const char *mk = s_gl_nmk ? maker_label(s_gl_mk[s_gl_mkc]) : NULL;
@@ -6698,7 +6939,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	if (!scanned || !s_gl_n) {
 		// (from the names kept last time when there: a folder of 40,848 zips takes ~135 s to read; read behind the list)
 		rbx_games_set_cache(RBX_DATA_DIR "cache/", s_rc_state != 1);
-		nplay_kept = gl_scan(dirs, ndirs);
+		nplay_kept = gl_scan_progress(dirs, ndirs, 0);
 		if (rbx_games_cache_used())
 			rc_start(dirs, ndirs);
 		rbx_games_set_cache(RBX_DATA_DIR "cache/", 0);
@@ -6760,7 +7001,35 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	if (notice)
 		snprintf(msg, sizeof(msg), "%s", notice);
 	uint32_t prev = 0xffffffffu; // ignore until released once, so the press that launched the app does not pick right away
+	int pend_refresh = 0;   // (Refresh: the scan after the list is shown again)
 	for (;;) {
+		if (pend_refresh && ++pend_refresh > 3) {   // (the list shown two frames without the options, then)
+			pend_refresh = 0;
+			focus_off();   // (no focus glow under the window)
+			rbx_video_present();
+			char cur[24] = "";
+			if (n)
+				snprintf(cur, sizeof(cur), "%s", gl_set(idx[sel]));
+			const int np = gl_scan_progress(dirs, ndirs, 1);
+			if (np < 0) {   // (cancelled: the list as it was)
+				snprintf(msg, sizeof(msg), "%s", T("ROM list refresh cancelled"));
+				dirty = 1;
+				continue;
+			}
+			nplay_kept = np;
+			if (auto_all && np && g_settings.list_filter == RBX_LIST_ALL) {
+				g_settings.list_filter = RBX_LIST_PLAYABLE; // ROMs now there: back to the games that run
+				auto_all = 0;
+			}
+			int w2 = -1;
+			for (int i = 0; cur[0] && i < s_gl_n; i++)
+				if (!strcmp(cur, gl_set(i)))
+					w2 = i;
+			n = gl_build(idx, w2, &sel);
+			scr = -1; // (new list: no scroll animation)
+			snprintf(msg, sizeof(msg), T("ROM list refreshed: %d game%s ready\nin %s"), np, np == 1 || !rbx_lang_english() ? "" : "s", rom_dir);
+			dirty = 1;
+		}
 		if (s_rc_state >= 2) {   // (the ROM folders read behind the list: changed, the list made again, the cursor kept)
 			const int ch = s_rc_state == 2;
 			s_rc_state = 0;
@@ -7221,23 +7490,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				ndirs = rbx_rom_dirs_refresh(&dirs);
 				folders = 1;
 			}
-			if (mr == RBX_MENU_REFRESH || folders) { // ROMs copied while the app runs
-				char cur[24] = "";
-				if (n)
-					snprintf(cur, sizeof(cur), "%s", gl_set(idx[sel]));
-				const int np = gl_scan(dirs, ndirs);
-				nplay_kept = np;
-				if (auto_all && np && g_settings.list_filter == RBX_LIST_ALL) {
-					g_settings.list_filter = RBX_LIST_PLAYABLE; // ROMs now there: back to the games that run
-					auto_all = 0;
-				}
-				int w2 = -1;
-				for (int i = 0; cur[0] && i < s_gl_n; i++)
-					if (!strcmp(cur, gl_set(i)))
-						w2 = i;
-				n = gl_build(idx, w2, &sel);
-				scr = -1; // (new list: no scroll animation)
-				snprintf(msg, sizeof(msg), T("ROM list refreshed: %d game%s ready\nin %s"), np, np == 1 || !rbx_lang_english() ? "" : "s", rom_dir);
+			if (mr == RBX_MENU_REFRESH || folders) { // ROMs copied while the app runs: the options closed, the list
+				pend_refresh = 1;                    // drawn first, then the scan in a window over it (user 12-02)
 				dirty = 1;
 			}
 		} else if (msg[0]) { // notice box: any button closes it

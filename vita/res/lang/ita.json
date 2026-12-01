@@ -417,6 +417,11 @@
   "Original": "Originale",
   "Zoom": "Zoom",
   "Stretch": "Allunga",
-  "Fit": "Adatta"
+  "Fit": "Adatta",
+  "Monitor": "Monitor",
+  "Crop": "Ritaglio",
+  "Center": "Centro",
+  "This game's monitors side by side: all of them, or only one (kept for this game)": "I monitor affiancati di questo gioco: tutti o uno solo (solo per questo gioco)",
+  "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)": "Taglia i lati dell'immagine, come la vista ritagliata di MAME (barre Neo Geo ai bordi; solo questo gioco)"
  }
 }

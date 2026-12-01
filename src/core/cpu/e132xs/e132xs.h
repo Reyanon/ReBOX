@@ -38,6 +38,7 @@ enum { E132XS_E1 = 0, E132XS_E1X = 1, E132XS_E1XS = 2 };
 #define E132XS_PAGE_SHIFT 16
 #define E132XS_PAGES (1u << (32 - E132XS_PAGE_SHIFT))
 #define E132XS_NEVER INT64_MAX
+#define E132XS_LINE(a) ((((uint32_t)(a) >> 12) ^ ((uint32_t)(a) >> 22)) & 0x3ffffu)
 
 typedef struct { uint8_t *base; uint32_t mask; } e132xs_page;
 
@@ -90,6 +91,11 @@ struct e132xs_s {
 	// page tables (calloc'd by e132xs_init): host memory of each page, NULL = callbacks
 	e132xs_page *rd, *wr;
 	e132xs_page *wq;               // e132xs_map_skip15 pages (calloc'd on its first call; NULL = none)
+	// (the JIT's: a count of writes per page, NULL = none; every write through the page table counts one)
+	uint32_t *pgw;
+	// (and per 4 KB line, every single write: wr8 / wr16 / wr32 and the JIT's stores; NULL = none). The lines folded
+	// into 256K counts (E132XS_LINE): lines sharing one only test their blocks more often
+	uint32_t *lgw;
 };
 
 #define E132XS_STATE_SIZE ((uint32_t)offsetof(e132xs_t, running))

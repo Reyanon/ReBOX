@@ -99,34 +99,156 @@ static inline void ramp_volume(c352_voice_t *v, int ch, uint8_t val)
 		v->curr_vol[ch] = (uint8_t)(v->curr_vol[ch] + ((vol_delta > 0) ? -1 : 1));
 }
 
+// a sample of a busy voice (the counter stepped, the next ROM sample fetched, the volumes ramped), as MAME's
+static inline int voice_step(c352_t *c, c352_voice_t *v)
+{
+	const int32_t next_counter = (int32_t)(v->counter + v->freq);
+	if (next_counter & 0x10000)
+		fetch_sample(c, v);
+	if ((next_counter ^ (int32_t)v->counter) & 0x18000) {
+		ramp_volume(v, 0, (uint8_t)(v->vol_f >> 8));
+		ramp_volume(v, 1, (uint8_t)(v->vol_f & 0xff));
+		ramp_volume(v, 2, (uint8_t)(v->vol_r >> 8));
+		ramp_volume(v, 3, (uint8_t)(v->vol_r & 0xff));
+	}
+	v->counter = (uint32_t)next_counter & 0xffff;
+	int s = v->sample;
+	if ((v->flags & FLG_FILTER) == 0)   // interpolate
+		s = (int16_t)(v->last_sample + (int)((v->counter * (uint32_t)(v->sample - v->last_sample)) >> 16));   // (MAME: u32 arithmetic)
+	return s;
+}
+
+static inline int ramp(int cur, int target) { return cur > target ? cur - 1 : cur < target ? cur + 1 : cur; }
+// n ramp steps at once (the target does not change within a block)
+static inline int ramp_n(int cur, int target, uint32_t n)
+{
+	if (cur > target)
+		return (uint32_t)(cur - target) > n ? cur - (int)n : target;
+	if (cur < target)
+		return (uint32_t)(target - cur) > n ? cur + (int)n : target;
+	return cur;
+}
+
+/*  A busy voice that is not noise for n samples, its state in locals (after ReSys12's src/sound/c352.c, the same MAME
+    port): the interpolation's branch out of the loop (filter: a constant at each call), the phase flags folded into
+    signed volumes ((-s * v) >> 8 == (s * -v) >> 8), the front volumes ramped only when off their targets, the rear
+    ones (not mixed) stepped after the loop by the ticks counted. A voice that ends mixes that sample and stops. */
+static inline __attribute__((always_inline)) void render_pcm_(c352_t *c, c352_voice_t *v, int32_t *a0, int32_t *a1,
+	int n, const int filter)
+{
+	static const uint8_t zero = 0;
+	const uint8_t *rom = c->rom ? c->rom : &zero;
+	const uint32_t mask = c->rom ? (0xffffff & c->rom_mask) : 0;
+	const int16_t *mulaw = c->mulawtab;
+	const uint32_t freq = v->freq, wave_end = v->wave_end, wave_loop = v->wave_loop;
+	const uint32_t link_pos = ((uint32_t)v->wave_start << 16) | wave_loop;
+	const int tgt0 = v->vol_f >> 8, tgt1 = v->vol_f & 0xff, tgt2 = v->vol_r >> 8, tgt3 = v->vol_r & 0xff;
+	uint32_t flags = v->flags;
+	const int sgn_l = (flags & FLG_PHASEFL) ? -1 : 1, sgn_r = (flags & FLG_PHASEFR) ? -1 : 1;
+	uint32_t pos = v->pos, counter = v->counter;
+	int32_t sample = v->sample, last = v->last_sample;
+	int cv0 = v->curr_vol[0], cv1 = v->curr_vol[1];
+	int32_t el = sgn_l * cv0, er = sgn_r * cv1;
+	uint32_t rear_steps = 0;
+	for (int i = 0; i < n; i++) {
+		const uint32_t next = counter + freq;
+		if (next & 0x10000) {   // fetch_sample
+			last = sample;
+			const int8_t b = (int8_t)rom[pos & mask];
+			sample = (flags & FLG_MULAW) ? mulaw[(uint8_t)b] : (int16_t)(b * 256);
+			const uint32_t ps = pos & 0xffff;
+			if ((flags & FLG_LOOP) && (flags & FLG_REVERSE)) {
+				if ((flags & FLG_LDIR) && ps == wave_loop)   // backwards > forwards
+					flags &= ~(uint32_t)FLG_LDIR;
+				else if (!(flags & FLG_LDIR) && ps == wave_end)   // forwards > backwards
+					flags |= FLG_LDIR;
+				pos += (flags & FLG_LDIR) ? (uint32_t)-1 : 1u;
+			} else if (ps == wave_end) {
+				if ((flags & FLG_LINK) && (flags & FLG_LOOP)) {
+					pos = link_pos;
+					flags |= FLG_LOOPHIST;
+				} else if (flags & FLG_LOOP) {
+					pos = (pos & 0xff0000) | wave_loop;
+					flags |= FLG_LOOPHIST;
+				} else {
+					flags |= FLG_KEYOFF;
+					flags &= ~(uint32_t)FLG_BUSY;
+					sample = 0;
+					n = i + 1;   // (this sample still mixed, the later ones silent)
+				}
+			} else
+				pos += (flags & FLG_REVERSE) ? (uint32_t)-1 : 1u;
+		}
+		if ((next ^ counter) & 0x18000) {
+			if (cv0 != tgt0 || cv1 != tgt1) {
+				cv0 = ramp(cv0, tgt0);
+				cv1 = ramp(cv1, tgt1);
+				el = sgn_l * cv0;
+				er = sgn_r * cv1;
+			}
+			rear_steps++;
+		}
+		counter = next & 0xffff;
+		const int32_t smp = filter ? sample
+		                           : (int16_t)(uint16_t)((uint32_t)last + ((counter * (uint32_t)(sample - last)) >> 16));
+		a0[i] += (smp * el) >> 8;
+		a1[i] += (smp * er) >> 8;
+	}
+	v->pos = pos;
+	v->counter = counter;
+	v->sample = (int16_t)sample;
+	v->last_sample = (int16_t)last;
+	v->flags = (uint16_t)flags;
+	v->curr_vol[0] = (uint8_t)cv0;
+	v->curr_vol[1] = (uint8_t)cv1;
+	v->curr_vol[2] = (uint8_t)ramp_n(v->curr_vol[2], tgt2, rear_steps);
+	v->curr_vol[3] = (uint8_t)ramp_n(v->curr_vol[3], tgt3, rear_steps);
+}
+static void render_pcm_interp(c352_t *c, c352_voice_t *v, int32_t *a0, int32_t *a1, int n) { render_pcm_(c, v, a0, a1, n, 0); }
+static void render_pcm_filter(c352_t *c, c352_voice_t *v, int32_t *a0, int32_t *a1, int n) { render_pcm_(c, v, a0, a1, n, 1); }
+
+// Voice by voice over the samples (the same sums: integers), the idle voices left out (they add 0); the noise voices,
+// which share the chip's random word, sample by sample in voice order after them, as MAME's loop takes them. Namco
+// NB-1's 1408 samples a frame were ~4 ms on the Vita with the 32 voices walked for each sample
+#define BLK 1024
 void c352_render(c352_t *c, int32_t *l, int32_t *r, int n)
 {
-	for (int i = 0; i < n; i++) {
-		int out0 = 0, out1 = 0;
-		for (int j = 0; j < 32; j++) {
-			c352_voice_t *v = &c->v[j];
-			int s = 0;
-			if (v->flags & FLG_BUSY) {
-				const int32_t next_counter = (int32_t)(v->counter + v->freq);
-				if (next_counter & 0x10000)
-					fetch_sample(c, v);
-				if ((next_counter ^ (int32_t)v->counter) & 0x18000) {
-					ramp_volume(v, 0, (uint8_t)(v->vol_f >> 8));
-					ramp_volume(v, 1, (uint8_t)(v->vol_f & 0xff));
-					ramp_volume(v, 2, (uint8_t)(v->vol_r >> 8));
-					ramp_volume(v, 3, (uint8_t)(v->vol_r & 0xff));
-				}
-				v->counter = (uint32_t)next_counter & 0xffff;
-				s = v->sample;
-				if ((v->flags & FLG_FILTER) == 0)   // interpolate
-					s = (int16_t)(v->last_sample + (int)((v->counter * (uint32_t)(v->sample - v->last_sample)) >> 16));   // (MAME: u32 arithmetic)
+	static int32_t a0[BLK], a1[BLK];
+	while (n > 0) {
+		const int k = n < BLK ? n : BLK;
+		uint32_t noise = 0, busy = 0;
+		for (int j = 0; j < 32; j++)
+			busy |= c->v[j].flags & FLG_BUSY;
+		if (busy) {
+			memset(a0, 0, (size_t)k * sizeof(a0[0]));
+			memset(a1, 0, (size_t)k * sizeof(a1[0]));
+			for (int j = 0; j < 32; j++) {
+				c352_voice_t *v = &c->v[j];
+				const uint16_t f = v->flags;
+				if (!(f & FLG_BUSY))
+					continue;
+				if (f & FLG_NOISE)
+					noise |= 1u << j;
+				else if (f & FLG_FILTER)
+					render_pcm_filter(c, v, a0, a1, k);
+				else
+					render_pcm_interp(c, v, a0, a1, k);
 			}
-			out0 += (((v->flags & FLG_PHASEFL) ? -s : s) * v->curr_vol[0]) >> 8;
-			out1 += (((v->flags & FLG_PHASEFR) ? -s : s) * v->curr_vol[1]) >> 8;
-			// (outputs 2 and 3, the rear, are not connected on the boards here: their volume ramps still run above)
+			for (int i = 0; i < k && noise; i++)
+				for (uint32_t m = noise; m; m &= m - 1) {
+					c352_voice_t *v = &c->v[__builtin_ctz(m)];
+					const int s = voice_step(c, v);
+					a0[i] += (((v->flags & FLG_PHASEFL) ? -s : s) * v->curr_vol[0]) >> 8;
+					a1[i] += (((v->flags & FLG_PHASEFR) ? -s : s) * v->curr_vol[1]) >> 8;
+				}
+			for (int i = 0; i < k; i++) {
+				l[i] += (int16_t)(a0[i] >> 3);
+				r[i] += (int16_t)(a1[i] >> 3);
+			}
 		}
-		l[i] += (int16_t)(out0 >> 3);
-		r[i] += (int16_t)(out1 >> 3);
+		l += k;
+		r += k;
+		n -= k;
 	}
 }
 

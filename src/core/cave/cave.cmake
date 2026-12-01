@@ -5,6 +5,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_CAVE_DIR}/cave_module.c
   ${RBX_CAVE_DIR}/boards/cave.c
   ${RBX_CAVE_DIR}/boards/cv1k.c
+  ${RBX_CAVE_DIR}/boards/mcatadv.c
   ${RBX_CAVE_DIR}/video/epic12.c
   ${RBX_CAVE_DIR}/sound/ymz770.c
   ${RBX_CORE_DIR}/cpu/sh3/sh3.c

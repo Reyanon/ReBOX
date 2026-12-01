@@ -736,7 +736,17 @@ void m68k_add_int_cycles(int cycles)
 int m68ki_mame_timing;
 void m68k_set_mame_timing(int on)
 {
-	m68ki_mame_timing = on;
+	/* ReBOX: 2 also takes MAME 0.260's 68010 DBcc base cycles (m68k_in.lst "1:10": 10 where this table has 12); 0 / 1
+	   put this table's back (the table is shared: the boards set their level at init) */
+	static int dbcc_010 = 0;
+	const int want = on == 2;
+	if (want != dbcc_010) {
+		for (uint op = 0x50c8; op < 0x6000; op++)
+			if ((op & 0xf0f8) == 0x50c8)
+				m68ki_cycles[1][op] = (unsigned char)(m68ki_cycles[1][op] + (want ? -2 : 2));
+		dbcc_010 = want;
+	}
+	m68ki_mame_timing = on ? 1 : 0;
 }
 
 void m68k_end_timeslice(void)

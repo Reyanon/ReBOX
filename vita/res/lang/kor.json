@@ -116,6 +116,10 @@
   "Device": "장치",
   "Display  >": "화면  >",
   "Do not turn the Vita off": "Vita의 전원을 끄지 마세요",
+  "Reading the ROM folder": "롬 폴더 읽는 중",
+  "Checking the ROMs": "롬 확인 중",
+  "Looking in the merged sets": "merged 세트 확인 중",
+  "A big folder takes a while: it is kept for the next start": "큰 폴더는 시간이 걸립니다: 다음 시작부터는 저장된 목록을 씁니다",
   "Done": "완료",
   "Down": "아래",
   "Download failed": "다운로드 실패",
@@ -468,6 +472,12 @@
   "Original": "원본",
   "Zoom": "확대",
   "Stretch": "늘이기",
-  "Fit": "맞춤"
- }
+  "Fit": "맞춤",
+  "Monitor": "모니터",
+  "Crop": "자르기",
+  "Center": "가운데",
+  "This game's monitors side by side: all of them, or only one (kept for this game)": "이 게임의 나란한 모니터: 전부, 또는 하나만 (이 게임에만 적용)",
+  "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)": "화면 양옆을 잘라냅니다. MAME 의 잘린 화면처럼 (네오지오 가장자리 막대; 이 게임에만 적용)"
+ },
+  "ROM list refresh cancelled": "롬 목록 새로고침을 취소했습니다"
 }

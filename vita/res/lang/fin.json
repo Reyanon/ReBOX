@@ -417,6 +417,11 @@
   "Original": "Alkuperäinen",
   "Zoom": "Zoomaus",
   "Stretch": "Venytys",
-  "Fit": "Sovita"
+  "Fit": "Sovita",
+  "Monitor": "Näyttö",
+  "Crop": "Rajaus",
+  "Center": "Keski",
+  "This game's monitors side by side: all of them, or only one (kept for this game)": "Pelin rinnakkaiset näytöt: kaikki tai vain yksi (vain tässä pelissä)",
+  "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)": "Leikkaa kuvan reunat, kuten MAMEn rajattu näkymä (Neo Geon reunapalkit; vain tässä pelissä)"
  }
 }

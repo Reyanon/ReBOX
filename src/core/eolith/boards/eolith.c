@@ -27,8 +27,9 @@
 #define QS_CLOCK 24000000    // QS1000 (its 8052 and the wavetable engine)
 #define AUD_RATE (QS_CLOCK / QS1000_RATE_DIV)
 
-enum { EO_PA_MAIN = RBX_PA_DRV, EO_PA_SNDCPU, EO_PA_QSCPU, EO_PA_QSWAVE, EO_PA_END };
-static const char *const s_pa_names[] = { "e1-32n", "80c32", "qs1000 8052", "qs1000 voices" };
+enum { EO_PA_MAIN = RBX_PA_DRV, EO_PA_SNDCPU, EO_PA_QSCPU, EO_PA_QSWAVE, EO_PA_CAPTURE, EO_PA_SPIN, EO_PA_SNDOUT, EO_PA_END };
+static const char *const s_pa_names[] = { "e1-32n", "80c32", "qs1000 8052", "qs1000 voices", "eolith capture",
+                                          "eolith spin", "eolith sound out" };
 
 // MAME eolith_speedup_table (eolith.cpp's sets)
 typedef struct { const char *set; uint32_t addr; } eo_speedup;
@@ -50,8 +51,8 @@ static uint8_t *s_vram_cur;           // the buffer the CPU sees
 static uint8_t s_iram[0x1000];        // the E1-32's 4 KB internal RAM
 static uint8_t *s_maincpu, *s_maindata, *s_sounddata;
 static uint32_t s_maincpu_size, s_maindata_size, s_sounddata_size;
-static uint16_t *s_snap;              // the frame shown (320x240)
-static int s_pen_snap[2][2];
+static uint16_t *s_snap;              // the frames shown (320x240), two (rbx_video_set_depth(2))
+static int s_pen_snap[2][2][2];       // [slot]
 static uint32_t s_cpu_clock;
 static int s_hidctch3, s_stealsee;
 static uint32_t s_spd_addr;           // the speedup pc (0 = none)
@@ -73,6 +74,34 @@ static void map_vram(void)
 }
 
 // ---- main CPU I/O ----
+/*  The speedup pc's poll inside vblank (MAME runs it: its speedup spins only before vblank), the read's bit 6 tested
+    until it clears:   LDW.R Lr, Lp      ANDNI Lr, 0xffffffbf      BNE back
+    The bit stays set until the line's segment ends: the rounds after this one that end in it are taken at once
+    (e132xs_skip_rounds: the same cycles and registers), the random bits stepped as their reads would have (the
+    EEPROM's bit is read from the time alone). EO_NOPOLL=1: run them. */
+static int s_nopoll;
+static void vblank_poll_skip(void)
+{
+	const uint32_t pc = e132xs_pc(&s_cpu);
+	const uint16_t w0 = e132xs_read16(&s_cpu, pc - 2);
+	if ((w0 & 0xff00) != 0xd100 || e132xs_read16(&s_cpu, pc) != (0x7703 | (w0 & 0x0f) << 4) ||
+	    e132xs_read16(&s_cpu, pc + 2) != 0xffbf || e132xs_read16(&s_cpu, pc + 4) != 0xf379 || s_cpu.abort)
+		return;
+	const int round = (int)(2 * s_cpu.cc1 + s_cpu.cc2);   // (LDW.R, ANDNI, the BNE taken)
+	uint32_t n = (uint32_t)(e132xs_skip_rounds(&s_cpu, round) / round);
+	// (the generator stepped n times: x -> a x + c, by squaring)
+	uint32_t a = 1103515245u, c = 12345u, ra = 1, rc = 0;
+	for (; n; n >>= 1) {
+		if (n & 1) {
+			rc = rc * a + c;
+			ra = ra * a;
+		}
+		c = c * a + c;
+		a = a * a;
+	}
+	s_st.rand = s_st.rand * ra + rc;
+}
+
 static uint32_t custom_r(void)
 {
 	// eolith_e1_speedup_state_base::speedup_read
@@ -87,7 +116,10 @@ static uint32_t custom_r(void)
 	v |= (uint32_t)eepser_do_read_93cxx(&s_eeprom, e132xs_total_cycles(&s_cpu)) << 3;
 	v |= (uint32_t)vblank << 6;   // (custom read lines are not inverted)
 	s_st.rand = s_st.rand * 1103515245u + 12345u;   // (machine().rand() & 0x300)
-	return (v & ~0x300u) | ((s_st.rand >> 8) & 0x300);
+	const uint32_t r = (v & ~0x300u) | ((s_st.rand >> 8) & 0x300);
+	if (vblank && s_st.spd_vblank && s_spd_addr && e132xs_pc(&s_cpu) == s_spd_addr && !s_nopoll)
+		vblank_poll_skip();
+	return r;
 }
 
 static void systemcontrol_w(uint32_t data)
@@ -104,11 +136,103 @@ static void systemcontrol_w(uint32_t data)
 	eepser_di_write(&s_eeprom, (data >> 3) & 1);
 }
 
-static void soundlatch_w(uint8_t v)
+static void latch_apply(uint8_t v)
 {
 	s_st.latch = v;
 	s_st.latch_pending = 1;
 	mcs51_set_input(&s_snd, MCS51_INT0_LINE, 1);
+}
+
+/*  The sound board (the I8032, the QS1000's 8052 and its voices: 40% of Raccoon World's frame on the Vita) on the
+    second worker thread (rbx_aux2; EO_NOSNDJOB=1: here), a frame late. The main CPU only writes the latch (nothing is
+    read back): each write is queued with its line, and the job runs a frame's lines as eo_frame does (a line's writes,
+    made during the main CPU's slice, before its sound slices) into one of two sample buffers, given at the next
+    frame's end: the same samples, a frame later. Without a worker thread the kick runs the job at once. */
+#define EO_LQN 1024
+#define EO_SMAX 1024
+static struct { uint16_t line; uint8_t v; } s_lq[2][EO_LQN];   // [frame & 1]
+static int s_nlq[2];
+static int s_sndjob;
+static unsigned s_hf;            // (the frames the host ended)
+static unsigned s_jf;            // (the frame the job runs: set before its kick)
+static int32_t (*s_sbuf)[EO_SMAX][2];   // [frame & 1]: its samples
+static int s_ns[2];
+static int s_sndpend;            // (a frame to run: the worker may run the job again after a sync with nothing to do)
+
+static void snd_lines(int line, int q)
+{
+	static int qi;
+	if (line == 0)
+		qi = 0;
+	while (q >= 0 && qi < s_nlq[q] && s_lq[q][qi].line == line)
+		latch_apply(s_lq[q][qi++].v);
+}
+// a line of the sound board: its slices and samples (into out from *ns: the job's buffer, or the output at once)
+static void snd_line(int32_t (*out)[2], int *ns)
+{
+	if (!out)   // (the marks: the emulation thread's)
+		rbx_prof_set(EO_PA_SNDCPU);
+	mcs51_execute(&s_snd, rbx_line_cycles(&s_st.snd_frac, SND_CLOCK / 12, FRAME_MHZ, LINES));
+	if (!out)
+		rbx_prof_set(EO_PA_QSCPU);
+	qs1000_run(&s_qs, rbx_line_cycles(&s_st.qs_frac, QS_CLOCK / 12, FRAME_MHZ, LINES));
+	if (!out)
+		rbx_prof_set(EO_PA_QSWAVE);
+	int na = rbx_line_cycles(&s_st.aud_frac, AUD_RATE, FRAME_MHZ, LINES);
+	if (na > (int)(sizeof(s_mix_l) / sizeof(s_mix_l[0])))
+		na = (int)(sizeof(s_mix_l) / sizeof(s_mix_l[0]));
+	memset(s_mix_l, 0, (size_t)na * sizeof(int32_t));
+	memset(s_mix_r, 0, (size_t)na * sizeof(int32_t));
+	qs1000_render(&s_qs, s_mix_l, s_mix_r, na);
+	for (int i = 0; i < na; i++) {   // (MAME: add_int(..., 32768 << 12))
+		if (out) {
+			if (*ns < EO_SMAX) {
+				out[*ns][0] = s_mix_l[i] >> 12;
+				out[*ns][1] = s_mix_r[i] >> 12;
+				++*ns;
+			}
+		} else
+			rbx_audio_put_stereo(s_mix_l[i] >> 12, s_mix_r[i] >> 12);
+	}
+}
+static void snd_job(void)
+{
+	if (!__atomic_exchange_n(&s_sndpend, 0, __ATOMIC_ACQ_REL))
+		return;
+	const int q = (int)(s_jf & 1);
+	int ns = 0;
+	for (int line = 0; line < LINES; line++) {
+		snd_lines(line, q);
+		snd_line(s_sbuf[q], &ns);
+	}
+	s_ns[q] = ns;
+}
+static void snd_sync(void)
+{
+	if (s_sndjob)
+		rbx_aux2_sync();
+}
+// (the pipeline emptied: a load, a reset; the frame it held not given)
+static void snd_pipe_clear(void)
+{
+	snd_sync();
+	s_nlq[0] = s_nlq[1] = 0;
+	s_ns[0] = s_ns[1] = 0;
+	s_hf = 0;
+}
+
+static void soundlatch_w(uint8_t v)
+{
+	if (!s_sndjob) {
+		latch_apply(v);
+		return;
+	}
+	const int q = (int)(s_hf & 1);
+	if (s_nlq[q] < EO_LQN) {
+		s_lq[q][s_nlq[q]].line = (uint16_t)s_line;
+		s_lq[q][s_nlq[q]].v = v;
+		s_nlq[q]++;
+	}
 }
 
 static uint32_t pen_r(int p)
@@ -201,17 +325,20 @@ static uint8_t qs_p1_in(void *user) { (void)user; return 1; }   // Sound banking
 static uint8_t qs_p3_in(void *user) { (void)user; return 1; }   // (RxD: the idle line; the bytes come whole)
 
 // ---- video ----
+// (two copies: the render thread draws one while the next frame runs; the capture waited for the drawing, up to a
+// quarter of the frame on the Vita)
 static void vblank_capture(void)
 {
-	rbx_video_wait_idle();
+	rbx_video_wait_slot();
+	const int sl = (int)(rbx_video_post_seq() & 1);
 	const uint8_t *src = s_vram + ((s_st.buffer & 1) ^ 1) * 0x40000;
-	for (int y = 0; y < VIS_H; y++) {
-		uint16_t *d = s_snap + y * VIS_W;
-		const uint32_t row = (uint32_t)y * 336 * 2;
-		for (int x = 0; x < VIS_W; x++)
-			d[x] = *(const uint16_t *)(src + ((row + (uint32_t)x * 2) ^ 2)) & 0x7fff;
+	for (int y = 0; y < VIS_H; y++) {   // (two pixels a host word: the first in its high half)
+		uint32_t *d = (uint32_t *)(s_snap + (size_t)sl * VIS_W * VIS_H + (size_t)y * VIS_W);
+		const uint32_t *w = (const uint32_t *)(src + (uint32_t)y * 336 * 2);
+		for (int x = 0; x < VIS_W / 2; x++)
+			d[x] = ((w[x] >> 16) | (w[x] << 16)) & 0x7fff7fffu;
 	}
-	memcpy(s_pen_snap, s_st.pen, sizeof(s_pen_snap));
+	memcpy(s_pen_snap[sl], s_st.pen, sizeof(s_pen_snap[sl]));
 	rbx_video_frame_done();
 }
 
@@ -228,24 +355,28 @@ static void draw_cross(int cx, int cy, uint16_t col)
 
 static void eo_render(void)
 {
+	const int sl = (int)(rbx_video_render_seq() & 1);
+	const uint16_t *snap = s_snap + (size_t)sl * VIS_W * VIS_H;
 	for (int y = 0; y < VIS_H; y++)
-		memcpy(rbx_video.bitmap + y * rbx_video.pitch, s_snap + y * VIS_W, VIS_W * 2);
+		memcpy(rbx_video.bitmap + y * rbx_video.pitch, snap + y * VIS_W, VIS_W * 2);
 	if (s_hidctch3) {   // the pens' crosshairs (MAME PORT_CROSSHAIR: the pen x 2 on the 320x240 screen)
-		draw_cross(s_pen_snap[0][0] * 2, s_pen_snap[0][1] * 2, 0x7fff);
-		draw_cross(s_pen_snap[1][0] * 2, s_pen_snap[1][1] * 2, 0x7c1f);
+		draw_cross(s_pen_snap[sl][0][0] * 2, s_pen_snap[sl][0][1] * 2, 0x7fff);
+		draw_cross(s_pen_snap[sl][1][0] * 2, s_pen_snap[sl][1][1] * 2, 0x7c1f);
 	}
 }
 
 // ---- frame ----
 static void eo_reset(void)
 {
+	snd_pipe_clear();
 	memset(&s_st, 0, sizeof(s_st));
 	s_st.rand = 0x1234567;
 	for (int p = 0; p < 2; p++) {
 		s_st.pen[p][0] = 80;
 		s_st.pen[p][1] = 60;
 	}
-	memcpy(s_pen_snap, s_st.pen, sizeof(s_pen_snap));
+	memcpy(s_pen_snap[0], s_st.pen, sizeof(s_pen_snap[0]));
+	memcpy(s_pen_snap[1], s_st.pen, sizeof(s_pen_snap[1]));
 	map_vram();
 	e132xs_reset(&s_cpu);
 	mcs51_reset(&s_snd);
@@ -271,7 +402,7 @@ static int eo_init(const rbx_game *g)
 	s_ram0 = calloc(1, 0x200000);
 	s_ram4 = calloc(1, 0x200000);
 	s_vram = calloc(1, 0x80000);
-	s_snap = calloc(1, VIS_W * VIS_H * 2);
+	s_snap = calloc(2, VIS_W * VIS_H * 2);
 	if (!s_ram0 || !s_ram4 || !s_vram || !s_snap || e132xs_init(&s_cpu, E132XS_E1, 0) ||
 	    e132xs_map_skip15(&s_cpu, 0x90000000, 0x9003ffff, s_vram, 0x40000)) {
 		rbx_fail("%s: out of memory", g->set);
@@ -299,6 +430,7 @@ static int eo_init(const rbx_game *g)
 	s_cpu_clock = !strncmp(g->machine, "eolith50", 8) || s_hidctch3 ? 50000000 : !strncmp(g->machine, "ironfort", 8) ? 44900000
 	                                                                                                         : 45000000;
 	s_spd_addr = 0;
+	s_nopoll = getenv("EO_NOPOLL") != NULL;
 	for (size_t i = 0; i < sizeof(s_speedups) / sizeof(s_speedups[0]); i++)
 		if (!strcmp(s_speedups[i].set, g->set))
 			s_spd_addr = s_speedups[i].addr;
@@ -339,17 +471,32 @@ static int eo_init(const rbx_game *g)
 		eo_exit();
 		return -1;
 	}
+	rbx_video_set_depth(2);   // (vblank_capture)
 	for (int i = 0; i < 0x8000; i++) {   // PALETTE RGB_555 (pal5bit)
 		const int r = (i >> 10) & 31, gg = (i >> 5) & 31, b = i & 31;
 		rbx_video.palette[i] = (uint32_t)((r << 3 | r >> 2) << 16 | (gg << 3 | gg >> 2) << 8 | (b << 3 | b >> 2));
 	}
 	rbx_prof_name(RBX_PA_DRV, s_pa_names, EO_PA_END - RBX_PA_DRV);
+	s_sndjob = !getenv("EO_NOSNDJOB");
+	if (s_sndjob) {
+		if (!s_sbuf && !(s_sbuf = calloc(2, sizeof(*s_sbuf)))) {
+			eo_exit();
+			return -1;
+		}
+		rbx_aux2_set_job(snd_job);
+		rbx_aux2_set_alone(1);   // (on CPU3: the drawing is light)
+	}
 	eo_reset();
 	return 0;
 }
 
 static void eo_exit(void)
 {
+	if (s_sndjob)
+		rbx_aux2_set_job(NULL);   // (syncs first)
+	s_sndjob = 0;
+	free(s_sbuf);
+	s_sbuf = NULL;
 	eepser_nv_save(&s_eeprom);
 	e132xs_exit(&s_cpu);
 	free(s_ram0);
@@ -383,36 +530,44 @@ static void eo_frame(void)
 		if (line == 240) {
 			s_st.spinning = 0;
 			s_st.spd_vblank = 1;
+			rbx_prof_set(EO_PA_CAPTURE);
 			vblank_capture();   // (screen update at the start of vblank)
 		}
 		rbx_prof_set(EO_PA_MAIN);
 		const int n = rbx_line_cycles(&s_st.cpu_frac, s_cpu_clock, FRAME_MHZ, LINES);
 		if (s_st.spinning) {
+			rbx_prof_set(EO_PA_SPIN);
 			e132xs_eat(&s_cpu, n);
 		} else {
 			e132xs_execute(&s_cpu, n);
 			if (s_st.spinning)
 				e132xs_eat(&s_cpu, 0);   // (the rest of the line spun)
 		}
-		rbx_prof_set(EO_PA_SNDCPU);
-		mcs51_execute(&s_snd, rbx_line_cycles(&s_st.snd_frac, SND_CLOCK / 12, FRAME_MHZ, LINES));
-		rbx_prof_set(EO_PA_QSCPU);
-		qs1000_run(&s_qs, rbx_line_cycles(&s_st.qs_frac, QS_CLOCK / 12, FRAME_MHZ, LINES));
-		rbx_prof_set(EO_PA_QSWAVE);
-		int na = rbx_line_cycles(&s_st.aud_frac, AUD_RATE, FRAME_MHZ, LINES);
-		if (na > (int)(sizeof(s_mix_l) / sizeof(s_mix_l[0])))
-			na = (int)(sizeof(s_mix_l) / sizeof(s_mix_l[0]));
-		memset(s_mix_l, 0, (size_t)na * sizeof(int32_t));
-		memset(s_mix_r, 0, (size_t)na * sizeof(int32_t));
-		qs1000_render(&s_qs, s_mix_l, s_mix_r, na);
-		for (int i = 0; i < na; i++)   // (MAME: add_int(..., 32768 << 12))
-			rbx_audio_put_stereo(s_mix_l[i] >> 12, s_mix_r[i] >> 12);
+		if (!s_sndjob)
+			snd_line(NULL, NULL);
+	}
+	if (s_sndjob) {   // (this frame's lines to the job; the frame before's samples given, once made)
+		rbx_prof_set(EO_PA_SNDOUT);
+		rbx_aux2_sync();
+		if (s_hf) {
+			const int q = (int)((s_hf - 1) & 1);
+			for (int i = 0; i < s_ns[q]; i++)
+				rbx_audio_put_stereo(s_sbuf[q][i][0], s_sbuf[q][i][1]);
+		}
+		s_jf = s_hf;
+		__atomic_store_n(&s_sndpend, 1, __ATOMIC_RELEASE);
+		rbx_aux2_kick();
+		s_hf++;
+		s_nlq[s_hf & 1] = 0;
 	}
 	rbx_prof_set(RBX_PA_DRIVER);
 }
 
 static int eo_state(void *ctx, int load)
 {
+	snd_sync();
+	if (load)
+		snd_pipe_clear();
 	if (rbx_state_io(ctx, "e132xs", &s_cpu, E132XS_STATE_SIZE) || rbx_state_io(ctx, "ram0", s_ram0, 0x200000) ||
 	    rbx_state_io(ctx, "ram4", s_ram4, 0x200000) || rbx_state_io(ctx, "vram", s_vram, 0x80000) ||
 	    rbx_state_io(ctx, "iram", s_iram, sizeof(s_iram)) || rbx_state_io(ctx, "misc", &s_st, sizeof(s_st)) ||

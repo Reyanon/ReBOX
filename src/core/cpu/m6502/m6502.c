@@ -18,7 +18,19 @@ static inline uint8_t RD(m6502_t *c, uint16_t a)
 }
 #define RDA RD   // (MAME read_arg: the same space here)
 // MAME read_sync (the opcode fetch): DECO 222 / C10707 swap its bits 5 and 6
+static inline uint8_t RDSYNC_(m6502_t *c, uint16_t a);
 static inline uint8_t RDSYNC(m6502_t *c, uint16_t a)
+{
+	if (c->sync_w) {   // (MAME sync_cb / get_sync: only the boards that ask)
+		c->sync_w(c->ctx);
+		c->sync = 1;
+		const uint8_t v = RDSYNC_(c, a);
+		c->sync = 0;
+		return v;
+	}
+	return RDSYNC_(c, a);
+}
+static inline uint8_t RDSYNC_(m6502_t *c, uint16_t a)
 {
 	if (c->op_rom && a >= c->op_start) {   // (the opcodes space)
 		c->cycles++;

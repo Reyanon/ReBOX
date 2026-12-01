@@ -15,7 +15,7 @@
 #include "rbx_games.h"
 
 #define GRAIN 512
-#define MAX_BYTES (8 * 1024 * 1024)
+#define MAX_BYTES (32 * 1024 * 1024)   // (~3 min of 44.1 kHz stereo; 8 MB cut Midnight's 1:15 music at 47 s, user 12-02)
 
 static SceUID s_thread = -1;
 static volatile int s_run, s_hold, s_vol;   // (the thread's: going on, held silent, volume 0..32768)
@@ -34,6 +34,7 @@ static int16_t *load_wav(const char *path, uint32_t *frames, int *ch, int *rate,
 	FILE *f = fopen(path, "rb");
 	if (!f)
 		return NULL;
+	setvbuf(f, NULL, _IONBF, 0);   // (the 256 KB pieces in one read each, not newlib's 1 KB)
 	uint8_t h[12];
 	int16_t *pcm = NULL;
 	int fmt_ok = 0;
@@ -55,6 +56,8 @@ static int16_t *load_wav(const char *path, uint32_t *frames, int *ch, int *rate,
 				fseek(f, 1, SEEK_CUR);
 		} else if (!memcmp(c, "data", 4) && fmt_ok) {
 			const uint32_t n = len > MAX_BYTES ? MAX_BYTES : len;
+			if (len > MAX_BYTES)
+				RBX_LOG("bgm: %s: %u bytes of samples, the first %u played", path, (unsigned)len, (unsigned)MAX_BYTES);
 			pcm = (int16_t *)malloc(n ? n : 2);
 			uint32_t got = 0;
 			while (pcm && got < n && *go) {   // (in pieces: a stop does not wait for the whole file)

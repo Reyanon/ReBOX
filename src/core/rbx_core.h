@@ -16,6 +16,9 @@ extern "C" {
 int rbx_game_count(void);
 const char *rbx_game_set(int i);      // ROM set name (zip name)
 const char *rbx_game_parent(int i);   // parent set for clones, else NULL
+// a clone in a merged set: its parent's zip (path) holds a ROM of the clone that the parent does not load (by CRC);
+// 1 yes, 0 no (or not a clone of ours)
+int rbx_game_in_merged_zip(int i, const char *parent_zip);
 const char *rbx_game_title(int i);
 const char *rbx_game_year(int i);
 const char *rbx_game_maker(int i);

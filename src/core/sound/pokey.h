@@ -65,6 +65,8 @@ typedef struct {
 	uint8_t pot_in[8];
 	void (*irq_cb)(void *ctx, int state);   // MAME irq_w (ASSERT_LINE = 1 / CLEAR_LINE = 0); may be NULL
 	void *irq_ctx;
+	uint8_t (*allpot_r)(void *ctx);         // MAME allpot_r (the ALLPOT read from the board's port); NULL = the pots' bits
+	void *allpot_ctx;
 } pokey_t;
 
 // device_start + device_reset: every field to its start value (a fresh chip). The poly tables are shared,

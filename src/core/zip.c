@@ -23,6 +23,7 @@ rbx_zip *rbx_zip_open(const char *path)
 	FILE *fp = fopen(path, "rb");
 	if (!fp)
 		return NULL;
+	setvbuf(fp, NULL, _IONBF, 0);   // (newlib's 1 KB buffer split the entries' big reads; PPST: 3x faster loads)
 	fseek(fp, 0, SEEK_END);
 	long len = ftell(fp);
 	// end of central directory: last 22 bytes + comment up to 64KB

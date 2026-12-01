@@ -92,6 +92,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/cpu/e132xs/e132xs.c
   ${RBX_CORE_DIR}/sound/qs1000.c
   ${RBX_CORE_DIR}/cpu/tlcs90/tlcs90.c
+  ${RBX_CORE_DIR}/cpu/mb88xx/mb88xx.c
   ${RBX_CORE_DIR}/sound/sn76496.c
   ${RBX_CORE_DIR}/sound/ymz280b.c
   ${RBX_CORE_DIR}/sound/mpeg_audio.c
@@ -132,6 +133,7 @@ include(${RBX_CORE_DIR}/atari/atari.cmake)
 include(${RBX_CORE_DIR}/tecmo/tecmo.cmake)
 include(${RBX_CORE_DIR}/midway/midway.cmake)
 include(${RBX_CORE_DIR}/metro/metro.cmake)
+include(${RBX_CORE_DIR}/fuuki/fuuki.cmake)
 include(${RBX_CORE_DIR}/eolith/eolith.cmake)
 
 add_library(rbx_core STATIC ${RBX_CORE_SOURCES})

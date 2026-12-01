@@ -17,6 +17,7 @@
 #include "gen/raizing.inc"
 #include "gen/batrider.inc"
 #include "gen/toaplan1.inc"
+#include "gen/rallybik.inc"
 #include "gen/twincobr.inc"
 #include "gen/wardner.inc"
 #include "gen/snowbros.inc"
@@ -39,6 +40,7 @@ static const rbx_board_tab s_boards[] = {
 	{ raizing_games, RAIZING_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ batrider_games, BATRIDER_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ toaplan1_games, TOAPLAN1_GAME_COUNT, &rbx_drv_toaplan1 },
+	{ rallybik_games, RALLYBIK_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ twincobr_games, TWINCOBR_GAME_COUNT, &rbx_drv_twincobr },
 	{ wardner_games, WARDNER_GAME_COUNT, &rbx_drv_wardner },
 	{ snowbros_games, SNOWBROS_GAME_COUNT, &rbx_drv_snowbros },

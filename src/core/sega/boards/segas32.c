@@ -3223,6 +3223,8 @@ static int s32_init(const rbx_game *g)
 		prefix[n] = 0;
 	}
 	s_multi = !strncmp(prefix, "sega_multi32", 12);
+	if (s_multi)
+		rbx_video_set_screens(2);   // (two 4:3 monitors side by side: the frontend keeps that shape, or shows one of them)
 	s_board = (!strcmp(prefix, "sega_system32_analog") || !strcmp(prefix, "sega_multi32_analog")) ? BD_ANALOG
 	        : !strcmp(prefix, "sega_system32_track") ? BD_TRACK
 	        : (!strcmp(prefix, "sega_system32_4p") || !strcmp(prefix, "sega_system32_ga2") ||

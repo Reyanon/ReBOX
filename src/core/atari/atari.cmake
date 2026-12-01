@@ -13,8 +13,19 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_ATARI_DIR}/boards/skullxbo.c
   ${RBX_ATARI_DIR}/boards/toobin.c
   ${RBX_ATARI_DIR}/boards/cyberbal.c
+  ${RBX_ATARI_DIR}/boards/atetris.c
+  ${RBX_ATARI_DIR}/boards/centiped.c
+  ${RBX_ATARI_DIR}/boards/missile.c
+  ${RBX_ATARI_DIR}/boards/ccastles.c
+  ${RBX_ATARI_DIR}/boards/foodf.c
+  ${RBX_ATARI_DIR}/boards/cloak.c
+  ${RBX_ATARI_DIR}/boards/vindictr.c
+  ${RBX_ATARI_DIR}/boards/atarig1.c
+  ${RBX_ATARI_DIR}/boards/atarig42.c
   ${RBX_ATARI_DIR}/video/atarimo.c
+  ${RBX_ATARI_DIR}/video/atarirle.c
   ${RBX_ATARI_DIR}/machine/slapstic.c
   ${RBX_ATARI_DIR}/machine/atarijsa.c
+  ${RBX_ATARI_DIR}/machine/asic65.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_ATARI)

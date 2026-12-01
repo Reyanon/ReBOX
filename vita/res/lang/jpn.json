@@ -417,6 +417,11 @@
   "Original": "オリジナル",
   "Zoom": "ズーム",
   "Stretch": "ストレッチ",
-  "Fit": "フィット"
+  "Fit": "フィット",
+  "Monitor": "モニター",
+  "Crop": "クロップ",
+  "Center": "中央",
+  "This game's monitors side by side: all of them, or only one (kept for this game)": "このゲームの横並びのモニター: すべて、または1つだけ (このゲームのみ)",
+  "Cut the picture's sides, as MAME's cropped view (Neo Geo's bars at the edges; kept for this game)": "画面の左右を切り取ります。MAME のクロップ表示と同じ (ネオジオ端の帯; このゲームのみ)"
  }
 }

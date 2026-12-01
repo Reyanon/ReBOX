@@ -12,6 +12,7 @@
 #include <psp2/io/dirent.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
+#include <psp2/kernel/processmgr.h>
 
 #include "frontend/core_api.h"
 #include "frontend/settings.h"
@@ -34,6 +35,7 @@ static char *read_all(const char *path)
 	FILE *f = fopen(path, "rb");
 	if (!f)
 		return NULL;
+	setvbuf(f, NULL, _IONBF, 0);   // (one read of the whole file, not newlib's 1 KB pieces: 2.3 MB of lists at start)
 	fseek(f, 0, SEEK_END);
 	const long n = ftell(f);
 	fseek(f, 0, SEEK_SET);
@@ -216,20 +218,106 @@ static int cmp_version(const char *a, const char *b)
 static int cmp_name(const void *a, const void *b) { return strcasecmp((const char *)a, (const char *)b); }
 static int cmp_dir(const void *a, const void *b) { return cmp_version((const char *)a, (const char *)b); }
 
-static void read_dir(const char *sub)
+#define MAX_LIST_FILES 1024
+typedef char list_path[200];
+static int read_dir(const char *sub, list_path *out, int n)   // (the folder's lists' paths, in name order, after out[n])
 {
 	static char names[128][64];
 	char dir[160];
 	snprintf(dir, sizeof(dir), "%s%s", USER_DIR, sub);
 	const int nn = list_dir(dir, names, 128, 0);
 	qsort(names, (size_t)nn, sizeof(names[0]), cmp_name);
-	for (int i = 0; i < nn; i++) {
-		char path[256];
-		snprintf(path, sizeof(path), "%s%s", dir, names[i]);
-		char *b = read_all(path);
-		if (b)
-			parse(b);   // (kept: the entries point into it)
+	for (int i = 0; i < nn && n < MAX_LIST_FILES; i++)
+		snprintf(out[n++], sizeof(out[0]), "%s%s", dir, names[i]);
+	return n;
+}
+
+// the lists' contents in one file (data/rebox/cache/gamelist.bin): 51 files opened at start took 0.57 s of the Vita's
+// card, the one file a read. "RBXG", version, fingerprint, count, then each file: its length (with its 0) and bytes.
+// Kept while the files' names, sizes and times are the same
+#define GL_CACHE RBX_DATA_DIR "cache/gamelist.bin"
+static int cache_parse(uint32_t fp, int np)
+{
+	FILE *f = fopen(GL_CACHE, "rb");
+	if (!f)
+		return 0;
+	setvbuf(f, NULL, _IONBF, 0);
+	fseek(f, 0, SEEK_END);
+	const long n = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	char *b = n >= 16 ? (char *)malloc((size_t)n) : NULL;
+	const int got = b && fread(b, 1, (size_t)n, f) == (size_t)n;
+	fclose(f);
+	uint32_t h[4];
+	if (!got || (memcpy(h, b, 16), memcmp(h, "RBXG", 4)) || h[1] != 1 || h[2] != fp || (int)h[3] != np) {
+		free(b);
+		return 0;
 	}
+	long at = 16;   // (checked whole first: a broken file read as the files)
+	for (int i = 0; i < np; i++) {
+		uint32_t len;
+		if (at + 4 > n || (memcpy(&len, b + at, 4), len == 0) || at + 4 + (long)len > n || b[at + 4 + len - 1]) {
+			free(b);
+			return 0;
+		}
+		at += 4 + (long)len;
+	}
+	at = 16;
+	for (int i = 0; i < np; i++) {
+		uint32_t len;
+		memcpy(&len, b + at, 4);
+		parse(b + at + 4);   // (kept: the entries point into it)
+		at += 4 + (long)len;
+	}
+	return 1;
+}
+static void read_lists(list_path *paths, int np, uint32_t fp)
+{
+	if (cache_parse(fp, np)) {
+		RBX_LOG("gamelist: %d lists from the cache", np);
+		return;
+	}
+	char *c = NULL;   // (the cache made as the files are read, before each is parsed: parse writes in its buffer)
+	size_t cn = 16, ccap = 0;
+	int ok = 1;
+	for (int i = 0; i < np; i++) {
+		char *b = read_all(paths[i]);
+		if (!b) {
+			ok = 0;
+			continue;
+		}
+		const uint32_t len = (uint32_t)strlen(b) + 1;
+		if (ok && cn + 4 + len > ccap) {
+			const size_t nc = (cn + 4 + len) * 2;
+			char *q = (char *)realloc(c, nc);
+			if (q) {
+				c = q;
+				ccap = nc;
+			} else
+				ok = 0;
+		}
+		if (ok) {
+			memcpy(c + cn, &len, 4);
+			memcpy(c + cn + 4, b, len);
+			cn += 4 + len;
+		}
+		parse(b);   // (kept: the entries point into it)
+	}
+	if (ok && c) {
+		const uint32_t h[4] = { 0, 1, fp, (uint32_t)np };
+		memcpy(c, h, 16);
+		memcpy(c, "RBXG", 4);
+		sceIoMkdir(RBX_DATA_DIR "cache", 0777);
+		const SceUID f = sceIoOpen(GL_CACHE, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+		if (f >= 0) {
+			const int w = sceIoWrite(f, c, (SceSize)cn) == (int)cn;
+			sceIoClose(f);
+			if (!w)
+				sceIoRemove(GL_CACHE);
+		}
+		RBX_LOG("gamelist: %d lists read, cache %u KB", np, (unsigned)(cn >> 10));
+	}
+	free(c);
 }
 
 static int cmp_entry(const void *a, const void *b)
@@ -257,6 +345,14 @@ static int is_json(const char *n)
 
 // the .json files, or the folders, of a folder (names, at most max). Every folder of gamelist/ is read (user 11-22: the
 // releases' "v<version>" folders, and any other the user makes)
+static uint32_t s_fp;   // (the lists' fingerprint: names, sizes and times of the files listed while s_fp_on)
+static int s_fp_on;
+static uint32_t fnv(uint32_t h, const void *p, size_t n)
+{
+	for (size_t i = 0; i < n; i++)
+		h = (h ^ ((const unsigned char *)p)[i]) * 16777619u;
+	return h;
+}
 static int list_dir(const char *dir, char (*names)[64], int max, int want_dirs)
 {
 	int n = 0;
@@ -272,6 +368,13 @@ static int list_dir(const char *dir, char (*names)[64], int max, int want_dirs)
 		if (strlen(de.d_name) >= 64 || de.d_name[0] == '.' || (want_dirs ? !isdir : (isdir || !is_json(de.d_name))))
 			continue;
 		strcpy(names[n++], de.d_name);
+		if (s_fp_on && !want_dirs) {   // (a sum: the directory's order does not matter)
+			uint32_t h = fnv(2166136261u, dir, strlen(dir));
+			h = fnv(h, de.d_name, strlen(de.d_name));
+			h = fnv(h, &de.d_stat.st_size, sizeof(de.d_stat.st_size));
+			h = fnv(h, &de.d_stat.st_mtime, sizeof(de.d_stat.st_mtime));
+			s_fp += h;
+		}
 	}
 	sceIoDclose(d);
 	return n;
@@ -339,21 +442,32 @@ int rbx_gamelist_load(void)
 	s_e = (rbx_list_entry *)malloc(sizeof(rbx_list_entry) * MAX_ENTRIES);
 	if (!s_e)
 		return 0;
+	RBX_LOG("gamelist: loading");   // (the start's timing)
 	// the lists are files beside the app (the release zip's data/rebox/gamelist/): the user may edit or add them. The
 	// VPK's copies fill in the missing ones
 	install_missing();
+	RBX_LOG("gamelist: installed");   // (the start's timing)
 	{	// gamelist/*.json first, then every folder's *.json, the folders in version order ("v0.13.95" < "v0.13.100"; which
 		// entry is kept does not depend on the directory's order)
 		static char dirs[64][64];
-		read_dir("");
-		const int nd = list_dir(USER_DIR, dirs, 64, 1);
-		qsort(dirs, (size_t)nd, sizeof(dirs[0]), cmp_dir);
-		for (int i = 0; i < nd; i++) {
-			char sub[80];
-			snprintf(sub, sizeof(sub), "%s/", dirs[i]);
-			read_dir(sub);
+		list_path *paths = (list_path *)malloc(sizeof(list_path) * MAX_LIST_FILES);
+		if (paths) {
+			s_fp = 0;
+			s_fp_on = 1;
+			int np = read_dir("", paths, 0);
+			const int nd = list_dir(USER_DIR, dirs, 64, 1);
+			qsort(dirs, (size_t)nd, sizeof(dirs[0]), cmp_dir);
+			for (int i = 0; i < nd; i++) {
+				char sub[80];
+				snprintf(sub, sizeof(sub), "%s/", dirs[i]);
+				np = read_dir(sub, paths, np);
+			}
+			s_fp_on = 0;
+			read_lists(paths, np, s_fp);
+			free(paths);
 		}
 	}
+	RBX_LOG("gamelist: read");   // (the start's timing)
 	// the tabs by name (user 11-12; the files' "order" no longer used); the entries' numbers follow
 	int map[MAX_TABS];
 	for (int i = 0; i < s_ntab; i++)

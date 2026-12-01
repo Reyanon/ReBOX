@@ -803,8 +803,10 @@ uint8_t pokey_read(pokey_t *p, uint8_t offset)
 		break;
 	}
 	case ALLPOT_C:
-		// (no ALLPOT callback)
-		data = (p->SKCTL & SK_RESET) == 0 ? p->ALLPOT : p->ALLPOT ^ 0xff;
+		if (p->allpot_r)   // (MAME: the allpot_r callback when set)
+			data = p->allpot_r(p->allpot_ctx);
+		else
+			data = (p->SKCTL & SK_RESET) == 0 ? p->ALLPOT : p->ALLPOT ^ 0xff;
 		break;
 	case KBCODE_C:
 		data = p->KBCODE;

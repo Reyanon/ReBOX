@@ -31,6 +31,11 @@ int rbx_games_check_dirs(const char *const *dirs, int ndirs);
 // that check waits while on (counted: each on has its off): the card is someone else's for a while (a theme's files
 // put out, its music read, a game running; reading a folder of 40,848 names slowed them to minutes)
 void rbx_games_check_pause(int on);
+// progress of the list's scans (not the check behind the list): cb(stage, done, total) now and then; stage 0 a ROM
+// folder read (done: zips seen; total: the folder's last count, 0 unknown), 1 the games checked, 2 merged parents'
+// zips opened. NULL: none
+// the callback returns nonzero to cancel the scan: rbx_games_scan then returns -2 (out partly written, no cache saved)
+void rbx_games_set_progress(int (*cb)(int stage, int done, int total));
 // one set by its name (the dev loop's switchtest / rbx_game): its zip and parent's looked up directly, no folder read
 // (a whole MAME set in roms/ took ~16 s to list). 0 = found and present
 int rbx_games_find(const char *const *dirs, int ndirs, const char *set, rbx_game_found *out);

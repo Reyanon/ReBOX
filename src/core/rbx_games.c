@@ -92,6 +92,29 @@ static void cache_save(const char *dir, const dir_list *l)
 		remove(tmp);
 }
 
+static int (*s_prog)(int stage, int done, int total);
+static int s_cancel;   // (the callback asked to stop)
+void rbx_games_set_progress(int (*cb)(int stage, int done, int total)) { s_prog = cb; }
+static void prog(int stage, int done, int total)
+{
+	if (s_prog && !s_cancel && s_prog(stage, done, total))
+		s_cancel = 1;
+}
+// the folder's zip count when it was last read (the cache's header), 0 unknown
+static int cache_count(const char *dir)
+{
+	char cp[200];
+	cache_path(dir, cp, sizeof(cp));
+	FILE *f = fopen(cp, "rb");
+	if (!f)
+		return 0;
+	char magic[4];
+	int32_t n = 0;
+	const int ok = fread(magic, 1, 4, f) == 4 && !memcmp(magic, "RBXR", 4) && fread(&n, 4, 1, f) == 1 && n >= 0;
+	fclose(f);
+	return ok ? n : 0;
+}
+
 static volatile int s_check_pause;   // (rbx_games_check_pause: others reading the card)
 void rbx_games_check_pause(int on) { __atomic_add_fetch(&s_check_pause, on ? 1 : -1, __ATOMIC_ACQ_REL); }
 
@@ -106,6 +129,8 @@ static void list_dir(const char *path, dir_list *out, int gentle)
 	if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode))
 		return;
 	int cap = 0;
+	const int expect = !gentle && s_prog ? cache_count(path) : 0;
+	unsigned entries = 0;
 #ifdef __vita__
 	static SceIoDirent de;   // (the Vita's own calls: no faster than newlib's readdir, but no stat of each name)
 	const SceUID d = sceIoDopen(path);
@@ -126,6 +151,11 @@ static void list_dir(const char *path, dir_list *out, int gentle)
 	while ((e = readdir(d)) != NULL) {
 		const char *n = e->d_name;
 #endif
+		if (!gentle && s_prog && !(++entries & 127)) {
+			prog(0, out->count, expect);
+			if (s_cancel)
+				break;
+		}
 		const size_t len = strlen(n);
 		if (len < 5 || len - 4 >= NAME_LEN)
 			continue;
@@ -165,7 +195,8 @@ static void read_dir(const char *path, dir_list *out)
 		return;
 	}
 	list_dir(path, out, 0);
-	cache_save(path, out);
+	if (!s_cancel)   // (a cancelled read is not the folder)
+		cache_save(path, out);
 }
 
 int rbx_games_check_dirs(const char *const *dirs, int ndirs)
@@ -208,14 +239,19 @@ static int find_zip(const char *const *dirs, const dir_list *lists, int ndirs, i
 // the tab of a game in the list, its order: the modules' groups (core.c rbx_game_group_order)
 static int tab_group(int g) { return rbx_game_group_order(g); }
 
+// the sort's keys of each game, found once before the sort (each lookup walks the boards' tables: the comparisons
+// took 84% of the scan, 1.2 s of the Vita's start)
+static int *s_key_group;
+static const char **s_key_title;
 static int cmp_found(const void *a, const void *b)
 {
 	const rbx_game_found *x = (const rbx_game_found *)a, *y = (const rbx_game_found *)b;
-	int bx = tab_group(x->game), by = tab_group(y->game);
+	int bx = s_key_group ? s_key_group[x->game] : tab_group(x->game), by = s_key_group ? s_key_group[y->game] : tab_group(y->game);
 	if (bx != by)
 		return bx < by ? -1 : 1;
 	// within a tab: by game title, then table order
-	int t = strcasecmp(rbx_game_title(x->game), rbx_game_title(y->game));
+	int t = strcasecmp(s_key_title ? s_key_title[x->game] : rbx_game_title(x->game),
+	                   s_key_title ? s_key_title[y->game] : rbx_game_title(y->game));
 	return t ? t : x->game - y->game;
 }
 
@@ -246,6 +282,15 @@ int rbx_games_find(const char *const *dirs, int ndirs, const char *set, rbx_game
 		}
 		return 0;
 	}
+	for (int i = 0; p && i < ndirs; i++) {   // (a merged set, issue #31: the clone's ROMs in its parent's zip)
+		snprintf(out->parent, sizeof(out->parent), "%s%s.zip", dirs[i], p);
+		if (stat(out->parent, &st) == 0 && rbx_game_in_merged_zip(g, out->parent)) {
+			snprintf(out->zip, sizeof(out->zip), "%s", out->parent);
+			out->present = 1;
+			return 0;
+		}
+	}
+	out->parent[0] = 0;
 	out->zip[0] = 0;
 	return -1;
 }
@@ -257,10 +302,13 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 		lists = &one;
 		ndirs = 1;
 	}
-	for (int i = 0; i < ndirs; i++)
+	s_cancel = 0;
+	for (int i = 0; i < ndirs && !s_cancel; i++)
 		read_dir(dirs[i], &lists[i]);
-	int n = 0, present = 0;
-	for (int g = 0; g < rbx_game_count() && n < max; g++) {
+	int n = 0, present = 0, clone_zips = 0;
+	for (int g = 0; g < rbx_game_count() && n < max && !s_cancel; g++) {
+		if (s_prog && !(g & 255))
+			prog(1, g, rbx_game_count());
 		// (a game of a board not emulated (yet) is listed too, unplayable: the list shows every game of the modules)
 		rbx_game_found *f = &out[n++];
 		const int d = find_zip(dirs, lists, ndirs, 0, rbx_game_set(g), f->zip, sizeof(f->zip));
@@ -272,8 +320,29 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 			continue;
 		present++;
 		const char *p = rbx_game_parent(g);
-		if (p)
+		if (p) {
 			find_zip(dirs, lists, ndirs, d, p, f->parent, sizeof(f->parent));
+			clone_zips++;
+		}
+	}
+	// a merged set (issue #31): no clone has a zip of its own, the clones' ROMs are in their parents' zips. Only then
+	// are the parents' zips opened (each a read of the card: not for the other sets, where the clones have zips)
+	for (int i = 0; i < n && !clone_zips && !s_cancel; i++) {
+		if (s_prog && !(i & 63))
+			prog(2, i, n);
+		rbx_game_found *f = &out[i];
+		const char *p = rbx_game_parent(f->game);
+		if (f->present || !p || find_zip(dirs, lists, ndirs, 0, p, f->parent, sizeof(f->parent)) < 0) {
+			if (!f->present)
+				f->parent[0] = 0;
+			continue;
+		}
+		if (rbx_game_in_merged_zip(f->game, f->parent)) {
+			snprintf(f->zip, sizeof(f->zip), "%s", f->parent);
+			f->present = 1;
+			present++;
+		} else
+			f->parent[0] = 0;
 	}
 	if (n < rbx_game_count())   // (the table outgrew max: the last modules' games left out)
 		rbx_log("games: %d of %d listed (RBX_GAMES_MAX)", n, rbx_game_count());
@@ -281,7 +350,31 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 		free(lists[i].names);
 	if (lists != &one)
 		free(lists);
-	qsort(out, (size_t)n, sizeof(out[0]), cmp_found);
+	if (s_cancel) {
+		s_cancel = 0;
+		return -2;
+	}
+	{
+		const int gc = rbx_game_count();
+		s_key_group = (int *)malloc(sizeof(int) * (size_t)(gc > 0 ? gc : 1));
+		s_key_title = (const char **)malloc(sizeof(char *) * (size_t)(gc > 0 ? gc : 1));
+		if (s_key_group && s_key_title)
+			for (int i = 0; i < n; i++) {
+				s_key_group[out[i].game] = tab_group(out[i].game);
+				s_key_title[out[i].game] = rbx_game_title(out[i].game);
+			}
+		else {
+			free(s_key_group);
+			free(s_key_title);
+			s_key_group = NULL;
+			s_key_title = NULL;
+		}
+		qsort(out, (size_t)n, sizeof(out[0]), cmp_found);
+		free(s_key_group);
+		free(s_key_title);
+		s_key_group = NULL;
+		s_key_title = NULL;
+	}
 	if (npresent)
 		*npresent = present;
 	return n;

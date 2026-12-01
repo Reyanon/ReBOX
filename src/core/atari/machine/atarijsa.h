@@ -1,4 +1,4 @@
-/*  The Atari JSA I / JSA II sound boards (6502 at 1.79 MHz, a YM2151, a POKEY and a TMS5220C on the JSA I, an OKI6295
+/*  The Atari JSA I / JSA II / JSA III sound boards (6502 at 1.79 MHz, a YM2151, a POKEY and a TMS5220C on the JSA I, an OKI6295
     on the JSA II) and their sound command latches. Ported from MAME src/mame/atari/atarijsa.cpp, atarijsa.h and
     atariscom.cpp, atariscom.h (BSD-3-Clause, copyright-holders: Aaron Giles).
     One board at a time (the driver's): its state is here. The board runs the 6502 with jsa_run (its cycles), the YM2151
@@ -15,7 +15,7 @@
 enum { JSA_OUT_STEREO, JSA_OUT_SWAPPED, JSA_OUT_MONO };
 
 typedef struct {
-	int type;              // 1 (JSA I) or 2 (JSA II)
+	int type;              // 1 (JSA I), 2 (JSA II) or 3 (JSA III: the OKI banked when its region is 0x80000)
 	int pokey, tms;        // JSA I: the chips populated (config.device_remove)
 	int out;               // JSA_OUT_*: the board's routes of the two outputs
 	int gain;              // the board's route gain of the outputs (1/256)

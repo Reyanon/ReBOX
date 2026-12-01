@@ -1,8 +1,10 @@
 /*  Toaplan 1 boards. Ported from MAME src/mame/toaplan/toaplan1.cpp, toaplan_bcu.cpp, toaplan_fcu.cpp,
-    toaplan_video_controller.cpp (BSD-3-Clause, copyright-holders: Darren Olafson, Quench).
+    toaplan_video_controller.cpp, rallybik.cpp, toaplan_scu.cpp (BSD-3-Clause, copyright-holders: Darren Olafson, Quench,
+    Stephane Humbert).
     A 68000 at 10 MHz; the BCU (four 512x512 tilemaps of 8x8 tiles, 16 priorities a tile), the FCU (sprites of 8x8
     pieces, the list buffered at the vblank), the video controller (two palettes, the IRQ enable); a Z80 at 3.5 MHz with
     a YM3812 reads the inputs and shares 2 KB with the 68000. 450x270 at 7 MHz (282 lines: outzone).
+    rallybik: the SCU's sprites instead (16x16 from a RAM list buffered at the vblank, 4 priorities against the tiles).
     (demonwld: TMS32010 DSP, vimana: HD647180 - not here.)
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -22,8 +24,8 @@
 #define VIS_W 320
 #define VIS_H 240
 
-enum { M_TRUXTON, M_HELLFIRE, M_ZEROWING, M_OUTZONE, M_COUNT };
-static const char *const s_mnames[M_COUNT] = { "truxton", "hellfire", "zerowing", "outzone" };
+enum { M_TRUXTON, M_HELLFIRE, M_ZEROWING, M_OUTZONE, M_RALLYBIK, M_COUNT };
+static const char *const s_mnames[M_COUNT] = { "truxton", "hellfire", "zerowing", "outzone", "rallybik" };
 
 enum { IO_FCU, IO_BCU, IO_VCTRL, IO_SHARED, IO_TOFS, IO_SNDRST, IO_NOP };
 typedef struct { uint32_t start, end; uint8_t kind; } io_range;
@@ -38,6 +40,8 @@ static const io_range s_io_zerowing[] = { { 0x0c0000, 0x0c0007, IO_TOFS }, { 0x4
 	{ 0x440000, 0x440fff, IO_SHARED }, { 0x480000, 0x48001f, IO_BCU }, { 0x4c0000, 0x4c0007, IO_FCU }, IO_END };
 static const io_range s_io_outzone[] = { { 0x100000, 0x100007, IO_FCU }, { 0x140000, 0x140fff, IO_SHARED },
 	{ 0x200000, 0x20001f, IO_BCU }, { 0x300000, 0x307fff, IO_VCTRL }, { 0x340000, 0x340007, IO_TOFS }, IO_END };
+static const io_range s_io_rallybik[] = { { 0x100000, 0x10001f, IO_BCU }, { 0x140000, 0x147fff, IO_VCTRL },
+	{ 0x180000, 0x180fff, IO_SHARED }, { 0x1c0000, 0x1c0003, IO_TOFS }, { 0x1c8000, 0x1c8001, IO_SNDRST }, IO_END };
 
 static int s_m;
 static const io_range *s_io;
@@ -48,6 +52,10 @@ static uint32_t s_frame_mhz;
 static int s_port_vblank, s_port_p1, s_port_p2, s_port_sys, s_port_dswa, s_port_dswb, s_port_tjump;
 static const uint8_t *s_tiles, *s_sprites;   // 8x8, 4 bpp packed (even pixel in the low nibble), 32 bytes each
 static uint32_t s_ntiles, s_nsprites;
+static int s_bcu_dx, s_bcu_dy;               // the BCU's set_offset (dx, dy)
+static struct {   // rallybik's SCU: the sprite RAM, its copy at the vblank, the copy drawn (on the heap, ADR-040)
+	uint16_t ram[0x800], buf[0x800], snap[0x800];
+} *s_scu;
 
 static struct toaplan1_state {   // (on the heap while the game runs, ADR-040)
 	uint16_t ram[0x4000];
@@ -105,6 +113,29 @@ static int decode_gfx(uint8_t *region, uint32_t size, const uint8_t **out, uint3
 	*count = tiles;
 	return 0;
 }
+// spritelayout: 16x16, planes RGN_FRAC(0..3, 4) (the first the high bit), 32 bytes a plane
+static int decode_scu(uint8_t *region, uint32_t size, const uint8_t **out, uint32_t *count)
+{
+	const uint32_t q = size / 4, n = q / 32;
+	uint8_t *o = (uint8_t *)calloc(n * 128 ? n * 128 : 1, 1);
+	if (!o)
+		return -1;
+	for (uint32_t t = 0; t < n; t++)
+		for (int y = 0; y < 16; y++)
+			for (int x = 0; x < 16; x++) {
+				const uint32_t at = t * 32 + (uint32_t)y * 2 + (uint32_t)(x >> 3);
+				const int bit = 7 - (x & 7);
+				const uint8_t px = (uint8_t)(((region[at] >> bit) & 1) << 3 | ((region[q + at] >> bit) & 1) << 2 |
+				                             ((region[2 * q + at] >> bit) & 1) << 1 | ((region[3 * q + at] >> bit) & 1));
+				uint8_t *d = &o[t * 128 + (uint32_t)y * 8 + (uint32_t)(x >> 1)];
+				*d = (x & 1) ? (uint8_t)(*d | px << 4) : px;
+			}
+	memcpy(region, o, n * 128);
+	free(o);
+	*out = region;
+	*count = n;
+	return 0;
+}
 static inline uint8_t gpix(const uint8_t *g, uint32_t t, int x, int y)
 {
 	const uint8_t v = g[t * 32 + (uint32_t)(y * 4 + (x >> 1))];
@@ -146,7 +177,12 @@ static uint16_t main_r16(uint32_t a)
 			return b.ram_offs;
 		if (o == 4 || o == 6) {
 			const int layer = b.ram_offs >> 12, offs = b.ram_offs & 0xfff;
-			return layer < 4 ? (uint16_t)(b.vram[layer][offs] >> (o == 4 ? 16 : 0)) : 0;
+			uint16_t d = layer < 4 ? (uint16_t)(b.vram[layer][offs] >> (o == 4 ? 16 : 0)) : 0;
+			if (s_m == M_RALLYBIK && o == 4) {   // (some bit lines stuck to others)
+				d |= (uint16_t)((d & 0xf000) >> 4);
+				d |= (uint16_t)((d & 0x0030) << 2);
+			}
+			return d;
 		}
 		if (o >= 0x10) {
 			const int k = (int)((o - 0x10) >> 1);
@@ -273,6 +309,7 @@ static uint8_t z_in(z80 *z, uint8_t port)
 	(void)z;
 	switch (s_m) {
 	case M_TRUXTON:
+	case M_RALLYBIK:   // (the same ports, no TJUMP)
 		switch (port) {
 		case 0x00: return port8(s_port_p1);
 		case 0x10: return port8(s_port_p2);
@@ -322,7 +359,7 @@ static uint8_t z_in(z80 *z, uint8_t port)
 static void z_out(z80 *z, uint8_t port, uint8_t v)
 {
 	(void)z;
-	const int ym = s_m == M_TRUXTON ? 0x60 : s_m == M_HELLFIRE ? 0x70 : s_m == M_ZEROWING ? 0xa8 : 0x00;
+	const int ym = s_m == M_TRUXTON || s_m == M_RALLYBIK ? 0x60 : s_m == M_HELLFIRE ? 0x70 : s_m == M_ZEROWING ? 0xa8 : 0x00;
 	if ((port & 0xfe) == ym)
 		rbx_ym_write(0, port & 1, v);
 }
@@ -346,7 +383,7 @@ static int s_band_next, s_band_left, s_band_active, s_band_helpers;
 static int8_t s_key[VIS_W * VIS_H];
 static void draw_layer(int layer, int y0, int y1)
 {
-	const int dx = -0x1ef - 6 + 2 * layer, dy = -0x101;
+	const int dx = s_bcu_dx - 6 + 2 * layer, dy = s_bcu_dy;
 	const int sx = (s_snap->scrollx[layer] >> 7) - (int16_t)s_snap->offsetx;
 	const int sy = (s_snap->scrolly[layer] >> 7) - (int16_t)s_snap->offsety;
 	const uint32_t *vram = s_snap->vram[layer];
@@ -438,12 +475,66 @@ static void draw_sprites(int y0, int y1)
 	}
 }
 
+// rallybik: toaplan_scu_device::draw_sprites with pri_cb. The tiles OR 1 << ((priority - 1) >> 2) into the priority
+// bitmap; a sprite of priority p (1..3) is hidden by any tile of priority above 4p, so by the greatest (s_pri), and by
+// a sprite drawn before it (0x1f)
+static void draw_scu_sprites(int y0, int y1)
+{
+	const uint16_t *r = s_scu->snap;
+	uint16_t *bm = rbx_video.bitmap;
+	const int pitch = rbx_video.pitch;
+	if (!s_nsprites)
+		return;
+	for (int offs = 0x800 - 4; offs >= 0; offs -= 4) {
+		const uint16_t attr = r[offs + 1];
+		const int priority = (attr & 0x0c00) >> 10;
+		if (!priority)
+			continue;
+		const int sy0 = r[offs + 3] >> 7;
+		if (sy0 == 0x100)
+			continue;
+		const uint32_t code = rbx_wrap(r[offs] & 0x7ffu, s_nsprites);
+		const uint16_t color = (uint16_t)(0x400 + ((attr & 0x3f) << 4));
+		const int flipx = (attr >> 8) & 1, flipy = (attr >> 9) & 1;
+		int sx = r[offs + 2] >> 7;
+		if (flipx)
+			sx -= 15;
+		sx -= 31;
+		const int sy = sy0 - 16, limit = 4 * priority;
+		if (sy + 16 <= y0 || sy >= y1 || sx + 16 <= 0 || sx >= VIS_W)
+			continue;
+		const uint8_t *g = s_sprites + code * 128;
+		for (int yy = 0; yy < 16; yy++) {
+			const int dy = sy + yy;
+			if (dy < y0 || dy >= y1)
+				continue;
+			const uint8_t *row = g + (flipy ? 15 - yy : yy) * 8;
+			uint16_t *d = bm + dy * pitch;
+			uint8_t *pp = s_pri + dy * VIS_W;
+			for (int xx = 0; xx < 16; xx++) {
+				const int dx = sx + xx;
+				if (dx < 0 || dx >= VIS_W)
+					continue;
+				const int px = flipx ? 15 - xx : xx;
+				const uint8_t pen = (uint8_t)((row[px >> 1] >> ((px & 1) * 4)) & 15);
+				if (pen && pp[dx] <= limit) {
+					d[dx] = (uint16_t)(color | pen);
+					pp[dx] = 0x1f;
+				}
+			}
+		}
+	}
+}
+
 static void run_band(int band)
 {
 	const int y0 = VIS_H * band / BANDS, y1 = VIS_H * (band + 1) / BANDS;
 	for (int l = 0; l < 4; l++)
 		draw_layer(l, y0, y1);
-	draw_sprites(y0, y1);
+	if (s_scu)
+		draw_scu_sprites(y0, y1);
+	else
+		draw_sprites(y0, y1);
 }
 
 static void t1_render(void)
@@ -506,9 +597,13 @@ static void vblank(void)
 	memcpy(s_snap->spr, b.spr_buf, sizeof(b.spr_buf));
 	memcpy(s_snap->sprsize, b.sprsize_buf, sizeof(b.sprsize_buf));
 	memcpy(s_snap->pal, b.pal, sizeof(b.pal));
+	if (s_scu)
+		memcpy(s_scu->snap, s_scu->buf, sizeof(s_scu->snap));
 	rbx_video_frame_done();
 	memcpy(b.spr_buf, b.spr, sizeof(b.spr));
 	memcpy(b.sprsize_buf, b.sprsize, sizeof(b.sprsize));
+	if (s_scu)   // (buffered_spriteram16: vblank_copy_rising)
+		memcpy(s_scu->buf, s_scu->ram, sizeof(s_scu->buf));
 	if (b.intenable)
 		m68k_bus_hold_irq(4);
 }
@@ -537,6 +632,8 @@ static void t1_frame(void)
 static void t1_reset(void)
 {
 	memset(&b, 0, offsetof(__typeof__(b), state_end));
+	if (s_scu)
+		memset(s_scu, 0, sizeof(*s_scu));
 	s_ym_irq = 0;
 	z_start();
 	rbx_ym_reset(0);
@@ -552,6 +649,8 @@ static void t1_exit(void)
 	s_mix = NULL;
 	free(s_snap);
 	s_snap = NULL;
+	free(s_scu);
+	s_scu = NULL;
 	free(s_bp);   // (last: the render thread and the saves are done with it)
 	s_bp = NULL;
 }
@@ -571,7 +670,7 @@ static int t1_init(const rbx_game *g)
 		return -1;
 	}
 	uint32_t ts = 0, ss = 0;
-	uint8_t *tiles = rbx_region("tiles", &ts), *spr = rbx_region("sprites", &ss);
+	uint8_t *tiles = rbx_region("tiles", &ts), *spr = rbx_region(s_m == M_RALLYBIK ? "scu" : "sprites", &ss);
 	s_rom = rbx_region("maincpu", &s_rom_size);
 	s_zrom = rbx_region("audiocpu", &s_zrom_size);
 	if (!s_rom || !s_zrom || !tiles || !spr) {
@@ -579,14 +678,18 @@ static int t1_init(const rbx_game *g)
 		return -1;
 	}
 	m68k_bus_swap16(s_rom, s_rom_size);
-	if (decode_gfx(tiles, ts, &s_tiles, &s_ntiles) || decode_gfx(spr, ss, &s_sprites, &s_nsprites)) {
+	if (decode_gfx(tiles, ts, &s_tiles, &s_ntiles) ||
+	    (s_m == M_RALLYBIK ? decode_scu(spr, ss, &s_sprites, &s_nsprites) : decode_gfx(spr, ss, &s_sprites, &s_nsprites)) ||
+	    (s_m == M_RALLYBIK && !s_scu && !(s_scu = calloc(1, sizeof(*s_scu))))) {
 		rbx_fail("%s: out of memory", g->set);
 		return -1;
 	}
 	(void)s_zram_dummy;
 	memset(&b, 0, sizeof(b));
 	// timing: 7 MHz, 450 a line; 270 lines (outzone 282); hellfire / zerowing show lines 16 .. 255
-	s_lines = s_m == M_OUTZONE ? 282 : 270;
+	s_lines = s_m == M_OUTZONE || s_m == M_RALLYBIK ? 282 : 270;
+	s_bcu_dx = s_m == M_RALLYBIK ? -0x00d : -0x1ef;
+	s_bcu_dy = s_m == M_RALLYBIK ? -0x111 : -0x101;
 	s_vis_y0 = (s_m == M_HELLFIRE || s_m == M_ZEROWING) ? 16 : 0;
 	s_frame_mhz = (uint32_t)(7000000ull * 1000 / (450ull * (uint32_t)s_lines));
 	m68k_init();
@@ -606,6 +709,14 @@ static int t1_init(const rbx_game *g)
 		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
 		m68k_bus_map(0x040000, 0x047fff, b.ram, 0x8000, 1, 1);
 		s_io = s_io_hellfire;
+		break;
+	case M_RALLYBIK:
+		m68k_bus_map(0, 0xffff, s_rom, 0x10000, 1, 0);
+		if (s_rom_size > 0x40000)
+			m68k_bus_map(0x040000, 0x07ffff, s_rom + 0x40000, s_rom_size - 0x40000 < 0x40000 ? s_rom_size - 0x40000 : 0x40000, 1, 0);
+		m68k_bus_map(0x080000, 0x083fff, b.ram, 0x4000, 1, 1);
+		m68k_bus_map(0x0c0000, 0x0c0fff, s_scu->ram, 0x1000, 1, 1);
+		s_io = s_io_rallybik;
 		break;
 	case M_ZEROWING:
 		m68k_bus_map(0, 0xffff, s_rom, 0x10000, 1, 0);
@@ -670,6 +781,8 @@ static int t1_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "t1", &b, (uint32_t)offsetof(__typeof__(b), state_end));
 	rc |= rbx_state_io(ctx, "z80", &z, sizeof(z));
 	rc |= rbx_state_io(ctx, "ymirq", &ymirq, sizeof(ymirq));
+	if (s_scu)
+		rc |= rbx_state_io(ctx, "scu", s_scu->ram, (uint32_t)sizeof(s_scu->ram) * 2);   // (ram and buf)
 	rc |= rbx_ym_state(0, ctx, load);
 	if (!rc && load) {
 		m68k_set_context(cpu);
