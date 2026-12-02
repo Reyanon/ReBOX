@@ -1,0 +1,78 @@
+# This file is part of ReBOX. GPL-3.0-or-later.
+# Builds rebox-romcopy for Windows, macOS and Linux from a romcopy-v* tag and
+# attaches the macOS / Linux archives to that tag's release (the Windows build
+# is made and uploaded by hand; here it only checks the build).
+#   gh workflow run romcopy.yml -f tag=romcopy-v1.0.0
+name: romcopy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag (romcopy-vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc,    pkg: windows-x64,   ext: zip }
+          - { os: macos-latest,   target: aarch64-apple-darwin,      pkg: macos-arm64,   ext: tar.gz }
+          - { os: macos-latest,   target: x86_64-apple-darwin,       pkg: macos-x64,     ext: tar.gz }
+          # The window needs the system's X11/Wayland/OpenGL libraries: glibc, not musl.
+          - { os: ubuntu-22.04,   target: x86_64-unknown-linux-gnu,  pkg: linux-x64,     ext: tar.gz }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: romcopy
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxi-dev             libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          tag="${{ inputs.tag }}"
+          name=rebox-romcopy-${tag#romcopy-}-${{ matrix.pkg }}
+          mkdir -p dist/pkg
+          cp README.md dist/pkg/
+          cp ../LICENSE dist/pkg/LICENSE.txt
+          if [ "${{ matrix.ext }}" = zip ]; then
+            cp target/${{ matrix.target }}/release/rebox-romcopy.exe dist/pkg/
+            (cd dist/pkg && 7z a -tzip ../$name.zip .)
+          else
+            cp target/${{ matrix.target }}/release/rebox-romcopy dist/pkg/
+            chmod +x dist/pkg/rebox-romcopy
+            tar -C dist/pkg -czf dist/$name.tar.gz .
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.pkg }}
+          path: romcopy/dist/*.${{ matrix.ext }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload the macOS and Linux archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" dist/*.tar.gz --clobber -R "${{ github.repository }}"

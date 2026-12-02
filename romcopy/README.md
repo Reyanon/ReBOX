@@ -22,9 +22,19 @@ the Vita's memory card — instead of copying a whole 137 GB MAME set.
 
 ## Download
 
-Windows x64: [rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip)
-(unzip and run `rebox-romcopy.exe`; no installer, no runtime needed). Windows may warn about an
-unknown publisher the first time: *More info* → *Run anyway*. macOS and Linux builds follow.
+| System | File |
+|---|---|
+| Windows x64 | [rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip) |
+| macOS (Apple silicon) | [rebox-romcopy-v1.0.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-arm64.tar.gz) |
+| macOS (Intel) | [rebox-romcopy-v1.0.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-x64.tar.gz) |
+| Linux x64 | [rebox-romcopy-v1.0.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-linux-x64.tar.gz) |
+
+- **Windows**: unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time,
+  Windows may warn about an unknown publisher: click *More info*, then *Run anyway*.
+- **macOS**: extract it, then in Terminal: `xattr -d com.apple.quarantine rebox-romcopy` (the program is not signed;
+  without this macOS refuses to open it) and `./rebox-romcopy`. After that a double-click opens it too.
+- **Linux**: extract it and run `./rebox-romcopy`. The window needs X11 or Wayland with OpenGL; the folder dialogs use
+  the XDG desktop portal.
 
 ## Use
 

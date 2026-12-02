@@ -14,7 +14,7 @@
   <a href="https://ko-fi.com/reyanon"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </div>
 
-Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip">ROM copy tool (Windows)</a>
+Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/tag/romcopy-v1.0.0">ROM copy tool</a>
   
 ---
 
@@ -240,12 +240,12 @@ Prebuilt binaries are published on the [Releases](../../releases) page:
 |---|---|---|
 | `ReBOX_vX.Y.Z_vita.zip` | PS Vita / PS TV | `ReBOX_vX.Y.Z_vita.vpk`, the game lists in `data/rebox/gamelist/` and an empty `data/rebox/roms/` folder |
 | `rebox_romlist.json`, `rebox.dat` | any | the supported ROM sets of that release (JSON, and a Logiqx DAT for ROM managers) |
-| `rebox-romcopy-vX.Y.Z-windows-x64.zip` | Windows | the ROM copy tool (its own `romcopy-v*` release) |
+| `rebox-romcopy-vX.Y.Z-<system>` | Windows, macOS, Linux | the ROM copy tool (its own `romcopy-v*` release) |
 
 **ROM copy tool.** `rebox-romcopy` copies the sets ReBOX runs from your MAME ROM folders (non-merged, split or merged)
 to the Vita's `data/rebox/roms` folder, clrmamepro style: it reads the latest release's ROM list, scans the card, and
 copies the sets that are missing or rebuilds them from the files it finds. Tick sets or double-click one to copy only
-those. See [ROM Copy Tool](#7-rom-copy-tool-rebox-romcopy). The Windows build is out first; macOS and Linux follow.
+those. See [ROM Copy Tool](#7-rom-copy-tool-rebox-romcopy).
 
 The releases contain the emulator only. **No ROMs or game artwork are included or provided.**
 You must supply ROM images of games you own.
@@ -523,10 +523,21 @@ handheld Vita) or VitaControl (when that plugin is installed).
 like clrmamepro: it reads the list of supported sets from the latest ReBOX release, scans the card, and copies or
 rebuilds the sets that are missing or incomplete.
 
-**Download.** Windows x64:
-[rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip).
-Unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time, Windows may warn
-about an unknown publisher: click *More info*, then *Run anyway*. macOS and Linux builds follow.
+**Download.**
+
+| System | File |
+|---|---|
+| Windows x64 | [rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip) |
+| macOS (Apple silicon) | [rebox-romcopy-v1.0.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-arm64.tar.gz) |
+| macOS (Intel) | [rebox-romcopy-v1.0.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-x64.tar.gz) |
+| Linux x64 | [rebox-romcopy-v1.0.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-linux-x64.tar.gz) |
+
+- **Windows**: unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time,
+  Windows may warn about an unknown publisher: click *More info*, then *Run anyway*.
+- **macOS**: extract it, then in Terminal: `xattr -d com.apple.quarantine rebox-romcopy` (the program is not signed;
+  without this macOS refuses to open it) and `./rebox-romcopy`. After that a double-click opens it too.
+- **Linux**: extract it and run `./rebox-romcopy`. The window needs X11 or Wayland with OpenGL; the folder dialogs use
+  the XDG desktop portal.
 
 ### What it does
 
