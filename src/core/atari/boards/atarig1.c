@@ -33,6 +33,7 @@
 static uint8_t *s_rom;
 static uint32_t s_rom_size;
 static uint8_t *s_pfpix, *s_anpix;  // decoded, a byte a pixel
+static uint8_t s_an_rowset[NAN_];   // (an alphanumeric's rows with a pixel set, a bit each: empty rows skipped)
 static arle_t s_rle;
 static slapstic_t s_slap;
 static int s_chip;                  // (the slapstic: 0 none)
@@ -83,11 +84,25 @@ static void draw_lines(int y0, int y1)   // screen_update on [y0, y1]
 		const int ty = (y + s_pf_yscroll) & 511;
 		const int row = ty >> 3, py = ty & 7;
 		int x = 0, tx = s_pf_xscroll & 511;
+		const uint16_t *prow = PF_RAM + row * 64;
+		const uint32_t bank = (uint32_t)s_pf_bank << 12;
 		while (x < VIS_W) {
-			const uint16_t data = PF_RAM[row * 64 + (tx >> 3)];
-			const uint32_t code = (uint32_t)((s_pf_bank << 12) | (data & 0xfff)) % NPF;
+			const uint16_t data = prow[tx >> 3];
+			const uint32_t code = (bank | (data & 0xfff)) % NPF;
 			const uint16_t color = (uint16_t)(0x300 + ((data >> 12) & 7) * 32);
 			const uint8_t *src = s_pfpix + code * 64 + py * 8;
+			if (!(tx & 7) && x + 8 <= VIS_W) {   // (a whole tile: the flip chosen once)
+				uint16_t *dd = d + x;
+				if (data & 0x8000)
+					for (int k = 0; k < 8; k++)
+						dd[k] = (uint16_t)(color + src[7 - k]);
+				else
+					for (int k = 0; k < 8; k++)
+						dd[k] = (uint16_t)(color + src[k]);
+				x += 8;
+				tx = (tx + 8) & 511;
+				continue;
+			}
 			const int flip = data >> 15;
 			for (int px = tx & 7; px < 8 && x < VIS_W; px++, x++, tx++)
 				d[x] = (uint16_t)(color + src[flip ? 7 - px : px]);
@@ -95,14 +110,22 @@ static void draw_lines(int y0, int y1)   // screen_update on [y0, y1]
 		}
 		// the motion objects (copybitmap_trans, pen 0)
 		const uint16_t *m = mo + y * VIS_W;
-		for (x = 0; x < VIS_W; x++)
-			if (m[x])
-				d[x] = m[x];
+		for (x = 0; x < VIS_W; x += 4) {   // (four pens at a time: most of the line has no object)
+			uint64_t q;
+			memcpy(&q, m + x, 8);
+			if (!q)
+				continue;
+			for (int k = x; k < x + 4; k++)
+				if (m[k])
+					d[k] = m[k];
+		}
 		// the alphanumerics (64x32, by rows; pen 0 transparent unless opaque)
 		const int arow = y >> 3, apy = y & 7;
 		for (int col = 0; col < VIS_W / 8; col++) {
 			const uint16_t data = AN_RAM[arow * 64 + col];
 			const int opaque = data & 0x8000;
+			if (!opaque && !(s_an_rowset[data & 0xfff] & (1u << apy)))
+				continue;
 			const uint16_t color = (uint16_t)(0x100 + ((data >> 12) & 0x0f) * 16);
 			const uint8_t *src = s_anpix + (uint32_t)(data & 0xfff) * 64 + apy * 8;
 			uint16_t *dd = d + col * 8;
@@ -419,11 +442,14 @@ static int g1_init(const rbx_game *g)
 		return -1;
 	}
 	decode_pf(tiles, ts);
+	memset(s_an_rowset, 0, sizeof(s_an_rowset));
 	for (uint32_t c = 0; c < NAN_; c++)   // gfx_8x8x4_packed_msb
 		for (int y = 0; y < 8; y++)
 			for (int x = 0; x < 8; x++) {
 				const uint8_t b = chars[c * 32 + (uint32_t)(y * 4 + x / 2)];
 				s_anpix[c * 64 + (uint32_t)(y * 8 + x)] = (uint8_t)((x & 1) ? b & 0x0f : b >> 4);
+				if (s_anpix[c * 64 + (uint32_t)(y * 8 + x)])
+					s_an_rowset[c] |= (uint8_t)(1u << y);
 			}
 	// the RLE ROM (ROM_REGION16_BE) as host-order words
 	for (uint32_t i = 0; i + 1 < rs; i += 2) {

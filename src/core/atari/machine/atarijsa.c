@@ -1,4 +1,4 @@
-/*  The Atari JSA I / JSA II / JSA III sound boards. Ported from MAME src/mame/atari/atarijsa.cpp and atariscom.cpp
+/*  The Atari JSA I / JSA II / JSA III / JSA IIIs sound boards. Ported from MAME src/mame/atari/atarijsa.cpp and atariscom.cpp
     (BSD-3-Clause, copyright-holders: Aaron Giles).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -52,6 +52,12 @@ static int s_ym_n, s_ym_cap;
 static int16_t *s_pk_buf, *s_tms_buf;
 static int s_pk_n, s_pk_cap, s_tms_n, s_tms_cap;
 static int32_t *s_oki_buf;
+// the JSA IIIs: the second (right) OKI and its bank (mix_w bits 7-6); the 6502 held in reset (jsa_cpu_reset_line)
+static okim6295_t s_oki2;
+static uint8_t s_oki2_banklo;
+static int32_t s_oki2_hold;
+static int32_t *s_oki2_buf;
+static int s_cpu_held;
 
 static void pokey_sync(void);
 static void tms_sync(void);
@@ -152,10 +158,21 @@ static uint8_t oki3_read(void *user, uint32_t a)
 	return o < C.oki_size ? C.oki[o] : 0;
 }
 
+// the JSA IIIs' right OKI (jsa3_oki2_map): the same layout, its bank from mix_w
+static uint8_t oki3s_read2(void *user, uint32_t a)
+{
+	(void)user;
+	static const uint32_t lo[4] = { 0x00000, 0x00000, 0x20000, 0x40000 };
+	const uint32_t o = a < 0x20000 ? lo[s_oki2_banklo & 3] + a : 0x60000 + (a - 0x20000);
+	return o < C.oki2_size ? C.oki2[o] : 0;
+}
+
 static void oki_set_pin7(int high)
 {
 	s_oki_pin7 = high;
 	s_oki.rate = (JSA_CPU_CLOCK * 2 / 3) / (high ? 132 : 165);
+	if (C.type == 4)
+		s_oki2.rate = s_oki.rate;
 }
 
 // ---- the 6502's map ----
@@ -192,7 +209,10 @@ static uint8_t jsa_r(void *ctx, uint16_t a)
 		return a < 0x2002 ? rbx_ym_read(0, a & 1) : 0xff;
 	if (a < 0x2a00) {
 		switch (a & 6) {
-		case 0: return C.type >= 2 ? oki_read(&s_oki) : 0xff;
+		case 0:   // (the JSA IIIs: the second OKI at the odd address)
+			if (C.type == 4 && (a & 1))
+				return oki_read(&s_oki2);
+			return C.type >= 2 ? oki_read(&s_oki) : 0xff;
 		case 2:   // sound_command_r
 			s_m2s_ready = 0;
 			m6502_set_nmi(&s_cpu, 0);
@@ -239,6 +259,8 @@ static void wrio_w(uint8_t data)
 		oki_set_pin7(data & 8);
 		if (!(data & 4))
 			oki_reset(&s_oki);
+		if (C.type == 4 && !(data & 4))
+			oki_reset(&s_oki2);
 		if (C.type >= 3)   // the OKI bank's bit 0
 			s_oki_banklo = (uint8_t)((s_oki_banklo & 2) | ((data >> 1) & 1));
 	}
@@ -259,6 +281,8 @@ static void mix_w(uint8_t data)
 		s_oki_vol2 = (data & 1) ? 2 : 1;
 		if (C.type >= 3)   // the OKI bank's bit 1
 			s_oki_banklo = (uint8_t)((s_oki_banklo & 1) | ((data >> 3) & 2));
+		if (C.type == 4)   // the right OKI's bank
+			s_oki2_banklo = (uint8_t)((data >> 6) & 3);
 	}
 	s_ym_vol7 = (data >> 1) & 7;
 	update_all_volumes();
@@ -300,7 +324,9 @@ static void jsa_w(void *ctx, uint16_t a, uint8_t v)
 	if (a < 0x2c00) {
 		switch (a & 6) {
 		case 0:
-			if (C.type >= 2)
+			if (C.type == 4 && (a & 1))
+				oki_write(&s_oki2, v);
+			else if (C.type >= 2)
 				oki_write(&s_oki, v);
 			else if (C.tms) {
 				tms_sync();
@@ -355,6 +381,16 @@ void jsa_sound_reset_w(void)
 	if (C.main_int)
 		C.main_int(0);
 	s_boost = BOOST_CYC;
+}
+
+void jsa_cpu_reset_line(int asserted)
+{
+	if (asserted && !s_cpu_held) {
+		m6502_reset(&s_cpu);
+		update_irq();
+		m6502_set_nmi(&s_cpu, s_m2s_ready);
+	}
+	s_cpu_held = asserted;
 }
 
 int jsa_main_to_sound_ready(void) { return s_m2s_ready; }
@@ -577,7 +613,10 @@ void jsa_run(int cycles)
 		s_boost = s_boost > cycles ? s_boost - cycles : 0;
 	while (cycles > 0) {
 		const int n = cycles < s_irq_left ? cycles : s_irq_left;
-		jsa_cpu_run(s_cpu.cycles + n);
+		if (s_cpu_held)   // (in reset: the time goes on)
+			s_cpu.cycles += n;
+		else
+			jsa_cpu_run(s_cpu.cycles + n);
 		cycles -= n;
 		s_irq_left -= n;
 		if (s_irq_left <= 0) {   // sound_irq_gen
@@ -648,8 +687,12 @@ void jsa_line(void)
 			while (s_oki_acc >= yr) {
 				s_oki_acc -= yr;
 				s_oki_hold = oki_sample(&s_oki);
+				if (C.type == 4)
+					s_oki2_hold = oki_sample(&s_oki2);
 			}
 			s_oki_buf[s_ym_n + i] = C.type >= 3 ? s_oki_hold * g * 3 / (8 * 127) : s_oki_hold * g / 127 * 3 / 8;
+			if (C.type == 4)
+				s_oki2_buf[s_ym_n + i] = s_oki2_hold * g * 3 / (8 * 127);
 		}
 	}
 	s_ym_n += n;
@@ -687,6 +730,16 @@ void jsa_frame_end(void)
 			o += s_tms_buf[(int)((int64_t)i * s_tms_n / s_ym_n)];
 		if (C.type >= 2)
 			o += s_oki_buf[i];
+		if (C.type == 4) {   // JSA IIIs: the YM's left and the first OKI to output 0, its right and the second to 1
+			const int32_t l = (s_ym_l[i] + o) * gain / 256, r = (s_ym_r[i] + s_oki2_buf[i]) * gain / 256;
+			if (C.out == JSA_OUT_MONO)
+				rbx_audio_put((l + r) / 2);
+			else if (C.out == JSA_OUT_SWAPPED)
+				rbx_audio_put_stereo(r, l);
+			else
+				rbx_audio_put_stereo(l, r);
+			continue;
+		}
 		if (C.out == JSA_OUT_MONO) {
 			// JSA II: the YM's outputs to output 0; JSA I: both outputs to the speaker
 			int32_t m = C.type >= 2 ? s_ym_l[i] + s_ym_r[i] + o : s_ym_l[i] + s_ym_r[i] + 2 * o;
@@ -742,10 +795,15 @@ void jsa_reset(void)
 		tms5220_set_clock(&s_tms, s_tms_clock);
 		tms5220_reset(&s_tms);
 	}
+	if (C.type == 4)
+		oki_reset(&s_oki2);
 	if (C.type >= 2) {
 		oki_reset(&s_oki);
 		oki_set_pin7(1);
 	}
+	s_oki2_banklo = 0;
+	s_oki2_hold = 0;
+	s_cpu_held = 0;
 	s_overall = 127;
 	s_oki_banklo = 0;
 	s_oki_acc = 0;
@@ -793,6 +851,14 @@ int jsa_init(const jsa_config *c)
 		if (C.type >= 3 && C.oki_size >= 0x80000)   // the JSA III's ADPCM banking
 			s_oki.read = oki3_read;
 	}
+	if (C.type == 4) {
+		oki_init(&s_oki2, JSA_CPU_CLOCK * 2 / 3, 1, C.oki2, C.oki2_size, 256);
+		if (C.oki2_size >= 0x80000)
+			s_oki2.read = oki3s_read2;
+		s_oki2_buf = (int32_t *)calloc((size_t)s_ym_cap, sizeof(int32_t));
+		if (!s_oki2_buf)
+			return -1;
+	}
 	s_test = 1;
 	il_clear();
 	s_pk_async = C.pokey && !getenv("RBX_NOPKASYNC");
@@ -813,9 +879,10 @@ void jsa_exit(void)
 	free(s_ym_l);
 	free(s_ym_r);
 	free(s_oki_buf);
+	free(s_oki2_buf);
 	free(s_pk_buf);
 	free(s_tms_buf);
-	s_ym_l = s_ym_r = s_oki_buf = NULL;
+	s_ym_l = s_ym_r = s_oki_buf = s_oki2_buf = NULL;
 	s_pk_buf = s_tms_buf = NULL;
 }
 
@@ -845,6 +912,11 @@ int jsa_state(void *ctx, int load)
 	int32_t regs3[2] = { s_overall, s_oki_banklo };
 	if (C.type >= 3)
 		rc |= rbx_state_io(ctx, "jsa_regs3", regs3, sizeof(regs3));
+	int32_t regs4[3] = { s_oki2_banklo, s_oki2_hold, s_cpu_held };
+	if (C.type == 4) {
+		rc |= rbx_state_io(ctx, "jsa_oki2", s_oki2.v, sizeof(s_oki2.v) + sizeof(int));
+		rc |= rbx_state_io(ctx, "jsa_regs4", regs4, sizeof(regs4));
+	}
 	if (!rc && load) {
 		set_bank((uint8_t)regs[0]);
 		s_m2s_data = (uint8_t)regs[1];
@@ -874,6 +946,11 @@ int jsa_state(void *ctx, int load)
 		if (C.type >= 3) {
 			s_overall = regs3[0];
 			s_oki_banklo = (uint8_t)regs3[1];
+		}
+		if (C.type == 4) {
+			s_oki2_banklo = (uint8_t)regs4[0];
+			s_oki2_hold = regs4[1];
+			s_cpu_held = regs4[2];
 		}
 		update_all_volumes();
 	}

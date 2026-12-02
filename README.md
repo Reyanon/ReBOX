@@ -14,7 +14,7 @@
   <a href="https://ko-fi.com/reyanon"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </div>
 
-Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a>
+Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip">ROM copy tool (Windows)</a>
   
 ---
 
@@ -26,11 +26,12 @@ Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a>
 4. [Download](#4-download)
 5. [Installation](#5-installation)
 6. [Usage](#6-usage)
-7. [Building from Source](#7-building-from-source)
-8. [Project Layout](#8-project-layout)
-9. [Accuracy and Testing](#9-accuracy-and-testing)
-10. [License and Credits](#10-license-and-credits)
-11. [Support](#11-support)
+7. [ROM Copy Tool (rebox-romcopy)](#7-rom-copy-tool-rebox-romcopy)
+8. [Building from Source](#8-building-from-source)
+9. [Project Layout](#9-project-layout)
+10. [Accuracy and Testing](#10-accuracy-and-testing)
+11. [License and Credits](#11-license-and-credits)
+12. [Support](#12-support)
 
 ---
 
@@ -238,6 +239,13 @@ Prebuilt binaries are published on the [Releases](../../releases) page:
 | File | Platform | Contents |
 |---|---|---|
 | `ReBOX_vX.Y.Z_vita.zip` | PS Vita / PS TV | `ReBOX_vX.Y.Z_vita.vpk`, the game lists in `data/rebox/gamelist/` and an empty `data/rebox/roms/` folder |
+| `rebox_romlist.json`, `rebox.dat` | any | the supported ROM sets of that release (JSON, and a Logiqx DAT for ROM managers) |
+| `rebox-romcopy-vX.Y.Z-windows-x64.zip` | Windows | the ROM copy tool (its own `romcopy-v*` release) |
+
+**ROM copy tool.** `rebox-romcopy` copies the sets ReBOX runs from your MAME ROM folders (non-merged, split or merged)
+to the Vita's `data/rebox/roms` folder, clrmamepro style: it reads the latest release's ROM list, scans the card, and
+copies the sets that are missing or rebuilds them from the files it finds. Tick sets or double-click one to copy only
+those. See [ROM Copy Tool](#7-rom-copy-tool-rebox-romcopy). The Windows build is out first; macOS and Linux follow.
 
 The releases contain the emulator only. **No ROMs or game artwork are included or provided.**
 You must supply ROM images of games you own.
@@ -509,7 +517,106 @@ handheld Vita) or VitaControl (when that plugin is installed).
 
 **Touch buttons.** Controls > Touch controls: place on-screen buttons, move and resize them, pick their keys.
 
-## 7. Building from Source
+## 7. ROM Copy Tool (rebox-romcopy)
+
+`rebox-romcopy` puts the ROM sets ReBOX runs on the Vita's card, instead of copying a whole MAME collection. It works
+like clrmamepro: it reads the list of supported sets from the latest ReBOX release, scans the card, and copies or
+rebuilds the sets that are missing or incomplete.
+
+**Download.** Windows x64:
+[rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip).
+Unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time, Windows may warn
+about an unknown publisher: click *More info*, then *Run anyway*. macOS and Linux builds follow.
+
+### What it does
+
+- **The ROM list.** At every start it checks the latest ReBOX release and downloads its `rebox_romlist.json` when it is
+  newer than the cached copy. It also tells you when a newer rebox-romcopy is out.
+- **Offline.** Without a network it uses the list cached by the last online start (the top line turns orange and says
+  so). On the very first start there is no cached list yet: connect once, or press *Open list file...* and pick a
+  `rebox_romlist.json` downloaded from a ReBOX release (`--romlist FILE` on the command line).
+- **Sources.** Any MAME ROM folders: non-merged, split or merged sets, MAME 0.260 or newer. Subfolders are searched.
+  BIOS and device zips (for example `neogeo.zip`) are used as well. Broken zips are skipped with a warning.
+- **Scan.** Every supported set gets a status:
+
+  | Status | Meaning |
+  |---|---|
+  | Complete | already on the card with all its files |
+  | Will copy | a source zip has exactly the set's files: it is copied as it is |
+  | Will build | the files are spread over several source zips: `<set>.zip` is built from them |
+  | Will build (partial) | some files are in no source; written only with the *Partial* option |
+  | Cannot complete | files are missing from every source (they are listed) |
+  | Unknown | a zip on the card that is no ReBOX set |
+
+- **Fix.** Files are matched by CRC32 and size, so their names and the zips they are in do not matter. Built zips
+  are non-merged (parent and BIOS files included), with the file names ReBOX expects. The compressed data is copied
+  without recompressing, so it is fast. Each zip is written under a temporary name and renamed when it is complete,
+  so a stopped run never leaves a broken zip.
+
+### Step by step (window)
+
+1. **Connect the card.** In VitaShell press SELECT and connect the Vita by USB: the memory card (`ux0:`) appears as a
+   drive. Or put the SD2Vita / microSD card in a card reader. FTP is not supported.
+2. **Start** `rebox-romcopy.exe`. The top line shows the ROM list it loaded, for example
+   `ROM list: ReBOX v0.19.1 (latest release), 5525 sets`.
+3. **Source folders.** Press *Add folder...* and pick your MAME ROM folder. Add more folders if your sets are split
+   over several (for example the BIOS zips in another folder). *x* removes a folder.
+4. **Target folder.** Press *Browse...* and pick `data/rebox/roms` on the card, for example `F:\data\rebox\roms`.
+   The folders are remembered for the next start.
+5. **Options** (optional):
+   - *No clones*: parent sets only.
+   - *Partial*: also write sets that stay incomplete, when they gain files of their own.
+   - *Verify*: unpack every written zip and check the CRCs (slower).
+   - *Remove unknown*: on *Fix*, delete the zips on the card that are no ReBOX set.
+6. **Scan.** The table lists every set with its title, manufacturer, ReBOX board (for example *Capcom CPS2*),
+   parent, file count and status. Use the *Show* buttons to filter by status, and *Search* to find sets by name,
+   title, manufacturer or board (for example `neo geo`). Click a set to see its zip, its plan, and the files that are missing.
+7. **Copy.** Choose one of these:
+   - **Everything:** press *Fix (copy / build)* to write every set that can be completed.
+   - **Some sets:** tick the box in front of each set, then press *Copy checked (N)*. The box in the header ticks or
+     clears every set shown, so a filter or a search plus the header box selects a group.
+   - **One set:** double-click it.
+   - **With the keyboard:** pick rows with Ctrl+click, Shift+click (a range) or Ctrl+A (all shown). *Space* ticks or
+     clears the picked sets, and *Enter* copies them.
+
+   Only sets that have something to write (Will copy / Will build) have a box. Sets are unticked when they are done.
+8. **Stop** cancels at any time; the zip being written is removed. The progress bar at the bottom shows the current
+   set and the bytes written.
+9. **Save report...** writes the full lists (every set, its status and missing files) to a text file.
+10. When it is done, eject the card (or close the USB connection in VitaShell) and start ReBOX. ReBOX finds the new
+    games by itself.
+
+### Command line
+
+Any argument runs it without the window. Folders that are not given come from the last run.
+
+```
+rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --dry-run      # show the plan only
+rebox-romcopy -s D:\mame\roms -s D:\mame\bios -t F:\data\rebox\roms  # copy what is missing
+rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --sets pbobble,bublbobl,rastan
+```
+
+| Option | |
+|---|---|
+| `-s, --source DIR` | a MAME ROM folder (repeat for more) |
+| `-t, --target DIR` | the ReBOX roms folder |
+| `-n, --dry-run` | scan and show the plan, write nothing |
+| `--sets a,b,c` | only these sets |
+| `--no-clones` | parent sets only |
+| `--partial` | also write sets that stay incomplete, when they gain files of their own |
+| `--verify` | unpack every written zip and check the CRCs |
+| `--remove-unknown` | delete the zips on the card that are no ReBOX set |
+| `--report FILE` | write the full lists to a text file |
+| `--romlist FILE` | use this `rebox_romlist.json`; `--offline` uses the cached list |
+| `-j, --jobs N` | zips read at the same time while scanning (default 4) |
+
+On Windows the program is a window app, so `cmd` and PowerShell do not wait for it. Use `start /wait rebox-romcopy ...`
+or pipe its output (`| more`).
+
+**ROM managers.** Every ReBOX release also has `rebox.dat`, a Logiqx DAT of the supported sets, for clrmamepro,
+RomVault and other ROM managers.
+
+## 8. Building from Source
 
 Builds are done on Linux or WSL (Ubuntu 24.04 is used for development).
 
@@ -528,7 +635,7 @@ sudo apt install -y build-essential cmake ninja-build git python3
 bash tools/build.sh vita Release -DRBX_LOG=OFF   # build-vita/eboot.bin and build-vita/rebox.vpk
 ```
 
-## 8. Project Layout
+## 9. Project Layout
 
 ```
 src/core/            shared core: front-end API, ROM loader (zip, CRC), MAME input ports and DIP switches, save states
@@ -537,9 +644,10 @@ src/core/            shared core: front-end API, ROM loader (zip, CRC), MAME inp
   capcom/ taito/ sega/ ...   one module for each maker: board drivers, custom chips, generated tables
 vita/                PS Vita port: frontend, video output (libvita2d), kernel helper, RePad, LiveArea assets
 vita/res/gamelist/   the game lists shipped in the release zip
+romcopy/             the ROM copy tool (Rust, egui window and command line)
 ```
 
-## 9. Accuracy and Testing
+## 10. Accuracy and Testing
 
 - Every performance change is checked against a desktop test harness (kept in the development tree): frame and
   audio hashes are compared before and after over thousands of frames.
@@ -548,7 +656,7 @@ vita/res/gamelist/   the game lists shipped in the release zip
 - Sound in play (coin, start, a few seconds of play) is recorded and compared with MAME's output for the same input.
 - Speed is measured on a Vita in play, with frame time and audio underrun counters.
 
-## 10. License and Credits
+## 11. License and Credits
 
 **License.** ReBOX is distributed under the [GNU General Public License, version 3](LICENSE).
 - The ReBOX code and the parts ported from MAME are GPL-2.0-or-later or BSD-3-Clause, as stated at the top of each file.
@@ -570,7 +678,7 @@ The original copyright headers are kept in all imported sources.
 This project is not affiliated with or endorsed by any of them or any rights holder. No ROM images, game graphics or
 logos are included in this repository or in the release packages.
 
-## 11. Support
+## 12. Support
 
 If you enjoy ReBOX, you can support its development on [Patreon](https://www.patreon.com/Reyanon) or Ko-fi:
 

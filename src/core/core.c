@@ -328,6 +328,29 @@ const char *rbx_game_parent(int i)
 	return g ? g->parent : NULL;
 }
 static const rbx_game *find_game(const char *set);
+int rbx_game_rom_files(int i, void (*cb)(const char *name, uint32_t size, uint32_t crc, void *user), void *user)
+{
+	const rbx_game *g = game_at(i, NULL);
+	if (!g || !g->loads)
+		return 0;
+	int n = 0;
+	for (const rbx_rom_load *l = g->loads; l->op != RBX_ROM_END; l++) {
+		if (l->op != RBX_ROM_LOAD || !l->file || !l->crc)
+			continue;
+		int seen = 0;   // (a file loaded twice, e.g. into two regions: once)
+		for (const rbx_rom_load *q = g->loads; q < l && !seen; q++)
+			seen = q->op == RBX_ROM_LOAD && q->file && q->crc == l->crc && !strcmp(q->file, l->file);
+		if (seen)
+			continue;
+		uint32_t size = l->length;   // (the file: the load and the CONTINUEs after it)
+		for (const rbx_rom_load *q = l + 1; q->op == RBX_ROM_CONTINUE; q++)
+			size += q->length;
+		if (cb)
+			cb(l->file, size, l->crc, user);
+		n++;
+	}
+	return n;
+}
 int rbx_game_in_merged_zip(int i, const char *parent_zip)
 {
 	if (user_of(i) >= 0)

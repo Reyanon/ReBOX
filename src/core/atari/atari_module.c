@@ -25,6 +25,8 @@
 #include "gen/vindictr.inc"
 #include "gen/atarig1.inc"
 #include "gen/atarig42.inc"
+#include "gen/atarigx2.inc"
+#include "gen/badlands.inc"
 
 extern const rbx_driver rbx_drv_gauntlet;
 extern const rbx_driver rbx_drv_atarisy1;
@@ -45,6 +47,8 @@ extern const rbx_driver rbx_drv_cloak;
 extern const rbx_driver rbx_drv_vindictr;
 extern const rbx_driver rbx_drv_atarig1;
 extern const rbx_driver rbx_drv_atarig42;
+extern const rbx_driver rbx_drv_atarigx2;
+extern const rbx_driver rbx_drv_badlands;
 
 static const rbx_board_tab s_boards[] = {
 	{ gauntlet_games, GAUNTLET_GAME_COUNT, &rbx_drv_gauntlet },
@@ -66,11 +70,13 @@ static const rbx_board_tab s_boards[] = {
 	{ vindictr_games, VINDICTR_GAME_COUNT, &rbx_drv_vindictr },
 	{ atarig1_games, ATARIG1_GAME_COUNT, &rbx_drv_atarig1 },
 	{ atarig42_games, ATARIG42_GAME_COUNT, &rbx_drv_atarig42 },
+	{ atarigx2_games, ATARIGX2_GAME_COUNT, &rbx_drv_atarigx2 },
+	{ badlands_games, BADLANDS_GAME_COUNT, &rbx_drv_badlands },
 };
 
-static const char *const s_groups[] = { "Gauntlet", "System 1", "Klax", "Rampart", "Xybots", "Blasteroids", "Escape", "Skull & Crossbones", "Toobin'", "Cyberball", "Tetris", "Centipede", "Missile Command", "Crystal Castles", "Food Fight", "Cloak & Dagger", "Vindicators", "G1", "G42" };
+static const char *const s_groups[] = { "Gauntlet", "System 1", "Klax", "Rampart", "Xybots", "Blasteroids", "Escape", "Skull & Crossbones", "Toobin'", "Cyberball", "Tetris", "Centipede", "Missile Command", "Crystal Castles", "Food Fight", "Cloak & Dagger", "Vindicators", "G1", "G42", "GX2", "Bad Lands" };
 // the board name of each group (s_groups order)
-static const char *const s_group_boards[] = { "Atari Gauntlet", "Atari System 1", "Atari Klax", "Atari Rampart", "Atari Xybots", "Atari Blasteroids", "Atari Escape", "Atari Skull & Crossbones", "Atari Toobin'", "Atari Cyberball", "Atari Tetris", "Atari Centipede", "Atari Missile Command", "Atari Crystal Castles", "Atari Food Fight", "Atari Cloak & Dagger", "Atari Vindicators", "Atari G1", "Atari G42" };
+static const char *const s_group_boards[] = { "Atari Gauntlet", "Atari System 1", "Atari Klax", "Atari Rampart", "Atari Xybots", "Atari Blasteroids", "Atari Escape", "Atari Skull & Crossbones", "Atari Toobin'", "Atari Cyberball", "Atari Tetris", "Atari Centipede", "Atari Missile Command", "Atari Crystal Castles", "Atari Food Fight", "Atari Cloak & Dagger", "Atari Vindicators", "Atari G1", "Atari G42", "Atari GX2", "Atari Bad Lands" };
 
 static int group(const rbx_game *g)
 {

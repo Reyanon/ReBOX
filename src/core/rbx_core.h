@@ -16,6 +16,9 @@ extern "C" {
 int rbx_game_count(void);
 const char *rbx_game_set(int i);      // ROM set name (zip name)
 const char *rbx_game_parent(int i);   // parent set for clones, else NULL
+// the ROM files a game loads (each once: name, size, CRC; files without a dump left out), for the ROM tools
+// (harness --romjson, issue #32). Returns the count, cb called for each
+int rbx_game_rom_files(int i, void (*cb)(const char *name, uint32_t size, uint32_t crc, void *user), void *user);
 // a clone in a merged set: its parent's zip (path) holds a ROM of the clone that the parent does not load (by CRC);
 // 1 yes, 0 no (or not a clone of ours)
 int rbx_game_in_merged_zip(int i, const char *parent_zip);

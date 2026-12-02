@@ -15,7 +15,8 @@
 enum { JSA_OUT_STEREO, JSA_OUT_SWAPPED, JSA_OUT_MONO };
 
 typedef struct {
-	int type;              // 1 (JSA I), 2 (JSA II) or 3 (JSA III: the OKI banked when its region is 0x80000)
+	int type;              // 1 (JSA I), 2 (JSA II), 3 (JSA III: the OKI banked when its region is 0x80000) or 4 (JSA IIIs:
+	                       // a second OKI on the right channel, the YM2151 in stereo)
 	int pokey, tms;        // JSA I: the chips populated (config.device_remove)
 	int out;               // JSA_OUT_*: the board's routes of the two outputs
 	int gain;              // the board's route gain of the outputs (1/256)
@@ -24,6 +25,8 @@ typedef struct {
 	uint32_t oki_size;
 	int port;              // the coin port ("JSA")
 	void (*main_int)(int state);   // the sound response interrupt of the main CPU
+	const uint8_t *oki2;   // JSA IIIs: the "jsa:oki2" region
+	uint32_t oki2_size;
 } jsa_config;
 
 int jsa_init(const jsa_config *c);   // 0 = ok (sets up the audio stream)
@@ -35,6 +38,7 @@ void jsa_set_test(int state);        // test_read_cb: the main board's self test
 void jsa_main_command_w(uint8_t data);
 uint8_t jsa_main_response_r(void);
 void jsa_sound_reset_w(void);
+void jsa_cpu_reset_line(int asserted);   // the 6502's INPUT_LINE_RESET (reset on assert, held while asserted)
 int jsa_main_to_sound_ready(void);
 int jsa_sound_to_main_ready(void);
 int jsa_boosting(void);              // the comm's add_quantum (5 us for 1 ms after a command / reset) running

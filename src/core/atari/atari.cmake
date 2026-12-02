@@ -22,10 +22,13 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_ATARI_DIR}/boards/vindictr.c
   ${RBX_ATARI_DIR}/boards/atarig1.c
   ${RBX_ATARI_DIR}/boards/atarig42.c
+  ${RBX_ATARI_DIR}/boards/atarigx2.c
   ${RBX_ATARI_DIR}/video/atarimo.c
   ${RBX_ATARI_DIR}/video/atarirle.c
   ${RBX_ATARI_DIR}/machine/slapstic.c
+  ${RBX_ATARI_DIR}/boards/badlands.c
   ${RBX_ATARI_DIR}/machine/atarijsa.c
   ${RBX_ATARI_DIR}/machine/asic65.c
+  ${RBX_ATARI_DIR}/machine/atarixga.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_ATARI)
