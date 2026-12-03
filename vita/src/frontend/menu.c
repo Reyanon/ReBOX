@@ -5891,8 +5891,59 @@ static int gl_unclone(int i)
 
 // the listed games and which ROM zips are in the ROM folders (start, and Refresh ROM list: ROMs copied while the app
 // runs). Returns the games that can run
+#ifdef RBX_ENABLE_LOG
+#include "zip.h"
+// (log builds, ux0:data/rebox/zipbench: the first 300 zips of the first ROM folder opened as a merged set's check does,
+// each step timed: issue #31, a first start of 20 minutes with a merged set)
+static void zip_bench(const char *dir)
+{
+	SceIoStat st;
+	if (sceIoGetstat(RBX_DATA_DIR "zipbench", &st) < 0)
+		return;
+	sceIoRemove(RBX_DATA_DIR "zipbench");
+	static char names[300][64];
+	int n = 0;
+	const SceUID d = sceIoDopen(dir);
+	SceIoDirent e;
+	while (d >= 0 && n < 300 && sceIoDread(d, &e) > 0)
+		if (strstr(e.d_name, ".zip"))
+			snprintf(names[n++], sizeof(names[0]), "%s", e.d_name);
+	if (d >= 0)
+		sceIoDclose(d);
+	char p[512];
+	uint64_t t0 = sceKernelGetProcessTimeWide();
+	for (int i = 0; i < n; i++) {
+		snprintf(p, sizeof(p), "%s%s", dir, names[n - 1 - i]);
+		sceIoGetstat(p, &st);
+	}
+	uint64_t t1 = sceKernelGetProcessTimeWide();
+	for (int i = 0; i < n; i++) {
+		snprintf(p, sizeof(p), "%s%s", dir, names[i]);
+		FILE *f = fopen(p, "rb");
+		if (f)
+			fclose(f);
+	}
+	uint64_t t2 = sceKernelGetProcessTimeWide();
+	int entries = 0;
+	for (int i = 0; i < n; i++) {
+		snprintf(p, sizeof(p), "%s%s", dir, names[(i * 7) % n]);
+		rbx_zip *z = rbx_zip_open(p);
+		if (z) {
+			entries += rbx_zip_count(z);
+			rbx_zip_close(z);
+		}
+	}
+	uint64_t t3 = sceKernelGetProcessTimeWide();
+	RBX_LOG("zipbench: %d zips in %s: stat %.2f ms, fopen %.2f ms, rbx_zip_open %.2f ms each (%d entries)", n, dir,
+		(t1 - t0) / 1000.0 / (n ? n : 1), (t2 - t1) / 1000.0 / (n ? n : 1), (t3 - t2) / 1000.0 / (n ? n : 1), entries);
+}
+#endif
 static int gl_scan(const char *const *dirs, int ndirs)
 {
+#ifdef RBX_ENABLE_LOG
+	if (ndirs > 0)
+		zip_bench(dirs[0]);
+#endif
 	int present = 0;
 	const uint64_t s0 = sceKernelGetProcessTimeWide();
 	static rbx_game_found *kept;   // (a cancelled scan: the list as it was, put back)
@@ -6989,9 +7040,15 @@ static int rc_thread(SceSize args, void *argp)
 	(void)args;
 	(void)argp;
 	const uint64_t t0 = sceKernelGetProcessTimeWide();
-	const int ch = rbx_games_check_dirs(s_rc_dirs, s_rc_n);
+	int ch = rbx_games_check_dirs(s_rc_dirs, s_rc_n);
 	RBX_LOG("games: ROM folders read behind the list in %u ms: %s", (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000),
 	        ch ? "changed" : "the same");
+	if (!ch && rbx_games_merged_pending()) {   // (a merged set's clones, taken unchecked by the list: issue #31)
+		const uint64_t t1 = sceKernelGetProcessTimeWide();
+		ch = rbx_games_merged_verify(s_rc_dirs, s_rc_n) > 0;
+		RBX_LOG("games: merged clones checked behind the list in %u ms%s", (unsigned)((sceKernelGetProcessTimeWide() - t1) / 1000),
+		        ch ? ": some missing, the list made again" : "");
+	}
 	__atomic_store_n(&s_rc_state, ch ? 2 : 3, __ATOMIC_RELEASE);
 	return sceKernelExitDeleteThread(0);
 }
@@ -7029,7 +7086,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		// (from the names kept last time when there: a folder of 40,848 zips takes ~135 s to read; read behind the list)
 		rbx_games_set_cache(RBX_DATA_DIR "cache/", s_rc_state != 1);
 		nplay_kept = gl_scan_progress(dirs, ndirs, 0);
-		if (rbx_games_cache_used())
+		if (rbx_games_cache_used() || rbx_games_merged_pending())
 			rc_start(dirs, ndirs);
 		rbx_games_set_cache(RBX_DATA_DIR "cache/", 0);
 		scanned = 1;
@@ -7136,6 +7193,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				rbx_games_set_cache(RBX_DATA_DIR "cache/", 1);
 				nplay_kept = gl_scan(dirs, ndirs);
 				rbx_games_set_cache(RBX_DATA_DIR "cache/", 0);
+				if (rbx_games_merged_pending())   // (new zips in a merged folder: their clones checked behind the list too)
+					rc_start(dirs, ndirs);
 				if (auto_all && nplay_kept && g_settings.list_filter == RBX_LIST_ALL) {
 					g_settings.list_filter = RBX_LIST_PLAYABLE;
 					auto_all = 0;

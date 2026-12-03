@@ -31,6 +31,11 @@ int rbx_games_check_dirs(const char *const *dirs, int ndirs);
 // that check waits while on (counted: each on has its off): the card is someone else's for a while (a theme's files
 // put out, its music read, a game running; reading a folder of 40,848 names slowed them to minutes)
 void rbx_games_check_pause(int on);
+// a merged set's clones (issue #31): the last scan took them from their parents' zips unchecked (1); then
+// rbx_games_merged_verify (the check behind the list) opens each parent's zip once, keeps the clones not in it for the
+// next scans and returns 1 when there were any (the list made again), 0 none, -1 nothing done
+int rbx_games_merged_pending(void);
+int rbx_games_merged_verify(const char *const *dirs, int ndirs);
 // progress of the list's scans (not the check behind the list): cb(stage, done, total) now and then; stage 0 a ROM
 // folder read (done: zips seen; total: the folder's last count, 0 unknown), 1 the games checked, 2 merged parents'
 // zips opened. NULL: none

@@ -92,6 +92,63 @@ static void cache_save(const char *dir, const dir_list *l)
 		remove(tmp);
 }
 
+/*  A merged set's clones (issue #31, 12-03: a first start of about 20 minutes, a parent's zip opened for its clones one
+    after the other): the list takes a clone whose parent's zip is there at once; the check behind the list
+    (rbx_games_merged_verify) opens each parent's zip once and keeps the clones not in it in merged_<folder>.bin, which
+    the next lists use. The file is made again when a ROM folder's zips change. Without a cache folder (the PC harness)
+    the zips are looked in during the scan as before */
+static volatile int s_merged_pending;   // (the last scan took merged clones unchecked: the check behind the list does it)
+static void merged_path(const char *dir, char *out, size_t n)
+{
+	uint32_t h = 2166136261u;
+	for (const char *c = dir; *c; c++)
+		h = (h ^ (uint8_t)*c) * 16777619u;
+	snprintf(out, n, "%smerged_%08x.bin", s_cache_dir, (unsigned)h);
+}
+// the clones a merged folder does not hold, as kept (sorted): -1 none kept
+static int merged_load(const char *dir, dir_list *out)
+{
+	out->names = NULL;
+	out->count = 0;
+	char mp[200];
+	merged_path(dir, mp, sizeof(mp));
+	FILE *f = fopen(mp, "rb");
+	if (!f)
+		return -1;
+	char magic[4];
+	int32_t n = 0;
+	int ok = fread(magic, 1, 4, f) == 4 && !memcmp(magic, "RBXM", 4) && fread(&n, 4, 1, f) == 1 && n >= 0 && n <= MAX_NAMES;
+	if (ok && n) {
+		out->names = (char (*)[NAME_LEN])malloc((size_t)n * NAME_LEN);
+		ok = out->names && fread(out->names, NAME_LEN, (size_t)n, f) == (size_t)n;
+		if (ok)
+			out->count = n;
+		else {
+			free(out->names);
+			out->names = NULL;
+		}
+	}
+	fclose(f);
+	return ok ? 0 : -1;
+}
+static void merged_save(const char *dir, const dir_list *l)
+{
+	char mp[200], tmp[210];
+	merged_path(dir, mp, sizeof(mp));
+	snprintf(tmp, sizeof(tmp), "%s.tmp", mp);
+	FILE *f = fopen(tmp, "wb");
+	if (!f)
+		return;
+	const int32_t n = l->count;
+	int ok = fwrite("RBXM", 1, 4, f) == 4 && fwrite(&n, 4, 1, f) == 1 &&
+	         (!n || fwrite(l->names, NAME_LEN, (size_t)n, f) == (size_t)n);
+	ok = fclose(f) == 0 && ok;
+	remove(mp);
+	if (!ok || rename(tmp, mp) != 0)
+		remove(tmp);
+}
+int rbx_games_merged_pending(void) { return s_merged_pending; }
+
 static int (*s_prog)(int stage, int done, int total);
 static int s_cancel;   // (the callback asked to stop)
 void rbx_games_set_progress(int (*cb)(int stage, int done, int total)) { s_prog = cb; }
@@ -208,6 +265,9 @@ int rbx_games_check_dirs(const char *const *dirs, int ndirs)
 		if (cache_load(dirs[i], &kept) != 0 || kept.count != now.count ||
 		    (now.count && memcmp(kept.names, now.names, (size_t)now.count * NAME_LEN))) {
 			cache_save(dirs[i], &now);
+			char mp[200];   // (a merged folder's clones looked for again)
+			merged_path(dirs[i], mp, sizeof(mp));
+			remove(mp);
 			changed = 1;
 		}
 		free(now.names);
@@ -345,6 +405,13 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 		merged = tried >= 3 && hits * 2 > tried;
 		rbx_log("games: %d clone zips, merged sample %d / %d%s", clone_zips, hits, tried, merged ? ": merged set" : "");
 	}
+	// (with a cache folder: the clones the check behind the list found missing, else every clone of a parent there,
+	// checked behind the list)
+	const int trust = merged && s_cache_dir[0] && ndirs > 0;
+	dir_list miss = { NULL, 0 };
+	s_merged_pending = trust && merged_load(dirs[0], &miss) != 0;
+	if (trust)
+		rbx_log("games: merged set, clones %s", s_merged_pending ? "taken unchecked (checked behind the list)" : "as checked before");
 	for (int i = 0; i < n && merged && !s_cancel; i++) {
 		if (s_prog && !(i & 63))
 			prog(2, i, n);
@@ -355,13 +422,14 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 				f->parent[0] = 0;
 			continue;
 		}
-		if (rbx_game_in_merged_zip(f->game, f->parent)) {
+		if (trust ? !has(&miss, rbx_game_set(f->game)) : rbx_game_in_merged_zip(f->game, f->parent)) {
 			snprintf(f->zip, sizeof(f->zip), "%s", f->parent);
 			f->present = 1;
 			present++;
 		} else
 			f->parent[0] = 0;
 	}
+	free(miss.names);
 	if (n < rbx_game_count())   // (the table outgrew max: the last modules' games left out)
 		rbx_log("games: %d of %d listed (RBX_GAMES_MAX)", n, rbx_game_count());
 	for (int i = 0; i < ndirs; i++)
@@ -396,4 +464,75 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 	if (npresent)
 		*npresent = present;
 	return n;
+}
+
+// (rbx_games.h) the clones of the parents' zips, each zip opened once (the clones ordered by their parent), gently
+static int cmp_by_parent(const void *a, const void *b)
+{
+	const int x = *(const int *)a, y = *(const int *)b;
+	const int c = strcmp(rbx_game_parent(x), rbx_game_parent(y));
+	return c ? c : x - y;
+}
+int rbx_games_merged_verify(const char *const *dirs, int ndirs)
+{
+	if (!s_merged_pending || ndirs < 1 || !s_cache_dir[0])
+		return -1;
+	dir_list *lists = (dir_list *)calloc((size_t)ndirs, sizeof(dir_list));
+	const int gc = rbx_game_count();
+	int *cl = (int *)malloc(sizeof(int) * (size_t)(gc > 0 ? gc : 1));
+	dir_list miss = { NULL, 0 };
+	int ncl = 0, cap = 0, ok = lists && cl;
+	for (int i = 0; ok && i < ndirs; i++)
+		if (cache_load(dirs[i], &lists[i]) != 0)
+			ok = 0;
+	char z[sizeof(((rbx_game_found *)0)->zip)];
+	for (int g = 0; ok && g < gc; g++) {   // (the clones without a zip of their own, their parent's there)
+		const char *p = rbx_game_parent(g);
+		if (p && find_zip(dirs, lists, ndirs, 0, rbx_game_set(g), z, sizeof(z)) < 0 &&
+		    find_zip(dirs, lists, ndirs, 0, p, z, sizeof(z)) >= 0)
+			cl[ncl++] = g;
+	}
+	if (ok)
+		qsort(cl, (size_t)ncl, sizeof(int), cmp_by_parent);
+	const char *lastp = NULL;
+	for (int k = 0; ok && k < ncl; k++) {
+		const int g = cl[k];
+		const char *p = rbx_game_parent(g);
+#ifdef __vita__
+		if (!lastp || strcmp(lastp, p)) {   // (a rest at each zip; none while the card is someone else's)
+			sceKernelDelayThread(2000);
+			while (__atomic_load_n(&s_check_pause, __ATOMIC_ACQUIRE) > 0)
+				sceKernelDelayThread(20000);
+		}
+#endif
+		lastp = p;
+		find_zip(dirs, lists, ndirs, 0, p, z, sizeof(z));
+		if (rbx_game_in_merged_zip(g, z))
+			continue;
+		if (miss.count == cap) {
+			cap = cap ? cap * 2 : 64;
+			void *q = realloc(miss.names, (size_t)cap * NAME_LEN);
+			if (!q) {
+				ok = 0;
+				break;
+			}
+			miss.names = (char (*)[NAME_LEN])q;
+		}
+		memset(miss.names[miss.count], 0, NAME_LEN);
+		snprintf(miss.names[miss.count++], NAME_LEN, "%s", rbx_game_set(g));
+	}
+	if (ok) {
+		if (miss.count)
+			qsort(miss.names, (size_t)miss.count, NAME_LEN, cmp_name);
+		merged_save(dirs[0], &miss);
+		s_merged_pending = 0;
+		rbx_log("games: merged set checked behind the list: %d clones, %d not in their parents' zips", ncl, miss.count);
+	}
+	const int r = ok ? miss.count > 0 : -1;
+	for (int i = 0; lists && i < ndirs; i++)
+		free(lists[i].names);
+	free(lists);
+	free(cl);
+	free(miss.names);
+	return r;
 }
