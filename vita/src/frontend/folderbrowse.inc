@@ -100,7 +100,7 @@ static const ReiTex *fb_row(int i, int var, int device, int gen)
 
 typedef struct { int x0, x1, len; } FbCrumb;   // a part of the path in the header (tap: go there), len: of the path
 typedef struct { int x0, x1, act; } FbButton;  // a footer button
-enum { FBA_OPEN = 1, FBA_BACK, FBA_USE, FBA_NONE };
+enum { FBA_OPEN = 1, FBA_BACK, FBA_USE, FBA_NONE, FBA_CLOSE };   // (FBA_NONE: the folder removed)
 
 // the screen under the rows: background, header (title, path, what is here), footer buttons; the empty folder's note
 static void fb_paint(UiCanvas *c, const char *title, const char *path, int n, int files, int kind, int adding, FbCrumb *cr,
@@ -201,22 +201,28 @@ static void fb_paint(UiCanvas *c, const char *title, const char *path, int n, in
 	// footer buttons
 	*nbt = 0;
 	{
-		struct { int key, act; const char *label; } b[4] = {
+		// (user 12-02: Close, Square, leaves the browser at once from any folder; Remove went to SELECT)
+		struct { int key, act; const char *label; } b[5] = {
 			{ ok_key, FBA_OPEN, "Open" }, { back_key, FBA_BACK, path[0] ? "Up" : "Cancel" },
-			{ 0x10, FBA_USE, "Use this folder" }, { 0x13, FBA_NONE, "Remove" } };
+			{ 0x10, FBA_USE, "Use this folder" }, { 0x13, FBA_CLOSE, "Close" }, { 0x14, FBA_NONE, "Remove" } };
 		// (user 11-25: the same gap above and below: the pills centred in the band under its line, the text on their
 		// middle; a 0.8 line's middle is 6 px above its baseline)
 		const int band0 = FB_Y1 + 8, h = 28, top = band0 + (SCREEN_H - band0 - h) / 2, y = top + h / 2 + 6;
 		int x = FB_X - 8;
-		for (int i = 0; i < 4; i++) {
+		for (int i = 0; i < 5; i++) {
 			if ((b[i].act == FBA_USE && !path[0]) || (b[i].act == FBA_NONE && adding))
 				continue;   // (Remove: a folder of the list only, not one being added)
 			// (the button's icon, then its label: the pill as wide as both with the same margin at each end)
-			static const int keys[4] = { RBX_KEY_TRIANGLE, RBX_KEY_CIRCLE, RBX_KEY_CROSS, RBX_KEY_SQUARE };
+			static const int keys[5] = { RBX_KEY_TRIANGLE, RBX_KEY_CIRCLE, RBX_KEY_CROSS, RBX_KEY_SQUARE, RBX_KEY_SELECT };
+			const int key = keys[b[i].key - 0x10];
 			const char *label = T(b[i].label);
-			const int iw = 20, gap = 6, pad = 12, w = pad + iw + gap + ui_text_width(0.8f, label) + pad;
+			const int iw = key == RBX_KEY_SELECT ? ui_text_width(0.8f, rbx_key_name(key)) : 20;   // (SELECT: its name)
+			const int gap = 6, pad = 12, w = pad + iw + gap + ui_text_width(0.8f, label) + pad;
 			foot_button(c, x, top, w, h);
-			draw_key(c, x + pad, y - 6, y, keys[b[i].key - 0x10], COL_TEXT);
+			if (key == RBX_KEY_SELECT)
+				ui_text(c, x + pad, y, COL_SEL, 0.8f, rbx_key_name(key));
+			else
+				draw_key(c, x + pad, y - 6, y, key, COL_TEXT);
 			ui_text(c, x + pad + iw + gap, y, COL_TEXT, 0.8f, label);
 			bt[(*nbt)++] = (FbButton){ x, x + w, b[i].act };
 			x += w + 10;
@@ -234,8 +240,8 @@ static void fb_paint(UiCanvas *c, const char *title, const char *path, int n, in
 static int folder_browse(int kind, int i)
 {
 	static const char *const zips[] = { "zip", "7z", NULL }, *const pics[] = { "png", "jpg", "jpeg", NULL };
-	static const char *const titles[RBX_FOLDER_KINDS] = { "ROM folder", "Snap folder", "Marquee folder", "Box art folder" };
-	static const char *const add_titles[RBX_FOLDER_KINDS] = { "Add ROM folder", "Add snap folder", "Add marquee folder", "Add box art folder" };
+	static const char *const titles[RBX_FOLDER_KINDS] = { "ROM folder", "Snap folder", "Marquee folder", "Box art folder", "Artwork folder" };
+	static const char *const add_titles[RBX_FOLDER_KINDS] = { "Add ROM folder", "Add snap folder", "Add marquee folder", "Add box art folder", "Add artwork folder" };
 	if (kind < 0 || kind >= RBX_FOLDER_KINDS || i < 0 || i > rbx_folder_count(kind))
 		return -2;
 	const int adding = i == rbx_folder_count(kind);
@@ -281,7 +287,7 @@ static int folder_browse(int kind, int i)
 	float t_pos0 = 0;
 	uint64_t t_time = 0, rep = 0, held_since = 0;
 	FbCrumb cr[32];
-	FbButton bt[4];
+	FbButton bt[5];
 	int ncr = 0, nbt = 0;
 	char came_from[64] = "";
 	uint32_t prev = 0xffffffffu;   // (the press that opened it: not taken)
@@ -342,7 +348,8 @@ static int folder_browse(int kind, int i)
 		if (pressed_raw & ok) act = FBA_OPEN;
 		else if (pressed_raw & back) act = FBA_BACK;
 		else if (pressed_raw & SCE_CTRL_TRIANGLE) act = FBA_USE;
-		else if ((pressed_raw & SCE_CTRL_SQUARE) && !adding) act = FBA_NONE;
+		else if (pressed_raw & SCE_CTRL_SQUARE) act = FBA_CLOSE;
+		else if ((pressed_raw & SCE_CTRL_SELECT) && !adding) act = FBA_NONE;
 		else if (pressed_raw & SCE_CTRL_START) done = 1;
 		if (move && n) {
 			if (!follow) {   // (after a drag the cursor may be out of sight: from the row nearest it)
@@ -444,6 +451,8 @@ static int folder_browse(int kind, int i)
 			}
 		} else if (act == FBA_USE && path[0]) {
 			result = rbx_folder_set(kind, i, path);
+			done = 1;
+		} else if (act == FBA_CLOSE) {
 			done = 1;
 		} else if (act == FBA_NONE && !adding) {
 			rbx_folder_remove(kind, i);

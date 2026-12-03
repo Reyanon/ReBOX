@@ -1,7 +1,7 @@
 /*  Data East DE-0385-2 (156 ARM): Heavy Smash; World Cup Volleyball '95 (the same board with a YMZ280B). Ported from
     MAME src/mame/dataeast/hvysmsh.cpp (BSD-3-Clause, copyright-holders: Bryan McPhail, David Haywood).
     156 = encrypted ARM at 28 MHz (machine/deco156.c), tilemap chip 141 (video/deco16ic.c), sprite chip 52
-    (video/decospr.c), 93C46 EEPROM; Heavy Smash: two OKI M6295 (both banked) with a volume latch.
+    (src/core/video/decospr.c), 93C46 EEPROM; Heavy Smash: two OKI M6295 (both banked) with a volume latch.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
@@ -14,7 +14,7 @@
 #include "../machine/decocrpt.h"
 #include "../machine/armpoll.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 
 #include <stdio.h>
 #include <stdlib.h>

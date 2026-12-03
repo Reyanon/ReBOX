@@ -47,6 +47,8 @@ struct pic16c5x_s {
 	// A read must not change within one pic16c5x_execute (the polling loop skip relies on it; RBX_PIC_NOSPIN=1 = off)
 	uint8_t (*read_port)(void *ctx, int port);
 	void (*write_port)(void *ctx, int port, uint8_t data, uint8_t mem_mask);
+	// (ReBOX) any short polling loop skipped (pic16c5x.c pure_op), for a board whose port reads have no side effects
+	int spin_any;
 };
 
 void pic16c5x_init(pic16c5x_t *p, int model, const uint8_t *rom, uint32_t rom_bytes, void *ctx);   // device_start

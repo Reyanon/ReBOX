@@ -4,11 +4,14 @@
 #include "../rbx_module.h"
 
 #include "gen/kaneko16.inc"
+#include "gen/expro02.inc"
 
 extern const rbx_driver rbx_drv_kaneko16;
+extern const rbx_driver rbx_drv_expro02;
 
 static const rbx_board_tab s_boards[] = {
 	{ kaneko16_games, KANEKO16_GAME_COUNT, &rbx_drv_kaneko16 },
+	{ expro02_games, EXPRO02_GAME_COUNT, &rbx_drv_expro02 },
 };
 
 static const char *const s_groups[] = { "Kaneko16" };

@@ -63,12 +63,14 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/machine/tmp68301.c
   ${RBX_CORE_DIR}/machine/i8255.c
   ${RBX_CORE_DIR}/machine/z80pio.c
+  ${RBX_CORE_DIR}/machine/mc8123.c
   ${RBX_CORE_DIR}/machine/z80ctc.c
   ${RBX_CORE_DIR}/machine/ptm6840.c
   ${RBX_CORE_DIR}/machine/segacrpt.c
   ${RBX_CORE_DIR}/machine/taito68705.c
   ${RBX_CORE_DIR}/video/x1_001.c
   ${RBX_CORE_DIR}/sound/ay8910.c
+  ${RBX_CORE_DIR}/sound/samples.c
   ${RBX_CORE_DIR}/cpu/m6800/m6801.c
   ${RBX_CORE_DIR}/cpu/m6805/m68705.c
   ${RBX_CORE_DIR}/cpu/mcs48/mcs48.c
@@ -76,6 +78,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/video/mc6845.c
   ${RBX_CORE_DIR}/cpu/m68k_multi.c
   ${RBX_CORE_DIR}/video/gfxlayout.c
+  ${RBX_CORE_DIR}/video/decospr.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kcpu.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kops.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopac.c
@@ -135,6 +138,20 @@ include(${RBX_CORE_DIR}/midway/midway.cmake)
 include(${RBX_CORE_DIR}/metro/metro.cmake)
 include(${RBX_CORE_DIR}/fuuki/fuuki.cmake)
 include(${RBX_CORE_DIR}/eolith/eolith.cmake)
+include(${RBX_CORE_DIR}/gaelco/gaelco.cmake)
+include(${RBX_CORE_DIR}/esd/esd.cmake)
+include(${RBX_CORE_DIR}/yunsung/yunsung.cmake)
+include(${RBX_CORE_DIR}/dooyong/dooyong.cmake)
+include(${RBX_CORE_DIR}/nintendo/nintendo.cmake)
+include(${RBX_CORE_DIR}/suna/suna.cmake)
+include(${RBX_CORE_DIR}/orca/orca.cmake)
+include(${RBX_CORE_DIR}/cinematronics/cinematronics.cmake)
+include(${RBX_CORE_DIR}/misc/misc.cmake)
+include(${RBX_CORE_DIR}/universal/universal.cmake)
+include(${RBX_CORE_DIR}/upl/upl.cmake)
+include(${RBX_CORE_DIR}/exidy/exidy.cmake)
+include(${RBX_CORE_DIR}/playmark/playmark.cmake)
+include(${RBX_CORE_DIR}/nichibutsu/nichibutsu.cmake)
 
 add_library(rbx_core STATIC ${RBX_CORE_SOURCES})
 target_compile_definitions(rbx_core PRIVATE ${RBX_CORE_MODULE_DEFS})

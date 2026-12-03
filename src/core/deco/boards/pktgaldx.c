@@ -13,7 +13,7 @@
 #include "../machine/deco102.h"
 #include "../machine/deco146.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 
 #include <stdlib.h>
 #include <string.h>

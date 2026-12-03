@@ -31,6 +31,7 @@ rbx_settings g_settings = {
 	.border_color = RBX_BCOL_GRAY,
 	.menu_confirm = RBX_CONFIRM_CROSS,
 	.start_stage = 0,
+	.list_group_own = -1,
 	.port = {
 		{ .keymap = { RBX_KEY_SQUARE, RBX_KEY_CROSS, RBX_KEY_SELECT, RBX_KEY_START, RBX_KEY_CIRCLE, RBX_KEY_TRIANGLE, RBX_KEY_L,
 			RBX_KEY_R, RBX_KEY_RUP, RBX_KEY_RDOWN, RBX_KEY_RLEFT, RBX_KEY_RRIGHT }, .turbo_key = RBX_KEY_NONE, .turbo_btn = 1, .turbo_speed = RBX_TURBO_FAST },
@@ -663,6 +664,7 @@ void rbx_settings_load(void)
 #endif
 		else if (!strcmp(key, "list_filter")) g_settings.list_filter = clampi(val, 0, RBX_LIST_FILTER_COUNT - 1);
 		else if (!strcmp(key, "list_group")) g_settings.list_group = clampi(val, 0, RBX_GROUP_COUNT - 1);
+		else if (!strcmp(key, "list_group_own")) g_settings.list_group_own = clampi(val, -1, RBX_GROUP_COUNT - 1);
 		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_clones")) g_settings.list_clones = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
@@ -814,7 +816,8 @@ void rbx_settings_save(void)
 		fprintf(f, "last_game=%s\n", g_settings.last_game);
 	if (g_settings.show_list)
 		fprintf(f, "show_list=1\n");
-	fprintf(f, "list_filter=%d\nlist_group=%d\ntheme=%d\n", g_settings.list_filter, g_settings.list_group, g_settings.theme);
+	fprintf(f, "list_filter=%d\nlist_group=%d\nlist_group_own=%d\ntheme=%d\n", g_settings.list_filter, g_settings.list_group,
+	        g_settings.list_group_own, g_settings.theme);
 	if (g_settings.list_sort)
 		fprintf(f, "list_sort=1\n");
 	if (g_settings.list_clones)

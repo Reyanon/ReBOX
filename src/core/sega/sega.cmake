@@ -12,10 +12,15 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEGA_DIR}/boards/segas24.c
   ${RBX_SEGA_DIR}/boards/segas32.c
   ${RBX_SEGA_DIR}/boards/system1.c
+  ${RBX_SEGA_DIR}/boards/segac2.c
+  ${RBX_SEGA_DIR}/boards/mdboot.c
+  ${RBX_SEGA_DIR}/boards/segae.c
+  ${RBX_SEGA_DIR}/boards/vicdual.c
   ${RBX_SEGA_DIR}/video/s315_5313.c
+  ${RBX_SEGA_DIR}/video/c2_vdp.c
+  ${RBX_SEGA_DIR}/video/sms_vdp.c
   ${RBX_SEGA_DIR}/machine/fd1094.c
   ${RBX_SEGA_DIR}/machine/fd1089.c
-  ${RBX_SEGA_DIR}/machine/mc8123.c
   ${RBX_SEGA_DIR}/machine/segaic16m.c
   ${RBX_SEGA_DIR}/machine/segapcm.c
 )

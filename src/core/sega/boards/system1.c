@@ -20,7 +20,7 @@
 #include "../../machine/z80pio.h"
 #include "../../machine/segacrpt.h"
 #include "../../video/gfxlayout.h"
-#include "../machine/mc8123.h"
+#include "../../machine/mc8123.h"
 #include "../../rbx_prof.h"
 
 #include <stddef.h>

@@ -824,6 +824,12 @@ static void decode2(uint8_t *rom, uint8_t *decrypted, const uint8_t *xor_table, 
 	}
 }
 
+int segacrpt_decode_size(const char *part, uint8_t *rom, uint8_t *opcodes, int size)
+{
+	if (!strcmp(part, "315-5018")) { decode1(rom, opcodes, size, crpt_315_5018); return 0; }
+	return -1;
+}
+
 int segacrpt_decode(const char *part, uint8_t *rom, uint8_t *opcodes)
 {
 	if (!strcmp(part, "315-5132")) { decode1(rom, opcodes, 0x8000, crpt_315_5132); return 0; }

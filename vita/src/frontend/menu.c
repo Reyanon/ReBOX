@@ -544,7 +544,7 @@ static int th_music_vol(void)   // the music's volume as used (percent): the set
 }
 // Folders (user 11-28: any number of each): a row for each kind (FD_ROM .. FD_MARQ = RBX_FOLDER_ROM .. MARQUEE), each
 // opening its list (PAGE_FOLDER_LIST: the folders in their order, Add folder, Back)
-enum { FD_ROM, FD_SNAP, FD_MARQ, FD_BOX, FD_BACK, FD_COUNT };
+enum { FD_ROM, FD_SNAP, FD_MARQ, FD_BOX, FD_ART, FD_BACK, FD_COUNT };
 static int s_fd_kind;   // (the list page's kind)
 static int fl_count(void) { return rbx_folder_count(s_fd_kind); }   // (list rows: the folders, then Add, then Back)
 #define FL_ADD  (fl_count())
@@ -1149,6 +1149,8 @@ static const char *page_row_help(void)
 			return "Folders where marquees are looked for first, in their order: <set>.png / .jpg, or RetroArch's thumbnail names";
 		if (s_sel == FD_BOX)
 			return "Folders of box art (layout themes), in their order: <set>.png / .jpg, or RetroArch's Named_Boxarts names";
+		if (s_sel == FD_ART)
+			return "MAME artwork folders (bezels), in their order: <set>/default.lay and its pictures. Border Graphic, not when the Vita is turned upright";
 		return NULL;
 	case PAGE_FOLDER_LIST:
 		if (s_sel < fl_count())
@@ -1695,7 +1697,7 @@ static const char *framebuf_text(void)
 		return framebuf[g_settings.frame_buffer];
 	return s_list_mode ? "Auto" : rbx_present_auto_text();
 }
-static const char *const scan[] = { "Off", "CRT soft", "CRT sharp", "Every 2 px", "Every 3 px", "Every 4 px" };
+static const char *const scan[] = { "Off", "CRT soft", "CRT sharp", "Every 2 px", "Every 3 px", "Every 4 px", "Grid" };
 static const char *const scan_str[] = { "Light", "Medium", "Heavy" };
 static const char *const border[] = { "Black", "Graphic", "Color", "Marquee" };
 static const char *const border_col[] = { "Navy", "Gray", "Maroon", "Green", "Purple", "Brick", "Black", "Charcoal",
@@ -2244,6 +2246,7 @@ static void change(int dir)
 	case PAGE_SETTINGS:
 		if (set_kind(s_sel) == SET_GROUP) {
 			g_settings.list_group = wrap(g_settings.list_group + dir, RBX_GROUP_COUNT);
+			g_settings.list_group_own = -1;   // (the user's choice: kept when the theme changes)
 			s_changed = 1;
 		}
 		if (set_kind(s_sel) == SET_SORT) {
@@ -4130,7 +4133,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		title = "THEME";
 		break;
 	case PAGE_FOLDER_LIST: {
-		static const char *const t[RBX_FOLDER_KINDS] = { "ROM FOLDERS", "SNAP FOLDERS", "MARQUEE FOLDERS", "BOX ART FOLDERS" };
+		static const char *const t[RBX_FOLDER_KINDS] = { "ROM FOLDERS", "SNAP FOLDERS", "MARQUEE FOLDERS", "BOX ART FOLDERS", "ARTWORK FOLDERS" };
 		title = t[s_fd_kind];
 		break;
 	}
@@ -4533,7 +4536,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Back", NULL);
 			break;
 		case PAGE_FOLDERS: {
-			static const char *const fname[RBX_FOLDER_KINDS] = { "ROM folders  >", "Snap folders  >", "Marquee folders  >", "Box art folders  >" };
+			static const char *const fname[RBX_FOLDER_KINDS] = { "ROM folders  >", "Snap folders  >", "Marquee folders  >", "Box art folders  >", "Artwork folders  >" };
 			if (i < FD_BACK) {   // (how many the kind has, not a "< >" value)
 				const int fc = rbx_folder_count(i);
 				char v[32];
@@ -5451,15 +5454,24 @@ static int gl_group(void)
 		return LT->grp_mode;
 	return g_settings.list_group;
 }
-// the theme's grouping put in use once when the theme is (at the start, or chosen in Settings > Theme)
+// the theme's grouping put in use once when the theme is (at the start, or chosen in Settings > Theme). The user's own
+// is kept and comes back with a theme that sets none (user 12-02: the last theme's settings stayed after another)
 static void lt_apply_group(void)
 {
 	static int done_gen = -1;
 	if (done_gen == rbx_lt_gen())
 		return;
 	done_gen = rbx_lt_gen();
-	if (LT->grp_mode >= 0 && !LT->grp_lock && g_settings.list_group != LT->grp_mode) {
-		g_settings.list_group = LT->grp_mode;
+	if (LT->grp_mode >= 0 && !LT->grp_lock) {
+		if (g_settings.list_group != LT->grp_mode) {
+			if (g_settings.list_group_own < 0)
+				g_settings.list_group_own = g_settings.list_group;
+			g_settings.list_group = LT->grp_mode;
+			rbx_settings_save();
+		}
+	} else if (LT->grp_mode < 0 && g_settings.list_group_own >= 0) {
+		g_settings.list_group = g_settings.list_group_own;
+		g_settings.list_group_own = -1;
 		rbx_settings_save();
 	}
 }
@@ -6316,8 +6328,8 @@ static void battery(UiCanvas *c, int x, int y, int pct, int chg, uint32_t col)
 			ui_rect(c, bx + bolt[r][0], by + r, bolt[r][1], 1, COL_STAR);
 	}
 }
-// the header's count (user 12-02): the games with a ROM / all the games of the view (the search, all games, or the
-// maker's system), whatever the filter shows; kept until the view changes
+// the header's count (user 12-02): the games with a ROM / all the emulated games of the view (the search, all games, or
+// the maker's system), whatever the filter shows; kept until the view changes
 static void gl_view_counts(int *have, int *total)
 {
 	static int k_n = -1, k_mk, k_tab, k_all, k_clones, h, t;
@@ -6340,6 +6352,8 @@ static void gl_view_counts(int *have, int *total)
 					continue;
 			} else if (!all && (!s_gl_ntabs || gl_maker(i) != m || strcmp(gl_board(i), s_gl_tabs[s_gl_tab])))
 				continue;
+			if (s_found[i].game < 0 || !s_found[i].supported)   // (user 12-02: the boards not ported, and the sets
+				continue;                                        // not supported, out of the total)
 			t++;
 			h += gl_playable(i);
 		}

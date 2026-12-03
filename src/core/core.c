@@ -112,6 +112,48 @@ extern const rbx_module rbx_mod_fuuki;
 #ifdef RBX_MOD_EOLITH
 extern const rbx_module rbx_mod_eolith;
 #endif
+#ifdef RBX_MOD_GAELCO
+extern const rbx_module rbx_mod_gaelco;
+#endif
+#ifdef RBX_MOD_ESD
+extern const rbx_module rbx_mod_esd;
+#endif
+#ifdef RBX_MOD_YUNSUNG
+extern const rbx_module rbx_mod_yunsung;
+#endif
+#ifdef RBX_MOD_DOOYONG
+extern const rbx_module rbx_mod_dooyong;
+#endif
+#ifdef RBX_MOD_NINTENDO
+extern const rbx_module rbx_mod_nintendo;
+#endif
+#ifdef RBX_MOD_SUNA
+extern const rbx_module rbx_mod_suna;
+#endif
+#ifdef RBX_MOD_ORCA
+extern const rbx_module rbx_mod_orca;
+#endif
+#ifdef RBX_MOD_CINEMATRONICS
+extern const rbx_module rbx_mod_cinematronics;
+#endif
+#ifdef RBX_MOD_MISC
+extern const rbx_module rbx_mod_misc;
+#endif
+#ifdef RBX_MOD_UNIVERSAL
+extern const rbx_module rbx_mod_universal;
+#endif
+#ifdef RBX_MOD_UPL
+extern const rbx_module rbx_mod_upl;
+#endif
+#ifdef RBX_MOD_EXIDY
+extern const rbx_module rbx_mod_exidy;
+#endif
+#ifdef RBX_MOD_PLAYMARK
+extern const rbx_module rbx_mod_playmark;
+#endif
+#ifdef RBX_MOD_NICHIBUTSU
+extern const rbx_module rbx_mod_nichibutsu;
+#endif
 static const rbx_module *const s_modules[] = {
 #ifdef RBX_MOD_TAITO
 	&rbx_mod_taito,
@@ -187,6 +229,48 @@ static const rbx_module *const s_modules[] = {
 #endif
 #ifdef RBX_MOD_EOLITH
 	&rbx_mod_eolith,
+#endif
+#ifdef RBX_MOD_GAELCO
+	&rbx_mod_gaelco,
+#endif
+#ifdef RBX_MOD_ESD
+	&rbx_mod_esd,
+#endif
+#ifdef RBX_MOD_YUNSUNG
+	&rbx_mod_yunsung,
+#endif
+#ifdef RBX_MOD_DOOYONG
+	&rbx_mod_dooyong,
+#endif
+#ifdef RBX_MOD_NINTENDO
+	&rbx_mod_nintendo,
+#endif
+#ifdef RBX_MOD_SUNA
+	&rbx_mod_suna,
+#endif
+#ifdef RBX_MOD_ORCA
+	&rbx_mod_orca,
+#endif
+#ifdef RBX_MOD_CINEMATRONICS
+	&rbx_mod_cinematronics,
+#endif
+#ifdef RBX_MOD_MISC
+	&rbx_mod_misc,
+#endif
+#ifdef RBX_MOD_UNIVERSAL
+	&rbx_mod_universal,
+#endif
+#ifdef RBX_MOD_UPL
+	&rbx_mod_upl,
+#endif
+#ifdef RBX_MOD_EXIDY
+	&rbx_mod_exidy,
+#endif
+#ifdef RBX_MOD_PLAYMARK
+	&rbx_mod_playmark,
+#endif
+#ifdef RBX_MOD_NICHIBUTSU
+	&rbx_mod_nichibutsu,
 #endif
 };
 #define NMODULES ((int)(sizeof(s_modules) / sizeof(s_modules[0])))

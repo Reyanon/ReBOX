@@ -18,7 +18,7 @@
 #include "../../sound/upd7759.h"
 #include "../machine/fd1094.h"
 #include "../machine/fd1089.h"
-#include "../machine/mc8123.h"
+#include "../../machine/mc8123.h"
 
 extern void (*rbx_m68k_cmpild_hook)(int reg, unsigned int imm);
 extern void (*rbx_m68k_rte_hook)(void);

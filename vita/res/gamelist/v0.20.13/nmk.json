@@ -1,0 +1,42 @@
+{
+"name":"NMK",
+"order":13,
+"games":[
+{
+"rompath":"/roms/hachamf.zip",
+"title":"Hacha Mecha Fighter (19th Sep. 1991, protected, set 1)",
+"board":"NMK16",
+"publisher":"NMK",
+"year":"1991",
+"genre":"Shooter",
+"marquee":"/marquee/hachamf.png",
+"snap":"/snap/hachamf.png",
+"video":"/video/hachamf.mp4",
+"description":null
+},
+{
+"rompath":"/roms/hachamfa.zip",
+"title":"Hacha Mecha Fighter (19th Sep. 1991, protected, set 2)",
+"board":"NMK16",
+"publisher":"NMK",
+"year":"1991",
+"genre":"Shooter",
+"marquee":"/marquee/hachamfa.png",
+"snap":"/snap/hachamfa.png",
+"video":"/video/hachamfa.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tdragon1.zip",
+"title":"Thunder Dragon (4th Jun. 1991, protected)",
+"board":"NMK16",
+"publisher":"NMK",
+"year":"1991",
+"genre":"Shooter",
+"marquee":"/marquee/tdragon1.png",
+"snap":"/snap/tdragon1.png",
+"video":"/video/tdragon1.mp4",
+"description":null
+}
+]
+}

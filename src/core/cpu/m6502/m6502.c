@@ -128,7 +128,7 @@ static void do_adc_nd(m6502_t *c, uint8_t val)
 }
 static void do_adc(m6502_t *c, uint8_t val)
 {
-	if (c->p & F_D)
+	if ((c->p & F_D) && !c->nodecimal)
 		do_adc_d(c, val);
 	else
 		do_adc_nd(c, val);
@@ -172,7 +172,7 @@ static void do_arr_d(m6502_t *c)
 }
 static void do_arr(m6502_t *c)
 {
-	if (c->p & F_D)
+	if ((c->p & F_D) && !c->nodecimal)
 		do_arr_d(c);
 	else
 		do_arr_nd(c);
@@ -225,7 +225,7 @@ static void do_sbc_nd(m6502_t *c, uint8_t val)
 }
 static void do_sbc(m6502_t *c, uint8_t val)
 {
-	if (c->p & F_D)
+	if ((c->p & F_D) && !c->nodecimal)
 		do_sbc_d(c, val);
 	else
 		do_sbc_nd(c, val);

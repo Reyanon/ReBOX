@@ -98,7 +98,7 @@ static void advance_state(upd7759_t *u)   // (the stand alone mode: the sample o
 		break;
 	case STATE_START:
 		u->req_sample = u->slave ? 0x10 : u->fifo_in;
-		u->clocks_left = 70;   // (+ the start delay: 0)
+		u->clocks_left = 70 + (int32_t)u->start_delay;   // (+ the start delay: 0 but on Ribbit)
 		u->state = STATE_FIRST_REQ;
 		break;
 	case STATE_FIRST_REQ:

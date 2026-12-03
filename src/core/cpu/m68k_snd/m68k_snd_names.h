@@ -15,6 +15,7 @@
 #define m68k_bus_set_line snd_m68k_bus_set_line
 #define m68k_bus_swap16 snd_m68k_bus_swap16
 #define m68k_bus_update_irq snd_m68k_bus_update_irq
+#define m68k_bus_update_irq_changed snd_m68k_bus_update_irq_changed
 #define m68k_context_size snd_m68k_context_size
 #define m68k_cycles_remaining snd_m68k_cycles_remaining
 #define m68k_cycles_run snd_m68k_cycles_run
@@ -2002,6 +2003,7 @@
 #define m68k_set_instr_hook_callback snd_m68k_set_instr_hook_callback
 #define m68k_set_int_ack_callback snd_m68k_set_int_ack_callback
 #define m68k_set_irq snd_m68k_set_irq
+#define m68k_get_irq snd_m68k_get_irq
 #define m68k_set_pc_changed_callback snd_m68k_set_pc_changed_callback
 #define m68k_set_reg snd_m68k_set_reg
 #define m68k_set_reset_instr_callback snd_m68k_set_reset_instr_callback

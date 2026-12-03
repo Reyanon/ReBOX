@@ -13,7 +13,7 @@
 #include "../../video/gfxlayout.h"
 #include "../machine/deco16snd.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 #include "../../video/decoband.h"
 
 #include <stdlib.h>

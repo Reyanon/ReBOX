@@ -15,7 +15,7 @@
 #include "../machine/decocrpt.h"
 #include "../machine/armpoll.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 #include "../../video/decoband.h"
 
 #include <stdio.h>

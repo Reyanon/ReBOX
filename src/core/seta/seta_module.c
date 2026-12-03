@@ -8,15 +8,18 @@
 #include "gen/seta.inc"
 #include "gen/seta2.inc"
 #include "gen/ssv.inc"
+#include "gen/downtown.inc"
 
 extern const rbx_driver rbx_drv_seta;
 extern const rbx_driver rbx_drv_seta2;
 extern const rbx_driver rbx_drv_ssv;
+extern const rbx_driver rbx_drv_downtown;
 
 static const rbx_board_tab s_boards[] = {
 	{ seta_games, SETA_GAME_COUNT, &rbx_drv_seta },
 	{ seta2_games, SETA2_GAME_COUNT, &rbx_drv_seta2 },
 	{ ssv_games, SSV_GAME_COUNT, &rbx_drv_ssv },
+	{ downtown_games, DOWNTOWN_GAME_COUNT, &rbx_drv_downtown },
 };
 
 static const char *const s_groups[] = { "Seta Hardware", "Seta 2", "SSV" };

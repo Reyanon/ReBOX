@@ -325,9 +325,27 @@ int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int 
 			clone_zips++;
 		}
 	}
-	// a merged set (issue #31): no clone has a zip of its own, the clones' ROMs are in their parents' zips. Only then
-	// are the parents' zips opened (each a read of the card: not for the other sets, where the clones have zips)
-	for (int i = 0; i < n && !clone_zips && !s_cancel; i++) {
+	// a merged set (issue #31): the clones' ROMs are in their parents' zips. Only then are the parents' zips opened
+	// (each a read of the card: not for the other sets, where the clones have zips). Merged when no clone has a zip of
+	// its own, or (a merged set with a few clone zips among its files, issue #31 again 12-02) when most of a sample of
+	// clones without a zip, each of another parent, are found in their parent's zip
+	int merged = !clone_zips;
+	if (!merged) {
+		int tried = 0, hits = 0;
+		const char *lastp = NULL;
+		char pz[sizeof(out[0].parent)];
+		for (int i = 0; i < n && tried < 16 && !s_cancel; i++) {
+			const char *p = rbx_game_parent(out[i].game);
+			if (out[i].present || !p || (lastp && !strcmp(lastp, p)) || find_zip(dirs, lists, ndirs, 0, p, pz, sizeof(pz)) < 0)
+				continue;
+			lastp = p;
+			tried++;
+			hits += rbx_game_in_merged_zip(out[i].game, pz) != 0;
+		}
+		merged = tried >= 3 && hits * 2 > tried;
+		rbx_log("games: %d clone zips, merged sample %d / %d%s", clone_zips, hits, tried, merged ? ": merged set" : "");
+	}
+	for (int i = 0; i < n && merged && !s_cancel; i++) {
 		if (s_prog && !(i & 63))
 			prog(2, i, n);
 		rbx_game_found *f = &out[i];

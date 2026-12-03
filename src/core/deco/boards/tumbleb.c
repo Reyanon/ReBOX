@@ -2,7 +2,7 @@
     World, Magic Purple and the SemiCom games (Hatch Catch, Cookie & Bibi, Choky! Choky!, B.C. Story ...). Ported from
     MAME src/mame/dataeast/tumbleb.cpp (BSD-3-Clause, copyright-holders: Bryan McPhail, David Haywood).
     68000 (IRQ 6 held at vblank), generic tilemaps in place of the chip 55 (an 8x8 or a 16x16 front layer, a 16x16
-    back layer), a bootleg copy of the sprite chip 52 (video/decospr.c), and one of:
+    back layer), a bootleg copy of the sprite chip 52 (src/core/video/decospr.c), and one of:
     - an OKI on the 68000 bus (tumbleb), or a PIC driving it (tumbleb2, pangpang: MAME's simulation of the PIC);
     - Z80 + OKI (jumpkids, suprtrio);
     - YM2151 + OKI on the 68000 bus (Unico: fncywld, magipur);
@@ -19,7 +19,7 @@
 #include "../../sound/okim6295.h"
 #include "../../sound/rbx_ym.h"
 #include "../../video/gfxlayout.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 
 #include <stdlib.h>
 #include <string.h>

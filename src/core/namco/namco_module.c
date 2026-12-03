@@ -19,6 +19,9 @@
 #include "gen/gaplus.inc"
 #include "gen/warpwarp.inc"
 #include "gen/galaxian.inc"
+#include "gen/scramble.inc"
+#include "gen/scobra.inc"
+#include "gen/fastfred.inc"
 #include "gen/namcona1.inc"
 #include "gen/namconb1.inc"
 
@@ -36,6 +39,7 @@ extern const rbx_driver rbx_drv_toypop;
 extern const rbx_driver rbx_drv_gaplus;
 extern const rbx_driver rbx_drv_warpwarp;
 extern const rbx_driver rbx_drv_galaxian;
+extern const rbx_driver rbx_drv_fastfred;
 extern const rbx_driver rbx_drv_namcona1;
 extern const rbx_driver rbx_drv_namconb1;
 
@@ -54,6 +58,9 @@ static const rbx_board_tab s_boards[] = {
 	{ gaplus_games, GAPLUS_GAME_COUNT, &rbx_drv_gaplus },
 	{ warpwarp_games, WARPWARP_GAME_COUNT, &rbx_drv_warpwarp },
 	{ galaxian_games, GALAXIAN_GAME_COUNT, &rbx_drv_galaxian },
+	{ scramble_games, SCRAMBLE_GAME_COUNT, &rbx_drv_galaxian },
+	{ scobra_games, SCOBRA_GAME_COUNT, &rbx_drv_galaxian },
+	{ fastfred_games, FASTFRED_GAME_COUNT, &rbx_drv_fastfred },
 	{ namcona1_games, NAMCONA1_GAME_COUNT, &rbx_drv_namcona1 },
 	{ namconb1_games, NAMCONB1_GAME_COUNT, &rbx_drv_namconb1 },
 };

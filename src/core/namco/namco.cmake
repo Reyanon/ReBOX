@@ -17,6 +17,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_NAMCO_DIR}/boards/gaplus.c
   ${RBX_NAMCO_DIR}/boards/warpwarp.c
   ${RBX_NAMCO_DIR}/boards/galaxian.c
+  ${RBX_NAMCO_DIR}/boards/fastfred.c
   ${RBX_NAMCO_DIR}/boards/galaxian_a.c
   ${RBX_NAMCO_DIR}/boards/namcona1.c
   ${RBX_NAMCO_DIR}/boards/namconb1.c

@@ -28,6 +28,7 @@ enum {
 	RBX_SCAN_PX2,        // 1 line every 2 screen pixels
 	RBX_SCAN_PX3,        // 1 line every 3 pixels
 	RBX_SCAN_PX4,        // 1 line every 4 pixels
+	RBX_SCAN_GRID,       // thin lines between game lines and columns (a CRT mask, issue #33)
 	RBX_SCAN_COUNT
 };
 
@@ -152,6 +153,7 @@ typedef struct {
 	char last_game[16];                 // set name of the last game played (game list cursor)
 	int list_filter;                    // game list filter: RBX_LIST_*
 	int list_group;                     // game list grouping: RBX_GROUP_*
+	int list_group_own;                 // the user's grouping while a UI theme's is in use (-1: none; menu.c lt_apply_group)
 	int list_sort;                      // the games by name: 0 A to Z, 1 Z to A                     // the groups not shown (Settings > Group tabs: every game in one list)
 	int list_clones;                    // the clone sets (a parent in the list): 0 shown, 1 hidden (the search too)
 	int show_list;                      // show the list next start even with one game (options screen Select game)

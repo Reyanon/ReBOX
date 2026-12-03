@@ -1,0 +1,14 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Artwork folders  >": "아트워크 폴더  >",
+  "ARTWORK FOLDERS": "아트워크 폴더",
+  "Artwork folder": "아트워크 폴더",
+  "Add artwork folder": "아트워크 폴더 추가",
+  "MAME artwork folders (bezels), in their order: <set>/default.lay and its pictures. Border Graphic, not when the Vita is turned upright": "MAME 아트워크(베젤) 폴더들 (적은 순서대로): <셋>/default.lay 와 그 그림. 테두리가 그림일 때 쓰며, 비타를 세워 돌렸을 때는 쓰지 않음",
+  "Grid": "격자",
+  "Close": "닫기"
+ }
+}

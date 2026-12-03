@@ -30,5 +30,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_ATARI_DIR}/machine/atarijsa.c
   ${RBX_ATARI_DIR}/machine/asic65.c
   ${RBX_ATARI_DIR}/machine/atarixga.c
+  ${RBX_ATARI_DIR}/boards/atarivad.c
+  ${RBX_ATARI_DIR}/boards/arcadecl.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_ATARI)

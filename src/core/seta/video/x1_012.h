@@ -28,6 +28,8 @@ typedef struct {
 	int xoffs[2];       // [0] not flipped, [1] flipped
 	x1_012_gfx gfx[2];
 	int ngfx;           // 0: no layer on this board
+	// MAME set_tile_offset_callback: the tile number (vram & 0x3fff) handed through it before drawing; NULL: none
+	uint16_t (*tile_offset)(uint16_t code);
 	// the frame's copy (x1_012_capture)
 	uint16_t snap[0x1000];
 	uint16_t snap_ctrl[3];

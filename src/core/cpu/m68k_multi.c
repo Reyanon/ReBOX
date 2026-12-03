@@ -15,6 +15,7 @@
 typedef struct {
 	m68k_bus_t bus;
 	uint8_t ctx[CTX_MAX];
+	int typed;   // ctx holds a whole context (its cpu_type word is valid)
 } cpu_slot;
 
 static cpu_slot *s_cpu[M68K_MULTI_MAX];
@@ -65,10 +66,17 @@ void m68k_multi_switch(int cpu)
 {
 	if (cpu == s_cur)
 		return;
-	m68k_get_context(s_cpu[s_cur]->ctx);
+	// the same CPU type (the first word of a context): only the registers and state are swapped (m68k_switch_context,
+	// what m68k_get_context + m68k_set_context change between two such contexts); else the whole context
+	if (*(const uint32_t *)s_cpu[s_cur]->ctx == *(const uint32_t *)s_cpu[cpu]->ctx && s_cpu[cpu]->typed && s_cpu[s_cur]->typed)
+		m68k_switch_context(s_cpu[s_cur]->ctx, s_cpu[cpu]->ctx);
+	else {
+		m68k_get_context(s_cpu[s_cur]->ctx);
+		m68k_set_context(s_cpu[cpu]->ctx);
+		s_cpu[s_cur]->typed = s_cpu[cpu]->typed = 1;
+	}
 	m68k_bus_select(&s_cpu[cpu]->bus);
-	m68k_set_context(s_cpu[cpu]->ctx);
-	m68k_bus_update_irq();
+	m68k_bus_update_irq_changed();
 	s_cur = cpu;
 }
 

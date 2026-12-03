@@ -568,6 +568,42 @@ static int spin_loop(const pic16c5x_t *p, uint32_t s)
 	return f >= 5 && f <= 7;   // (a port, read through the callbacks)
 }
 
+/*  The same for any short loop of tests and jumps (ReBOX): a backward GOTO into code of only NOP / CLRWDT / GOTO /
+    BTFSC / BTFSS of a port or RAM (not INDF, TMR0, PCL): it is run once for real; back at its start with the state as it
+    found it, the whole iterations left are counted off as above (the Mega Drive bootlegs' MCU waits for the 68000 in
+    BTFSC 6,2 / GOTO / BTFSC 6,3 / GOTO / BTFSC 6,0 / GOTO, 9 cycles, with about 64 cycles a slice). */
+static int pure_op(const pic16c5x_t *p, uint32_t pc)
+{
+	if (pc >= p->rom_words)
+		return 0;
+	const uint16_t o = (uint16_t)(p->rom[pc * 2] | (p->rom[pc * 2 + 1] << 8)) & 0xfff;
+	if (o == 0x000 || o == 0x004 || (o & 0xe00) == 0xa00)
+		return 1;
+	return (o & 0xc00) == 0x400 && (o & 0x300) >= 0x200 && (o & 0x1f) >= 3;   // BTFSC (0x6xx) / BTFSS (0x7xx)
+}
+
+// one iteration run from p0 (the state at the loop's start) to p: the rest of the slice's whole iterations skipped
+static void spin_skip(pic16c5x_t *p, const pic16c5x_t *p0, size_t n)
+{
+	const int c = p0->icount - p->icount;
+	if (c <= 0 || p->delay_timer > 0 || p->icount <= c)
+		return;
+	pic16c5x_t t;
+	memcpy(&t, p, n);
+	t.icount = p0->icount;
+	t.total_cycles = p0->total_cycles;
+	t.TMR0 = p0->TMR0;
+	if (!PSA)
+		t.prescaler = p0->prescaler;
+	if (memcmp(&t, p0, n))
+		return;
+	const int m = (p->icount - 1) / c;   // (1..c cycles left to run)
+	p->icount -= m * c;
+	p->total_cycles += (uint64_t)m * (uint64_t)c;
+	if (!T0CS)   // (internal clock: the timer counts every cycle)
+		update_timer(p, m * c);
+}
+
 int pic16c5x_execute(pic16c5x_t *p, int cycles)
 {
 	int start;
@@ -577,12 +613,13 @@ int pic16c5x_execute(pic16c5x_t *p, int cycles)
 		return 0;
 	if (s_spin_on < 0)
 		s_spin_on = !getenv("RBX_PIC_NOSPIN");
+	const size_t n = pic16c5x_state_size();
 	do {
 		step(p);
+		if ((p->opcode & 0xe00) != 0xa00 || p->PC >= p->PREVPC || !s_spin_on || p->delay_timer > 0)
+			continue;
 		// (a jump back over 3 instructions with a long slice left: the loop above?)
-		if (p->PC + 3 == p->PREVPC && (p->opcode & 0xe00) == 0xa00 && p->icount > 64 && s_spin_on && p->delay_timer <= 0 &&
-			spin_loop(p, p->PC)) {
-			const size_t n = pic16c5x_state_size();
+		if (p->PC + 3 == p->PREVPC && p->icount > 64 && spin_loop(p, p->PC)) {
 			pic16c5x_t p0;
 			memcpy(&p0, p, n);
 			const uint32_t s = p->PC;
@@ -590,23 +627,20 @@ int pic16c5x_execute(pic16c5x_t *p, int cycles)
 				step(p);
 			if (p->PC == s + 3)
 				step(p);   // (the GOTO)
-			const int c = p0.icount - p->icount;
-			if (p->PC == s && p->PREVPC == s + 3 && c > 0 && p->delay_timer <= 0 && p->icount > c) {
-				pic16c5x_t t;
-				memcpy(&t, p, n);
-				t.icount = p0.icount;
-				t.total_cycles = p0.total_cycles;
-				t.TMR0 = p0.TMR0;
-				if (!PSA)
-					t.prescaler = p0.prescaler;
-				if (!memcmp(&t, &p0, n)) {
-					const int m = (p->icount - 1) / c;   // (1..c cycles left to run)
-					p->icount -= m * c;
-					p->total_cycles += (uint64_t)m * (uint64_t)c;
-					if (!T0CS)   // (internal clock: the timer counts every cycle)
-						update_timer(p, m * c);
-				}
+			if (p->PC == s && p->PREVPC == s + 3)
+				spin_skip(p, &p0, n);
+		} else if (p->spin_any && p->icount > 16 && pure_op(p, p->PC)) {
+			pic16c5x_t p0;
+			memcpy(&p0, p, n);
+			const uint32_t s = p->PC;
+			int k;
+			for (k = 0; k < 16 && p->icount > 0 && pure_op(p, p->PC); k++) {
+				step(p);
+				if (p->PC == s)
+					break;
 			}
+			if (p->PC == s && k < 16)
+				spin_skip(p, &p0, n);
 		}
 	} while (p->icount > 0);
 	return start - p->icount;

@@ -18,6 +18,7 @@
 #include "si8080.h"
 #include "../../rbx.h"
 #include "../../zip.h"
+#include "../../sound/samples.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -176,80 +177,10 @@ static const synth_t lupin3_synth[] = {
 	{ 0.15f, 0.6f, 0.0008f, 0.6f, 90, 60, 0.06f, 0, 0 },
 };
 
-// ---- WAV samples from the MAME sample set zip ----
-static int16_t *wav_decode(const uint8_t *b, uint32_t n, uint32_t *len)
-{
-	if (n < 12 || memcmp(b, "RIFF", 4) || memcmp(b + 8, "WAVE", 4))
-		return NULL;
-	int fmt = 0, chans = 0, bits = 0;
-	uint32_t rate = 0;
-	const uint8_t *data = NULL;
-	uint32_t dlen = 0;
-	for (uint32_t p = 12; p + 8 <= n;) {
-		uint32_t cl = (uint32_t)(b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | (uint32_t)b[p + 7] << 24);
-		const uint8_t *c = b + p + 8;
-		if (!memcmp(b + p, "fmt ", 4) && cl >= 16 && p + 8 + 16 <= n) {
-			fmt = c[0] | c[1] << 8;
-			chans = c[2] | c[3] << 8;
-			rate = (uint32_t)(c[4] | c[5] << 8 | c[6] << 16 | (uint32_t)c[7] << 24);
-			bits = c[14] | c[15] << 8;
-		} else if (!memcmp(b + p, "data", 4)) {
-			data = c;
-			dlen = cl <= n - (p + 8) ? cl : n - (p + 8);
-		}
-		p += 8 + cl + (cl & 1);
-	}
-	if (fmt != 1 || !data || !rate || chans < 1 || (bits != 8 && bits != 16))
-		return NULL;
-	uint32_t frame = (uint32_t)(chans * bits / 8), in = dlen / frame;
-	uint32_t out = (uint32_t)((uint64_t)in * SIA_RATE / rate);
-	int16_t *d = (int16_t *)malloc((out ? out : 1) * 2);
-	if (!d)
-		return NULL;
-	for (uint32_t i = 0; i < out; i++) {
-		// linear interpolation to the output rate, first channel
-		double sp = (double)i * rate / SIA_RATE;
-		uint32_t k = (uint32_t)sp;
-		double fr = sp - k;
-		int v[2];
-		for (int j = 0; j < 2; j++) {
-			uint32_t kk = k + (uint32_t)j < in ? k + (uint32_t)j : in - 1;
-			const uint8_t *s = data + kk * frame;
-			v[j] = bits == 8 ? ((int)s[0] - 128) << 8 : (int16_t)(s[0] | s[1] << 8);
-		}
-		d[i] = (int16_t)(v[0] + (v[1] - v[0]) * fr);
-	}
-	*len = out;
-	return d;
-}
-
-static rbx_zip *open_samples_zip(const char *name)
-{
-	char path[600];
-	for (int i = 0; rbx_rom_dir(i); i++) {
-		const char *dir = rbx_rom_dir(i);
-		// "samples" next to the ROM folder (dir ends with a separator), then inside it
-		size_t l = strlen(dir);
-		while (l > 0 && (dir[l - 1] == '/' || dir[l - 1] == '\\'))
-			l--;
-		size_t cut = l;
-		while (cut > 0 && dir[cut - 1] != '/' && dir[cut - 1] != '\\')
-			cut--;
-		snprintf(path, sizeof(path), "%.*ssamples/%s.zip", (int)cut, dir, name);
-		rbx_zip *z = rbx_zip_open(path);
-		if (z)
-			return z;
-		snprintf(path, sizeof(path), "%.*s/samples/%s.zip", (int)l, dir, name);
-		z = rbx_zip_open(path);
-		if (z)
-			return z;
-	}
-	return NULL;
-}
-
+// ---- WAV samples from the MAME sample set zip (sound/samples.c) ----
 static void load_samples(const char *setname, const char *const *names, const synth_t *syn)
 {
-	rbx_zip *z = open_samples_zip(setname);
+	rbx_zip *z = rbx_samples_open(setname);
 	s_nsamp = 0;
 	s_loaded_wav = 0;
 	s_seed = 1;
@@ -257,20 +188,9 @@ static void load_samples(const char *setname, const char *const *names, const sy
 		sample_t *s = &s_samp[i];
 		s->data = NULL;
 		s->len = 0;
-		if (z) {
-			char fn[64];
-			snprintf(fn, sizeof(fn), "%s.wav", names[i]);
-			int e = rbx_zip_find(z, fn, 0, 0);
-			if (e >= 0) {
-				uint32_t n = rbx_zip_entry_size(z, e);
-				uint8_t *buf = (uint8_t *)malloc(n ? n : 1);
-				if (buf && !rbx_zip_read(z, e, buf))
-					s->data = wav_decode(buf, n, &s->len);
-				free(buf);
-				if (s->data)
-					s_loaded_wav++;
-			}
-		}
+		s->data = rbx_sample_load(z, names[i], SIA_RATE, &s->len);
+		if (s->data)
+			s_loaded_wav++;
 		if (!s->data)
 			s->data = synth(&syn[i], &s->len);
 		s_nsamp = i + 1;

@@ -1,0 +1,138 @@
+{
+"name":"Seta",
+"order":4,
+"games":[
+{
+"rompath":"/roms/arbalest.zip",
+"title":"Arbalester",
+"board":"Seta Hardware",
+"publisher":"Jordan I.S.",
+"year":"1989",
+"genre":"Shooter",
+"marquee":"/marquee/arbalest.png",
+"snap":"/snap/arbalest.png",
+"video":"/video/arbalest.mp4",
+"description":null
+},
+{
+"rompath":"/roms/calibr50.zip",
+"title":"Caliber 50 (Ver. 1.01)",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1989",
+"genre":"Shooter",
+"marquee":"/marquee/calibr50.png",
+"snap":"/snap/calibr50.png",
+"video":"/video/calibr50.mp4",
+"description":null
+},
+{
+"rompath":"/roms/downtownj.zip",
+"title":"DownTown / Mokugeki (joystick hack)",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1989",
+"genre":"Fighter",
+"marquee":"/marquee/downtownj.png",
+"snap":"/snap/downtownj.png",
+"video":"/video/downtownj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/downtownp.zip",
+"title":"DownTown / Mokugeki (prototype)",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1989",
+"genre":"Fighter",
+"marquee":"/marquee/downtownp.png",
+"snap":"/snap/downtownp.png",
+"video":"/video/downtownp.mp4",
+"description":null
+},
+{
+"rompath":"/roms/downtown.zip",
+"title":"DownTown / Mokugeki (set 1)",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1989",
+"genre":"Fighter",
+"marquee":"/marquee/downtown.png",
+"snap":"/snap/downtown.png",
+"video":"/video/downtown.mp4",
+"description":null
+},
+{
+"rompath":"/roms/downtown2.zip",
+"title":"DownTown / Mokugeki (set 2)",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1989",
+"genre":"Fighter",
+"marquee":"/marquee/downtown2.png",
+"snap":"/snap/downtown2.png",
+"video":"/video/downtown2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/metafox.zip",
+"title":"Meta Fox",
+"board":"Seta Hardware",
+"publisher":"Jordan I.S.",
+"year":"1989",
+"genre":"Shooter",
+"marquee":"/marquee/metafox.png",
+"snap":"/snap/metafox.png",
+"video":"/video/metafox.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tndrcade.zip",
+"title":"Thundercade / Twin Formation",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/tndrcade.png",
+"snap":"/snap/tndrcade.png",
+"video":"/video/tndrcade.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tndrcadej.zip",
+"title":"Tokusyu Butai U.A.G. (Japan)",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/tndrcadej.png",
+"snap":"/snap/tndrcadej.png",
+"video":"/video/tndrcadej.mp4",
+"description":null
+},
+{
+"rompath":"/roms/twineagl.zip",
+"title":"Twin Eagle - Revenge Joe's Brother",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1988",
+"genre":"Shooter",
+"marquee":"/marquee/twineagl.png",
+"snap":"/snap/twineagl.png",
+"video":"/video/twineagl.mp4",
+"description":null
+},
+{
+"rompath":"/roms/usclssic.zip",
+"title":"U.S. Classic",
+"board":"Seta Hardware",
+"publisher":"Seta",
+"year":"1989",
+"genre":"Sports",
+"marquee":"/marquee/usclssic.png",
+"snap":"/snap/usclssic.png",
+"video":"/video/usclssic.mp4",
+"description":null
+}
+]
+}

@@ -75,6 +75,7 @@ void m68k_bus_set_irq_pending(uint32_t mask);
 void m68k_bus_set_line(int level, int state);
 // hand the interrupt level of the selected bus to the CPU (after m68k_set_context)
 void m68k_bus_update_irq(void);
+void m68k_bus_update_irq_changed(void);   // (the same, skipped when the CPU has that level already)
 
 static inline uint16_t m68k_word(const uint8_t *hostmem, uint32_t a) { return *(const uint16_t *)(hostmem + (a & ~1u)); }
 

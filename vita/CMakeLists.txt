@@ -48,6 +48,7 @@ add_executable(${PROJECT_NAME}
   src/frontend/medal.c
   src/frontend/neon.c
   src/frontend/video.c
+  src/frontend/artwork.c
   src/frontend/audio.c
   src/frontend/resample.c
   src/frontend/input.c

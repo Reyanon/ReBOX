@@ -1,0 +1,54 @@
+{
+"name":"Fuuki",
+"order":100,
+"games":[
+{
+"rompath":"/roms/pbancho.zip",
+"title":"Gyakuten!! Puzzle Bancho (Japan, set 1)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"1996",
+"genre":"Puzzle",
+"marquee":"/marquee/pbancho.png",
+"snap":"/snap/pbancho.png",
+"video":"/video/pbancho.mp4",
+"description":null
+},
+{
+"rompath":"/roms/pbanchoa.zip",
+"title":"Gyakuten!! Puzzle Bancho (Japan, set 2)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"1996",
+"genre":"Puzzle",
+"marquee":"/marquee/pbanchoa.png",
+"snap":"/snap/pbanchoa.png",
+"video":"/video/pbanchoa.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gogomile.zip",
+"title":"Susume! Mile Smile / Go Go! Mile Smile (newer)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"1995",
+"genre":"Maze",
+"marquee":"/marquee/gogomile.png",
+"snap":"/snap/gogomile.png",
+"video":"/video/gogomile.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gogomileo.zip",
+"title":"Susume! Mile Smile / Go Go! Mile Smile (older)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"1995",
+"genre":"Maze",
+"marquee":"/marquee/gogomileo.png",
+"snap":"/snap/gogomileo.png",
+"video":"/video/gogomileo.mp4",
+"description":null
+}
+]
+}

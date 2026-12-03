@@ -328,6 +328,7 @@ void m68k_set_context(void* dst);
    taken (the context up to its cycle tables: those and the callbacks are the same for all), as m68k_get_context(save)
    then m68k_set_context(load) */
 void m68k_switch_context(void* save, const void* load);
+unsigned int m68k_get_irq(void);   /* ReBOX: the level last given to m68k_set_irq */
 
 /* Register the CPU state information */
 void m68k_state_register(const char *type);

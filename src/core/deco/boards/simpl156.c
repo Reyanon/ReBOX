@@ -2,7 +2,7 @@
     Magical Drop, Charlie Ninja, Party Time, Osman. Ported from MAME src/mame/dataeast/simpl156.cpp
     (BSD-3-Clause, copyright-holders: David Haywood).
     156 = encrypted ARM (machine/deco156.c) at 28 MHz, tilemap chip 141 (video/deco16ic.c, encrypted tiles:
-    machine/decocrpt.c), sprite chip 52 (video/decospr.c), two OKI M6295 (the music one banked), 93C46 EEPROM.
+    machine/decocrpt.c), sprite chip 52 (src/core/video/decospr.c), two OKI M6295 (the music one banked), 93C46 EEPROM.
     The devices sit on the 32-bit bus as 16-bit parts: reads give 0xffff in the upper half, writes keep the lower.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -15,7 +15,7 @@
 #include "../machine/decocrpt.h"
 #include "../machine/armpoll.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 
 #include <stdio.h>
 #include <stdlib.h>

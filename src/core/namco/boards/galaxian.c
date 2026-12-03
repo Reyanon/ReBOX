@@ -22,14 +22,21 @@
     SF-X and Monster Zero: the sample board's third Z80, its PPI and 8-bit DAC(s), the tilemap in columns with a scroll
     a row, ORIENTATION_FLIP_X (the 216 visible pixels mirrored here). Kong and Time Fighter's PROMs are not dumped (MAME
     draws them black): a plain palette instead.
+    The galaxold-based drivers of scramble.cpp / scobra.cpp (scramble.h, scramble_m.cpp, scramble_a.cpp, galaxold_v.cpp,
+    galaxold_m.cpp; BSD-3-Clause, copyright-holders: Nicola Salmoria, Zsolt Vasvari, Robbbert ...): Triple Punch,
+    Mariner, Mars, Devil Fish, New Sinbad 7, Mr. Kougar, Hot Shocker, Cavelon, Strategy X, Dark Planet, Tazz-Mania
+    (scobra), Rescue, Minefield, Video Hustler, Monkey Mole Panic (bootleg): their galaxold palette, stars, bullets and
+    backgrounds (MF_GOLD), drawn with this driver's tilemap and sprites.
     Not done (the configurations not listed by gx_supported): the boards with a speech chip or a CPU of another kind
-    (Space Battle: I8039 + SP0250, Scorpion: Digitalker, BMX Stunts: 6502 + SN76489A), the Ten Spot game selection CPU;
+    (Space Battle: I8039 + SP0250, Scorpion: Digitalker, BMX Stunts: 6502 + SN76489A; scramble.cpp's Hunchback /
+    Hunchback Olympic: S2650, A. D. 2083: TMS5110, Harem: Digitalker), the Ten Spot game selection CPU;
     the watchdog, the coin counters, lockout and lamps; the mid-frame video RAM changes (the whole frame at vblank, Time
     Fighter's sprite bases per 64 lines kept).
 */
 #include "../../rbx.h"
 #include "../../cpu/z80/z80.h"
 #include "../../sound/ay8910.h"
+#include "../../sound/cclimber_snd.h"
 #include "../../sound/filter_rc.h"
 #include "../../machine/i8255.h"
 #include "../../rbx_prof.h"
@@ -43,7 +50,7 @@
 #define VIS_Y0 16
 #define LINES 264
 #define STAR_P ((1 << 17) - 1)
-#define NPENS 360
+#define NPENS 618
 #define POOL_SIZE 0x4000
 
 // ---- palette layout (the PROM's colours first)
@@ -57,6 +64,8 @@
 #define PEN_BLUE 347         // (0, 0, 0x56: the Scramble background)
 #define PEN_FROGBLUE 348     // (0, 0, 0x47: Frogger's river)
 #define PEN_TURTLES 349      // (8: Turtles' background combinations)
+#define PEN_GBUL 360         // (2: galaxold's bullets)
+#define PEN_GBG 362          // (256: galaxold's backgrounds: Strategy X, Minefield, Rescue, Mariner)
 
 // ---- the RAM pool
 #define PO_VRAM 0x0000
@@ -83,10 +92,10 @@ typedef struct { uint16_t lo, hi, mirror; uint8_t rk, wk; uint32_t ra, wa; } me_
 
 // input ports by tag
 enum { P_IN0, P_IN1, P_IN2, P_IN3, P_DSW, P_FAKE, P_COINAGE, P_DIAL1, P_DIAL2, P_GAMESEL, P_GLIN0, P_GLIN1, P_GLIN2,
-       P_GMIN0, P_GMIN1, P_GMIN2, P_COUNT };
+       P_GMIN0, P_GMIN1, P_GMIN2, P_IN4, P_DIAL, P_COUNT };
 static const char *const s_port_tags[P_COUNT] = { "IN0", "IN1", "IN2", "IN3", "DSW", "FAKE", "COINAGE", "P1_DIAL",
                                                   "P2_DIAL", "GAMESEL", "GLIN0", "GLIN1", "GLIN2", "GMIN0", "GMIN1",
-                                                  "GMIN2" };
+                                                  "GMIN2", "IN4", "DIAL" };
 
 // handlers (read / write function ids)
 enum {
@@ -101,6 +110,8 @@ enum {
 	F_KB_SOUND1, F_KB_SOUND2, F_KB_SPEECH,
 	F_MSH_CS, F_CC_TRIG, F_CC_RATE, F_CC_VOL,
 	F_CHECKMAN_CMD, F_MONSTERZ_PROT,
+	F_MARS_PPI0, F_MARS_PPI1, F_T2_PPI0, F_T2_PPI1, F_HUS_PPI0, F_HUS_PPI1, F_HOTSHOCK_IRQ, F_MARINER_P1, F_MARINER_P2,
+	F_CAVELON, F_DARK_BUL, F_FF,
 };
 
 // ---- the memory maps (MAME's address maps; galaxian.cpp)
@@ -353,6 +364,89 @@ static const me_t map_monsterz[] = {
 	E_ROM(0x0000, 0x37ff), E_RAM(0x3800, 0x3fff, 0, PO_RB), SFX_LATCHES, E_NOPR(0x7000, 0x7000, 0), E_ROM(0xc000, 0xd7ff),
 	E_R(0xd800, 0xdfff, 0, F_MONSTERZ_PROT), E_END };
 // (the driver inits' changes to the maps)
+// ---- scramble.cpp / scobra.cpp (galaxold)
+#define GOLD_BASE \
+	E_ROM(0x0000, 0x3fff), E_RAM(0x4000, 0x47ff, 0, PO_RA), E_RAM(0x4800, 0x4bff, 0x0400, PO_VRAM), \
+	E_RAM(0x5000, 0x50ff, 0, PO_OBJ)
+#define GOLD_MARS_VID \
+	E_NOPW(0x6800, 0x6800, 0), E_NOPW(0x6808, 0x6808, 0), E_W(0x6809, 0x6809, 0, F_FLIPX), \
+	E_W(0x680b, 0x680b, 0, F_FLIPY), E_NOPR(0x7000, 0x7000, 0)
+static const me_t map_triplep[] = {
+	GOLD_BASE, E_ROM(0x5800, 0x67ff), E_W(0x6801, 0x6801, 0, F_IRQEN), E_NOPW(0x6802, 0x6802, 0),
+	E_W(0x6804, 0x6804, 0, F_STARS), E_W(0x6806, 0x6806, 0, F_FLIPX), E_W(0x6807, 0x6807, 0, F_FLIPY),
+	E_NOPR(0x7000, 0x7000, 0), E_RW(0x8100, 0x8103, 0, F_PPI0), E_END };
+static const me_t map_mars[] = {
+	GOLD_BASE, GOLD_MARS_VID, E_W(0x6801, 0x6801, 0, F_STARS), E_W(0x6802, 0x6802, 0, F_IRQEN),
+	E_RW(0x8100, 0x810f, 0, F_MARS_PPI0), E_RW(0x8200, 0x820f, 0, F_MARS_PPI1), E_END };
+static const me_t map_newsin7[] = {
+	GOLD_BASE, GOLD_MARS_VID, E_W(0x6801, 0x6801, 0, F_STARS), E_RW(0x8200, 0x820f, 0, F_MARS_PPI1),
+	E_ROM(0xa000, 0xafff), E_RW(0xc100, 0xc10f, 0, F_MARS_PPI0), E_END };
+static const me_t map_mrkougar[] = {
+	GOLD_BASE, GOLD_MARS_VID, E_W(0x6801, 0x6801, 0, F_IRQEN), E_RW(0x8100, 0x810f, 0, F_MARS_PPI0),
+	E_RW(0x8200, 0x820f, 0, F_MARS_PPI1), E_END };
+static const me_t map_hotshock[] = {
+	GOLD_BASE, E_NOPW(0x6000, 0x6000, 0), E_NOPW(0x6002, 0x6002, 0), E_W(0x6004, 0x6004, 0, F_FLIPXY),
+	E_NOPW(0x6005, 0x6005, 0), E_W(0x6006, 0x6006, 0, F_GFXBANK), E_W(0x6801, 0x6801, 0, F_IRQEN),
+	E_NOPW(0x7000, 0x7000, 0), E_PR(0x8000, 0, P_IN0), E_W(0x8000, 0x8000, 0, F_SOUNDLATCH), E_PR(0x8001, 0, P_IN1),
+	E_PR(0x8002, 0, P_IN2), E_PR(0x8003, 0, P_IN3), E_W(0x9000, 0x9000, 0, F_HOTSHOCK_IRQ), E_END };
+static const me_t map_cavelon[] = {
+	GOLD_BASE, E_BANK(0x0000, 0x3fff, 0), E_W(0x6801, 0x6801, 0, F_IRQEN), E_NOPW(0x6802, 0x6802, 0),
+	E_W(0x6804, 0x6804, 0, F_STARS), E_W(0x6806, 0x6806, 0, F_FLIPX), E_W(0x6807, 0x6807, 0, F_FLIPY),
+	E_NOPR(0x7000, 0x7000, 0), E_NOPR(0x7800, 0x7800, 0), E_RW(0x8000, 0xffff, 0, F_CAVELON), E_END };
+static const me_t map_type1[] = {
+	E_ROM(0x0000, 0x7fff), E_RAM(0x8000, 0x87ff, 0, PO_RA), E_RAM(0x8800, 0x8bff, 0x0400, PO_VRAM),
+	E_RAM(0x9000, 0x90ff, 0, PO_OBJ), E_RW(0x9800, 0x9803, 0, F_PPI0), E_RW(0xa000, 0xa003, 0, F_PPI1),
+	E_W(0xa801, 0xa801, 0, F_IRQEN), E_NOPW(0xa802, 0xa802, 0), E_W(0xa804, 0xa804, 0, F_STARS),
+	E_W(0xa806, 0xa806, 0, F_FLIPX), E_W(0xa807, 0xa807, 0, F_FLIPY), E_NOPR(0xb000, 0xb000, 0), E_END };
+#define GOLD_T2_BASE \
+	E_ROM(0x0000, 0x7fff), E_RAM(0x8000, 0x87ff, 0, PO_RA), E_RAM(0x8800, 0x88ff, 0, PO_OBJ), \
+	E_RAM(0x9000, 0x93ff, 0x0400, PO_VRAM), E_NOPR(0x9800, 0x9800, 0), E_W(0xb000, 0xb000, 0, F_STARS), \
+	E_NOPW(0xb006, 0xb006, 0), E_NOPW(0xb008, 0xb008, 0), E_W(0xb00c, 0xb00c, 0, F_FLIPY), \
+	E_W(0xb00e, 0xb00e, 0, F_FLIPX)
+static const me_t map_type2[] = {
+	GOLD_T2_BASE, E_RW(0xa000, 0xa00f, 0, F_T2_PPI0), E_RW(0xa800, 0xa80f, 0, F_T2_PPI1),
+	E_W(0xb004, 0xb004, 0, F_IRQEN), E_END };
+static const me_t map_tazmani3[] = {
+	GOLD_T2_BASE, E_RW(0xa000, 0xa003, 0, F_PPI0), E_RW(0xa800, 0xa803, 0, F_PPI1), E_W(0xb001, 0xb001, 0, F_IRQEN),
+	E_END };
+#define GOLD_HUS_BASE \
+	E_ROM(0x0000, 0x7fff), E_RAM(0x8000, 0x87ff, 0, PO_RA), E_RAM(0x8800, 0x8bff, 0, PO_VRAM), \
+	E_RAM(0x9000, 0x90ff, 0, PO_OBJ)
+static const me_t map_hustler[] = {
+	GOLD_HUS_BASE, E_W(0xa802, 0xa802, 0, F_FLIPX), E_W(0xa804, 0xa804, 0, F_IRQEN), E_W(0xa806, 0xa806, 0, F_FLIPY),
+	E_NOPW(0xa80e, 0xa80e, 0), E_NOPR(0xb800, 0xb800, 0), E_RW(0xd000, 0xd01f, 0, F_HUS_PPI0),
+	E_RW(0xe000, 0xe01f, 0, F_HUS_PPI1), E_END };
+static const me_t map_hustlerb[] = {
+	GOLD_HUS_BASE, E_W(0xa801, 0xa801, 0, F_IRQEN), E_NOPW(0xa802, 0xa802, 0), E_W(0xa806, 0xa806, 0, F_FLIPY),
+	E_W(0xa807, 0xa807, 0, F_FLIPX), E_NOPR(0xb000, 0xb000, 0), E_RW(0xc100, 0xc103, 0, F_PPI0),
+	E_RW(0xc200, 0xc203, 0, F_PPI1), E_END };
+static const me_t map_hustlerb6[] = {
+	E_ROM(0x0000, 0x3fff), E_PR(0x4800, 0, P_IN0), E_W(0x4800, 0x4800, 0, F_SOUNDLATCH), E_PR(0x4801, 0, P_IN1),
+	E_PR(0x4803, 0, P_IN2), E_W(0x5000, 0x5000, 0, F_KSND_CTRL), E_RAM(0x8000, 0x87ff, 0, PO_RA),
+	E_RAM(0x8800, 0x8bff, 0, PO_VRAM), E_RAM(0x9000, 0x90ff, 0, PO_OBJ), E_W(0xa801, 0xa801, 0, F_IRQEN),
+	E_W(0xa802, 0xa802, 0, F_FLIPX), E_W(0xa806, 0xa806, 0, F_FLIPY), E_NOPW(0xa808, 0xa808, 0),
+	E_R(0xb800, 0xb800, 0, F_FF), E_END };
+static const me_t map_mimonkeyug[] = {
+	E_ROM(0x0000, 0x47ff), E_PR(0x6000, 0, P_IN0), E_PR(0x6800, 0, P_IN1), E_PR(0x7000, 0, P_IN2),
+	E_RAM(0x8000, 0x87ff, 0, PO_RA), E_RAM(0x8800, 0x8bff, 0x0400, PO_VRAM), E_RAM(0x9000, 0x90ff, 0, PO_OBJ),
+	E_W(0xa800, 0xa802, 0, F_GFXBANK), E_W(0xa801, 0xa801, 0, F_IRQEN), E_W(0xa804, 0xa804, 0, F_BG_EN),
+	E_W(0xa806, 0xa806, 0, F_FLIPX), E_W(0xa807, 0xa807, 0, F_FLIPY), E_NOPR(0xb000, 0xb000, 0),
+	E_ROM(0xc000, 0xffff), E_END };
+static const me_t map_minefldfe[] = {
+	E_ROM(0x0000, 0x0bff), E_RAM(0x0c00, 0x0cff, 0, PO_OBJ), E_RAM(0x0d00, 0x17ff, 0, PO_RA), E_ROM(0x2200, 0x3fff),
+	E_RAM(0x4200, 0x45ff, 0, PO_VRAM), E_RW(0x4b00, 0x4b03, 0x00fc, F_PPI0), E_RW(0x4c00, 0x4c03, 0x00fc, F_PPI1),
+	E_ROM(0x5800, 0x6dff), E_W(0x7616, 0x7616, 0, F_FLIPX), E_W(0x7617, 0x7617, 0, F_FLIPY),
+	E_W(0x7621, 0x7621, 0, F_IRQEN), E_W(0x7673, 0x7673, 0, F_BG_EN), E_W(0x7704, 0x7704, 0, F_STARS),
+	E_ROM(0x8a00, 0x91ff), E_NOPR(0x1d98, 0x1d98, 0), E_NOPW(0xf802, 0xf802, 0), E_END };
+static const me_t patch_mariner[] = {
+	E_R(0x9008, 0x9008, 0, F_MARINER_P2), E_R(0xb401, 0xb401, 0, F_MARINER_P1), E_END };
+static const me_t patch_newsin7a[] = { E_RW(0xc200, 0xc20f, 0, F_MARS_PPI1), E_END };
+static const me_t patch_scobra_bg[] = { E_W(0xa803, 0xa803, 0, F_BG_EN), E_END };
+static const me_t patch_stratgyx[] = {
+	E_W(0xb000, 0xb000, 0, F_BG_G), E_W(0xb002, 0xb002, 0, F_BG_B), E_W(0xb00a, 0xb00a, 0, F_BG_R), E_END };
+static const me_t patch_tazmani2[] = { E_W(0xb002, 0xb002, 0, F_BG_EN), E_END };
+static const me_t patch_darkplnt[] = { E_W(0xb00a, 0xb00a, 0, F_DARK_BUL), E_END };
+
 static const me_t patch_mooncrgx[] = { E_W(0x6000, 0x6002, 0x07f8, F_GFXBANK), E_END };
 static const me_t patch_checkman[] = { E_NOPW(0xb000, 0xb000, 0x07f8), E_W(0xb001, 0xb001, 0x07f8, F_IRQEN), E_END };
 static const me_t patch_checkmaj[] = {
@@ -367,8 +461,9 @@ static const me_t patch_pacmanbl[] = { E_NOPW(0x6002, 0x6002, 0x07f8), E_END };
 // ---- the machine configurations
 enum { DISC_NONE, DISC_GAL, DISC_MCR, DISC_BONGO };
 enum { SND_NONE, SND_KONAMI2, SND_KONAMI1, SND_AMIGO2, SND_EXPLORER, SND_TAKEOFF, SND_TURPINS, SND_BONGO, SND_ZIGZAG,
-       SND_FANTASTC, SND_JUMPBUG, SND_OZON1, SND_CHECKMAN, SND_CHECKMAJ, SND_JUNGSUB, SND_KINGBALL, SND_CCLIMBER };
-enum { IO_NONE, IO_BONGO, IO_OZON1, IO_JUNGSUB, IO_MSHUTTLE };
+       SND_FANTASTC, SND_JUMPBUG, SND_OZON1, SND_CHECKMAN, SND_CHECKMAJ, SND_JUNGSUB, SND_KINGBALL, SND_CCLIMBER,
+       SND_TRIPLEP, SND_HOTSHOCK, SND_HUSTLER, SND_HUSTLERB };
+enum { IO_NONE, IO_BONGO, IO_OZON1, IO_JUNGSUB, IO_MSHUTTLE, IO_TRIPLEP };
 #define MF_IRQ0     0x0001   // (the vblank on INT, not NMI)
 #define MF_SIDAM    0x0002   // (12 MHz: the CPU at 3 MHz, 59.19 Hz)
 #define MF_2SPR     0x0004   // (two sprite generators)
@@ -387,6 +482,16 @@ enum { IO_NONE, IO_BONGO, IO_OZON1, IO_JUNGSUB, IO_MSHUTTLE };
 #define MF_NOPPI1   0x8000   // (ozon1: one PPI)
 #define MF_SFX      0x10000  // (the SF-X sample board: a third Z80, a PPI and an 8-bit DAC)
 #define MF_MONSTERZ 0x20000
+#define MF_GOLD     0x40000     // (galaxold: its palette, stars, bullets (drawn before the sprites), backgrounds)
+#define MF_IRQALW   0x80000     // (the vblank interrupt without an enable: newsin7)
+#define MF_NOMUTE   0x100000    // (mrkougar_sh_irqtrigger_w: no sound disable bit)
+#define MF_PPI1C0   0x200000    // (PPI1 port C reads 0: mrkougb)
+#define MF_PPI1CFC  0x400000    // (PPI1 port C reads 0xfc: rescueb)
+#define MF_GFXDEVIL 0x800000    // (devilfsh's gfx layouts)
+#define MF_GFXNS7   0x1000000   // (newsin7's: 3 bpp)
+#define MF_GFXMRK   0x2000000   // (mrkougar's)
+#define MF_DARKPLNT 0x4000000   // (darkplnt_palette, its bullet colour latch)
+#define MF_CAVELON  0x8000000   // (the bank switched by any access at 0x8000-0xffff)
 
 typedef struct { const char *name; const me_t *map; uint8_t disc, snd, io; uint32_t flags; } gx_machine;
 static const gx_machine s_machines[] = {
@@ -461,23 +566,53 @@ static const gx_machine s_machines[] = {
 	{ "videight",   map_videight,    DISC_GAL,   SND_NONE,     IO_NONE,     0 },
 	{ "sfx",        map_sfx,         DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_KONAMI | MF_STARTMR | MF_SFX },
 	{ "monsterz",   map_monsterz,    DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_KONAMI | MF_STARTMR | MF_SFX | MF_MONSTERZ },
+	// scramble.cpp / scobra.cpp (galaxold)
+	{ "triplep",    map_triplep,     DISC_NONE,  SND_TRIPLEP,  IO_TRIPLEP,  MF_GOLD | MF_STARTMR | MF_NOPPI1 },
+	{ "mariner",    map_triplep,     DISC_NONE,  SND_TRIPLEP,  IO_TRIPLEP,  MF_GOLD | MF_NOPPI1 },
+	{ "mars",       map_mars,        DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "devilfsh",   map_mars,        DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_GFXDEVIL },
+	{ "newsin7",    map_newsin7,     DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_GFXNS7 | MF_IRQ0 | MF_IRQALW },
+	{ "mrkougb",    map_mrkougar,    DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_NOMUTE | MF_PPI1C0 },
+	{ "mrkougar",   map_mrkougar,    DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_NOMUTE | MF_PPI1C0 | MF_GFXMRK },
+	{ "hotshock",   map_hotshock,    DISC_NONE,  SND_HOTSHOCK, IO_NONE,     MF_GOLD | MF_NOPPI1 },
+	{ "cavelon",    map_cavelon,     DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_CAVELON },
+	{ "type1",      map_type1,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "rescue",     map_type1,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "rescueb",    map_type1,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_PPI1CFC },
+	{ "minefld",    map_type1,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "minefldfe",  map_minefldfe,   DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "type2",      map_type2,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "tazmani3",   map_tazmani3,    DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "stratgyx",   map_type2,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD },
+	{ "darkplnt",   map_type2,       DISC_NONE,  SND_KONAMI2,  IO_NONE,     MF_GOLD | MF_DARKPLNT },
+	{ "hustler",    map_hustler,     DISC_NONE,  SND_HUSTLER,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "hustlerb",   map_hustlerb,    DISC_NONE,  SND_HUSTLERB, IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "hustlerb4",  map_hustlerb,    DISC_NONE,  SND_HUSTLER,  IO_NONE,     MF_GOLD | MF_STARTMR },
+	{ "hustlerb6",  map_hustlerb6,   DISC_NONE,  SND_HUSTLER,  IO_NONE,     MF_GOLD | MF_STARTMR | MF_NOPPI1 },
+	{ "mimonkeyug", map_mimonkeyug,  DISC_NONE,  SND_NONE,     IO_NONE,     MF_GOLD | MF_STARTMR | MF_NOPPI1 },
 };
 
 // ---- the driver inits (video extensions, decryptions, map changes)
-enum { BUL_NONE, BUL_GAL, BUL_MSH, BUL_SCR, BUL_THEEND, BUL_SFX };
-enum { BG_NULL, BG_GAL, BG_SCR, BG_ANTEATER, BG_JUMPBUG, BG_TURTLES, BG_FROGGER, BG_NAMENAYO, BG_SFX };
+enum { BUL_NONE, BUL_GAL, BUL_MSH, BUL_SCR, BUL_THEEND, BUL_SFX,
+       BUL_G_GAL, BUL_G_SCR, BUL_G_DARK, BUL_G_RESCUE };   // (the galaxold ones: drawn before the sprites)
+enum { BG_NULL, BG_GAL, BG_SCR, BG_ANTEATER, BG_JUMPBUG, BG_TURTLES, BG_FROGGER, BG_NAMENAYO, BG_SFX,
+       BG_STRAT, BG_MINEFLD, BG_RESCUE, BG_MARINER };
+enum { GS_NONE, GS_GAL, GS_SCR, GS_RESCUE, GS_MARINER };   // (galaxold's stars)
 enum { TX_NONE, TX_UPPER, TX_FROGGER, TX_BAGMANMC, TX_PISCES, TX_MIMONKEY, TX_BATMAN2, TX_MOONCRST, TX_MOONQSR,
-       TX_MSHUTTLE, TX_JUMPBUG, TX_NAMENAYO, TX_VIDEIGHT };
+       TX_MSHUTTLE, TX_JUMPBUG, TX_NAMENAYO, TX_VIDEIGHT, TX_MARINER };
 enum { SX_NONE, SX_UPPER, SX_FROGGER, SX_BAGMANMC, SX_PISCES, SX_MIMONKEY, SX_MOONCRST, SX_MOONQSR, SX_MSHUTTLE,
        SX_CALIPSO, SX_JUMPBUG, SX_NAMENAYO, SX_GUTTANGT, SX_VIDEIGHT };
 enum { DEC_NONE, DEC_HIGHROLL, DEC_WAROFBUGG, DEC_LADYBUGG2, DEC_VICTORYC, DEC_BIGKONGGX, DEC_CKONGGX, DEC_GUTTANGTS3,
        DEC_MOONCRST, DEC_MOONQSR, DEC_DEVILFSHG, DEC_JUMPBUGBC, DEC_CHECKMAN, DEC_DINGOE, DEC_MSHUTTLE, DEC_MSHUTTLJ,
        DEC_FANTASTC, DEC_SCOBRAE, DEC_LOSTTOMB, DEC_FROGGER, DEC_FROGGERMC, DEC_FROGGERS, DEC_ANTEATER, DEC_SUPERBON,
-       DEC_CRAZYM, DEC_JUNGSUB, DEC_MIMONKEY };
-enum { CU_NONE, CU_AZURIAN, CU_KINGBALL, CU_THEEND, CU_CKONGG, CU_CKONGMC, CU_CKONGS, CU_MOONWAR, CU_GMGALAX };
+       DEC_CRAZYM, DEC_JUNGSUB, DEC_MIMONKEY,
+       DEC_DEVILFSH, DEC_HOTSHOCK, DEC_TAZMANIET, DEC_RESCUE, DEC_MINEFLD, DEC_HUSTLER, DEC_HUSTLERD, DEC_BILLIARD };
+enum { CU_NONE, CU_AZURIAN, CU_KINGBALL, CU_THEEND, CU_CKONGG, CU_CKONGMC, CU_CKONGS, CU_MOONWAR, CU_GMGALAX,
+       CU_STRATGYX, CU_DARKPLNT };
 #define IF_FROGADJ 1
 #define IF_SFXADJ 2   // (SF-X: the tilemap in columns with a scroll a row, the sprites' line match the other way)
-typedef struct { const char *name; uint8_t bul, bg, tx, sx, dec, flags; const me_t *patch; } gx_initcfg;
+#define IF_LEFTCLIP0 4   // (galaxold's m_leftclip 0: newsin7's sprites from x 1)
+typedef struct { const char *name; uint8_t bul, bg, tx, sx, dec, flags; const me_t *patch; uint8_t gstars; } gx_initcfg;
 static const gx_initcfg s_inits[] = {
 	{ "galaxian",   BUL_GAL,    BG_GAL,      TX_NONE,     SX_NONE,     DEC_NONE,       0, NULL },
 	{ "nolock",     BUL_GAL,    BG_GAL,      TX_NONE,     SX_NONE,     DEC_NONE,       0, NULL },
@@ -543,6 +678,35 @@ static const gx_initcfg s_inits[] = {
 	{ "highroll",   BUL_GAL,    BG_GAL,      TX_NONE,     SX_NONE,     DEC_HIGHROLL,   0, NULL },
 	{ "sfx",        BUL_SFX,    BG_SFX,      TX_UPPER,    SX_NONE,     DEC_NONE,       IF_SFXADJ, NULL },
 	{ "monsterz",   BUL_SFX,    BG_GAL,      TX_UPPER,    SX_NONE,     DEC_NONE,       IF_SFXADJ, NULL },
+	// scramble.cpp / scobra.cpp (galaxold; the video starts: scrambold, mariner, newsin7, pisces, ckongs, stratgyx,
+	// darkplnt, rescue, minefld, mimonkey)
+	{ "scramble_ppi", BUL_G_SCR,  BG_SCR,     TX_NONE,     SX_NONE,     DEC_NONE,      0, NULL, GS_SCR },
+	{ "mariner",    BUL_G_SCR,  BG_MARINER,  TX_MARINER,  SX_NONE,     DEC_NONE,       0, patch_mariner, GS_MARINER },
+	{ "mars",       BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_DEVILFSH,   0, NULL, GS_SCR },
+	{ "gm_plain",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_NONE,       0, NULL, GS_SCR },
+	{ "devilfsh",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_DEVILFSH,   0, NULL, GS_SCR },
+	{ "newsin7",    BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_DEVILFSH,   IF_LEFTCLIP0, NULL, GS_SCR },
+	{ "newsin7a",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_DEVILFSH,   IF_LEFTCLIP0, patch_newsin7a, GS_SCR },
+	{ "mrkougar",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_DEVILFSH,   0, NULL, GS_SCR },
+	{ "hotshock",   BUL_G_GAL,  BG_GAL,      TX_PISCES,   SX_PISCES,   DEC_HOTSHOCK,   0, NULL, GS_GAL },
+	{ "cavelon",    BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_MSHUTTLE, DEC_NONE,       0, NULL, GS_SCR },
+	{ "stratgyx",   BUL_G_SCR,  BG_STRAT,    TX_NONE,     SX_NONE,     DEC_NONE,       0, patch_stratgyx, GS_NONE },
+	{ "darkplnt",   BUL_G_DARK, BG_NULL,     TX_NONE,     SX_NONE,     DEC_NONE,       0, patch_darkplnt, GS_NONE },
+	{ "tazmani2",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_NONE,       0, patch_tazmani2, GS_SCR },
+	{ "tazmaniet",  BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_TAZMANIET,  0, patch_tazmani2, GS_SCR },
+	{ "rescue",     BUL_G_RESCUE, BG_RESCUE, TX_NONE,     SX_NONE,     DEC_RESCUE,     0, patch_scobra_bg, GS_RESCUE },
+	{ "minefld",    BUL_G_RESCUE, BG_MINEFLD, TX_NONE,    SX_NONE,     DEC_MINEFLD,    0, patch_scobra_bg, GS_RESCUE },
+	{ "gm_minefld", BUL_G_RESCUE, BG_MINEFLD, TX_NONE,    SX_NONE,     DEC_NONE,       0, NULL, GS_RESCUE },
+	{ "hustler",    BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_HUSTLER,    0, NULL, GS_SCR },
+	{ "hustlerd",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_HUSTLERD,   0, NULL, GS_SCR },
+	{ "billiard",   BUL_G_SCR,  BG_SCR,      TX_NONE,     SX_NONE,     DEC_BILLIARD,   0, NULL, GS_SCR },
+	{ "gm_mimonkey", BUL_G_SCR, BG_SCR,      TX_MIMONKEY, SX_MIMONKEY, DEC_NONE,       0, NULL, GS_SCR },
+};
+// (the galaxold machines without a driver init: the configuration their video start gives)
+static const struct { const char *machine, *init; } s_definit[] = {
+	{ "mars", "gm_plain" }, { "mrkougb", "gm_plain" }, { "tazmani3", "gm_plain" }, { "hustlerb", "gm_plain" },
+	{ "hustlerb4", "gm_plain" }, { "hustlerb6", "gm_plain" }, { "minefldfe", "gm_minefld" },
+	{ "mimonkeyug", "gm_mimonkey" },
 };
 
 // ---- the set's configuration
@@ -562,6 +726,7 @@ static uint32_t s_pal[NPENS];
 static int s_snd_clock;
 static uint32_t s_frame_mhz, s_rate, s_cpu_clock;
 static uint8_t s_unmap;                // (the maps' unmap value: 0xff for the maps with unmap_value_high)
+static uint32_t s_snd_romend = 0x2000;   // (the Konami sound board's ROM end: 0x3000 on the galaxold boards)
 static const uint8_t *s_bank_base[2];
 static uint32_t s_bank_stride[2];
 
@@ -601,9 +766,7 @@ static struct {
 	uint8_t bank[2];
 	uint8_t kb_speech, kb_sound;
 	uint8_t msh_cs, zz_latch, gm_sel;
-	uint8_t cc_rate, cc_trig, cc_vol, cc_start, cc_loop;
-	uint32_t cc_addr, cc_cnt;   // (the sample player's address and its clock count to the next tick)
-	uint8_t cc_dac;
+	cc_snd_t cc;   // (the Crazy Climber sample player)
 	uint8_t dac;
 	uint8_t mw_sel, mw_dir[2], mw_cnt[2], mw_last[2];
 	uint32_t star_origin, star_origin_frame, frame;
@@ -614,6 +777,8 @@ static struct {
 	uint8_t dc_init;
 	filter_rc_t flt[2][3];
 	int32_t lfsr;
+	uint8_t dark_bul, dial;   // (darkplnt's bullet colour, its dial count)
+	uint32_t gstar_scroll;     // (galaxold's star scroll position)
 } b;
 
 // ---- the drawing's copy
@@ -622,6 +787,8 @@ typedef struct {
 	uint8_t flipx, flipy, stars_enabled, stars_blink, bg_en, bg_r, bg_g, bg_b;
 	uint8_t gfxbank[5];
 	uint32_t star_origin;
+	uint8_t dark_bul;
+	uint32_t gstar_scroll;
 } snap_t;
 static snap_t *s_snap;
 static uint8_t *s_tiles;              // (the tilemap's pixels, 256 x 256: colour << 2 | pen, 0 = transparent)
@@ -697,6 +864,22 @@ static uint8_t port_in(int p)
 	case CU_GMGALAX:
 		if (p <= P_IN2) v = raw_port((b.gm_sel ? P_GLIN0 : P_GMIN0) + p);
 		break;
+	case CU_STRATGYX: {   // (the coinage DIPs read through IN2 / IN3: stratgyx_coinage_r)
+		const uint8_t c = raw_port(P_IN4);
+		if (p == P_IN2) v = (uint8_t)((v & ~0x06) | (c & 1) << 1 | (c & 2) << 1);
+		else if (p == P_IN3) v = (uint8_t)((v & ~0x03) | ((c >> 2) & 3));
+		break;
+	}
+	case CU_DARKPLNT:
+		if (p == P_IN1) {   // (darkplnt_dial_r: the scrambled dial in bits 2-7)
+			static const uint8_t remap[64] = {
+				0x03, 0x02, 0x00, 0x01, 0x21, 0x20, 0x22, 0x23, 0x33, 0x32, 0x30, 0x31, 0x11, 0x10, 0x12, 0x13,
+				0x17, 0x16, 0x14, 0x15, 0x35, 0x34, 0x36, 0x37, 0x3f, 0x3e, 0x3c, 0x3d, 0x1d, 0x1c, 0x1e, 0x1f,
+				0x1b, 0x1a, 0x18, 0x19, 0x39, 0x38, 0x3a, 0x3b, 0x2b, 0x2a, 0x28, 0x29, 0x09, 0x08, 0x0a, 0x0b,
+				0x0f, 0x0e, 0x0c, 0x0d, 0x2d, 0x2c, 0x2e, 0x2f, 0x27, 0x26, 0x24, 0x25, 0x05, 0x04, 0x06, 0x07 };
+			v = (uint8_t)((v & 0x03) | remap[b.dial >> 2] << 2);
+		}
+		break;
 	default:
 		break;
 	}
@@ -712,6 +895,10 @@ static uint8_t ppi_in_c(void *u)
 		return 0xff;
 	if ((intptr_t)u == 0)
 		return port_in(P_IN2);
+	if (s_m->flags & MF_PPI1C0)
+		return 0x00;
+	if (s_m->flags & MF_PPI1CFC)
+		return 0xfc;
 	if (s_m->flags & MF_SCRAMMR) {   // scrammr_protection_r (MAME's hack on the PC)
 		switch (s_main.pc) {
 		case 0x12e: case 0x1ca: case 0xc3c: return 0x90;
@@ -796,7 +983,8 @@ static void konami_sound_control_w(uint8_t data)
 	b.snd_ctrl = data;
 	if ((old & 0x08) && !(data & 0x08))   // (the inverse of bit 3 clocks the INT flip-flop: HOLD_LINE)
 		b.snd_int = 1;
-	b.snd_mute = (data >> 4) & 1;         // (bit 4: the sound disable)
+	if (!(s_m->flags & MF_NOMUTE))
+		b.snd_mute = (data >> 4) & 1;         // (bit 4: the sound disable)
 }
 
 static void konami_filter_w(uint32_t offset)
@@ -876,6 +1064,21 @@ static uint8_t fn_read(uint32_t fn, uint32_t o)
 	case F_DINGO_3000: return 0xaa;
 	case F_DINGO_3035: return 0x8c;
 	case F_DINGOE_3001: return 0xaa;
+	case F_MARS_PPI0: return ppi_r(0, (int)(((o >> 2) & 2) | ((o >> 1) & 1)));
+	case F_MARS_PPI1: return ppi_r(1, (int)(((o >> 2) & 2) | ((o >> 1) & 1)));
+	case F_T2_PPI0: return ppi_r(0, (int)(o >> 2));
+	case F_T2_PPI1: return ppi_r(1, (int)(o >> 2));
+	case F_HUS_PPI0: return ppi_r(0, (int)(o >> 3));
+	case F_HUS_PPI1: return ppi_r(1, (int)(o >> 3));
+	case F_MARINER_P1: return 7;
+	case F_MARINER_P2: return 3;
+	case F_FF: return 0xff;
+	case F_CAVELON:   // (cavelon_banksw_r: any access switches the bank)
+		b.bank[0] ^= 1;
+		set_banks();
+		if (o >= 0x0100 && o <= 0x0103) return ppi_r(0, (int)(o - 0x0100));
+		if (o >= 0x0200 && o <= 0x0203) return ppi_r(1, (int)(o - 0x0200));
+		return 0xff;
 	case F_MONSTERZ_PROT: {   // (bitswap<8>(shift ^ 0x40050, 7, 18, 0, 1, 4, 6, 5, 3))
 		const uint32_t x = b.mz_shift ^ 0x40050;
 		return (uint8_t)(BIT(x, 7) << 7 | BIT(x, 18) << 6 | BIT(x, 0) << 5 | BIT(x, 1) << 4 | BIT(x, 4) << 3 |
@@ -1000,13 +1203,25 @@ static void fn_write(uint32_t fn, uint32_t o, uint8_t v)
 	case F_KB_SPEECH: b.kb_speech = v; break;
 	case F_MSH_CS: b.msh_cs = v & 1; break;
 	case F_CC_TRIG:   // (start on the rising edge)
-		if (v && !b.cc_trig)
-			b.cc_addr = (uint32_t)b.cc_start * 64;
-		b.cc_trig = v != 0;
+		cc_snd_trigger(&b.cc, v != 0);
 		break;
-	case F_CC_RATE: b.cc_rate = v; break;
-	case F_CC_VOL: b.cc_vol = v & 0x1f; break;
+	case F_CC_RATE: cc_snd_rate_w(&b.cc, v); break;
+	case F_CC_VOL: cc_snd_volume_w(&b.cc, v); break;
 	case F_CHECKMAN_CMD: checkman_command(v); break;
+	case F_MARS_PPI0: ppi_w(0, (int)(((o >> 2) & 2) | ((o >> 1) & 1)), v); break;
+	case F_MARS_PPI1: ppi_w(1, (int)(((o >> 2) & 2) | ((o >> 1) & 1)), v); break;
+	case F_T2_PPI0: ppi_w(0, (int)(o >> 2), v); break;
+	case F_T2_PPI1: ppi_w(1, (int)(o >> 2), v); break;
+	case F_HUS_PPI0: ppi_w(0, (int)(o >> 3), v); break;
+	case F_HUS_PPI1: ppi_w(1, (int)(o >> 3), v); break;
+	case F_HOTSHOCK_IRQ: b.snd_int = 1; break;   // (ASSERT_LINE, cleared by the latch's read)
+	case F_DARK_BUL: b.dark_bul = v & 1; break;
+	case F_CAVELON:
+		b.bank[0] ^= 1;
+		set_banks();
+		if (o >= 0x0100 && o <= 0x0103) ppi_w(0, (int)(o - 0x0100), v);
+		else if (o >= 0x0200 && o <= 0x0203) ppi_w(1, (int)(o - 0x0200), v);
+		break;
 	default: break;
 	}
 }
@@ -1178,6 +1393,13 @@ static uint8_t main_in(z80 *z, uint8_t port)
 		if (port == 0x02)
 			return ay8910_data_r(&s_ay[0]);
 		return 0;
+	case IO_TRIPLEP:   // (triplep_pip_r / triplep_pap_r: MAME's PC checks)
+		switch (port) {
+		case 0x01: return ay8910_data_r(&s_ay[0]);
+		case 0x02: return s_main.pc == 0x015a ? 0xff : s_main.pc == 0x0886 ? 0x05 : 0x00;
+		case 0x03: return s_main.pc == 0x015d ? 0x04 : 0x00;
+		default: return 0xff;
+		}
 	default:
 		return s_m->io == IO_MSHUTTLE ? 0xff : 0;
 	}
@@ -1196,6 +1418,7 @@ static void main_out(z80 *z, uint8_t port, uint8_t v)
 		else if (port == 0x01) ay8910_data_w(&s_ay[0], v);
 		break;
 	case IO_OZON1:   // data_address_w: 0 data, 1 address
+	case IO_TRIPLEP:
 		if (port == 0x00) ay8910_data_w(&s_ay[0], v);
 		else if (port == 0x01) ay8910_address_w(&s_ay[0], v);
 		break;
@@ -1237,7 +1460,7 @@ static uint8_t ay_port_a(void *u)
 	(void)u;
 	switch (s_m->snd) {
 	case SND_EXPLORER: return konami_sound_timer();
-	case SND_TAKEOFF: b.snd_int = 0; return b.soundlatch;   // (explorer_sound_latch_r: the IRQ cleared)
+	case SND_TAKEOFF: case SND_HOTSHOCK: b.snd_int = 0; return b.soundlatch;   // (the IRQ cleared by the latch's read)
 	case SND_BONGO: return raw_port(P_DSW);
 	default: return b.soundlatch;
 	}
@@ -1245,11 +1468,11 @@ static uint8_t ay_port_a(void *u)
 static uint8_t ay_port_b(void *u)
 {
 	(void)u;
-	if (s_m->snd == SND_KONAMI1 || (s_m->flags & MF_FROGTMR))
+	if (s_m->snd == SND_KONAMI1 || s_m->snd == SND_HUSTLER || s_m->snd == SND_HUSTLERB || (s_m->flags & MF_FROGTMR))
 		return frogger_sound_timer();
 	return konami_sound_timer();
 }
-static void cc_port_a(void *u, uint8_t v) { (void)u; b.cc_start = v; }
+static void cc_port_a(void *u, uint8_t v) { (void)u; cc_snd_start_w(&b.cc, v); }
 static void sfx_ay1_a(void *u, uint8_t v) { (void)u; b.soundlatch2 = v; }
 static void sfx_ay1_b(void *u, uint8_t v)   // (sample_control_w: the inverse of bit 0 clocks the sample CPU's INT)
 {
@@ -1265,13 +1488,13 @@ static void mz_ay0_b(void *u, uint8_t v)   // (monsterz: the main CPU's IRQ0, HO
 		b.int_line = 1;
 	b.mz_portb = v;
 }
-static void cc_port_b(void *u, uint8_t v) { (void)u; b.cc_loop = v; }
+static void cc_port_b(void *u, uint8_t v) { (void)u; cc_snd_loop_w(&b.cc, v); }
 
 static uint8_t snd_read(void *u, uint16_t a)
 {
 	(void)u;
 	switch (s_m->snd) {
-	case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS:
+	case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_HOTSHOCK:
 		if (s_m->flags & MF_MONSTERZ) {
 			if (a < 0x5000)
 				return a < s_srom_size ? s_srom[a] : 0;
@@ -1282,7 +1505,7 @@ static uint8_t snd_read(void *u, uint16_t a)
 			}
 		}
 		if (a < 0x8000)
-			return a < 0x2000 && a < s_srom_size ? s_srom[a] : 0;
+			return a < s_snd_romend && a < s_srom_size ? s_srom[a] : 0;
 		if (s_m->snd == SND_TURPINS && a == 0x9000)
 			return konami_sound_timer();
 		return (a & 0x1000) ? 0 : b.zram[a & 0x3ff];
@@ -1307,6 +1530,14 @@ static uint8_t snd_read(void *u, uint16_t a)
 	case SND_KINGBALL:
 		a &= 0x3fff;
 		return a < 0x2000 && a < s_srom_size ? s_srom[a] : 0xff;
+	case SND_HUSTLER:   // (hustler_sound_map)
+		if (a < 0x2000) return a < s_srom_size ? s_srom[a] : 0;
+		if (a >= 0x4000 && a < 0x4400) return b.zram[a & 0x3ff];
+		return 0;
+	case SND_HUSTLERB:
+		if (a < 0x3000) return a < s_srom_size ? s_srom[a] : 0;
+		if (a >= 0x8000 && a < 0x9000) return b.zram[a & 0x3ff];
+		return 0;
 	default:
 		return 0;
 	}
@@ -1316,7 +1547,7 @@ static void snd_write(void *u, uint16_t a, uint8_t v)
 {
 	(void)u;
 	switch (s_m->snd) {
-	case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_TAKEOFF:
+	case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_TAKEOFF: case SND_HOTSHOCK:
 		if ((s_m->flags & MF_MONSTERZ) && a == 0xd000) {
 			b.mz_shift = b.mz_shift << 8 | v;
 			break;
@@ -1324,7 +1555,7 @@ static void snd_write(void *u, uint16_t a, uint8_t v)
 		if (a >= 0x8000) {
 			if (!(a & 0x1000))
 				b.zram[a & 0x3ff] = v;
-			else if (s_m->snd != SND_TAKEOFF)
+			else if (s_m->snd != SND_TAKEOFF && !(s_m->flags & MF_GOLD))   // (galaxold: no filters)
 				konami_filter_w(a & 0xfff);
 		}
 		break;
@@ -1337,6 +1568,14 @@ static void snd_write(void *u, uint16_t a, uint8_t v)
 		break;
 	case SND_CHECKMAN: case SND_JUNGSUB:
 		if (a >= 0x2000 && a < 0x2400)
+			b.zram[a & 0x3ff] = v;
+		break;
+	case SND_HUSTLER:
+		if (a >= 0x4000 && a < 0x4400)
+			b.zram[a & 0x3ff] = v;
+		break;
+	case SND_HUSTLERB:
+		if (a >= 0x8000 && a < 0x9000)
 			b.zram[a & 0x3ff] = v;
 		break;
 	case SND_CHECKMAJ:
@@ -1373,6 +1612,14 @@ static uint8_t snd_in(z80 *z, uint8_t port)
 		return 0xff;
 	case SND_KINGBALL:
 		return b.soundlatch;
+	case SND_HOTSHOCK:   // (hotshock_sound_io_map)
+		if (port & 0x20) r &= ay8910_data_r(&s_ay[1]);
+		if (port & 0x40) r &= ay8910_data_r(&s_ay[0]);
+		return r;
+	case SND_HUSTLER:
+		return (port & 0x40) ? ay8910_data_r(&s_ay[0]) : 0xff;
+	case SND_HUSTLERB:
+		return (port & 0x80) ? ay8910_data_r(&s_ay[0]) : 0xff;
 	default:
 		return 0xff;
 	}
@@ -1404,6 +1651,20 @@ static void snd_out(z80 *z, uint8_t port, uint8_t v)
 		break;
 	case SND_KINGBALL:
 		b.dac = v >> 4;
+		break;
+	case SND_HOTSHOCK:
+		if (port & 0x10) ay8910_address_w(&s_ay[1], v);
+		else if (port & 0x20) ay8910_data_w(&s_ay[1], v);
+		if (port & 0x40) ay8910_data_w(&s_ay[0], v);
+		else if (port & 0x80) ay8910_address_w(&s_ay[0], v);
+		break;
+	case SND_HUSTLER:
+		if (port & 0x40) ay8910_data_w(&s_ay[0], v);
+		else if (port & 0x80) ay8910_address_w(&s_ay[0], v);
+		break;
+	case SND_HUSTLERB:
+		if (port & 0x40) ay8910_address_w(&s_ay[0], v);
+		else if (port & 0x80) ay8910_data_w(&s_ay[0], v);
 		break;
 	default:
 		break;
@@ -1448,6 +1709,7 @@ static int has_snd_cpu(void)
 	switch (s_m->snd) {
 	case SND_KONAMI2: case SND_KONAMI1: case SND_AMIGO2: case SND_EXPLORER: case SND_TAKEOFF: case SND_TURPINS:
 	case SND_CHECKMAN: case SND_CHECKMAJ: case SND_JUNGSUB: case SND_KINGBALL:
+	case SND_HOTSHOCK: case SND_HUSTLER: case SND_HUSTLERB:
 		return 1;
 	default:
 		return 0;
@@ -1456,14 +1718,14 @@ static int has_snd_cpu(void)
 static int n_ay(void)
 {
 	switch (s_m->snd) {
-	case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_FANTASTC: return 2;
+	case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_FANTASTC: case SND_HOTSHOCK: return 2;
 	case SND_NONE: case SND_KINGBALL: return 0;
 	default: return 1;
 	}
 }
 static int konami_filtered(void)
 {
-	return s_m->snd == SND_KONAMI2 || s_m->snd == SND_KONAMI1 || s_m->snd == SND_TURPINS;
+	return (s_m->snd == SND_KONAMI2 || s_m->snd == SND_KONAMI1 || s_m->snd == SND_TURPINS) && !(s_m->flags & MF_GOLD);
 }
 
 static int s_line;   // (the line the CPUs run)
@@ -1511,16 +1773,6 @@ static int32_t dc_block(int i, int32_t v)   // (a one-pole high pass at about 7 
 	return v - (b.dc[i] >> 8);
 }
 
-static void cc_tick(void)   // (cclimber_audio sample_tick)
-{
-	const uint8_t data = s_samples ? s_samples[(b.cc_addr >> 1) & 0x1fff] : 0x70;
-	b.cc_dac = (b.cc_addr & 1) ? (data & 0x0f) : (data >> 4);
-	if (b.cc_trig)
-		b.cc_addr++;
-	if (data == 0x70)   // (the end marker: from the loop point)
-		b.cc_addr = (uint32_t)b.cc_loop * 64;
-}
-
 static void sound_slice(void)
 {
 	if (has_snd_cpu()) {
@@ -1528,7 +1780,7 @@ static void sound_slice(void)
 		b.snd_frac += s_snd_step;
 		b.stgt += (uint32_t)(b.snd_frac >> 16);
 		b.snd_frac &= 0xffff;
-		const int hold = s_m->snd != SND_EXPLORER && s_m->snd != SND_TAKEOFF;
+		const int hold = s_m->snd != SND_EXPLORER && s_m->snd != SND_TAKEOFF && s_m->snd != SND_HOTSHOCK;
 		z80_run(&s_snd, (unsigned long)b.stgt, &b.snd_int, hold);
 	}
 	if (s_m->flags & MF_SFX) {
@@ -1549,12 +1801,8 @@ static void sound_slice(void)
 	if (s_m->snd == SND_KINGBALL)   // (DAC_4BIT_R2R at 0.53)
 		v += (int32_t)b.dac * (32767 * 53 / 100 / 15);
 	if (s_m->snd == SND_CCLIMBER) {
-		for (uint32_t t = s_cc_ticks; t > 0; t--)   // (the 768 kHz clock: ticks every 256 - rate)
-			if (++b.cc_cnt >= (uint32_t)(256 - b.cc_rate)) {
-				b.cc_cnt = 0;
-				cc_tick();
-			}
-		v += (int32_t)b.cc_dac * (int32_t)b.cc_vol * (32767 / 2 / 15 / 31);
+		cc_snd_run(&b.cc, s_samples, s_cc_ticks);   // (the 768 kHz clock)
+		v += cc_snd_out(&b.cc);
 	}
 	if (s_m->flags & MF_SFX)   // (DAC_8BIT_R2R at 1.0, monsterz a second)
 		v += ((int32_t)b.dac + ((s_m->flags & MF_MONSTERZ) ? (int32_t)b.dac2 : 0)) * 64;
@@ -1569,6 +1817,12 @@ static void sound_slice(void)
 
 // ---- the drawing
 static int s_bul, s_bg, s_tx, s_sx, s_frogadj, s_bul_base, s_nspr_gens, s_has_bullets;
+static int s_cshift = 2, s_penmask = 3, s_leftclip0, s_gstars;   // (the colour's shift: 3 for 3 bpp graphics)
+static const uint8_t *s_user1, *s_user2;   // (the galaxold PROMs: Mariner's / Strategy X's background, Mariner's banks)
+static uint32_t s_user1_size, s_user2_size;
+#define GSTAR_MAX 256
+static struct { uint16_t x; uint8_t y, color; } s_gstar[GSTAR_MAX];
+static int s_ngstars;
 static uint32_t s_ncolors_mask;
 static int s_sfxadj, s_vis_x0, s_vis_w;   // (SF-X: the tilemap in columns; the visible part of the 256 pixels)
 static uint16_t *s_fb;               // (SF-X: the full 256-pixel lines, the visible part copied out)   // (the gfx elements' colour count - 1: MAME takes the colour modulo it)
@@ -1615,6 +1869,7 @@ static void tile_info(const snap_t *sn, uint32_t *code, uint32_t *color, uint8_t
 			*code += 0x400;
 		break;
 	case TX_VIDEIGHT: *code |= (uint32_t)gb[0] << 8; *color |= (uint32_t)gb[4] << 3; break;
+	case TX_MARINER: if (s_user2 && (uint32_t)x < s_user2_size) *code |= (uint32_t)(s_user2[x] & 1) << 8; break;
 	default: break;
 	}
 	(void)x;
@@ -1663,7 +1918,7 @@ static void update_tiles(const snap_t *sn)
 		s_tile_key[t] = key;
 		const uint8_t *src = s_chr + code * 64;
 		uint8_t *d = s_sfxadj ? s_tiles + (x * 8) * 256 + y * 8 : s_tiles + (y * 8) * 256 + x * 8;
-		const uint8_t base = (uint8_t)(color << 2);
+		const uint8_t base = (uint8_t)(color << s_cshift);
 		for (int j = 0; j < 8; j++, d += 256, src += 8)
 			for (int i = 0; i < 8; i++)
 				d[i] = (uint8_t)(base | src[i]);
@@ -1739,6 +1994,114 @@ static void draw_background(const snap_t *sn, uint16_t *bm, int pitch)
 	}
 }
 
+// galaxold's backgrounds and stars (galaxold_v.cpp)
+static void gold_plot_star(const snap_t *sn, uint16_t *bm, int pitch, int x, int y, int color)
+{
+	if (sn->flipx)
+		x = 255 - x;
+	if (sn->flipy)
+		y = 255 - y;
+	if (y >= VIS_Y0 && y < VIS_Y0 + VIS_H && x >= 0 && x < VIS_W)
+		bm[(y - VIS_Y0) * pitch + x] = (uint16_t)(PEN_STAR + color);
+}
+
+static void gold_background(const snap_t *sn, uint16_t *bm, int pitch)
+{
+	for (int y = 0; y < VIS_H; y++) {
+		uint16_t *d = bm + y * pitch;
+		switch (s_bg) {
+		case BG_SCR: fill_row(d, 0, VIS_W, sn->bg_en ? PEN_BLUE : PEN_BLACK); break;
+		case BG_STRAT:   // (the PROM: bit 0 low enables blue, bit 1 low red and green)
+			for (int x = 0; x < 32; x++) {
+				const uint8_t pr = s_user1 && (uint32_t)x < s_user1_size ? s_user1[x] : 0xff;
+				int c = 0;
+				if ((~pr & 2) && sn->bg_r) c |= 1;
+				if ((~pr & 2) && sn->bg_g) c |= 2;
+				if ((~pr & 1) && sn->bg_b) c |= 4;
+				const int sx = sn->flipx ? 8 * (31 - x) : 8 * x;
+				fill_row(d, sx, sx + 8, (uint16_t)(PEN_GBG + c));
+			}
+			break;
+		case BG_MINEFLD: case BG_RESCUE:
+			if (sn->bg_en) {
+				for (int x = 0; x < 128; x++)
+					d[x] = (uint16_t)(PEN_GBG + x);
+				for (int x = 0; x < 120; x++)
+					d[x + 128] = (uint16_t)(PEN_GBG + x + (s_bg == BG_MINEFLD ? 128 : 8));
+				fill_row(d, 248, VIS_W, PEN_GBG);
+			} else
+				fill_row(d, 0, VIS_W, PEN_BLACK);
+			break;
+		case BG_MARINER:   // (a colour each 8-pixel column: the PROM's first 0x20 bytes, the next flipped)
+			for (int x = 0; x < 32; x++) {
+				int c;
+				if (sn->flipx)
+					c = x == 0 ? 0 : (s_user1 && 0x20u + x - 1 < s_user1_size ? s_user1[0x20 + x - 1] : 0);
+				else
+					c = x == 31 ? 0 : (s_user1 && (uint32_t)x + 1 < s_user1_size ? s_user1[x + 1] : 0);
+				const int sx = sn->flipx ? 8 * (31 - x) : 8 * x;
+				fill_row(d, sx, sx + 8, (uint16_t)(PEN_GBG + (c & 15)));
+			}
+			break;
+		default: fill_row(d, 0, VIS_W, PEN_BLACK); break;
+		}
+	}
+	if (!sn->stars_enabled || s_gstars == GS_NONE)
+		return;
+	const int blink = sn->stars_blink & 3;
+	for (int i = 0; i < s_ngstars; i++) {
+		int x, y;
+		const int sx = s_gstar[i].x, sy = s_gstar[i].y, col = s_gstar[i].color;
+		if (s_gstars == GS_GAL || s_gstars == GS_MARINER) {
+			const int scroll = s_gstars == GS_GAL ? (int)sn->gstar_scroll : -(int)sn->gstar_scroll;
+			x = ((sx + scroll) & 0x1ff) >> 1;
+			y = (sy + ((scroll + sx) >> 9)) & 0xff;
+			if (!((y & 1) ^ ((x >> 3) & 1)))
+				continue;
+			if (s_gstars == GS_MARINER && !(s_user2 && (s_user2[(x / 8 + 1) & 0x1f] & 4)))
+				continue;
+		} else {
+			x = sx >> 1;
+			y = sy;
+			if (!((y & 1) ^ ((x >> 3) & 1)) || (s_gstars == GS_RESCUE && x >= 128))
+				continue;
+			if ((blink == 0 && !(col & 1)) || (blink == 1 && !(col & 4)) || (blink == 2 && !(y & 2)))
+				continue;
+		}
+		gold_plot_star(sn, bm, pitch, x, y, col);
+	}
+}
+
+static void gold_bullets(const snap_t *sn, uint16_t *bm, int pitch)   // (draw_bullets_common)
+{
+	const uint8_t *ram = sn->obj + 0x60;
+	for (int offs = 0; offs < 0x20; offs += 4) {
+		int y = 255 - ram[offs + 1], x = 255 - ram[offs + 3];
+		if (sn->flipy)
+			y = 255 - y;
+		if (s_bul == BUL_G_GAL) {
+			const uint16_t pen = (uint16_t)(offs == 7 * 4 ? PEN_GBUL : PEN_GBUL + 1);
+			for (int i = 0; i < 4; i++) {
+				x--;
+				if (y >= VIS_Y0 && y < VIS_Y0 + VIS_H && x >= 0 && x < VIS_W)
+					bm[(y - VIS_Y0) * pitch + x] = pen;
+			}
+			continue;
+		}
+		if (sn->flipx)
+			x++;
+		x -= 6;
+		const int sz = s_bul == BUL_G_RESCUE ? 2 : 1;
+		const uint16_t pen = (uint16_t)(PEN_GBUL + (s_bul == BUL_G_DARK ? sn->dark_bul : 0));
+		for (int j = 0; j < sz; j++)
+			for (int i = 0; i < sz; i++) {
+				const int xx = x + i, yy = y + j;
+				if (yy >= VIS_Y0 && yy < VIS_Y0 + VIS_H && xx >= 0 && xx < VIS_W)
+					bm[(yy - VIS_Y0) * pitch + xx] = pen;
+			}
+	}
+}
+
 static void draw_tilemap(const snap_t *sn, uint16_t *bm, int pitch, int opaque_x0, int opaque_x1)
 {
 	uint8_t scroll[32];
@@ -1773,7 +2136,7 @@ static void draw_tilemap(const snap_t *sn, uint16_t *bm, int pitch, int opaque_x
 			uint16_t *o = d + c * 8;
 			for (int i = 0; i < 8; i++) {
 				const uint8_t p = fx ? src[7 - i] : src[i];
-				if (p & 3)
+				if (p & s_penmask)
 					o[i] = p;
 				else if (c * 8 + i >= opaque_x0 && c * 8 + i < opaque_x1)   // (namenayo's opaque part)
 					o[i] = p;
@@ -1786,10 +2149,11 @@ static void draw_sprites(const snap_t *sn, uint16_t *bm, int pitch, const uint8_
 {
 	int cx0 = 0, cx1 = VIS_W;   // (sprites_clip: 16 of the line buffer's 256 pixels, plus the sprite offset's 1)
 	if (s_bg != BG_NAMENAYO) {
+		const int lc = s_leftclip0 ? 0 : 16;
 		if (sn->flipx)
-			cx1 = 256 - (16 + 1);
+			cx1 = 256 - (lc + 1);
 		else
-			cx0 = 16 + 1;
+			cx0 = lc + 1;
 	}
 	for (int sprnum = 7; sprnum >= 0; sprnum--) {
 		const uint8_t *base = spritebase + sprnum * 4;
@@ -1811,7 +2175,7 @@ static void draw_sprites(const snap_t *sn, uint16_t *bm, int pitch, const uint8_
 		code = rbx_wrap(code, s_nspr);
 		color &= s_ncolors_mask;
 		const uint8_t *src = s_spr + code * 256;
-		const uint16_t pbase = (uint16_t)(color * 4);
+		const uint16_t pbase = (uint16_t)(color << s_cshift);
 		for (int j = 0; j < 16; j++) {
 			const int yy = sy + j;
 			if (yy < y0 || yy >= y1)
@@ -1900,7 +2264,10 @@ static void gx_render(void)
 	uint16_t *bm = s_fb ? s_fb : rbx_video.bitmap;
 	const int pitch = s_fb ? VIS_W : rbx_video.pitch;
 	update_tiles(sn);
-	draw_background(sn, bm, pitch);
+	if (s_m->flags & MF_GOLD)
+		gold_background(sn, bm, pitch);
+	else
+		draw_background(sn, bm, pitch);
 	int ox0 = 0, ox1 = 0;
 	if (s_bg == BG_NAMENAYO) {
 		if (sn->flipx)
@@ -1909,6 +2276,8 @@ static void gx_render(void)
 			ox0 = 0, ox1 = 184;
 	}
 	draw_tilemap(sn, bm, pitch, ox0, ox1);
+	if (s_m->flags & MF_GOLD)   // (galaxold: the bullets before the sprites)
+		gold_bullets(sn, bm, pitch);
 	if (s_m->flags & MF_TIMEFGTR) {   // (the sprite RAM's base for each 64-line part of the screen)
 		static const int bands[5] = { 16, 48, 112, 176, 240 };
 		static const int bases[4] = { 0x40, 0x140, 0x240, 0x340 };
@@ -1918,7 +2287,7 @@ static void gx_render(void)
 	} else
 		for (int g = 0; g < s_nspr_gens; g++)
 			draw_sprites(sn, bm, pitch, sn->obj + 0x40 + g * 0x20, VIS_Y0, VIS_Y0 + VIS_H);
-	if (s_has_bullets)
+	if (s_has_bullets && !(s_m->flags & MF_GOLD))
 		draw_bullets(sn, bm, pitch);
 	if (s_fb)   // (sfx, monsterz: ORIENTATION_FLIP_X, the visible part mirrored)
 		for (int y = 0; y < VIS_H; y++) {
@@ -1948,6 +2317,8 @@ static void vblank_capture(void)
 	sn->bg_b = b.bg_b;
 	memcpy(sn->gfxbank, b.gfxbank, sizeof(sn->gfxbank));
 	sn->star_origin = b.star_origin;
+	sn->dark_bul = b.dark_bul;
+	sn->gstar_scroll = b.gstar_scroll;
 	rbx_video_frame_done();
 	rbx_prof_leave(pa);
 }
@@ -1977,6 +2348,8 @@ static void gm_game_changed(int sel)   // (gmgalax: the bank and the graphics ba
 static void gx_frame(void)
 {
 	rbx_audio.frame_mhz = s_frame_mhz;
+	if (s_custom == CU_DARKPLNT)
+		b.dial = (uint8_t)(b.dial + rbx_analog_dpad(1, RBX_IPT_DIAL, 4));
 	if (s_custom == CU_GMGALAX) {
 		const int sel = raw_port(P_GAMESEL) & 1;
 		if (sel != b.gm_sel)
@@ -1987,6 +2360,8 @@ static void gx_frame(void)
 		if (line == VIS_Y0 + VIS_H) {   // (VBSTART: the screen update, the interrupt)
 			vblank_capture();
 			b.frame++;
+			if ((s_m->flags & MF_GOLD) && b.stars_enabled)   // (stars_scroll_callback: a frame each)
+				b.gstar_scroll++;
 			if (b.irq_enabled) {
 				if (s_m->flags & MF_IRQ0)
 					b.int_line = 1;
@@ -2009,7 +2384,7 @@ static void gx_frame(void)
 		}
 		rbx_prof_set(GX_PA_MAIN);
 		b.tgt += 192;
-		z80_run(&s_main, (unsigned long)b.tgt, &b.int_line, (s_m->flags & MF_MONSTERZ) ? 1 : 0);
+		z80_run(&s_main, (unsigned long)b.tgt, &b.int_line, (s_m->flags & (MF_MONSTERZ | MF_IRQALW)) ? 1 : 0);
 		for (int k = 0; k < 3; k++)
 			sound_slice();
 	}
@@ -2049,10 +2424,84 @@ static void mshuttle_decode(const uint8_t convtable[8][16])
 	}
 }
 
+static inline int ibit(uint32_t i, int n) { return (int)((i >> n) & 1); }
+
 static void decrypt(int dec, uint8_t *gfx, uint32_t gfx_size)
 {
 	uint8_t *rom = s_rom;
 	switch (dec) {
+	case DEC_DEVILFSH:   // (init_devilfsh: address lines A0-A3 swapped)
+		for (uint32_t i = 0; i < 0x10000; i += 16) {
+			uint8_t sw[16];
+			for (uint32_t j = 0; j < 16; j++)
+				sw[j] = rom[i + bitswap8((uint8_t)j, 7, 6, 5, 4, 2, 0, 3, 1)];
+			memcpy(&rom[i], sw, 16);
+		}
+		break;
+	case DEC_HOTSHOCK: rom[0x2ef9] = 0xc9; break;
+	case DEC_TAZMANIET: {
+		static uint8_t buf[0x6000];
+		memcpy(buf, rom, 0x6000);
+		for (uint32_t i = 0; i < 0x1000; i++) rom[i] = buf[i ^ 0x3ff];
+		for (uint32_t i = 0x2000; i < 0x3000; i++) rom[i] = buf[i ^ 0x3ff];
+		for (uint32_t i = 0x4000; i < 0x5000; i++) rom[i] = buf[i ^ 0x3ff];
+		break;
+	}
+	case DEC_RESCUE: case DEC_MINEFLD: {
+		uint8_t *scratch = (uint8_t *)malloc(gfx_size);
+		if (!scratch)
+			break;
+		memcpy(scratch, gfx, gfx_size);
+		for (uint32_t i = 0; i < gfx_size; i++) {
+			uint32_t j;
+			if (dec == DEC_RESCUE) {
+				j = i & 0xa7f;
+				j |= (uint32_t)(ibit(i, 3) ^ ibit(i, 10)) << 7;
+				j |= (uint32_t)(ibit(i, 1) ^ ibit(i, 7)) << 8;
+				j |= (uint32_t)(ibit(i, 0) ^ ibit(i, 8)) << 10;
+			} else {
+				j = i & 0xd5f;
+				j |= (uint32_t)(ibit(i, 3) ^ ibit(i, 7)) << 5;
+				j |= (uint32_t)(ibit(i, 2) ^ ibit(i, 9) ^ (ibit(i, 0) & ibit(i, 5)) ^
+				                (ibit(i, 3) & ibit(i, 7) & (ibit(i, 0) ^ ibit(i, 5)))) << 7;
+				j |= (uint32_t)(ibit(i, 0) ^ ibit(i, 5) ^ (ibit(i, 3) & ibit(i, 7))) << 9;
+			}
+			gfx[i] = scratch[j < gfx_size ? j : 0];
+		}
+		free(scratch);
+		break;
+	}
+	case DEC_HUSTLER: case DEC_BILLIARD: case DEC_HUSTLERD:
+		if (dec == DEC_HUSTLER)
+			for (uint32_t a = 0; a < 0x4000; a++) {
+				uint8_t x = 0xff;
+				if (ibit(a, 0) ^ ibit(a, 1)) x ^= 0x01;
+				if (ibit(a, 3) ^ ibit(a, 6)) x ^= 0x02;
+				if (ibit(a, 4) ^ ibit(a, 5)) x ^= 0x04;
+				if (ibit(a, 0) ^ ibit(a, 2)) x ^= 0x08;
+				if (ibit(a, 2) ^ ibit(a, 3)) x ^= 0x10;
+				if (ibit(a, 1) ^ ibit(a, 5)) x ^= 0x20;
+				if (ibit(a, 0) ^ ibit(a, 7)) x ^= 0x40;
+				if (ibit(a, 4) ^ ibit(a, 6)) x ^= 0x80;
+				rom[a] ^= x;
+			}
+		else if (dec == DEC_BILLIARD)
+			for (uint32_t a = 0; a < 0x4000; a++) {
+				uint8_t x = 0x55;
+				if (ibit(a, 2) ^ (ibit(a, 3) & ibit(a, 6))) x ^= 0x01;
+				if (ibit(a, 4) ^ (ibit(a, 5) & ibit(a, 7))) x ^= 0x02;
+				if (ibit(a, 0) ^ (ibit(a, 7) & !ibit(a, 3))) x ^= 0x04;
+				if (ibit(a, 3) ^ (!ibit(a, 0) & ibit(a, 2))) x ^= 0x08;
+				if (ibit(a, 5) ^ (!ibit(a, 4) & ibit(a, 1))) x ^= 0x10;
+				if (ibit(a, 6) ^ (!ibit(a, 2) & !ibit(a, 5))) x ^= 0x20;
+				if (ibit(a, 1) ^ (!ibit(a, 6) & !ibit(a, 4))) x ^= 0x40;
+				if (ibit(a, 7) ^ (!ibit(a, 1) & ibit(a, 0))) x ^= 0x80;
+				rom[a] = bitswap8((uint8_t)(rom[a] ^ x), 6, 1, 2, 5, 4, 3, 0, 7);
+			}
+		// (the first ROM of the sound CPU: D0 and D1 swapped)
+		for (uint32_t a = 0; a < 0x0800 && s_srom && a < s_srom_size; a++)
+			s_srom[a] = bitswap8(s_srom[a], 7, 6, 5, 4, 3, 2, 0, 1);
+		break;
 	case DEC_HIGHROLL:
 		for (int i = 0; i < 0x4000; i++) {
 			uint8_t x = rom[i];
@@ -2340,6 +2789,19 @@ static void build_palette(void)
 		}
 		s_pal[i] = r << 16 | g << 8 | bb;
 	}
+	if (s_m->flags & MF_GOLD)   // (galaxold_palette / darkplnt_palette)
+		for (uint32_t i = 0; i < len; i++) {
+			const uint8_t v = s_proms[i];
+			const uint32_t r = (uint32_t)(0x21 * BIT(v, 0) + 0x47 * BIT(v, 1) + 0x97 * BIT(v, 2));
+			if (s_m->flags & MF_DARKPLNT) {
+				const uint32_t bb = (uint32_t)(0x21 * BIT(v, 3) + 0x47 * BIT(v, 4) + 0x97 * BIT(v, 5));
+				s_pal[i] = i < 32 ? (r << 16 | bb) : 0;
+			} else {
+				const uint32_t g = (uint32_t)(0x21 * BIT(v, 3) + 0x47 * BIT(v, 4) + 0x97 * BIT(v, 5));
+				const uint32_t bb = (uint32_t)(0x52 * BIT(v, 6) + 0xad * BIT(v, 7));
+				s_pal[i] = r << 16 | g << 8 | bb;
+			}
+		}
 	int blank = 1;   // (the PROM not dumped (kong, timefgtr): MAME draws them black; here a plain palette instead)
 	for (uint32_t i = 0; i < len; i++)
 		if (s_proms[i])
@@ -2380,6 +2842,49 @@ static void build_palette(void)
 	for (int i = 0; i < 8; i++)   // (red 390, green 470, blue 390 ohm)
 		s_pal[PEN_TURTLES + i] = (uint32_t)(((i >> 2) & 1) * 0x55) << 16 | (uint32_t)(((i >> 1) & 1) * 0x47) << 8 |
 		                         (uint32_t)((i & 1) * 0x55);
+	if (s_m->flags & MF_GOLD) {
+		static const uint8_t map[4] = { 0x00, 0x88, 0xcc, 0xff };   // (galaxold_init_stars)
+		for (int i = 0; i < 64; i++)
+			s_pal[PEN_STAR + i] = (uint32_t)map[i & 3] << 16 | (uint32_t)map[(i >> 2) & 3] << 8 | map[(i >> 4) & 3];
+		s_pal[PEN_GBUL] = (s_m->flags & MF_DARKPLNT) ? 0xef0000 : 0xefef00;
+		s_pal[PEN_GBUL + 1] = (s_m->flags & MF_DARKPLNT) ? 0x0000ef : 0xefefef;
+		for (int i = 0; i < 256; i++) {
+			uint32_t c = 0;
+			switch (s_bg) {
+			case BG_STRAT: if (i < 8) c = (uint32_t)(BIT(i, 0) * 0x7c) << 16 | (uint32_t)(BIT(i, 1) * 0x3c) << 8 | (uint32_t)(BIT(i, 2) * 0x47); break;
+			case BG_RESCUE: if (i < 128) c = (uint32_t)i << 8 | (uint32_t)(i * 2); break;
+			case BG_MINEFLD:
+				if (i < 128) c = (uint32_t)i << 8 | (uint32_t)(i * 2);
+				else c = (uint32_t)((i - 128) * 3 / 2) << 16 | (uint32_t)((i - 128) * 3 / 4) << 8 | (uint32_t)((i - 128) / 2);
+				break;
+			case BG_MARINER:
+				if (i < 16) c = (uint32_t)(0x0e * BIT(i, 0) + 0x1f * BIT(i, 1) + 0x43 * BIT(i, 2) + 0x8f * BIT(i, 3));
+				break;
+			default: break;
+			}
+			s_pal[PEN_GBG + i] = c;
+		}
+	}
+}
+
+static void gold_stars_init(void)   // (galaxold_init_stars: the 252 stars of the 512 x 256 field)
+{
+	uint32_t gen = 0;
+	s_ngstars = 0;
+	for (int y = 0; y < 256; y++)
+		for (int x = 0; x < 512; x++) {
+			const uint32_t bit0 = ((~gen >> 16) & 1) ^ ((gen >> 4) & 1);
+			gen = (gen << 1) | bit0;
+			if (((~gen >> 16) & 1) && (gen & 0xff) == 0xff) {
+				const int color = (int)((~(gen >> 8)) & 0x3f);
+				if (color && s_ngstars < GSTAR_MAX) {
+					s_gstar[s_ngstars].x = (uint16_t)x;
+					s_gstar[s_ngstars].y = (uint8_t)y;
+					s_gstar[s_ngstars].color = (uint8_t)color;
+					s_ngstars++;
+				}
+			}
+		}
 }
 
 static void stars_init(void)
@@ -2416,6 +2921,45 @@ static void decode_gfx(const uint8_t *g1, uint32_t s1, const uint8_t *g2, uint32
 			}
 }
 
+// a gfx_layout (bit offsets, the first plane the MSB) for the galaxold boards' own layouts
+static void decode_layout(uint8_t *dst, const uint8_t *rom, uint32_t rom_bits, uint32_t start_bits, uint32_t n, int w, int h,
+                          int planes, const uint32_t *po, const uint32_t *xo, const uint32_t *yo, uint32_t inc)
+{
+	for (uint32_t t = 0; t < n; t++)
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++) {
+				uint8_t v = 0;
+				for (int p = 0; p < planes; p++) {
+					const uint32_t o = start_bits + t * inc + po[p] + yo[y] + xo[x];
+					v = (uint8_t)(v << 1 | (o < rom_bits ? gbit(rom, o) : 0));
+				}
+				dst[(t * (uint32_t)h + (uint32_t)y) * (uint32_t)w + (uint32_t)x] = v;
+			}
+}
+
+static void decode_gold_gfx(const uint8_t *g, uint32_t size)
+{
+	static const uint32_t x8[8] = { 0, 1, 2, 3, 4, 5, 6, 7 }, y8[8] = { 0, 8, 16, 24, 32, 40, 48, 56 };
+	static const uint32_t x16[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 64, 65, 66, 67, 68, 69, 70, 71 };
+	static const uint32_t y16[16] = { 0, 8, 16, 24, 32, 40, 48, 56, 128, 136, 144, 152, 160, 168, 176, 184 };
+	const uint32_t bits = size * 8;
+	if (s_m->flags & MF_GFXDEVIL) {
+		static const uint32_t pc[2] = { 0, 2 * 256 * 64 }, ps[2] = { 0, 2 * 64 * 256 };
+		decode_layout(s_chr, g, bits, 0, 256, 8, 8, 2, pc, x8, y8, 64);
+		decode_layout(s_spr, g, bits, 0x800 * 8, 64, 16, 16, 2, ps, x16, y16, 256);
+	} else if (s_m->flags & MF_GFXNS7) {
+		static const uint32_t pc[3] = { 2 * 2 * 256 * 64, 0, 2 * 256 * 64 }, ps[3] = { 2 * 2 * 64 * 256, 0, 2 * 64 * 256 };
+		decode_layout(s_chr, g, bits, 0, 256, 8, 8, 3, pc, x8, y8, 64);
+		decode_layout(s_spr, g, bits, 0x800 * 8, 64, 16, 16, 3, ps, x16, y16, 256);
+	} else {   // (mrkougar)
+		static const uint32_t pp[2] = { 0, 4 }, xc[8] = { 64, 65, 66, 67, 0, 1, 2, 3 };
+		static const uint32_t xs[16] = { 64, 65, 66, 67, 0, 1, 2, 3, 192, 193, 194, 195, 128, 129, 130, 131 };
+		static const uint32_t ys[16] = { 0, 8, 16, 24, 32, 40, 48, 56, 256, 264, 272, 280, 288, 296, 304, 312 };
+		decode_layout(s_chr, g, bits, 0, 256, 8, 8, 2, pp, xc, y8, 128);
+		decode_layout(s_spr, g, bits, 0, 64, 16, 16, 2, pp, xs, ys, 512);
+	}
+}
+
 // ---- init / reset / exit
 static void gx_exit(void);
 
@@ -2429,6 +2973,10 @@ static int find_config(const char *machine, int *init)
 	memcpy(name, machine, n);
 	name[n] = 0;
 	const char *in = colon ? colon + 1 : "galaxian";
+	if (!colon)
+		for (int i = 0; i < (int)(sizeof(s_definit) / sizeof(s_definit[0])); i++)
+			if (!strcmp(name, s_definit[i].machine))
+				in = s_definit[i].init;
 	int ii = -1;
 	for (int i = 0; i < (int)(sizeof(s_inits) / sizeof(s_inits[0])); i++)
 		if (!strcmp(in, s_inits[i].name))
@@ -2466,9 +3014,17 @@ static void cpu_setup(void)
 		uint32_t rom_a = 0xffffffff;
 		int ram = 0;
 		switch (s_m->snd) {
-		case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_TAKEOFF:
-			if (a < (s_m->snd == SND_TAKEOFF ? 0x1000u : 0x2000u)) rom_a = a;
+		case SND_KONAMI2: case SND_AMIGO2: case SND_EXPLORER: case SND_TURPINS: case SND_TAKEOFF: case SND_HOTSHOCK:
+			if (a < (s_m->snd == SND_TAKEOFF ? 0x1000u : s_snd_romend)) rom_a = a;
 			else if (a >= 0x8000 && !(a & 0x1000)) ram = 1;
+			break;
+		case SND_HUSTLER:
+			if (a < 0x2000) rom_a = a;
+			else if (a >= 0x4000 && a < 0x4400) ram = 1;
+			break;
+		case SND_HUSTLERB:
+			if (a < 0x3000) rom_a = a;
+			else if (a >= 0x8000 && a < 0x9000) ram = 1;
 			break;
 		case SND_KONAMI1:
 			if ((a & 0x7fff) < 0x2000) rom_a = a & 0x7fff;
@@ -2533,7 +3089,7 @@ static void chips_callbacks(void)
 		s_ay[0].port_a_write = cc_port_a;
 		s_ay[0].port_b_write = cc_port_b;
 	} else if (s_m->snd != SND_ZIGZAG && s_m->snd != SND_FANTASTC && s_m->snd != SND_JUMPBUG && s_m->snd != SND_OZON1 &&
-	           s_m->snd != SND_CHECKMAN && s_m->snd != SND_JUNGSUB) {
+	           s_m->snd != SND_CHECKMAN && s_m->snd != SND_JUNGSUB && s_m->snd != SND_TRIPLEP) {
 		s_ay[0].port_a_read = ay_port_a;
 		if (s_m->snd != SND_CHECKMAJ && s_m->snd != SND_BONGO && s_m->snd != SND_TAKEOFF && s_m->snd != SND_EXPLORER)
 			s_ay[0].port_b_read = ay_port_b;
@@ -2544,11 +3100,15 @@ static void gx_reset(void)
 {
 	memset(&b, 0, sizeof(b));
 	b.lfsr = 0x1234567;
-	b.cc_vol = 0;
+	b.cc.vol = 0;
 	if (s_m->map == map_zigzag) {   // (bankswap_w(0))
 		b.bank[0] = 0;
 		b.bank[1] = 1;
 	}
+	if (s_m->flags & MF_CAVELON)   // (init_cavelon switches the bank once: bank 1)
+		b.bank[0] = 1;
+	if (s_m->flags & MF_IRQALW)
+		b.irq_enabled = 1;
 	uint32_t nvs = 0;
 	const uint8_t *nv = rbx_region_opt("nvram", &nvs);
 	if (nv)
@@ -2624,14 +3184,17 @@ static int gx_init(const rbx_game *g)
 	memcpy(s_rom, rom, rsz);
 	if (need_op)
 		memcpy(s_opcodes, s_rom, 0x10000);
+	s_user1 = rbx_region_opt("user1", &s_user1_size);
+	s_user2 = rbx_region_opt("user2", &s_user2_size);
 	decrypt(s_i->dec, gfx1, g1s);
 	// graphics
 	if (!gfx2) {
 		gfx2 = gfx1;
 		g2s = g1s;
 	}
-	s_nchr = g1s / 16;
-	s_nspr = g2s / 64;
+	const int gold_gfx = (s_m->flags & (MF_GFXDEVIL | MF_GFXNS7 | MF_GFXMRK)) != 0;
+	s_nchr = gold_gfx ? 256 : g1s / 16;
+	s_nspr = gold_gfx ? 64 : g2s / 64;
 	if (!s_nchr || !s_nspr) {
 		gx_exit();
 		rbx_fail("%s: unexpected graphics size", g->set);
@@ -2644,7 +3207,10 @@ static int gx_init(const rbx_game *g)
 		rbx_fail("%s: out of memory", g->set);
 		return -1;
 	}
-	decode_gfx(gfx1, g1s, gfx2, g2s);
+	if (gold_gfx)
+		decode_gold_gfx(gfx1, g1s);
+	else
+		decode_gfx(gfx1, g1s, gfx2, g2s);
 	// the map: the machine's, then the init's changes
 	s_nmap = 0;
 	s_ents[0] = s_m->map;
@@ -2658,7 +3224,7 @@ static int gx_init(const rbx_game *g)
 	if (s_m->map == map_ozon1 || s_m->map == map_mimonkey || s_m->map == map_mimonscr || s_m->map == map_ckongs ||
 	    s_m->map == map_amigo2 || s_m->map == map_turpins || s_m->map == map_fourplay || s_m->map == map_videight ||
 	    s_m->map == map_guttangt || s_m->map == map_guttangts3 || s_m->map == map_ckongg || s_m->map == map_bigkonggx ||
-	    s_m->map == map_ckongmc || s_m->map == map_bagmanmc)
+	    s_m->map == map_ckongmc || s_m->map == map_bagmanmc || (s_m->flags & MF_GOLD))
 		s_unmap = 0;
 	// banks
 	s_bank_base[0] = s_bank_base[1] = s_rom;
@@ -2669,6 +3235,9 @@ static int gx_init(const rbx_game *g)
 	} else if (s_m->map == map_guttangt) {
 		s_bank_base[0] = s_rom + 0x2000;
 		s_bank_stride[0] = 0x2000;
+	} else if (s_m->flags & MF_CAVELON) {
+		s_bank_base[0] = s_rom;
+		s_bank_stride[0] = 0x10000;
 	}
 	// video configuration
 	s_bul = s_i->bul;
@@ -2689,6 +3258,13 @@ static int gx_init(const rbx_game *g)
 		return -1;
 	}
 	s_ncolors_mask = s_m->map == map_videight ? 255 : (s_m->map == map_gmgalax || s_m->map == map_fourplay) ? 15 : 7;
+	s_cshift = (s_m->flags & MF_GFXNS7) ? 3 : 2;   // (newsin7: 3 bpp, colour granularity 8, m_color_mask 3)
+	s_penmask = (s_m->flags & MF_GFXNS7) ? 7 : 3;
+	if (s_m->flags & MF_GFXNS7)
+		s_ncolors_mask = 3;
+	s_leftclip0 = (s_i->flags & IF_LEFTCLIP0) != 0;
+	s_gstars = s_i->gstars;
+	s_snd_romend = (s_m->flags & MF_GOLD) ? 0x3000 : 0x2000;
 	// the ports and their custom bits
 	for (int p = 0; p < P_COUNT; p++)
 		s_port[p] = rbx_port_find(s_port_tags[p]);
@@ -2696,6 +3272,8 @@ static int gx_init(const rbx_game *g)
 	if (!strcmp(s_i->name, "azurian")) s_custom = CU_AZURIAN;
 	else if (s_m->snd == SND_KINGBALL) s_custom = CU_KINGBALL;
 	else if (s_m->flags & MF_MOONWAR) s_custom = CU_MOONWAR;
+	else if (!strcmp(s_m->name, "stratgyx")) s_custom = CU_STRATGYX;
+	else if (s_m->flags & MF_DARKPLNT) s_custom = CU_DARKPLNT;
 	else if (s_m->map == map_gmgalax) s_custom = CU_GMGALAX;
 	else if (s_port[P_COINAGE] >= 0)
 		s_custom = s_m->map == map_ckongs ? CU_CKONGS : s_m->map == map_ckongmc ? CU_CKONGMC : CU_CKONGG;
@@ -2722,11 +3300,16 @@ static int gx_init(const rbx_game *g)
 	case SND_CHECKMAJ: s_snd_clock = 1620000; ay_clk = 1620000; ay_gain = 512; break;
 	case SND_JUNGSUB: s_snd_clock = 3072000; ay_clk = 1536000; break;
 	case SND_KINGBALL: s_snd_clock = 2500000; break;
+	case SND_HOTSHOCK: s_snd_clock = 1789772; ay_clk = 1789772; ay_gain = 220; break;
+	case SND_HUSTLER: case SND_HUSTLERB: s_snd_clock = 1789772; ay_clk = 1789772; ay_gain = 220; break;
+	case SND_TRIPLEP: ay_clk = 1536000; ay_gain = 220; break;
 	case SND_BONGO: case SND_JUMPBUG: case SND_OZON1: case SND_CCLIMBER: ay_clk = 1536000; break;
 	case SND_ZIGZAG: ay_clk = 3072000; break;
 	case SND_FANTASTC: ay_clk = 3072000; ay_gain = 64; break;
 	default: break;
 	}
+	if ((s_m->flags & MF_GOLD) && n_ay() == 2)   // (the galaxold boards' unfiltered AYs, 0.16 a route in MAME)
+		ay_gain = 128;
 	s_ay_gain = ay_gain;
 	s_snd_step = (uint32_t)((uint64_t)(uint32_t)s_snd_clock * 65536 / s_rate);
 	for (int i = 0; i < 2; i++) {
@@ -2742,6 +3325,8 @@ static int gx_init(const rbx_game *g)
 	galsnd_init(&s_galsnd, disc_type, (double)s_rate, 14000.0f);
 	build_palette();
 	stars_init();
+	if (s_m->flags & MF_GOLD)
+		gold_stars_init();
 	if (rbx_audio_setup(s_rate) || rbx_video_setup(s_vis_w, VIS_H, NPENS)) {
 		gx_exit();
 		rbx_fail("%s: out of memory", g->set);

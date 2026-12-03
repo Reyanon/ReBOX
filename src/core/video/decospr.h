@@ -7,7 +7,7 @@
 #ifndef RBX_DECOSPR_H
 #define RBX_DECOSPR_H
 #include <stdint.h>
-#include "../../video/gfxlayout.h"
+#include "gfxlayout.h"
 
 typedef struct {
 	const rbx_gfx *gfx;        // 16x16 sprite elements

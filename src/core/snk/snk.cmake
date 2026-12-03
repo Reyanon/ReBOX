@@ -8,6 +8,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SNK_DIR}/boards/prehisle.c
   ${RBX_SNK_DIR}/boards/alpha68k.c
   ${RBX_SNK_DIR}/boards/alpha68k_n.c
+  ${RBX_SNK_DIR}/boards/snk.c
   ${RBX_SNK_DIR}/machine/neoprot.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_SNK)

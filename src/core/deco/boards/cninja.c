@@ -22,7 +22,7 @@
 #include "../machine/deco16snd.h"
 #include "../machine/deco_irq.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 
 #include <stdlib.h>
 #include <string.h>

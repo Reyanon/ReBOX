@@ -8,7 +8,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_DECO_DIR}/video/deco16ic.c
   ${RBX_DECO_DIR}/video/bac06.c
   ${RBX_DECO_DIR}/video/deckarn.c
-  ${RBX_DECO_DIR}/video/decospr.c
   ${RBX_DECO_DIR}/boards/simpl156.c
   ${RBX_DECO_DIR}/boards/hvysmsh.c
   ${RBX_DECO_DIR}/boards/backfire.c

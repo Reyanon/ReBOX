@@ -243,5 +243,17 @@ void m68k_bus_set_line(int level, int state)
 
 void m68k_bus_update_irq(void) { update_irq(); }
 
+// update_irq when the level differs from the CPU's: with the same level m68k_set_irq does nothing (no NMI edge; an
+// unmasked level was taken when it was set or the mask came down, so the check finds none)
+void m68k_bus_update_irq_changed(void)
+{
+	uint32_t lines = (m68k_bus_cur->irq_pending | m68k_bus_cur->irq_asserted) & 0xfe;
+	if (m68k_bus_cur->nmi_taken && !(m68k_bus_cur->irq_pending & 0x80))
+		lines &= ~0x80u;
+	const unsigned int level = lines ? 31 - __builtin_clz(lines) : 0;
+	if (level != m68k_get_irq())
+		m68k_set_irq(level);
+}
+
 uint8_t rbx_board_peek(uint32_t addr) { return (uint8_t)m68k_read_memory_8(addr); }
 void rbx_board_poke(uint32_t addr, uint8_t v) { m68k_write_memory_8(addr, v); }

@@ -3,6 +3,7 @@
 //   rom1=ux0:roms/        rom2=...      rom3=...
 //   snap=ux0:snaps/       snap2=...     (the first without its number, as before 11-28)
 //   marquee=...           marquee2=...
+//   artwork=...           (MAME artwork: <set>/default.lay folders, issue #33)
 // A file of the earlier versions (rom1, rom2, snap, marquee; a folder not set written as "rom2=") reads the same, and
 // those versions still read the first folders of a file written here. This file is part of ReBOX. GPL-2.0-or-later.
 #include "frontend/gamelist.h"
@@ -25,7 +26,7 @@ typedef struct {
 } folder_list;
 static folder_list s_fl[RBX_FOLDER_KINDS];
 static int s_rom_changed;
-static const char *const k_key[RBX_FOLDER_KINDS] = { "rom", "snap", "marquee", "boxart" };
+static const char *const k_key[RBX_FOLDER_KINDS] = { "rom", "snap", "marquee", "boxart", "artwork" };
 
 // a folder ends in "/" (as the ROM folders), or is a device ("ux0:")
 static void folder_norm(char *out, const char *path)

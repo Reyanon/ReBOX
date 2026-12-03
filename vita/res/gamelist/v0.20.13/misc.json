@@ -1,0 +1,150 @@
+{
+"name":"Misc",
+"order":33,
+"games":[
+{
+"rompath":"/roms/beastf.zip",
+"title":"Beastie Feastie",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1984",
+"genre":"Platform",
+"marquee":"/marquee/beastf.png",
+"snap":"/snap/beastf.png",
+"video":"/video/beastf.mp4",
+"description":null
+},
+{
+"rompath":"/roms/catapult.zip",
+"title":"Catapult",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1982",
+"genre":"Maze",
+"marquee":"/marquee/catapult.png",
+"snap":"/snap/catapult.png",
+"video":"/video/catapult.mp4",
+"description":null
+},
+{
+"rompath":"/roms/eeekk.zip",
+"title":"Eeekk!",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1983",
+"genre":"Platform",
+"marquee":"/marquee/eeekk.png",
+"snap":"/snap/eeekk.png",
+"video":"/video/eeekk.mp4",
+"description":null
+},
+{
+"rompath":"/roms/igmo.zip",
+"title":"IGMO",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1984",
+"genre":"Maze",
+"marquee":"/marquee/igmo.png",
+"snap":"/snap/igmo.png",
+"video":"/video/igmo.mp4",
+"description":null
+},
+{
+"rompath":"/roms/megadon.zip",
+"title":"Megadon",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1982",
+"genre":"Shooter",
+"marquee":"/marquee/megadon.png",
+"snap":"/snap/megadon.png",
+"video":"/video/megadon.mp4",
+"description":null
+},
+{
+"rompath":"/roms/revngr84.zip",
+"title":"Revenger '84 (newer)",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1984",
+"genre":"Shooter",
+"marquee":"/marquee/revngr84.png",
+"snap":"/snap/revngr84.png",
+"video":"/video/revngr84.mp4",
+"description":null
+},
+{
+"rompath":"/roms/revenger.zip",
+"title":"Revenger '84 (older)",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1984",
+"genre":"Shooter",
+"marquee":"/marquee/revenger.png",
+"snap":"/snap/revenger.png",
+"video":"/video/revenger.mp4",
+"description":null
+},
+{
+"rompath":"/roms/suprglob.zip",
+"title":"Super Glob",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1983",
+"genre":"Platform",
+"marquee":"/marquee/suprglob.png",
+"snap":"/snap/suprglob.png",
+"video":"/video/suprglob.mp4",
+"description":null
+},
+{
+"rompath":"/roms/dealer.zip",
+"title":"The Dealer",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1984",
+"genre":"Gambling",
+"marquee":"/marquee/dealer.png",
+"snap":"/snap/dealer.png",
+"video":"/video/dealer.mp4",
+"description":null
+},
+{
+"rompath":"/roms/theglob.zip",
+"title":"The Glob",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1983",
+"genre":"Platform",
+"marquee":"/marquee/theglob.png",
+"snap":"/snap/theglob.png",
+"video":"/video/theglob.mp4",
+"description":null
+},
+{
+"rompath":"/roms/theglob2.zip",
+"title":"The Glob (earlier)",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1983",
+"genre":"Platform",
+"marquee":"/marquee/theglob2.png",
+"snap":"/snap/theglob2.png",
+"video":"/video/theglob2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/theglob3.zip",
+"title":"The Glob (set 3)",
+"board":"Misc",
+"publisher":"Epos Corporation",
+"year":"1983",
+"genre":"Platform",
+"marquee":"/marquee/theglob3.png",
+"snap":"/snap/theglob3.png",
+"video":"/video/theglob3.mp4",
+"description":null
+}
+]
+}

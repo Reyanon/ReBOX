@@ -797,10 +797,21 @@ static int tj_run(tms57002_t *s)
 		}
 	}
 	if (!v) {
-		// (not while a build waits to be put in place; the pc 0 decoding first: the interpreter's)
-		for (int i = 0; i < TJ_VARS; i++)
-			if (s_tv[i].state == TV_WAIT)
-				return 0;
+		// (not while a build waits to be put in place; the pc 0 decoding first: the interpreter's). A waiting pass of
+		// another generation (a state load came between its build and its first run, user 12-02: Sexy Parodius at
+		// 34 fps after a quick load) is settled here: in place now, or its build gone; else it blocked every build
+		for (int i = 0; i < TJ_VARS; i++) {
+			tj_var *x = &s_tv[i];
+			if (x->state != TV_WAIT)
+				continue;
+			if (__atomic_load_n(&s_tj_live_ver, __ATOMIC_ACQUIRE) == x->ver) {
+				x->code = (void (*)(tms57002_t *))(uintptr_t)s_tj_live;
+				x->state = x->code ? TV_LIVE : TV_FAIL;
+			} else if (__atomic_load_n(&s_tj_stage_state, __ATOMIC_ACQUIRE) != JS_NONE && s_tj_stage_ver == x->ver)
+				return 0;   // (still being put in place)
+			else
+				x->state = TV_FAIL;
+		}
 		int16_t pnode;
 		if (get_hash(s, 0, s->st1, &pnode) < 0)
 			return 0;

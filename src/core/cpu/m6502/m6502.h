@@ -48,6 +48,8 @@ struct m6502_s {
 	// 1 during that read (MAME get_sync). NULL: none
 	void (*sync_w)(void *ctx);
 	uint8_t sync;
+	// (configuration) the RP2A03 (NES / VS. System): no decimal mode, ADC / SBC / ARR always binary (MAME rp2a03's _nd ops)
+	int nodecimal;
 };
 
 // clear registers and the bus tables (call once, then set the bus and m6502_reset)

@@ -1,3 +1,4 @@
+#include "frontend/artwork.h"
 #include "frontend/gamelist.h"
 #include "frontend/video.h"
 #include "frontend/avsnap.h"
@@ -139,7 +140,7 @@ int rbx_video_init(void)
 // - CRT Sharp: computes the position within the game line per screen line and darkens the lower half (dot filter)
 // - 2/3/4px  : fixed spacing in screen pixels (independent of game lines, fully uniform)
 static vita2d_texture *s_scan;
-static int s_scan_h, s_scan_type = -1, s_scan_strength = -1, s_scan_dest_h;
+static int s_scan_w = 8, s_scan_h, s_scan_type = -1, s_scan_strength = -1, s_scan_dest_h;
 
 // Integer: the largest whole-number scale that fits, the same across and down (as ReST-V; usually 2x, 3x for the small
 // screens). A board drawing each pixel twice across (Sega System 1/2: 512 x 224; a game pixel under 0.7 of its height
@@ -172,19 +173,44 @@ static void int_scales(int *kx, int *ky)
 static int int_scale_x(void) { int kx, ky; int_scales(&kx, &ky); return kx; }
 static int int_scale_y(void) { int kx, ky; int_scales(&kx, &ky); return ky; }
 
-static int dest_height(void)
+static int lay_active(void);
+static void pic_rect(float *px, float *py, float *pw, float *ph, int lay);
+// the scanlines' size: the game picture's as drawn (draw_scaled; with MAME artwork the layout's screen, user 12-02:
+// lines made for another height and stretched to it beat unevenly)
+static void dest_size(int *dw, int *dh)
 {
-	if (g_settings.aspect == RBX_ASPECT_INT2X)
-		return DISP_H * int_scale_y();
-	if (g_settings.aspect != RBX_ASPECT_FULL && SCREEN_H * pic_shape() > SCREEN_W)   // (as draw_scaled: 960 across)
-		return (int)(SCREEN_W / pic_shape() + 0.5f);
-	return SCREEN_H;
+	float x, y, w, h;
+	pic_rect(&x, &y, &w, &h, lay_active());
+	*dw = (int)(w + 0.5f);
+	*dh = (int)(h + 0.5f);
+	if (*dw < 1) *dw = 1;
+	if (*dh < 1) *dh = 1;
+}
+
+// the grid's darkness at screen pixel i of n showing m game pixels: a narrow dark band at each game pixel's edge,
+// averaged over the screen pixel (8 samples), so a scale that is not whole still gives even lines
+static float grid_dark(int i, int n, int m)
+{
+	if ((float)n < (float)m * 1.8f)   // (under about 2x a line every pixel or so: only a beat, none that way)
+		return 0.0f;
+	float d = 0.0f;
+	for (int k = 0; k < 8; k++) {
+		const float u = ((float)i + (k + 0.5f) / 8.0f) * (float)m / (float)n;
+		const float f = u - floorf(u);
+		const float e = f < 0.5f ? f : 1.0f - f;   // (distance to the edge, game pixels)
+		d += e < 0.12f ? 1.0f : e < 0.22f ? (0.22f - e) / 0.10f : 0.0f;
+	}
+	return d / 8.0f;
 }
 
 static void build_scanlines(void)
 {
-	const int type = (s_rot & 1) ? RBX_SCAN_OFF : g_settings.scan_type, strength = g_settings.scan_strength, dh = dest_height();
-	if (type == s_scan_type && strength == s_scan_strength && dh == s_scan_dest_h)
+	int dw, dh;
+	dest_size(&dw, &dh);
+	// (a picture turned a quarter has vertical game lines: no lines then; the grid goes both ways, it stays)
+	const int type = (s_rot & 1) && g_settings.scan_type != RBX_SCAN_GRID ? RBX_SCAN_OFF : g_settings.scan_type;
+	const int strength = g_settings.scan_strength, gw = type == RBX_SCAN_GRID ? dw : 8;
+	if (type == s_scan_type && strength == s_scan_strength && dh == s_scan_dest_h && gw == s_scan_w)
 		return;
 	if (s_scan) {
 		vita2d_wait_rendering_done(); // the GPU may still be reading
@@ -194,13 +220,14 @@ static void build_scanlines(void)
 	s_scan_type = type;
 	s_scan_strength = strength;
 	s_scan_dest_h = dh;
+	s_scan_w = gw;
 	if (type == RBX_SCAN_OFF) // (a picture turned a quarter has vertical game lines: no overlay, see type above)
 		return;
 
 	static const float alpha[RBX_SCAN_STRENGTH_COUNT] = { 70.0f, 120.0f, 175.0f };
 	const float a = alpha[strength];
 	const int h = dh;
-	s_scan = vita2d_create_empty_texture(8, h);
+	s_scan = vita2d_create_empty_texture(gw, h);
 	if (!s_scan)
 		return;
 	vita2d_texture_set_filters(s_scan, SCE_GXM_TEXTURE_FILTER_POINT, SCE_GXM_TEXTURE_FILTER_POINT);
@@ -209,6 +236,22 @@ static void build_scanlines(void)
 	uint32_t *p = (uint32_t *)vita2d_texture_get_datap(s_scan);
 	const unsigned stride = vita2d_texture_get_stride(s_scan) / 4;
 	const float pi2 = 6.2831853f;
+	if (type == RBX_SCAN_GRID) {   // (as the CRT pictures of issue #33: a thin dark line between game lines and columns)
+		float *col = (float *)malloc(sizeof(float) * (size_t)(gw > h ? gw : h));
+		if (!col)
+			return;
+		for (int x = 0; x < gw; x++)
+			col[x] = grid_dark(x, gw, DISP_W);
+		for (int y = 0; y < h; y++) {
+			const float row = grid_dark(y, h, DISP_H);
+			for (int x = 0; x < gw; x++) {
+				const float dark = 1.0f - (1.0f - row) * (1.0f - col[x] * 0.7f);   // (columns lighter, as a slot mask)
+				p[y * stride + x] = RGBA8(0, 0, 0, (uint8_t)(a * dark + 0.5f));
+			}
+		}
+		free(col);
+		return;
+	}
 	for (int y = 0; y < h; y++) {
 		float dark = 0.0f; // 0~1
 		switch (type) {
@@ -346,9 +389,152 @@ static void draw_marquee(void)
 	vita2d_draw_texture_scale_rotate(s_marquee, cr, SCREEN_H * 0.5f, sc, sc, -1.5707963f);
 }
 
+// MAME artwork (issue #33, artwork.h): <folder>/<set>/default.lay and its pictures, in the Artwork folders chosen in
+// Settings, then the data folder's artwork/. The view fitted to the screen keeping its shape; the game picture goes
+// where its screens are, the pictures over it (a bezel) or under it. A folder with the picture but no usable layout
+// (an empty default.lay, bezel.png only): the picture over the whole view, the game at its own shape in the middle
+static struct {
+	int n, auto_screen;
+	vita2d_texture *tex[RBX_LAY_IMAGES];
+	int over[RBX_LAY_IMAGES];
+	float x[RBX_LAY_IMAGES], y[RBX_LAY_IMAGES], w[RBX_LAY_IMAGES], h[RBX_LAY_IMAGES];
+	float sx, sy, sw, sh;   // the screens on the Vita screen
+	float vx, vy, vw, vh;   // the view on the Vita screen (auto_screen: the game picture fitted to it)
+} s_lay;
+
+static void free_lay(void)
+{
+	if (s_lay.n)
+		vita2d_wait_rendering_done();
+	for (int i = 0; i < s_lay.n; i++)
+		if (s_lay.tex[i])
+			vita2d_free_texture(s_lay.tex[i]);
+	memset(&s_lay, 0, sizeof(s_lay));
+}
+
+// a picture of the layout (dir/file), scaled to w x h on the CPU (the Bezel Project's are 1920 x 1080)
+static vita2d_texture *lay_texture(const char *dir, const char *file, int w, int h)
+{
+	char path[320];
+	snprintf(path, sizeof(path), "%s%s", dir, file);
+	int pw, ph;
+	uint8_t *src = load_png_rgba(path, &pw, &ph);
+	if (!src)
+		return NULL;
+	uint8_t *px = (pw == w && ph == h) ? src : rbx_art_scale(src, pw, ph, w, h);
+	vita2d_texture *t = px ? vita2d_create_empty_texture(w, h) : NULL;
+	if (t) {
+		uint8_t *d = (uint8_t *)vita2d_texture_get_datap(t);
+		const unsigned stride = vita2d_texture_get_stride(t);
+		for (int y = 0; y < h; y++)
+			memcpy(d + (size_t)y * stride, px + (size_t)y * w * 4, (size_t)w * 4);
+		vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+	}
+	if (px != src)
+		free(px);
+	free(src);
+	return t;
+}
+
+// the layout in dir<name>/ (dir ends in "/" or ":"). 1 when loaded
+static int load_lay(const char *dir, const char *name)
+{
+	char d[256], path[320];
+	snprintf(d, sizeof(d), "%s%s/", dir, name);
+	snprintf(path, sizeof(path), "%sdefault.lay", d);
+	rbx_lay lay;
+	int ok = 0;
+	FILE *f = fopen(path, "rb");
+	if (f) {
+		char *xml = (char *)malloc(256 * 1024);
+		if (xml) {
+			const size_t n = fread(xml, 1, 256 * 1024 - 1, f);
+			xml[n] = 0;
+			ok = rbx_lay_parse(xml, &lay);
+			free(xml);
+		}
+		fclose(f);
+	}
+	if (!ok) {   // (no layout, or an empty one: bezel.png over the whole 16:9 view)
+		snprintf(path, sizeof(path), "%sbezel.png", d);
+		SceIoStat st;
+		if (sceIoGetstat(path, &st) < 0)
+			return 0;
+		memset(&lay, 0, sizeof(lay));
+		lay.view.x1 = lay.screen.x1 = 16.0f;
+		lay.view.y1 = lay.screen.y1 = 9.0f;
+		lay.nscreen = lay.nimg = 1;
+		lay.img[0].b = lay.view;
+		strcpy(lay.img[0].file, "bezel.png");
+		lay.img[0].over = 1;
+		s_lay.auto_screen = 1;
+	}
+	const float vw = lay.view.x1 - lay.view.x0, vh = lay.view.y1 - lay.view.y0;
+	const float k = (float)SCREEN_W / vw < (float)SCREEN_H / vh ? (float)SCREEN_W / vw : (float)SCREEN_H / vh;
+	const float ox = ((float)SCREEN_W - vw * k) * 0.5f - lay.view.x0 * k, oy = ((float)SCREEN_H - vh * k) * 0.5f - lay.view.y0 * k;
+	s_lay.vx = ox + lay.view.x0 * k;
+	s_lay.vy = oy + lay.view.y0 * k;
+	s_lay.vw = vw * k;
+	s_lay.vh = vh * k;
+	s_lay.sx = ox + lay.screen.x0 * k;
+	s_lay.sy = oy + lay.screen.y0 * k;
+	s_lay.sw = (lay.screen.x1 - lay.screen.x0) * k;
+	s_lay.sh = (lay.screen.y1 - lay.screen.y0) * k;
+	for (int i = 0; i < lay.nimg; i++) {
+		const rbx_box *b = &lay.img[i].b;
+		const float x = ox + b->x0 * k, y = oy + b->y0 * k, w = (b->x1 - b->x0) * k, h = (b->y1 - b->y0) * k;
+		int tw = (int)(w + 0.5f), th = (int)(h + 0.5f);
+		if (tw < 1 || th < 1)
+			continue;
+		if (tw > 1920) tw = 1920;   // (larger than the screen: drawn scaled)
+		if (th > 1088) th = 1088;
+		vita2d_texture *t = lay_texture(d, lay.img[i].file, tw, th);
+		if (!t) {
+			RBX_LOG("video: artwork %s%s not loaded", d, lay.img[i].file);
+			continue;
+		}
+		const int j = s_lay.n++;
+		s_lay.tex[j] = t;
+		s_lay.over[j] = lay.img[i].over;
+		s_lay.x[j] = x;
+		s_lay.y[j] = y;
+		s_lay.w[j] = w;
+		s_lay.h[j] = h;
+	}
+	if (!s_lay.n) {
+		s_lay.auto_screen = 0;
+		return 0;
+	}
+	RBX_LOG("video: artwork %s (%d pictures%s), screen %.0f,%.0f %.0fx%.0f", d, s_lay.n,
+		s_lay.auto_screen ? ", no layout" : "", s_lay.sx, s_lay.sy, s_lay.sw, s_lay.sh);
+	return 1;
+}
+
+static int find_lay(const char *name)
+{
+	for (int i = 0; i < rbx_folder_count(RBX_FOLDER_ARTWORK); i++)
+		if (load_lay(rbx_folder(RBX_FOLDER_ARTWORK, i), name))
+			return 1;
+	return load_lay(RBX_DATA_DIR "artwork/", name);
+}
+
+// the layout is used: Border Graphic, not Full screen, not with the Vita turned upright (user: none then), and the
+// game picture of the layout screen's shape (a vertical game left lying, Rotation Off: none)
+static int lay_active(void)
+{
+	if (!s_lay.n || g_settings.border != RBX_BORDER_ARTWORK || g_settings.aspect == RBX_ASPECT_FULL ||
+		g_settings.rotate == RBX_ROT_VL || g_settings.rotate == RBX_ROT_VR)
+		return 0;
+	return s_lay.auto_screen || (s_lay.sw > s_lay.sh) == (pic_shape() > 1.0f);
+}
+
 void rbx_video_set_art(const char *game, const char *parent)
 {
 	free_art();
+	if (find_lay(game) || (parent && find_lay(parent))) {
+		build_scanlines();
+		return;
+	}
 	s_art = load_art_file(game);
 	if (!s_art && parent)
 		s_art = load_art_file(parent);
@@ -356,10 +542,12 @@ void rbx_video_set_art(const char *game, const char *parent)
 		vita2d_texture_set_filters(s_art, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
 	if (!s_art)
 		RBX_LOG("video: %s artwork missing (neon corridor)", game);
+	build_scanlines();   // (the scanlines' size follows the picture's: a layout moves it)
 }
 
 static void free_art(void)
 {
+	free_lay();
 	if (s_art) {
 		vita2d_wait_rendering_done();
 		vita2d_free_texture(s_art);
@@ -401,13 +589,13 @@ static void draw_border(void)
 // (ADR-181) the corridor draw_border will draw (Graphic without artwork), from the last drawing's picture columns
 void rbx_video_kick_border(void)
 {
-	if (s_pic_ok && g_settings.border == RBX_BORDER_ARTWORK && !s_art && g_settings.aspect != RBX_ASPECT_FULL)
+	if (s_pic_ok && g_settings.border == RBX_BORDER_ARTWORK && !s_art && !lay_active() && g_settings.aspect != RBX_ASPECT_FULL)
 		rbx_neon_kick(s_pic_x, s_pic_w, rbx_menu_accent());
 }
 
-static void draw_scaled(vita2d_texture *tex)
+// the game picture on the screen: the Screen setting's size in the middle, or the MAME artwork's screen (lay)
+static void pic_rect(float *px, float *py, float *pw, float *ph, int lay)
 {
-	// Fit the visible game screen (DISP_W x DISP_H, after rotation) to w x h per the aspect setting
 	float w, h;
 	switch (g_settings.aspect) {
 	case RBX_ASPECT_FULL: // stretch to full screen
@@ -430,13 +618,45 @@ static void draw_scaled(vita2d_texture *tex)
 			w = (w + SCREEN_W) * 0.5f;
 		break;
 	}
-	const float x = (SCREEN_W - w) * 0.5f, y = (SCREEN_H - h) * 0.5f;
+	float x = (SCREEN_W - w) * 0.5f, y = (SCREEN_H - h) * 0.5f;
+	if (lay && s_lay.auto_screen) {   // (a picture without layout: the game at its own shape in the view's middle)
+		h = s_lay.vh;
+		w = h * pic_shape();
+		if (w > s_lay.vw) {
+			w = s_lay.vw;
+			h = w / pic_shape();
+		}
+		x = s_lay.vx + (s_lay.vw - w) * 0.5f;
+		y = s_lay.vy + (s_lay.vh - h) * 0.5f;
+	} else if (lay) {
+		x = s_lay.sx;
+		y = s_lay.sy;
+		w = s_lay.sw;
+		h = s_lay.sh;
+	}
+	*px = x;
+	*py = y;
+	*pw = w;
+	*ph = h;
+}
+
+static void draw_scaled(vita2d_texture *tex)
+{
+	float x, y, w, h;
+	const int lay = lay_active();
+	pic_rect(&x, &y, &w, &h, lay);
 	s_pic_x = x;
 	s_pic_y = y;
 	s_pic_w = w;
 	s_pic_h = h;
 	s_pic_ok = 1;
-	draw_border();
+	if (lay) {
+		for (int i = 0; i < s_lay.n; i++)
+			if (!s_lay.over[i])
+				vita2d_draw_texture_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
+					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]));
+	} else
+		draw_border();
 	int vx, vy, vw, vh;   // (the part of the buffer drawn: Display > Monitor, Crop)
 	view_rect(&vx, &vy, &vw, &vh);
 	if (!s_rot) {
@@ -449,7 +669,12 @@ static void draw_scaled(vita2d_texture *tex)
 		vita2d_draw_texture_part_scale_rotate(tex, x + w * 0.5f, y + h * 0.5f, vx, vy, vw, vh, sx, sy, rad);
 	}
 	if (s_scan)
-		vita2d_draw_texture_scale(s_scan, x, y, w / 8.0f, h / (float)s_scan_h);
+		vita2d_draw_texture_scale(s_scan, x, y, w / (float)s_scan_w, h / (float)s_scan_h);
+	if (lay)
+		for (int i = 0; i < s_lay.n; i++)
+			if (s_lay.over[i])
+				vita2d_draw_texture_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
+					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]));
 }
 
 int rbx_video_picture_rect(int *x, int *y, int *w, int *h)

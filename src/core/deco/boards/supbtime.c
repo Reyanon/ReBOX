@@ -1,7 +1,7 @@
 /*  Data East DE-0343 family: Super Burger Time, China Town, Tumble Pop. Ported from MAME
     src/mame/dataeast/supbtime.cpp (BSD-3-Clause, copyright-holders: Bryan McPhail).
     68000 at 10.7 MHz (IRQ 6 at vblank until the acknowledge read), tilemap chip 56 (video/deco16ic.c; Tumble Pop's
-    graphics encrypted), sprite chip 52 (video/decospr.c), the sound board (machine/deco16snd.c: HuC6280, YM2151, OKI).
+    graphics encrypted), sprite chip 52 (src/core/video/decospr.c), the sound board (machine/deco16snd.c: HuC6280, YM2151, OKI).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
@@ -11,7 +11,7 @@
 #include "../machine/decocrpt.h"
 #include "../machine/deco16snd.h"
 #include "../video/deco16ic.h"
-#include "../video/decospr.h"
+#include "../../video/decospr.h"
 
 #include <stdlib.h>
 #include <string.h>

@@ -159,7 +159,7 @@ void x1_012_draw(const x1_012_t *l, uint16_t *bm, int pitch, int w, int h, int y
 		for (int tx = -fx0; tx < w; tx += 16, col = (col + 1) & 63) {
 			const int mcol = flip ? 63 - col : col;
 			const int word = codes[mcol];
-			const uint32_t code = rbx_wrap(word & 0x3fffu, g->count);
+			const uint32_t code = rbx_wrap(l->tile_offset ? l->tile_offset((uint16_t)(word & 0x3fff)) : word & 0x3fffu, g->count);
 			const uint32_t rows = g->rows[code];
 			if (!opaque && !rows)
 				continue;
@@ -208,7 +208,7 @@ void x1_012_draw_effect(const x1_012_t *l, uint16_t *bm, int pitch, int w, int h
 		for (int tx = -fx0; tx < w; tx += 16, col = (col + 1) & 63) {
 			const int mcol = flip ? 63 - col : col;
 			const int word = codes[mcol];
-			const uint32_t code = rbx_wrap(word & 0x3fffu, g->count);
+			const uint32_t code = rbx_wrap(l->tile_offset ? l->tile_offset((uint16_t)(word & 0x3fff)) : word & 0x3fffu, g->count);
 			if (!g->rows[code])
 				continue;
 			const int base = g->base + g->gran * (attrs[mcol] & 0x1f);

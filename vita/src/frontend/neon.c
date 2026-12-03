@@ -327,17 +327,20 @@ static void draw_list(const Vtx *v, int n)
 }
 
 static int s_dust_init;
+// the knobs in use (KN for the layout being made): the list's are the UI theme's where it sets them (user 12-02: a
+// theme's knobs were kept after another theme without them was chosen, as only the settings were compared)
+static const int *knobs_now(void) { return s_rot ? (s_kn_set ? s_kn_list : g_settings.neon_list) : g_settings.neon; }
 static int lay_changed(float game_x, float game_w, uint32_t accent)
 {
 	return game_x != s_lay_x || game_w != s_lay_w || accent != s_lay_acc || s_blk < 0 || s_rot != s_lay_rot ||
-		memcmp(s_lay_knobs, s_rot ? g_settings.neon_list : g_settings.neon, sizeof(s_lay_knobs));
+		memcmp(s_lay_knobs, knobs_now(), sizeof(s_lay_knobs));
 }
 
 // a new picture width, theme or knob: the colours, the layout and the kept vertices again
 static void lay_make(float game_x, float game_w, uint32_t accent)
 {
 	const int first = s_lay_w < 0;
-	memcpy(s_lay_knobs, s_rot ? g_settings.neon_list : g_settings.neon, sizeof(s_lay_knobs));
+	memcpy(s_lay_knobs, knobs_now(), sizeof(s_lay_knobs));
 	s_lay_x = game_x;
 	s_lay_w = game_w;
 	s_lay_rot = s_rot;

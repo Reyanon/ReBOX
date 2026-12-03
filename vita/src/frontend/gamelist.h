@@ -37,7 +37,7 @@ int rbx_gamelist_rom_dirs(const char *const *dirs, int ndirs, const char **out, 
 // emulators keep theirs; any number of each, user 11-28): ROM folders (searched in order after roms/ and the data
 // folder), snap and marquee folders (looked in, in order, before the list's paths: <set>.png / .jpg, or the title as
 // RetroArch names its thumbnails). Each folder ends in "/" (or is a device, "ux0:")
-enum { RBX_FOLDER_ROM, RBX_FOLDER_SNAP, RBX_FOLDER_MARQUEE, RBX_FOLDER_BOXART, RBX_FOLDER_KINDS };
+enum { RBX_FOLDER_ROM, RBX_FOLDER_SNAP, RBX_FOLDER_MARQUEE, RBX_FOLDER_BOXART, RBX_FOLDER_ARTWORK, RBX_FOLDER_KINDS };   // (ARTWORK: MAME artwork, <set>/default.lay, issue #33)
 void rbx_folders_load(void);
 int rbx_folder_count(int kind);
 const char *rbx_folder(int kind, int i);   // "" past the end

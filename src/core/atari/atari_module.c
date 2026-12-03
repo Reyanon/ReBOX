@@ -27,6 +27,12 @@
 #include "gen/atarig42.inc"
 #include "gen/atarigx2.inc"
 #include "gen/badlands.inc"
+#include "gen/thunderj.inc"
+#include "gen/batman.inc"
+#include "gen/relief.inc"
+#include "gen/offtwall.inc"
+#include "gen/shuuz.inc"
+#include "gen/arcadecl.inc"
 
 extern const rbx_driver rbx_drv_gauntlet;
 extern const rbx_driver rbx_drv_atarisy1;
@@ -49,6 +55,8 @@ extern const rbx_driver rbx_drv_atarig1;
 extern const rbx_driver rbx_drv_atarig42;
 extern const rbx_driver rbx_drv_atarigx2;
 extern const rbx_driver rbx_drv_badlands;
+extern const rbx_driver rbx_drv_atarivad;
+extern const rbx_driver rbx_drv_arcadecl;
 
 static const rbx_board_tab s_boards[] = {
 	{ gauntlet_games, GAUNTLET_GAME_COUNT, &rbx_drv_gauntlet },
@@ -72,11 +80,17 @@ static const rbx_board_tab s_boards[] = {
 	{ atarig42_games, ATARIG42_GAME_COUNT, &rbx_drv_atarig42 },
 	{ atarigx2_games, ATARIGX2_GAME_COUNT, &rbx_drv_atarigx2 },
 	{ badlands_games, BADLANDS_GAME_COUNT, &rbx_drv_badlands },
+	{ thunderj_games, THUNDERJ_GAME_COUNT, &rbx_drv_atarivad },
+	{ batman_games, BATMAN_GAME_COUNT, &rbx_drv_atarivad },
+	{ relief_games, RELIEF_GAME_COUNT, &rbx_drv_atarivad },
+	{ offtwall_games, OFFTWALL_GAME_COUNT, &rbx_drv_atarivad },
+	{ shuuz_games, SHUUZ_GAME_COUNT, &rbx_drv_atarivad },
+	{ arcadecl_games, ARCADECL_GAME_COUNT, &rbx_drv_arcadecl },
 };
 
-static const char *const s_groups[] = { "Gauntlet", "System 1", "Klax", "Rampart", "Xybots", "Blasteroids", "Escape", "Skull & Crossbones", "Toobin'", "Cyberball", "Tetris", "Centipede", "Missile Command", "Crystal Castles", "Food Fight", "Cloak & Dagger", "Vindicators", "G1", "G42", "GX2", "Bad Lands" };
+static const char *const s_groups[] = { "Gauntlet", "System 1", "Klax", "Rampart", "Xybots", "Blasteroids", "Escape", "Skull & Crossbones", "Toobin'", "Cyberball", "Tetris", "Centipede", "Missile Command", "Crystal Castles", "Food Fight", "Cloak & Dagger", "Vindicators", "G1", "G42", "GX2", "Bad Lands", "ThunderJaws", "Batman", "Relief Pitcher", "Off the Wall", "Shuuz", "Arcade Classics" };
 // the board name of each group (s_groups order)
-static const char *const s_group_boards[] = { "Atari Gauntlet", "Atari System 1", "Atari Klax", "Atari Rampart", "Atari Xybots", "Atari Blasteroids", "Atari Escape", "Atari Skull & Crossbones", "Atari Toobin'", "Atari Cyberball", "Atari Tetris", "Atari Centipede", "Atari Missile Command", "Atari Crystal Castles", "Atari Food Fight", "Atari Cloak & Dagger", "Atari Vindicators", "Atari G1", "Atari G42", "Atari GX2", "Atari Bad Lands" };
+static const char *const s_group_boards[] = { "Atari Gauntlet", "Atari System 1", "Atari Klax", "Atari Rampart", "Atari Xybots", "Atari Blasteroids", "Atari Escape", "Atari Skull & Crossbones", "Atari Toobin'", "Atari Cyberball", "Atari Tetris", "Atari Centipede", "Atari Missile Command", "Atari Crystal Castles", "Atari Food Fight", "Atari Cloak & Dagger", "Atari Vindicators", "Atari G1", "Atari G42", "Atari GX2", "Atari Bad Lands", "Atari ThunderJaws", "Atari Batman", "Atari Relief Pitcher", "Atari Off the Wall", "Atari Shuuz", "Atari Arcade Classics" };
 
 static int group(const rbx_game *g)
 {

@@ -26,15 +26,15 @@ void sn76496_reset(sn76496_t *p)
 {
 	// (MAME device_start: the chip state is set up once)
 	const int MAX_OUTPUT = 0x7fff;
-	p->last_register = 0;
+	p->last_register = p->sega ? 3 : 0;   // (Sega VDP PSG: the 2nd channel's period register selected)
 	for (int i = 0; i < 8; i += 2) {
 		p->reg[i] = 0;
-		p->reg[i + 1] = 0;
+		p->reg[i + 1] = p->sega ? 0xf : 0;
 	}
 	for (int i = 0; i < 4; i++) {
 		p->output[i] = 0;
 		p->count[i] = 0;
-		p->period[i] = i == 3 ? 0 : 0x400;
+		p->period[i] = (p->sega || i == 3) ? 0 : 0x400;
 	}
 	p->rng = (uint32_t)p->feedback_mask;
 	p->output[3] = p->rng & 1;
@@ -51,6 +51,12 @@ void sn76496_reset(sn76496_t *p)
 	p->div_count = 0;
 	p->div_acc = 0;
 	p->dc = 0;
+}
+
+void sn76496_set_sega(sn76496_t *p, int on)
+{
+	p->sega = on;
+	sn76496_reset(p);
 }
 
 uint32_t sn76496_rate(const sn76496_t *p) { return p->clock / 2 / p->divider; }
@@ -70,7 +76,7 @@ void sn76496_write(sn76496_t *p, uint8_t data)
 	case 0: case 2: case 4:
 		if (!(data & 0x80))
 			p->reg[r] = (p->reg[r] & 0x0f) | ((data & 0x3f) << 4);
-		p->period[c] = p->reg[r] ? p->reg[r] : 0x400;
+		p->period[c] = (p->reg[r] || p->sega) ? p->reg[r] : 0x400;
 		if (r == 4 && (p->reg[6] & 3) == 3)
 			p->period[3] = p->period[2] << 1;
 		break;

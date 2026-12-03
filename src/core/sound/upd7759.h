@@ -29,6 +29,7 @@ typedef struct {
 	// ---- the configuration ----
 	const uint8_t *rom;
 	uint32_t rom_size, clock;
+	uint32_t start_delay;        // (MAME set_start_delay: clocks added to the start; 0 after init)
 } upd7759_t;
 
 void upd7759_init(upd7759_t *u, const uint8_t *rom, uint32_t rom_size, uint32_t clock, uint32_t rate);

@@ -80,8 +80,7 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **4454 sets**, parents and clones. Of the 20545 arcade sets that work in MAME 0.289, ReBOX runs
-**4263 (21%)**.
+ReBOX runs **6276 sets**, parents and clones: about 30% of the 20545 arcade sets that work in MAME 0.289.
 
 The columns of the table:
 - *Sets*: the number of sets ReBOX runs on that board.
@@ -135,9 +134,14 @@ shows the other working MAME boards that are not ported yet, greyed out.
 |  | System 32 | 54 | 86% |
 |  | X-Board | 39 | 91% |
 |  | Y-Board | 20 | 95% |
+|  | System C / C2 | 51 | 89% |
+|  | System E | 10 | 100% |
+|  | VIC Dual | 60 | 100% |
+|  | Mega Drive based bootlegs | 16 | 76% |
 | **SNK** | Alpha 68K | 27 | 100% |
 |  | Neo Geo | 241 | 85% |
 |  | SNK 68000 | 16 | 94% |
+|  | Triple Z80 (Ikari Warriors, TNK III, Guerrilla War, ...) | 55 | 100% |
 |  | Single-game boards (1 drivers: prehisle) | 5 | 100% |
 | **Seibu** | COP | 66 | 89% |
 |  | SPI | 60 | 100% |
@@ -145,7 +149,7 @@ shows the other working MAME boards that are not ported yet, greyed out.
 |  | Classic boards (1 drivers: kncljoe) | 3 | 100% |
 |  | Single-game boards (17 drivers: airraid, bloodbro, cabal, darkmist, ...) | 64 | 86% |
 | **Namco** | 8-bit | 33 | 100% |
-|  | Galaxian | 299 | 98% |
+|  | Galaxian (with Scramble / Super Cobra) | 355 | 96% |
 |  | NA-1/NA-2 | 26 | 100% |
 |  | NB-1/NB-2 | 21 | 100% |
 |  | Pac-Man | 148 | 98% |
@@ -174,6 +178,8 @@ shows the other working MAME boards that are not ported yet, greyed out.
 | **Atari** | Gauntlet | 28 | 100% |
 |  | System 1 | 27 | 100% |
 |  | Single-game boards (8 drivers: blstroid, cyberbal, eprom, klax, ...) | 40 | 82% |
+|  | VAD (ThunderJaws, Batman, Relief Pitcher, Off the Wall, Shuuz) | 10 | 100% |
+|  | Arcade Classics / Sparkz | 2 | 100% |
 | **Technos** | Double Dragon | 23 | 85% |
 |  | Double Dragon 3 | 16 | 100% |
 |  | Classic boards (6 drivers: bogeyman, dogfgt, matmania, mystston, ...) | 13 | 87% |
@@ -187,12 +193,14 @@ shows the other working MAME boards that are not ported yet, greyed out.
 | **Seta** | Seta Hardware | 67 | 100% |
 |  | Seta 2 | 28 | 100% |
 |  | SSV | 32 | 97% |
+|  | DownTown (Thundercade, Twin Eagle, Calibre 50, ...) | 11 | 100% |
 | **Jaleco** | Mega System 1 | 54 | 98% |
 |  | Mega System 32 | 18 | 86% |
 | **Psikyo** | 68EC020 | 17 | 89% |
 |  | PS3/PS5 | 14 | 88% |
 |  | PS4 | 8 | 100% |
 | **Kaneko** | Kaneko16 | 38 | 100% |
+|  | EXPRO-02 (Gals Panic and the Comad boards) | 34 | 100% |
 | **NMK** | NMK16 | 36 | 36% |
 | **Video System** | Video System | 32 | 100% |
 | **Tecmo** | Ninja Gaiden | 14 | 93% |
@@ -201,6 +209,27 @@ shows the other working MAME boards that are not ported yet, greyed out.
 | **Metro** | Metro (Imagetek I4100 / I4220 / I4300) | 48 | 100% |
 | **Eolith** | Gradation 2D | 21 | 100% |
 |  | 16-bit | 1 | 100% |
+| **Gaelco** | Gaelco (Big Karnak, Thunder Hoop, Biomechanical Toy, ...) | 27 | 100% |
+|  | CG-1V / GAE1 (Alligator Hunt, World Rally 2, Snow Board, Bang!, ...) | 42 | 93% |
+| **Nintendo** | VS. System / DualSystem | 56 | 100% |
+|  | Punch-Out!! / Super Punch-Out!! / Arm Wrestling | 9 | 100% |
+| **Nichibutsu** | Armed F (Terra Force, Legion, Crazy Climber 2, ...) | 19 | 100% |
+|  | Crazy Climber (Crazy Kong, River Patrol, Swimmer, ...) | 40 | 95% |
+| **Orca** | Kyugo (Gyrodine, Repulse, Airwolf, ...) | 21 | 100% |
+|  | Marine Boy | 8 | 80% |
+|  | OVG-40c (Zodiack, Dog Fight, Moguchan, ...) | 6 | 100% |
+| **Yun Sung** | Yun Sung 16 (Magic Bubble, Paparazzi, Shocking, Bomb Kick) | 10 | 100% |
+|  | NMG5 (Multi 5, Search Eye, Puzzle Club, ...) | 12 | 100% |
+|  | Paradise (Paradise, Target Ball, Penky, Torus, Mad Ball) | 13 | 100% |
+| **Exidy** | Exidy 6502 (Venture, Mouse Trap, Pepper II, Targ, ...) | 28 | 100% |
+| **Dooyong** | Dooyong (The Last Day, Gulf Storm, Pollux, Blue Hawk, ...) | 25 | 100% |
+| **ESD** | ESD 16-bit (Multi Champ, Head Panic, Jumping Pop, ...) | 21 | 91% |
+| **SunA** | SunA 8-bit (Hard Head, Super Ranger, Spark Man, ...) | 21 | 95% |
+| **Cinematronics** | Jack the Giantkiller hardware (Jack, Treasure Hunt, Zzyzzyxx, ...) | 17 | 100% |
+| **Universal** | Mr. Do's Castle hardware (Do's Castle, Do! Run Run, ...) | 17 | 100% |
+| **UPL** | Ninja-Kid II hardware (Ninja-Kid II, Mutant Night, Atomic Robo-kid, ...) | 16 | 100% |
+| **Playmark** | Playmark (Big Twin, World Beach Volley, Excelsior, Hard Times, ...) | 14 | 100% |
+| **Epos** | Tristar 8000 / 9000 (Megadon, Catapult, The Glob, ...) | 12 | 100% |
 
 **Speed.** The heaviest game of each board was measured on a PS Vita at 444 MHz in play (coin, start, buttons
 pressed):
@@ -216,6 +245,8 @@ Known slower games:
 | `luckywld` (Lucky & Wild) | about 57 | drawing |
 | `wpksoc`, `kftgoal` (Irem M107 football) | about 57 | during the match |
 | `mk` (Mortal Kombat) | about 57 | the sound board |
+| `thunderj` (ThunderJaws) | about 44 | the two 68000s |
+| `batman` (Batman) | about 57 | the two 68000s |
 | `ibara`, `espgal2`, `ddpdfk` (Cave CV1000) | 55-60 | slowdown in the heaviest bullet patterns |
 
 **Fourth CPU core.** The speed was measured with the Vita's fourth CPU core open to the app.
@@ -312,6 +343,7 @@ used.
 |---|---|
 | Game lists (tabs, titles, boards, genres, paths; editable JSON) | `ux0:data/rebox/gamelist/*.json` and `gamelist/<folder>/*.json` |
 | Border artwork | `ux0:data/rebox/artwork/<set>.png` (or `.jpg`) |
+| MAME artwork (bezels) | `ux0:data/rebox/artwork/<set>/default.lay` and its pictures (see [Bezels](#bezels-mame-artwork)) |
 | Snaps shown in the game list | `ux0:data/rebox/snap/<set>.png` (or `.jpg`) |
 | Videos shown in the game list | `ux0:data/rebox/video/<set>.mp4` |
 | Marquees (*Marquee* border) | `ux0:data/rebox/marquee/<set>.png` (or `.jpg`) |
@@ -320,9 +352,20 @@ used.
 | MAME cheats | `ux0:data/rebox/cheats/cheat.zip`, or `ux0:data/rebox/cheats/<set>.xml` (see [Cheats](#cheats)) |
 
 **Other folders.** Settings > Folders has a list each for ROM folders (for example RetroArch's), snap folders,
-marquee folders and box art folders: add as many as you like, change or remove them (Square). They are searched in their order, ROM folders
+marquee folders, box art folders and artwork folders: add as many as you like, change or remove them (Square). They are searched in their order, ROM folders
 after `roms/`. Pictures there are found by set name (`<set>.png` / `.jpg`) or by RetroArch's thumbnail names (the
 game's title). The game lists' paths do not need to change.
+
+**Bezels (MAME artwork).** With *Border* set to *Graphic*, a game with MAME artwork is shown in its bezel: a folder
+`<set>/` holding `default.lay` and the pictures it names, for example the MAME pack of The Bezel Project (`Bezel.png`
+with the hole for the screen). The layout places the game screen; the game is scaled to fit it, and the bezel is
+drawn over it. The folder is looked for by set name, then by the parent set's name, in the artwork folders of
+Settings > Folders and then in `ux0:data/rebox/artwork/`. A folder with the picture but an empty or missing
+`default.lay` shows the picture over the whole screen and the game in the middle. Bezels are not shown with
+*Screen* Full screen, when the Vita is turned upright (*Rotate* Vertical L / R), or when a vertical game lies on its side
+(*Rotate* Off). The pictures are scaled down on the Vita when the game starts (1920 x 1080 is fine).
+Scanlines are made for the bezel's screen size. *Scanlines* > *Grid* draws thin lines between the game's lines and
+columns, as on a CRT (best at 2x or more; *CRT soft* also follows the game's lines).
 
 **Game list entries.** Each game in a list names its files:
 
