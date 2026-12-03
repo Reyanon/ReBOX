@@ -32,6 +32,7 @@ rbx_settings g_settings = {
 	.menu_confirm = RBX_CONFIRM_CROSS,
 	.start_stage = 0,
 	.list_group_own = -1,
+	.clone_pick = 1,
 	.port = {
 		{ .keymap = { RBX_KEY_SQUARE, RBX_KEY_CROSS, RBX_KEY_SELECT, RBX_KEY_START, RBX_KEY_CIRCLE, RBX_KEY_TRIANGLE, RBX_KEY_L,
 			RBX_KEY_R, RBX_KEY_RUP, RBX_KEY_RDOWN, RBX_KEY_RLEFT, RBX_KEY_RRIGHT }, .turbo_key = RBX_KEY_NONE, .turbo_btn = 1, .turbo_speed = RBX_TURBO_FAST },
@@ -667,6 +668,7 @@ void rbx_settings_load(void)
 		else if (!strcmp(key, "list_group_own")) g_settings.list_group_own = clampi(val, -1, RBX_GROUP_COUNT - 1);
 		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_clones")) g_settings.list_clones = clampi(val, 0, 1);
+		else if (!strcmp(key, "clone_pick")) g_settings.clone_pick = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
 		else if (!strcmp(key, "theme")) g_settings.theme = clampi(val, 0, RBX_THEME_COUNT - 1);
 		else if (!strcmp(key, "snd_normalize")) g_settings.snd_normalize = val != 0;
@@ -822,6 +824,8 @@ void rbx_settings_save(void)
 		fprintf(f, "list_sort=1\n");
 	if (g_settings.list_clones)
 		fprintf(f, "list_clones=1\n");
+	if (!g_settings.clone_pick)
+		fprintf(f, "clone_pick=0\n");
 	fprintf(f, "snd_normalize=%d\nsnd_volume=%d\n", g_settings.snd_normalize, g_settings.snd_volume);
 	fprintf(f, "theme_music=%d\ntheme_music_vol=%d\ntheme_sfx=%d\nlist_marquee=%d\nsnap_fit=%d\n", g_settings.theme_music,
 		g_settings.theme_music_vol, g_settings.theme_sfx, g_settings.list_marquee, g_settings.snap_fit);

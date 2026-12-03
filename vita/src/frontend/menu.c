@@ -531,7 +531,8 @@ enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // list of BIOSes)
 // (SET_THEME: the UI theme, user 11-29. Group, Sort, Clones: the game list's, in its options only, moved here from the
 // options' first page, user 12-01; set_list)
-enum { SET_LANG, SET_THEME, SET_GROUP, SET_SORT, SET_CLONES, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
+// (SET_CLONE_PICK: with Clones Hide, playing a parent with clones opens the clone picker, user 12-03)
+enum { SET_LANG, SET_THEME, SET_GROUP, SET_SORT, SET_CLONES, SET_CLONE_PICK, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
 // Settings > Theme (user 11-29: a page of its own): the theme, its music on / off and volume, its cursor sound, the
 // focused title's scrolling, the Theme Store
 enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_SNAPFIT, TH_STORE, TH_BACK, TH_COUNT };
@@ -610,6 +611,8 @@ static int set_list(int *k)
 			k[n++] = SET_GROUP;
 		k[n++] = SET_SORT;
 		k[n++] = SET_CLONES;
+		if (g_settings.list_clones)
+			k[n++] = SET_CLONE_PICK;
 	}
 	k[n++] = SET_FOLDERS;
 	k[n++] = SET_BIOS;
@@ -1127,6 +1130,7 @@ static const char *page_row_help(void)
 		case SET_GROUP: return "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)";
 		case SET_SORT: return "The games' order: by name, A to Z or Z to A";
 		case SET_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
+		case SET_CLONE_PICK: return "On: playing a game with clones first shows the parent and its clones to choose from";
 		}
 		return NULL;
 	case PAGE_THEME:
@@ -1807,6 +1811,13 @@ static int item_choices(const char **out, int *cur, const char **title)
 		*title = "Clones";
 		return 2;
 	}
+	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_CLONE_PICK) {
+		out[0] = "Off";
+		out[1] = "On";
+		*cur = g_settings.clone_pick;
+		*title = "Clone picker";
+		return 2;
+	}
 	if (s_page == PAGE_DISPLAY) {
 		const char *const *v = NULL;
 		switch (disp_kind(s_sel)) {
@@ -2255,6 +2266,10 @@ static void change(int dir)
 		}
 		if (set_kind(s_sel) == SET_CLONES) {
 			g_settings.list_clones = !g_settings.list_clones;
+			s_changed = 1;
+		}
+		if (set_kind(s_sel) == SET_CLONE_PICK) {
+			g_settings.clone_pick = !g_settings.clone_pick;
 			s_changed = 1;
 		}
 		if (set_kind(s_sel) == SET_LANG && rbx_lang_count() > 0) {   // (the next language: every text drawn again in it)
@@ -4465,6 +4480,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Sort games", s_sort_name[g_settings.list_sort]);
 			else if (sk == SET_CLONES)
 				item(c, px, ty, i, s_sel, "Clones", s_clones_name[g_settings.list_clones]);
+			else if (sk == SET_CLONE_PICK)
+				item(c, px, ty, i, s_sel, "Clone picker", g_settings.clone_pick ? "On" : "Off");
 			else if (sk == SET_FOLDERS)
 				item(c, px, ty, i, s_sel, "Folders  >", NULL);
 			else if (sk == SET_BIOS)
@@ -6504,6 +6521,64 @@ static void upd_progress(const char *stage, int pct) // (called while the update
 	rbx_video_present();
 }
 
+// ---- the clone picker (user 12-03, from a player's idea): with Clones Hide and Clone picker On, playing a parent that
+// has clones shows the parent and its clones in a window; the one chosen is played. The list's update window's place
+// (upd 2): every other input waits while it is open
+#define CPK_MAX 128
+#define CPK_VIS 10
+#define CPK_W 760
+#define CPK_ROW 34
+static int s_cpk_g[CPK_MAX], s_cpk_n, s_cpk_sel, s_cpk_scr;
+// the parent g and its clones in s_cpk_g (the parent first, the clones by name); returns how many clones there are
+static int cpk_build(int g)
+{
+	s_cpk_n = s_cpk_sel = s_cpk_scr = 0;
+	if (g < 0 || g >= s_gl_n || gl_unported(g) || s_found[g].game < 0)
+		return 0;
+	const char *ps = gl_set(g);
+	s_cpk_g[s_cpk_n++] = g;
+	for (int i = 0; i < s_gl_n && s_cpk_n < CPK_MAX; i++) {
+		if (i == g || gl_unported(i) || s_found[i].game < 0)
+			continue;
+		const char *p = rbx_core_game_parent(s_found[i].game);
+		if (!p || strcmp(p, ps))
+			continue;
+		int k = s_cpk_n++;   // (by title: an insertion into the sorted clones)
+		while (k > 1 && strcasecmp(gl_title(s_cpk_g[k - 1]), gl_title(i)) > 0) {
+			s_cpk_g[k] = s_cpk_g[k - 1];
+			k--;
+		}
+		s_cpk_g[k] = i;
+	}
+	return s_cpk_n - 1;
+}
+static void cpk_draw(UiCanvas *c, int o_ok)
+{
+	const int vis = s_cpk_n < CPK_VIS ? s_cpk_n : CPK_VIS;
+	const int mh = 96 + vis * CPK_ROW + 40, mx = (SCREEN_W - CPK_W) / 2, my = (SCREEN_H - mh) / 2;
+	window_box(c, mx, my, CPK_W, mh, COL_SEL, COL_PANEL);
+	ui_text(c, mx + 24, my + 40, COL_TEXT, 1.0f, "Choose a version");
+	for (int r = 0; r < vis && s_cpk_scr + r < s_cpk_n; r++) {
+		const int k = s_cpk_scr + r, g = s_cpk_g[k], y = my + 64 + r * CPK_ROW;
+		const int on = k == s_cpk_sel, have = gl_playable(g);
+		if (on)
+			rrect(c, mx + 16, y, CPK_W - 48, CPK_ROW - 4, 6, COL_SEL);
+		char t[200];
+		snprintf(t, sizeof(t), "%s%s", gl_title(g), k == 0 ? T("  (parent)") : "");
+		ui_text_clip(c, mx + 28, y + 23, on ? COL_PANEL : have ? COL_TEXT : COL_DIM, 0.85f, t, mx + 28, mx + CPK_W - 150);
+		ui_text(c, mx + CPK_W - 140, y + 23, on ? COL_PANEL : COL_DIM, 0.75f, gl_set(g));
+	}
+	if (s_cpk_n > CPK_VIS) { // scroll bar
+		const int th = CPK_VIS * CPK_ROW, ty = my + 64;
+		int bh = th * CPK_VIS / s_cpk_n, by = ty + th * s_cpk_scr / s_cpk_n;
+		if (bh < 16) bh = 16;
+		rrect(c, mx + CPK_W - 22, ty, 5, th, 2, UI_RGBA(0xFF, 0xFF, 0xFF, 0x18));
+		rrect(c, mx + CPK_W - 22, by, 5, bh, 2, COL_THUMB);
+	}
+	text_keys(c, mx + 24, my + mh - 16, COL_DIM, o_ok ? "Up/Down: choose   " G_CIR ": play   " G_CRO ": close"
+	                                                  : "Up/Down: choose   " G_CRO ": play   " G_CIR ": close");
+}
+
 // ---- the game's Info (user 11-22): the list's rows hidden, the game's list entry faded in over them; the description,
 // when longer than its space, moves up by the part not on screen (a pause at each end), then starts again
 #define INFO_LINES 400
@@ -6976,6 +7051,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		g_settings.list_filter = RBX_LIST_PLAYABLE; // (the cursor goes to the last game, so it must be on screen)
 	static int idx[RBX_GAMES_MAX];
 	int sel = 0, dirty = 1, upd = 0, group0 = gl_group(), lgen0 = rbx_lt_gen(), sort0 = g_settings.list_sort;
+	int pick_go = -1;   // (a game chosen in the clone picker: played at the next frame as one chosen in the list)
 	int clones0 = g_settings.list_clones;
 	lt_snap_media();
 	int info_on = 0, info_g = -1, info_t = 0;   // the Info shown: its game, frames since it opened
@@ -7016,7 +7092,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		snprintf(msg, sizeof(msg), "%s", notice);
 	uint32_t prev = 0xffffffffu; // ignore until released once, so the press that launched the app does not pick right away
 	int pend_refresh = 0;   // (Refresh: the scan after the list is shown again)
+#ifdef RBX_ENABLE_LOG
+	static uint64_t lf_end, lf_top, lf_mid;   // (a slow gap between frames: its parts, logged)
+#endif
 	for (;;) {
+#ifdef RBX_ENABLE_LOG
+		lf_top = rbx_time_us();
+#endif
 		if (pend_refresh && ++pend_refresh > 3) {   // (the list shown two frames without the options, then)
 			pend_refresh = 0;
 			focus_off();   // (no focus glow under the window)
@@ -7123,6 +7205,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			if (LT->music[0] && LT->dir[0] && g_settings.theme_music)   // (Settings > Theme > Theme music off: none)
 				snprintf(mp, sizeof(mp), "%s%s", LT->dir, LT->music);
 			const int sv = g_settings.snd_volume > 100 ? 100 : g_settings.snd_volume;
+#ifdef RBX_ENABLE_LOG
+			lf_mid = rbx_time_us();
+#endif
 			rbx_bgm_set(mp, th_music_vol() * sv / 100, rbx_snap_kind() == RBX_SNAP_VIDEO);
 			{	// the focus move's sound: the theme's, the built-in one, or none (also Settings > Theme > Cursor sound off)
 				static char sp[200];
@@ -7148,6 +7233,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			rbx_neon_kick(NEON_LIST_Y, NEON_LIST_H, rbx_menu_accent());   // (the corridor turned: walls at the top and bottom)
 #ifdef RBX_ENABLE_LOG
 		const uint64_t lf_t0 = rbx_time_us();   // (a slow frame's parts, logged)
+		if (lf_end && lf_t0 - lf_end > 30000)
+			RBX_LOG("list: slow gap %u us: end->top %u, top->mid %u, mid->t0 %u", (unsigned)(lf_t0 - lf_end),
+				(unsigned)(lf_top - lf_end), (unsigned)(lf_mid > lf_top ? lf_mid - lf_top : 0),
+				(unsigned)(lf_mid > lf_top ? lf_t0 - lf_mid : lf_t0 - lf_top));
 		const int lf_sel = sel;
 #endif
 #ifdef RBX_ENABLE_LOG
@@ -7440,7 +7529,20 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			s_upd_scroll = s_upd_btn = 0;
 			dirty = 1;
 		}
-		if (upd) {
+		if (upd == 2) {   // the clone picker
+			if ((pressed & SCE_CTRL_UP) && s_cpk_n) s_cpk_sel = wrap(s_cpk_sel - 1, s_cpk_n);
+			if ((pressed & SCE_CTRL_DOWN) && s_cpk_n) s_cpk_sel = wrap(s_cpk_sel + 1, s_cpk_n);
+			if (pressed & SCE_CTRL_LEFT) s_cpk_sel = s_cpk_sel >= CPK_VIS ? s_cpk_sel - CPK_VIS : 0;
+			if ((pressed & SCE_CTRL_RIGHT) && s_cpk_n) s_cpk_sel = s_cpk_sel + CPK_VIS < s_cpk_n ? s_cpk_sel + CPK_VIS : s_cpk_n - 1;
+			if (s_cpk_sel < s_cpk_scr) s_cpk_scr = s_cpk_sel;
+			if (s_cpk_sel >= s_cpk_scr + CPK_VIS) s_cpk_scr = s_cpk_sel - CPK_VIS + 1;
+			if (pressed & back)
+				upd = 0;
+			else if ((pressed & ok) && s_cpk_n) {
+				upd = 0;
+				pick_go = s_cpk_g[s_cpk_sel];   // (played below, as a game chosen in the list)
+			}
+		} else if (upd) {
 			extern int rbx_update_auto;
 			static int auto_step;
 			if (rbx_update_auto && auto_step++ == 2) { // test: the window drawn, saved, then Update
@@ -7532,14 +7634,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			} else {
 				if (n && (pressed & SCE_CTRL_UP)) sel = wrap(sel - 1, n);
 				if (n && (pressed & SCE_CTRL_DOWN)) sel = wrap(sel + 1, n);
-				if (gl_bar()) {   // (a theme's group bar: Left / Right another group)
-					if (s_gl_ntabs > 1 && (pressed & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT))) {
-						if (n)
-							gl_last_set(idx[sel]);
-						n = gl_goto(idx, &sel, s_gl_mkc, wrap(s_gl_tab + ((pressed & SCE_CTRL_LEFT) ? -1 : 1), s_gl_ntabs));
-						scr = -1;
-					}
-				} else if (gl_all()) {   // (no groups: Left / Right a page)
+				if (gl_all()) {   // (no groups, or a theme's group bar: Left / Right a page; L / R the bar's group, below.
+				                  // User 12-03: the bar's Left / Right as groups differed from the other layouts)
 					if (n && (pressed & SCE_CTRL_LEFT)) sel = sel >= 9 ? sel - 9 : 0;
 					if (n && (pressed & SCE_CTRL_RIGHT)) sel = sel + 9 < n ? sel + 9 : n - 1;
 				} else if (pressed & ((SYS_X > GL_X ? SCE_CTRL_RIGHT : SCE_CTRL_LEFT) | back))   // (towards the boards column)
@@ -7552,6 +7648,18 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				scr = -1;
 			} else if (n && (pressed & (VK_PAGE_UP | VK_PAGE_DOWN))) {
 				sel = (pressed & VK_PAGE_UP) ? (sel >= 9 ? sel - 9 : 0) : (sel + 9 < n ? sel + 9 : n - 1);
+			} else if (gl_bar() && s_gl_col == 1 && (s_gl_ntabs > 1 || s_gl_nmk > 1) &&
+			           (pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER))) {   // the group bar: L/R its group (the makers' in turn)
+				const int dir = (pressed & SCE_CTRL_LTRIGGER) ? -1 : 1, t = s_gl_tab + dir;
+				if (n)
+					gl_last_set(idx[sel]);
+				if ((t < 0 || t >= s_gl_ntabs) && s_gl_nmk > 1) {   // (past the maker's first or last group: the next maker's)
+					n = gl_goto(idx, &sel, wrap(s_gl_mkc + dir, s_gl_nmk), 0);
+					if (dir < 0 && s_gl_ntabs > 1)
+						n = gl_goto(idx, &sel, s_gl_mkc, s_gl_ntabs - 1);
+				} else
+					n = gl_goto(idx, &sel, s_gl_mkc, wrap(t, s_gl_ntabs));
+				scr = -1;
 			} else if (s_gl_nmk > 1 && (pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER))) {   // L/R: another maker
 				if (n)
 					gl_last_set(idx[sel]);
@@ -7616,8 +7724,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_changed = 0;
 				s_prev_buttons = b; // (so the START press does not act inside options)
 				dirty = 1;   // (drawn now: without it the options showed at the next input, a stick moved)
-			} else if (n && s_gl_col == 1 && (pressed & ok)) {
-				const int g = idx[sel];
+			} else if ((n && s_gl_col == 1 && (pressed & ok)) || pick_go >= 0) {
+				const int picked = pick_go >= 0, g = picked ? pick_go : idx[sel];
+				pick_go = -1;
+				if (!picked && g_settings.list_clones && g_settings.clone_pick && cpk_build(g) > 0) {
+					upd = 2;   // (a parent with clones: the clone picker first)
+					dirty = 1;
+				} else {
 				gl_last_set(g);
 				if (gl_playable(g)) {
 					// the list stays on the screen until the loading screen's first frame replaces it (it takes the
@@ -7650,6 +7763,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					const char *par = rbx_core_game_parent(s_found[g].game);
 					snprintf(msg, sizeof(msg), "ROM not found: %s.zip%s%s%s\nPut the ROM zip in %s", gl_set(g),
 						par ? "  (clone of " : "", par ? par : "", par ? ")" : "", rom_dir);
+				}
 				}
 			}
 		}
@@ -7756,7 +7870,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			// (nothing grows or loads while the cursor moves through the list)
 			enum { FOC_WAIT = 15, FOC_LOAD = 36, FOC_SNAP = 60 };
 			// (it stays grown while the list, the tabs or the systems are scrolled by touch: user 11-22)
-			const int cur = n && s_gl_col == 1 && !s_list_mode && !msg[0] && !upd ? idx[sel] : -1;
+			const int cur = n && s_gl_col == 1 && !s_list_mode && !msg[0] && upd != 1 ? idx[sel] : -1;
 			if (cur != foc_g) {
 				if (foc_req && !info_on)
 					rbx_video_set_preview(NULL, NULL);
@@ -7826,7 +7940,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			rbx_video_snap_frame(so->on && !info_on ? so->frame_w : 0, so->frame_pad,
 				so->frame_fill.kind == RBX_LT_C_NONE || !so->on || info_on ? 0 : lt_col(so->frame_fill), lt_col(so->frame_color));
 			{	// the snap as the background (the theme's), and the UI faded away over it after the theme's idle time
-				const int bgv = LT->bgs_on && foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd;
+				const int bgv = LT->bgs_on && foc_snap > 0.0f && n && !s_list_mode && !msg[0] && upd != 1;
 				rbx_video_bg_snap(bgv, LT->bgs_cover, foc_snap * LT->bgs_op, LT->bgs_z);
 				static int idle;
 				idle = s_lt_input ? 0 : idle < (1 << 30) ? idle + 1 : idle;
@@ -7837,9 +7951,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					s_uif = tgt;
 				rbx_video_ui_fade(s_uif);
 			}
-			rbx_video_layers_z(LT->ui_z, LT->list_z, so->on ? so->z : 1000);
+			rbx_video_layers_z(upd == 2 ? 100000 : LT->ui_z, LT->list_z, so->on ? so->z : 1000);   // (the clone picker: every layer under it)
 			{	// the box art and marquee objects (faded in with the snap; none while a window is open or the Info shows)
-				const int vis = foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd && !info_on;
+				const int vis = foc_snap > 0.0f && n && !s_list_mode && !msg[0] && upd != 1 && !info_on;
 				for (int k = 0; k < 2; k++) {
 					const rbx_lt_obj *m = &LT->obj[k ? RBX_LT_O_MARQUEE : RBX_LT_O_BOXART];
 					const int ox = m->parent ? GL_X + 12 : 0, oy = m->parent ? by : 0;   // (inside the cursor bar: its corner)
@@ -7857,10 +7971,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				for (int q = 0; q < 4; q++)
 					r[q] = info_from[q] + (to[q] - info_from[q]) * k;
 				rbx_video_snap_box(r[0], r[1], r[2], r[3], 1.0f, 1.0f - k, GL_HDR, lb);
-			} else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd && so->on && so->w > 0)
+			} else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && upd != 1 && so->on && so->w > 0)
 				rbx_video_snap_box((float)(so->x + (so->parent ? GL_X + 12 : 0)), (float)(so->y + (so->parent ? by : 0)), (float)so->w,
 					(float)so->h, foc_snap * so->op, so->cover ? 1.0f : 0.0f, so->parent ? la : pa, so->parent ? lb : pb);
-			else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && !upd && !so->on && !LT->bgs_on &&
+			else if (foc_snap > 0.0f && n && !s_list_mode && !msg[0] && upd != 1 && !so->on && !LT->bgs_on &&
 			         LT->focus == RBX_LT_FOCUS_GROW && LT->foc_snap != RBX_LT_RSNAP_NONE)   // (in the grown row)
 				rbx_video_snap_box((float)foc_box[0], (float)foc_box[1], (float)bw, (float)bh, foc_snap * LT->rsnap.op,
 					LT->rsnap.cover ? 1.0f : 0.0f, la, lb);
@@ -7874,7 +7988,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		// a still preview: the canvas's background half see-through over it (the picture drawn under the canvas), so the
 		// header, tabs, systems and footer text stay opaque. A video stays over the list (it fades the list away)
 		// (the options too, user 11-29: the theme's pictures, gradient or neon stay under the dimmed list, not a plain fill)
-	const int see = (fast || (s_list_mode && !msg[0] && !upd)) && (theme_rows_see(), s_under_cv && ui_tex(s_under_cv)) &&
+	const int see = (fast || ((s_list_mode || upd == 2) && !msg[0] && upd != 1)) && (theme_rows_see(), s_under_cv && ui_tex(s_under_cv)) &&
 		under_theme();
 		if (see)   // (each frame: the theme under the list, or Graphite under a preview; the canvas the same)
 			rbx_video_list_under(under_theme());
@@ -8098,7 +8212,11 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						ui_text_clip(c, mx + 24, my + 84, COL_TEXT, 0.9f, nl + 1, mx + 24, mx + mw - 16);
 					ui_text(c, mx + 24, my + mh - 20, COL_DIM, 0.8f, "Press any button");
 				}
-				if (upd)
+				if (upd == 2) {
+					ui_rect(c, 0, 0, SCREEN_W, SCREEN_H, COL_BG);   // (the list dimmed under it, as the options do: user 12-03)
+					cpk_draw(c, o_ok);
+				}
+				else if (upd)
 					upd_draw(c, o_ok);
 				s_under = NULL;
 				if (s_list_mode) { // options just opened: dim the list once and keep it (the window redraws over it)
@@ -8287,8 +8405,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 #endif
 		rbx_video_present();
 #ifdef RBX_ENABLE_LOG
+		const uint64_t lf_t2 = rbx_time_us();
 		{
-			const uint64_t lf_t2 = rbx_time_us();
 			if (lf_t2 - lf_t0 > 40000)
 				RBX_LOG("list: slow frame %u us: work %u, present %u; sel %d->%d drag %d ext %.0f full %d snap %d",
 					(unsigned)(lf_t2 - lf_t0), (unsigned)(lf_t1 - lf_t0), (unsigned)(lf_t2 - lf_t1), lf_sel, sel, drag,
@@ -8296,6 +8414,11 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		}
 #endif
 		shot_check(c);
+#ifdef RBX_ENABLE_LOG
+		lf_end = rbx_time_us();
+		if (lf_end - lf_t2 > 30000)
+			RBX_LOG("list: slow tail %u us", (unsigned)(lf_end - lf_t2));
+#endif
 		{ // keep the system from suspending the app after a while without input (as in the game, main.c)
 			static unsigned pt;
 			if (++pt % 30 == 0)

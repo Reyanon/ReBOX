@@ -1,0 +1,14 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Clone picker": "클론 선택 창",
+  "On": "켜기",
+  "On: playing a game with clones first shows the parent and its clones to choose from": "켜기: 클론이 있는 게임을 실행하면 먼저 원본과 클론 목록을 보여 주고 고르게 함",
+  "Choose a version": "버전 선택",
+  "  (parent)": "  (원본)",
+  "Up/Down: choose   ": "위/아래: 선택   ",
+  ": play   ": ": 실행   "
+ }
+}

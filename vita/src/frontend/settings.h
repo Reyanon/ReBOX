@@ -156,6 +156,7 @@ typedef struct {
 	int list_group_own;                 // the user's grouping while a UI theme's is in use (-1: none; menu.c lt_apply_group)
 	int list_sort;                      // the games by name: 0 A to Z, 1 Z to A                     // the groups not shown (Settings > Group tabs: every game in one list)
 	int list_clones;                    // the clone sets (a parent in the list): 0 shown, 1 hidden (the search too)
+	int clone_pick;                     // clones hidden: playing a parent with clones opens the clone picker (1, user 12-03)
 	int show_list;                      // show the list next start even with one game (options screen Select game)
 	int rotate;                         // RBX_ROT_*
 	int touch_keys;                     // the touch screen buttons press their keys

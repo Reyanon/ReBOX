@@ -535,6 +535,9 @@ Files written by the emulator:
 |---|---|
 | Start the selected game | Cross (or Circle, see Controls) |
 | Change tab (maker) | L / R |
+| Scroll a page (themes with a group bar, such as Midnight) | Left / Right |
+| Change the group in the group bar | L / R |
+| With *Clones* hidden: choose the parent or a clone | Start a game that has clones (Settings > Clone picker) |
 | Add / remove favorite | Square |
 | Search by ROM name or title | Triangle (again: all games) |
 | Filter: Playable / All / Favorites | SELECT |

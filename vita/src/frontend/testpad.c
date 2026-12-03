@@ -84,7 +84,9 @@ static void load(void)
 }
 
 // the watcher (rbx_testfile_seen): one flag a file, set by the thread, taken by the frame loop
-static const char *const s_watch[] = { KEYS_PATH, RBX_DATA_DIR "shotgame", RBX_DATA_DIR "shotfb" };
+static const char *const s_watch[] = { KEYS_PATH, RBX_DATA_DIR "shotgame", RBX_DATA_DIR "shotfb", RBX_DATA_DIR "shot",
+	RBX_DATA_DIR "shotload" };   // (shot, shotload too, 12-03: looked for by the list every 15 frames, a card stat
+	                              // there stopped the list 180-500 ms while a snap video was read)
 #define NWATCH (sizeof(s_watch) / sizeof(s_watch[0]))
 static volatile int s_seen[NWATCH];
 static volatile int s_watch_on, s_watch_quit;

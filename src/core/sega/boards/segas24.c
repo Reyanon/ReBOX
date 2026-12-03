@@ -12,6 +12,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
+#include "../../rbx_core.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
 #include "../../sound/rbx_ym.h"
@@ -660,7 +661,14 @@ static uint8_t adc_input(int n, int ch)
 {
 	if (n == 1)
 		return 0xff;   // (the second MSM6253: no inputs)
-	return port8(s_port_pedal[ch], 0xff);
+	// PEDAL1-4 (players 1-4, 0x01 released .. 0xff floored): button 1 floors it, else the left stick pushed up
+	// (the port only holds the field's default: issue #34, Hot Rod could not be started)
+	if (s_port_pedal[ch] < 0)
+		return 0xff;
+	if (rbx_input_bits(ch + 1) & RBX_IN_B1)
+		return 0xff;
+	const int a = rbx_analog(ch + 1, RBX_IPT_PEDAL);
+	return a > 0 ? (uint8_t)(1 + (a > 127 ? 127 : a) * 254 / 127) : 0x01;
 }
 
 // ---- buses ----
