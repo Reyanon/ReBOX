@@ -8,5 +8,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_TECMO_DIR}/boards/gaiden.c
   ${RBX_TECMO_DIR}/boards/tecmo16.c
   ${RBX_TECMO_DIR}/boards/spbactn.c
+  ${RBX_TECMO_DIR}/boards/bombjack.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_TECMO)

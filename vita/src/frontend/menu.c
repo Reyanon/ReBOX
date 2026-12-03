@@ -749,12 +749,24 @@ static void act_remove(int a, int x) // (the ones after it move up)
 }
 // a twin-stick game's second joystick on the page (the running game's; not in list options)
 static int ctrl_twin(void) { return !s_list_mode && rbx_core_twin_stick(); }
-static int ctrl_acts(void) { return ctrl_buttons() + (ctrl_twin() ? 4 : 0) + 2; }
-// the actions on the page: the game's buttons, its second joystick (twin-stick games), coin, start
+// the running game's pedals of the page's player (user 12-03: a player's controls, each controller its own keys)
+static int ctrl_pedals(void) { return s_list_mode || s_kp > 1 ? 0 : rbx_core_pedals(s_kp + 1); }
+static int ctrl_npedals(void) { return __builtin_popcount((unsigned)ctrl_pedals()); }
+static int ctrl_acts(void) { return ctrl_buttons() + (ctrl_twin() ? 4 : 0) + ctrl_npedals() + 2; }
+// the actions on the page: the game's buttons, its second joystick (twin-stick games), its pedals, coin, start
 static int act_of(int j)
 {
-	const int b = ctrl_buttons(), r = ctrl_twin() ? 4 : 0;
-	return j < b ? button_act(j) : j < b + r ? RBX_ACT_R_UP + (j - b) : j == b + r ? RBX_ACT_COIN : RBX_ACT_START;
+	const int b = ctrl_buttons(), r = ctrl_twin() ? 4 : 0, np = ctrl_npedals();
+	if (j < b)
+		return button_act(j);
+	if (j < b + r)
+		return RBX_ACT_R_UP + (j - b);
+	if (j < b + r + np) {
+		for (int k = 0, i = 0; k < 3; k++)
+			if ((ctrl_pedals() >> k) & 1 && i++ == j - b - r)
+				return RBX_ACT_PEDAL1 + k;
+	}
+	return j == b + r + np ? RBX_ACT_COIN : RBX_ACT_START;
 }
 // an action the running game uses (its buttons, its second joystick, coin, start)
 static int act_used(int a)
@@ -850,7 +862,7 @@ static int row_kind(int i, int *act)
 static const char *act_name(int act)
 {
 	static const char *const n[RBX_ACT_COUNT] = { "Button 1", "Button 2", "Coin", "Start", "Button 3", "Button 4", "Button 5",
-		"Button 6", "2nd stick Up", "2nd stick Down", "2nd stick Left", "2nd stick Right" };
+		"Button 6", "2nd stick Up", "2nd stick Down", "2nd stick Left", "2nd stick Right", "Pedal", "Pedal 2", "Pedal 3" };
 	// a button's name in the running game: MAME's ("Button 2 (R Paddle Forward)") or a pedal it works ("Button 1 (Pedal)")
 	const int b = act == RBX_ACT_ATTACK ? 0 : act == RBX_ACT_JUMP ? 1 : act >= RBX_ACT_B3 && act <= RBX_ACT_B6 ? act - RBX_ACT_B3 + 2 : -1;
 	const char *what = b >= 0 && !s_list_mode ? rbx_core_button_label(b) : NULL;
@@ -951,7 +963,7 @@ typedef struct { int key, func; const char *what; } KeyUse;
 static int key_uses(KeyUse *u)
 {
 	int n = 0;
-	for (int i = 0; i < ctrl_buttons() + (ctrl_twin() ? 4 : 0); i++) {
+	for (int i = 0; i < ctrl_acts() - 2; i++) {
 		const int a = act_of(i);
 		if (prt()->keymap[a] < RBX_KEY_COUNT)
 			u[n++] = (KeyUse){ prt()->keymap[a], a, act_name(a) };

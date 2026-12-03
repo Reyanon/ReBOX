@@ -1,0 +1,9 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Pedal 2": "페달 2",
+  "Pedal 3": "페달 3"
+ }
+}

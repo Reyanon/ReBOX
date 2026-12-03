@@ -40,6 +40,10 @@ void rbx_core_set_input(int index, int pressed)
 		int k = index - RBX_IN_P1_RUP;
 		p = k / 4;
 		bit = RBX_IN_RUP << (k % 4);
+	} else if (index >= RBX_IN_P1_PEDAL1 && index <= RBX_IN_P2_PEDAL3) {
+		int k = index - RBX_IN_P1_PEDAL1;
+		p = k / 3;
+		bit = RBX_IN_PEDAL1 << (k % 3);
 	}
 	if (p < 0)
 		return;
@@ -86,6 +90,17 @@ int rbx_core_twin_stick(void)   // (each frame: the answer kept for the game)
 		twin = g >= 0 && rbx_game_twin_stick(g);
 	}
 	return twin;
+}
+int rbx_core_pedals(int player)   // (each frame: kept for the game)
+{
+	static int last = -2, m[4];
+	const int g = rbx_running_game();
+	if (g != last) {
+		last = g;
+		for (int p = 0; p < 4; p++)
+			m[p] = g >= 0 ? rbx_game_pedals(g, p + 1) : 0;
+	}
+	return player >= 1 && player <= 4 ? m[player - 1] : 0;
 }
 int rbx_core_button_count(void) { int g = rbx_running_game(); return g >= 0 ? rbx_game_buttons(g) : 2; }
 

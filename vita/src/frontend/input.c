@@ -21,9 +21,9 @@ void rbx_input_init(void)
 // game inputs of each player, in RBX_ACT_* order
 static const int s_act_input[2][RBX_ACT_COUNT] = {
 	{ RBX_IN_P1_B1, RBX_IN_P1_B2, RBX_IN_P1_COIN, RBX_IN_P1_START, RBX_IN_P1_B3, RBX_IN_P1_B4, RBX_IN_P1_B5, RBX_IN_P1_B6,
-	  RBX_IN_P1_RUP, RBX_IN_P1_RDOWN, RBX_IN_P1_RLEFT, RBX_IN_P1_RRIGHT },
+	  RBX_IN_P1_RUP, RBX_IN_P1_RDOWN, RBX_IN_P1_RLEFT, RBX_IN_P1_RRIGHT, RBX_IN_P1_PEDAL1, RBX_IN_P1_PEDAL2, RBX_IN_P1_PEDAL3 },
 	{ RBX_IN_P2_B1, RBX_IN_P2_B2, RBX_IN_P2_COIN, RBX_IN_P2_START, RBX_IN_P2_B3, RBX_IN_P2_B4, RBX_IN_P2_B5, RBX_IN_P2_B6,
-	  RBX_IN_P2_RUP, RBX_IN_P2_RDOWN, RBX_IN_P2_RLEFT, RBX_IN_P2_RRIGHT },
+	  RBX_IN_P2_RUP, RBX_IN_P2_RDOWN, RBX_IN_P2_RLEFT, RBX_IN_P2_RRIGHT, RBX_IN_P2_PEDAL1, RBX_IN_P2_PEDAL2, RBX_IN_P2_PEDAL3 },
 };
 static const int s_dir_input[2][4] = {
 	{ RBX_IN_P1_UP, RBX_IN_P1_DOWN, RBX_IN_P1_LEFT, RBX_IN_P1_RIGHT },
@@ -46,10 +46,13 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	static const int s_btn_act[RBX_TURBO_BUTTONS] = { RBX_ACT_ATTACK, RBX_ACT_JUMP, RBX_ACT_B3, RBX_ACT_B4, RBX_ACT_B5, RBX_ACT_B6 };
 	int stick_act[RBX_ACT_COUNT] = { 0 };
 	// a twin-stick game (Smash TV): its second joystick is four actions (the right stick at first, any keys)
-	const int nact = rbx_core_twin_stick() ? RBX_ACT_COUNT : RBX_ACT_R_UP;
+	// (and a game's pedals of this player: their keys, user 12-03)
+	const int twin = rbx_core_twin_stick(), peds = rbx_core_pedals(pl + 1);
+#define ACT_ON(a) ((a) < RBX_ACT_R_UP || ((a) <= RBX_ACT_R_RIGHT ? twin : (peds >> ((a) - RBX_ACT_PEDAL1)) & 1))
 	uint32_t keyed = rbx_key_mask(pr->turbo_key);
-	for (int a = 0; a < nact; a++)
-		keyed |= rbx_act_bits(pr, a);
+	for (int a = 0; a < RBX_ACT_COUNT; a++)
+		if (ACT_ON(a))
+			keyed |= rbx_act_bits(pr, a);
 	for (int st = 0; st < 2; st++) {
 		const int x = st ? pad->rx : pad->lx, y = st ? pad->ry : pad->ly;
 		const int on[RBX_SDIR_COUNT] = { y < 128 - STICK_DEAD, y > 128 + STICK_DEAD, x < 128 - STICK_DEAD, x > 128 + STICK_DEAD };
@@ -84,7 +87,7 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	// the right stick as it is, for rotary joysticks (aim) and dials (turn) of the "second stick" games: while the
 	// second stick's left / right are the right stick's (as they are at first), in the screen's directions
 	int rx = 0, ry = 0;
-	if (nact == RBX_ACT_COUNT && (rbx_act_bits(pr, RBX_ACT_R_LEFT) & rbx_key_mask(RBX_KEY_RLEFT)) &&
+	if (twin && (rbx_act_bits(pr, RBX_ACT_R_LEFT) & rbx_key_mask(RBX_KEY_RLEFT)) &&
 	    (rbx_act_bits(pr, RBX_ACT_R_RIGHT) & rbx_key_mask(RBX_KEY_RRIGHT))) {
 		rx = pad->rx - 128;
 		ry = pad->ry - 128;
@@ -141,7 +144,9 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 
 	const int medal = rbx_medal_game();
 	int on_act[RBX_ACT_COUNT] = { 0 };
-	for (int a = 0; a < nact; a++) {
+	for (int a = 0; a < RBX_ACT_COUNT; a++) {
+		if (!ACT_ON(a))
+			continue;
 		// if the turbo key is also mapped as a normal key, turbo wins (its normal mapping is ignored)
 		int on = ((game & ~tm) & rbx_act_bits(pr, a)) != 0 || stick_act[a];
 		if (a == turbo_act)

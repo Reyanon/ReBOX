@@ -63,9 +63,11 @@ rbx_settings g_settings = {
 };
 
 static const char *const s_keymap_keys[RBX_ACT_COUNT] = { "key_attack", "key_jump", "key_coin", "key_start",
-	"key_b3", "key_b4", "key_b5", "key_b6", "key_rup", "key_rdown", "key_rleft", "key_rright" };
+	"key_b3", "key_b4", "key_b5", "key_b6", "key_rup", "key_rdown", "key_rleft", "key_rright", "key_pedal1", "key_pedal2",
+	"key_pedal3" };
 static const char *const s_keymap2_keys[RBX_ACT_COUNT] = { "key2_attack", "key2_jump", "key2_coin", "key2_start",
-	"key2_b3", "key2_b4", "key2_b5", "key2_b6", "key2_rup", "key2_rdown", "key2_rleft", "key2_rright" };
+	"key2_b3", "key2_b4", "key2_b5", "key2_b6", "key2_rup", "key2_rdown", "key2_rleft", "key2_rright", "key2_pedal1",
+	"key2_pedal2", "key2_pedal3" };
 
 // a stick as the d-pad, or pressing nothing
 void rbx_stick_preset(rbx_port *p, int st, int dpad)
@@ -89,6 +91,8 @@ void rbx_settings_default_port(int port)
 	p->keymap[RBX_ACT_B6] = RBX_KEY_R;
 	for (int d = 0; d < 4; d++)   // (the second joystick: the right stick)
 		p->keymap[RBX_ACT_R_UP + d] = RBX_KEY_RUP + d;
+	for (int k = 0; k < 3; k++)   // (the pedals: no key; button 1 or the stick work them as before)
+		p->keymap[RBX_ACT_PEDAL1 + k] = RBX_KEY_NONE;
 	p->turbo_key = RBX_KEY_NONE;
 	p->turbo_btn = 1;
 	p->turbo_speed = RBX_TURBO_FAST;

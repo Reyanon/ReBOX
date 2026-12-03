@@ -1370,7 +1370,8 @@ static void analog_frame(void)
 		const int def = s_adc_def[i];
 		if (s_adc_type[i] >= 3) {
 			const int gas = s_adc_type[i] == 3, step = gas ? 20 : 40;
-			const int on = (rbx_input_bits(1) & (gas ? RBX_IN_B1 : RBX_IN_B2)) || (gas && rbx_analog(1, RBX_IPT_PEDAL) > 2);
+			const int on = (rbx_input_bits(1) & (gas ? RBX_IN_B1 | RBX_IN_PEDAL1 : RBX_IN_B2 | RBX_IN_PEDAL2)) ||
+			                (gas && rbx_analog(1, RBX_IPT_PEDAL) > 2);   // (RBX_IN_PEDAL*: the player's Pedal keys)
 			int v = b.adc_val[i] + (on ? step : -step);
 			v = v < def ? def : v > 255 ? 255 : v;
 			b.adc_val[i] = (uint8_t)v;

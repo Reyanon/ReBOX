@@ -38,6 +38,8 @@ int rbx_game_players(int i);          // players with controls
 int rbx_game_buttons(int i);          // buttons of player 1
 int rbx_game_has_test(int i);         // the game has a test switch (MAME IPT_SERVICE: the board's test menu)
 int rbx_game_twin_stick(int i);       // the game has a second joystick (MAME JOYSTICKRIGHT_*: RBX_IN_RUP ..)
+int rbx_game_pedals(int i, int player);
+int rbx_game_has_input(int i, int type, int player);   // a MAME field of type (rbx.h RBX_IPT_*) for player (0: any)   // the pedals player (1..4) has: bit k = MAME IPT_PEDAL + k (RBX_IN_PEDAL1 << k)
 const char *rbx_game_button_label(int i, int b);   // button b's (0..5) name ("R Paddle Forward"), or the pedal it works ("Pedal"), or NULL
 
 // ---- core modules (rbx_module.h: a maker's boards, src/core/<id>/) ----
@@ -133,6 +135,9 @@ double rbx_fps(void);
 #define RBX_IN_RDOWN  0x4000
 #define RBX_IN_RLEFT  0x8000
 #define RBX_IN_RRIGHT 0x10000
+#define RBX_IN_PEDAL1 0x20000   // a player's pedals pressed fully (MAME IPT_PEDAL, PEDAL2, PEDAL3: the player's own controls)
+#define RBX_IN_PEDAL2 0x40000
+#define RBX_IN_PEDAL3 0x80000
 void rbx_set_input(int player, uint32_t bits);  // player 0..3
 #define RBX_SYS_TEST    1       // test / service mode switch (IPT_SERVICE)
 #define RBX_SYS_TILT    2

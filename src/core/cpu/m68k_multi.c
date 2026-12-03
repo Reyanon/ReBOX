@@ -76,7 +76,7 @@ void m68k_multi_switch(int cpu)
 		s_cpu[s_cur]->typed = s_cpu[cpu]->typed = 1;
 	}
 	m68k_bus_select(&s_cpu[cpu]->bus);
-	m68k_bus_update_irq_changed();
+	m68k_bus_update_irq();
 	s_cur = cpu;
 }
 

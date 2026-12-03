@@ -689,7 +689,7 @@ static void update_controls(void)
 	int a = s_accel;
 	if (p)
 		a += p;
-	else if (in & (RBX_IN_B1 | RBX_IN_B2))
+	else if (in & (RBX_IN_B1 | RBX_IN_B2 | RBX_IN_PEDAL1))
 		a += 16;
 	else
 		a -= 16;

@@ -12,6 +12,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
+#include "../../rbx_core.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
 #include "../../cpu/m6502/m6502.h"
@@ -442,7 +443,7 @@ static void analog_frame(void)
 				d = -rbx_analog_dpad(1, RBX_IPT_AD_STICK_X, 4);
 			} else if (i == 1) {   // the pedal: button 1 or the stick
 				const int ped = rbx_analog(1, RBX_IPT_PEDAL);
-				s_adcval[1] = (rbx_input(1) & (1u << 4)) || ped > 0 ? 0xff : 0;
+				s_adcval[1] = (rbx_input(1) & ((1u << 4) | RBX_IN_PEDAL1)) || ped > 0 ? 0xff : 0;
 				continue;
 			} else
 				continue;

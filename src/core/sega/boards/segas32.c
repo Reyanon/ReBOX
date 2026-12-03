@@ -3101,7 +3101,8 @@ static void analog_frame(void)
 			int v = an_val[ch];
 			if (t == RBX_IPT_PEDAL || t == RBX_IPT_PEDAL2 || t == RBX_IPT_PEDAL3) {
 				const uint32_t in = rbx_input_bits(pl);
-				const uint32_t btn = t == RBX_IPT_PEDAL ? RBX_IN_B1 : t == RBX_IPT_PEDAL2 ? RBX_IN_B2 : RBX_IN_B3;
+				const uint32_t btn = (t == RBX_IPT_PEDAL ? RBX_IN_B1 : t == RBX_IPT_PEDAL2 ? RBX_IN_B2 : RBX_IN_B3) |
+				                     (RBX_IN_PEDAL1 << (t - RBX_IPT_PEDAL));   // (and the player's Pedal keys)
 				v = (in & btn) ? mx : (int)s_an[ch].def;
 			} else if (t == RBX_IPT_AD_STICK_Z && pl == 1) {   // (Air Rescue's throttle: the general inputs' keys)
 				v = rbx_throttle();

@@ -863,20 +863,14 @@ void m68k_switch_context(void* save, const void* load)
 {
 	/* ReBOX: one pass of word copies (a fixed count the compiler unrolls: two library memcpy calls of these ~180
 	   bytes were most of a switch on the Vita) */
+	enum { N = offsetof(m68ki_cpu_core, cyc_bcc_notake_b) / sizeof(uint) };
 	uint *cur = (uint *)&m68ki_cpu, *sv = (uint *)save;
 	const uint *ld = (const uint *)load;
-#define SWAPW(from, to) for (int i = (int)(offsetof(m68ki_cpu_core, from) / sizeof(uint)); 	                     i < (int)(offsetof(m68ki_cpu_core, to) / sizeof(uint)); i++) { 		const uint t = cur[i]; cur[i] = ld[i]; sv[i] = t; }
-	if (CPU_TYPE_IS_000(m68ki_cpu.cpu_type) && m68ki_cpu.cpu_type == ((const m68ki_cpu_core *)load)->cpu_type) {
-		/* a 68000: what its instructions can change (vbr, sfc, dfc, cacr, caar, the masks and the stack pointers
-		   other than USP / ISP stay as they are: the M flag is 0, the stack pointer index 0 or 4) */
-		SWAPW(dar, sp[1])
-		SWAPW(sp[4], sp[5])
-		SWAPW(ir, address_mask)
-		SWAPW(instr_mode, cyc_bcc_notake_b)
-	} else {
-		SWAPW(cpu_type, cyc_bcc_notake_b)
+	for (int i = 0; i < N; i++) {
+		const uint t = cur[i];
+		cur[i] = ld[i];
+		sv[i] = t;
 	}
-#undef SWAPW
 }
 
 void m68k_set_context(void* src)

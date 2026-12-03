@@ -665,7 +665,7 @@ static uint8_t adc_input(int n, int ch)
 	// (the port only holds the field's default: issue #34, Hot Rod could not be started)
 	if (s_port_pedal[ch] < 0)
 		return 0xff;
-	if (rbx_input_bits(ch + 1) & RBX_IN_B1)
+	if (rbx_input_bits(ch + 1) & (RBX_IN_B1 | RBX_IN_PEDAL1))
 		return 0xff;
 	const int a = rbx_analog(ch + 1, RBX_IPT_PEDAL);
 	return a > 0 ? (uint8_t)(1 + (a > 127 ? 127 : a) * 254 / 127) : 0x01;

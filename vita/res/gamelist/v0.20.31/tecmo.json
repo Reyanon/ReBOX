@@ -1,0 +1,78 @@
+{
+"name":"Tecmo",
+"order":20,
+"games":[
+{
+"rompath":"/roms/bombjack.zip",
+"title":"Bomb Jack",
+"board":"Bomb Jack",
+"publisher":"Tehkan",
+"year":"1984",
+"genre":"Platform",
+"marquee":"/marquee/bombjack.png",
+"snap":"/snap/bombjack.png",
+"video":"/video/bombjack.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bombjackbl.zip",
+"title":"Bomb Jack (bootleg)",
+"board":"Bomb Jack",
+"publisher":"Bootleg",
+"year":"1985",
+"genre":"Platform",
+"marquee":"/marquee/bombjackbl.png",
+"snap":"/snap/bombjackbl.png",
+"video":"/video/bombjackbl.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bombjack2.zip",
+"title":"Bomb Jack (earlier)",
+"board":"Bomb Jack",
+"publisher":"Tehkan",
+"year":"1984",
+"genre":"Platform",
+"marquee":"/marquee/bombjack2.png",
+"snap":"/snap/bombjack2.png",
+"video":"/video/bombjack2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bombjackt.zip",
+"title":"Bomb Jack (Tecfri, Spain)",
+"board":"Bomb Jack",
+"publisher":"Tehkan",
+"year":"1984",
+"genre":"Platform",
+"marquee":"/marquee/bombjackt.png",
+"snap":"/snap/bombjackt.png",
+"video":"/video/bombjackt.mp4",
+"description":null
+},
+{
+"rompath":"/roms/calorie.zip",
+"title":"Calorie Kun vs Moguranian",
+"board":"Bomb Jack",
+"publisher":"Sega",
+"year":"1986",
+"genre":"Maze",
+"marquee":"/marquee/calorie.png",
+"snap":"/snap/calorie.png",
+"video":"/video/calorie.mp4",
+"description":null
+},
+{
+"rompath":"/roms/calorieb.zip",
+"title":"Calorie Kun vs Moguranian (bootleg)",
+"board":"Bomb Jack",
+"publisher":"Bootleg",
+"year":"1986",
+"genre":"Maze",
+"marquee":"/marquee/calorieb.png",
+"snap":"/snap/calorieb.png",
+"video":"/video/calorieb.mp4",
+"description":null
+}
+]
+}

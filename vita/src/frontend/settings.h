@@ -68,6 +68,9 @@ enum {
 	RBX_ACT_B3, RBX_ACT_B4, RBX_ACT_B5, RBX_ACT_B6, // game buttons 3-6 (shown in the menu only if the game uses them, RBX_KEY_NONE allowed)
 	// a twin-stick game's second joystick (Smash TV's fire; shown in the menu only for such games, the right stick at first)
 	RBX_ACT_R_UP, RBX_ACT_R_DOWN, RBX_ACT_R_LEFT, RBX_ACT_R_RIGHT,
+	// a player's pedals pressed fully (MAME IPT_PEDAL .. PEDAL3; shown in the menu only for the player's pedals of the
+	// running game, no key at first: user 12-03, a player's control, not a general input)
+	RBX_ACT_PEDAL1, RBX_ACT_PEDAL2, RBX_ACT_PEDAL3,
 	RBX_ACT_COUNT
 };
 

@@ -80,7 +80,7 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **6276 sets**, parents and clones: about 30% of the 20545 arcade sets that work in MAME 0.289.
+ReBOX runs **6282 sets**, parents and clones: about 30% of the 20545 arcade sets that work in MAME 0.289.
 
 The columns of the table:
 - *Sets*: the number of sets ReBOX runs on that board.
@@ -206,6 +206,7 @@ shows the other working MAME boards that are not ported yet, greyed out.
 | **Tecmo** | Ninja Gaiden | 14 | 93% |
 |  | Tecmo 16 | 7 | 100% |
 |  | Single-game boards (1 drivers: spbactn) | 2 | 67% |
+|  | Bomb Jack (Bomb Jack, Calorie Kun vs Moguranian) | 6 | 100% |
 | **Metro** | Metro (Imagetek I4100 / I4220 / I4300) | 48 | 100% |
 | **Eolith** | Gradation 2D | 21 | 100% |
 |  | 16-bit | 1 | 100% |

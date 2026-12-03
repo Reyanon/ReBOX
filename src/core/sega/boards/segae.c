@@ -454,7 +454,7 @@ static void inputs(void)
 			st += rbx_analog_dpad(1, RBX_IPT_PADDLE, 4);
 		t->steer = (uint8_t)(st < 0x20 ? 0x20 : st > 0xe0 ? 0xe0 : st);
 		const int pd = rbx_analog(1, RBX_IPT_PEDAL);
-		t->pedal = (rbx_player_input(1) & RBX_IN_B1) ? 0xff : (uint8_t)(pd > 0 ? (pd * 2 > 255 ? 255 : pd * 2) : 0);
+		t->pedal = (rbx_player_input(1) & (RBX_IN_B1 | RBX_IN_PEDAL1)) ? 0xff : (uint8_t)(pd > 0 ? (pd * 2 > 255 ? 255 : pd * 2) : 0);
 	} else if (s_m == M_RIDLEOFP) {   // the dials into the uPD4701's counters, the buttons its switches
 		for (int p = 0; p < 2; p++) {
 			const int d = rbx_dial(p + 1, 40, 1);

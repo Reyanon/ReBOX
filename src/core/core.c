@@ -541,6 +541,29 @@ int rbx_game_twin_stick(int i)
 					return 1;
 	return 0;
 }
+int rbx_game_has_input(int i, int type, int player)
+{
+	const rbx_game *g = game_at(i, NULL);
+	if (g)
+		for (const rbx_ipt_port *p = g->ports; p->tag; p++)
+			for (int f = p->first; f < p->first + p->count; f++)
+				if (g->fields[f].type == type && (!player || (g->fields[f].player ? g->fields[f].player : 1) == player))
+					return 1;
+	return 0;
+}
+int rbx_game_pedals(int i, int player)
+{
+	int m = 0;
+	const rbx_game *g = game_at(i, NULL);
+	if (g)
+		for (const rbx_ipt_port *p = g->ports; p->tag; p++)
+			for (int f = p->first; f < p->first + p->count; f++) {
+				const rbx_ipt_field *fd = &g->fields[f];
+				if (fd->type >= RBX_IPT_PEDAL && fd->type <= RBX_IPT_PEDAL3 && (fd->player ? fd->player : 1) == player)
+					m |= 1 << (fd->type - RBX_IPT_PEDAL);
+			}
+	return m;
+}
 int rbx_game_has_test(int i)   // (a MAME IPT_SERVICE field: the board's test menu switch)
 {
 	const rbx_game *g = game_at(i, NULL);
@@ -609,8 +632,8 @@ int rbx_game_general(int i, int g)
 	const rbx_game *gm = game_at(i, NULL);
 	if (!gm || g < 0 || g >= RBX_GEN_COUNT)
 		return 0;
-	if (g >= RBX_GEN_PEDAL1 && g <= RBX_GEN_PEDAL3)
-		return game_pedal_button(gm, g - RBX_GEN_PEDAL1);
+	if (g >= RBX_GEN_PEDAL1 && g <= RBX_GEN_PEDAL3)   // (user 12-03: a player's control, each player's Pedal keys; not a
+		return 0;                                     // general input any more)
 	// (a throttle field some drivers read as something else, hwchamp's punches: the running game's only when read)
 	if (s_gen_type[g] == RBX_IPT_AD_STICK_Z && i == rbx_running_game() && !s_throttle_read)
 		return 0;
@@ -2021,6 +2044,7 @@ static uint32_t s_in_player[4], s_in_sys;
 static uint32_t s_in_set[4];   // (the frontend's rbx_set_input; s_in_player adds the general inputs' pedals to player 1)
 static uint32_t s_gen_on;      // (the general inputs held, 1 << RBX_GEN_*)
 static uint32_t s_gen_pedal;   // (the pedals of the running game worked by its buttons: RBX_IN_B1 << k)
+static uint32_t s_start_btn;   // (each player's button START presses, 4 bits a player: 0 none, the game has a START)
 static int s_gen_z;            // (the throttle lever, rbx_throttle)
 #define THROTTLE_STEP 4        // (a frame while Throttle Up / Down is held: the whole travel in about a second)
 static int s_analog[4][2];
@@ -2105,13 +2129,22 @@ static uint32_t gen_pedal_bits(void)
 void rbx_set_input(int player, uint32_t bits)
 {
 	if (player >= 0 && player < 4) {
+		// (a game without a START for the player (MAME: its cabinet starts with a button: Guardians, Gauntlet, TMNT):
+		// START presses that button, issue #36)
+		if ((bits & RBX_IN_START) && (s_start_btn >> (player * 4) & 15)) {
+			const int sb = (int)(s_start_btn >> (player * 4) & 15);
+			bits |= sb == 7 ? RBX_IN_PEDAL1 : RBX_IN_B1 << (sb - 1);   // (7: START_PEDAL, below)
+		}
+		for (int k = 0; k < 3; k++)
+			if ((bits & (RBX_IN_PEDAL1 << k)) && (s_gen_pedal & (RBX_IN_B1 << k)))
+				bits |= RBX_IN_B1 << k;
 		s_in_set[player] = bits;
 		s_in_player[player] = bits | (player == 0 ? gen_pedal_bits() : 0);
 	}
 }
 void rbx_set_general(int g, int on)
 {
-	if (g < 0 || g >= RBX_GEN_COUNT)
+	if (g < 0 || g >= RBX_GEN_COUNT || (g >= RBX_GEN_PEDAL1 && g <= RBX_GEN_PEDAL3))   // (the pedals: the players' keys)
 		return;
 	s_gen_on = on ? s_gen_on | 1u << g : s_gen_on & ~(1u << g);
 	s_in_player[0] = s_in_set[0] | gen_pedal_bits();
@@ -2121,6 +2154,34 @@ int rbx_throttle(void)
 {
 	s_throttle_read = 1;
 	return s_gen_z;
+}
+// the button that starts a game without a MAME START (found by tools/input_check.py, user 12-03 issue #36): button 1
+// but for these (the set or its parent)
+// (force: also in a game whose MAME START is not how its cabinet starts: Devil World's START is its map button,
+// the racing games start on their accelerator pedal (7: pedal 1), Battle Shark on its trigger; START works both then)
+#define START_PEDAL 7
+static const struct { const char *set; uint8_t button, force; } s_start_by[] = {
+	{ "gauntlet", 2, 0 }, { "gaunt2", 2, 0 }, { "eprom", 2, 0 }, { "guts", 2, 0 }, { "dangerex", 2, 0 }, { "joust2", 2, 0 },
+	{ "mainevt", 2, 0 }, { "bwcasino", 2, 0 }, { "sltpcycl", 2, 0 }, { "pitfight", 3, 0 }, { "suhosong", 3, 0 },
+	{ "guardian", 3, 0 }, { "devilw", 1, 1 }, { "bshark", 1, 1 }, { "contcirc", 1, 1 },
+	{ "hotrod", START_PEDAL, 1 }, { "finalap2", START_PEDAL, 1 }, { "finalap3", START_PEDAL, 1 },
+	{ "fourtrax", START_PEDAL, 1 }, { "suzuka8h", START_PEDAL, 1 }, { "suzuk8h2", START_PEDAL, 1 },
+};
+static void start_init(int gi, const rbx_game *g)
+{
+	s_start_btn = 0;
+	int b = 1, force = 0;
+	for (unsigned k = 0; k < sizeof(s_start_by) / sizeof(s_start_by[0]); k++)
+		if (!strcmp(g->set, s_start_by[k].set) || (g->parent && !strcmp(g->parent, s_start_by[k].set))) {
+			b = s_start_by[k].button;
+			force = s_start_by[k].force;
+		}
+	for (int p = 0; p < 4; p++) {   // (a player without its START who has that button, or the games above)
+		const int has = b == START_PEDAL ? rbx_game_has_input(gi, RBX_IPT_PEDAL, p + 1) :
+			rbx_game_has_input(gi, RBX_IPT_BUTTON1 + b - 1, p + 1) || (b <= 3 && rbx_game_has_input(gi, RBX_IPT_PEDAL + b - 1, p + 1));
+		if ((force || !rbx_game_has_input(gi, RBX_IPT_START1 + p, 0)) && has)   // (its pedal too: Hydra)
+			s_start_btn |= (uint32_t)b << (p * 4);
+	}
 }
 // the general inputs' setup for the game starting (rbx_init)
 static void gen_init(const rbx_game *g)
@@ -2299,7 +2360,9 @@ static void update_ports(void)
 				int on = field_pressed(f);
 				if (f->impulse) {
 					if (on && !s_prev_on[i])
-						s_impulse[i] = f->impulse;
+						s_impulse[i] = f->impulse + 1;   // (one frame more: MAME's frames start at the vblank, ours
+						// at the top of the screen; a game that saw the pulse in its vblank interrupt and read it
+						// again after (Mat Mania's coins: a debounce) found it gone, no credit, user 12-04)
 					s_prev_on[i] = (uint8_t)on;
 					on = s_impulse[i] > 0;
 					if (s_impulse[i])
@@ -2307,6 +2370,25 @@ static void update_ports(void)
 				}
 				if (on)
 					fv = f->def ^ f->mask;
+			} else if (f->type >= RBX_IPT_PEDAL && f->type <= RBX_IPT_PEDAL3 && f->mask) {
+				// an analog pedal read from its port (issue #35, Hydra; #34 Hot Rod): the drivers that do not work it
+				// themselves read the field's default, released. Its button (rbx_game_button_label's "Pedal") or the
+				// Pedal general input floors it, the left stick pushed up presses it that far (pedal 1)
+				const int k = f->type - RBX_IPT_PEDAL, pl = f->player >= 1 && f->player <= 4 ? f->player : 1;
+				const unsigned sh = (unsigned)__builtin_ctz(f->mask);
+				const uint32_t mx = f->mask >> sh, d = (f->def & f->mask) >> sh;
+				if (d < mx) {
+					uint32_t v = d;
+					if (((s_gen_pedal & (RBX_IN_B1 << k)) && (s_in_player[pl - 1] & (RBX_IN_B1 << k))) ||
+					    (s_in_player[pl - 1] & (RBX_IN_PEDAL1 << k)) || (pl == 1 && gen_on(RBX_GEN_PEDAL1 + k)))
+						v = mx;
+					else if (k == 0) {
+						const int a = rbx_analog(pl, RBX_IPT_PEDAL);
+						if (a > 0)
+							v = d + (mx - d) * (uint32_t)(a > 8 ? 8 : a) / 8;
+					}
+					fv = v << sh;
+				}
 			}
 			v |= fv & f->mask;
 		}
@@ -3076,6 +3158,7 @@ int rbx_init(const rbx_config *cfg)
 	memset(s_in_set, 0, sizeof(s_in_set));
 	s_in_sys = 0;
 	gen_init(g);
+	start_init(idx, g);
 	dips_init();
 	update_ports();
 	const uint64_t tl1 = rbx_clock_us();
