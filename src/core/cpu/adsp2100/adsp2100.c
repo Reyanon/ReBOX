@@ -78,8 +78,11 @@ static volatile uint32_t s_aj_gen = 1;
 static uint32_t s_aj_code[0x4000 / 32];   // (bit: a block holds this program word)
 static inline void aj_written(uint32_t paddr)
 {
-	if (s_aj_code[(paddr >> 5) & 0x1ff] >> (paddr & 31) & 1)
-		s_aj_gen++;
+	// (the word stored before the mark is read: with the host's mark-then-read in aj_compile, one of the two sees the
+	// other, issue #26)
+	__atomic_thread_fence(__ATOMIC_SEQ_CST);
+	if (__atomic_load_n(&s_aj_code[(paddr >> 5) & 0x1ff], __ATOMIC_RELAXED) >> (paddr & 31) & 1)
+		__atomic_add_fetch(&s_aj_gen, 1, __ATOMIC_RELEASE);
 }
 static void aj_written_mem(const uint32_t *q);   // (a program word written through its memory: below)
 #if defined(__arm__)

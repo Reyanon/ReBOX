@@ -133,6 +133,11 @@ static const rbx_ipt_field cyclemb_ipf_cyclemb[] = {
 	{ 0x60, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Service Mode", 30, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog cyclemb_ipa_cyclemb[] = {
+	{ 8, 20, 16, 16, 0x0, 0xff, 3 },
+	{ 14, 20, 16, 16, 0x0, 0xff, 3 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port cyclemb_ipp_cyclemb[] = {
 	{ "SYSTEM", 0, 4 },
 	{ "P1_0", 4, 3 },
@@ -236,7 +241,7 @@ static const rbx_ipt_port cyclemb_ipp_skydest[] = {
 };
 
 static const rbx_game cyclemb_games[] = {
-	{ "cyclemb", NULL, "Cycle Maabou (Japan)", "1984", "Taito", "Cycle Maabou", "cyclemb", 0, 0, cyclemb_romr_cyclemb, cyclemb_roml_cyclemb, cyclemb_ipp_cyclemb, cyclemb_ipf_cyclemb, cyclemb_ips_cyclemb },
+	{ "cyclemb", NULL, "Cycle Maabou (Japan)", "1984", "Taito", "Cycle Maabou", "cyclemb", 0, 0, cyclemb_romr_cyclemb, cyclemb_roml_cyclemb, cyclemb_ipp_cyclemb, cyclemb_ipf_cyclemb, cyclemb_ips_cyclemb, cyclemb_ipa_cyclemb },
 	{ "skydest", NULL, "Sky Destroyer (Japan)", "1985", "Taito", "Cycle Maabou", "skydest", 0, 0, cyclemb_romr_skydest, cyclemb_roml_skydest, cyclemb_ipp_skydest, cyclemb_ipf_skydest, cyclemb_ips_skydest },
 };
 #define CYCLEMB_GAME_COUNT 2

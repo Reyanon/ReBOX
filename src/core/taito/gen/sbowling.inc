@@ -102,6 +102,11 @@ static const rbx_ipt_field sbowling_ipf_sbowling[] = {
 	{ 0x40, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Ball Control Check", 44, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Video Test", 46, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog sbowling_ipa_sbowling[] = {
+	{ 16, 30, 30, 30, 0x0, 0xff, 0 },
+	{ 17, 30, 30, 30, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port sbowling_ipp_sbowling[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -113,6 +118,6 @@ static const rbx_ipt_port sbowling_ipp_sbowling[] = {
 };
 
 static const rbx_game sbowling_games[] = {
-	{ "sbowling", NULL, "Strike Bowling", "1982", "Taito", "Strike Bowling", "sbowling", 90, RBX_GF_IMPERFECT_SND, sbowling_romr_sbowling, sbowling_roml_sbowling, sbowling_ipp_sbowling, sbowling_ipf_sbowling, sbowling_ips_sbowling },
+	{ "sbowling", NULL, "Strike Bowling", "1982", "Taito", "Strike Bowling", "sbowling", 90, RBX_GF_IMPERFECT_SND, sbowling_romr_sbowling, sbowling_roml_sbowling, sbowling_ipp_sbowling, sbowling_ipf_sbowling, sbowling_ips_sbowling, sbowling_ipa_sbowling },
 };
 #define SBOWLING_GAME_COUNT 1

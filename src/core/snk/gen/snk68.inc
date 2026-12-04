@@ -628,6 +628,11 @@ static const rbx_ipt_field snk68_ipf_ikari3[] = {
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk68_ipa_ikari3[] = {
+	{ 37, 5, 5, 5, 0x0, 0xf, 1 },
+	{ 38, 5, 5, 5, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk68_ipp_ikari3[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -878,6 +883,11 @@ static const rbx_ipt_field snk68_ipf_searchar[] = {
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk68_ipa_searchar[] = {
+	{ 37, 5, 5, 5, 0x0, 0xf, 1 },
+	{ 38, 5, 5, 5, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk68_ipp_searchar[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -1071,13 +1081,13 @@ static const rbx_game snk68_games[] = {
 	{ "streetsmw", "streetsm", "Street Smart (World version 1)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_streetsmw, snk68_roml_streetsmw, snk68_ipp_streetsj, snk68_ipf_streetsj, snk68_ips_streetsj },
 	{ "streetsmj", "streetsm", "Street Smart (Japan version 1)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_streetsmj, snk68_roml_streetsmj, snk68_ipp_streetsj, snk68_ipf_streetsj, snk68_ips_streetsj },
 	{ "streetsmwbl", "streetsm", "Street Smart (bootleg of World version 1)", "1989", "bootleg", "SNK 68000", "searchar", 0, 0, snk68_romr_streetsmwbl, snk68_roml_streetsmwbl, snk68_ipp_streetsj, snk68_ipf_streetsj, snk68_ips_streetsj },
-	{ "ikari3", NULL, "Ikari III - The Rescue (World version 1, 8-Way Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3, snk68_roml_ikari3, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3 },
-	{ "ikari3w", "ikari3", "Ikari III - The Rescue (World, Rotary Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3w, snk68_roml_ikari3w, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3 },
-	{ "ikari3u", "ikari3", "Ikari III - The Rescue (US, Rotary Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3u, snk68_roml_ikari3u, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3 },
-	{ "ikari3j", "ikari3", "Ikari Three (Japan, Rotary Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3j, snk68_roml_ikari3j, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3 },
-	{ "ikari3k", "ikari3", "Ikari Three (Korea, 8-Way Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3k, snk68_roml_ikari3k, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3 },
-	{ "searchar", NULL, "SAR - Search And Rescue (World)", "1989", "SNK", "SNK 68000", "searchar", 90, 0, snk68_romr_searchar, snk68_roml_searchar, snk68_ipp_searchar, snk68_ipf_searchar, snk68_ips_searchar },
-	{ "searcharu", "searchar", "SAR - Search And Rescue (US)", "1989", "SNK", "SNK 68000", "searchar", 90, 0, snk68_romr_searcharu, snk68_roml_searcharu, snk68_ipp_searchar, snk68_ipf_searchar, snk68_ips_searchar },
-	{ "searcharj", "searchar", "SAR - Search And Rescue (Japan version 3)", "1989", "SNK", "SNK 68000", "searchar", 90, 0, snk68_romr_searcharj, snk68_roml_searcharj, snk68_ipp_searchar, snk68_ipf_searchar, snk68_ips_searchar },
+	{ "ikari3", NULL, "Ikari III - The Rescue (World version 1, 8-Way Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3, snk68_roml_ikari3, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3, snk68_ipa_ikari3 },
+	{ "ikari3w", "ikari3", "Ikari III - The Rescue (World, Rotary Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3w, snk68_roml_ikari3w, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3, snk68_ipa_ikari3 },
+	{ "ikari3u", "ikari3", "Ikari III - The Rescue (US, Rotary Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3u, snk68_roml_ikari3u, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3, snk68_ipa_ikari3 },
+	{ "ikari3j", "ikari3", "Ikari Three (Japan, Rotary Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3j, snk68_roml_ikari3j, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3, snk68_ipa_ikari3 },
+	{ "ikari3k", "ikari3", "Ikari Three (Korea, 8-Way Joystick)", "1989", "SNK", "SNK 68000", "searchar", 0, 0, snk68_romr_ikari3k, snk68_roml_ikari3k, snk68_ipp_ikari3, snk68_ipf_ikari3, snk68_ips_ikari3, snk68_ipa_ikari3 },
+	{ "searchar", NULL, "SAR - Search And Rescue (World)", "1989", "SNK", "SNK 68000", "searchar", 90, 0, snk68_romr_searchar, snk68_roml_searchar, snk68_ipp_searchar, snk68_ipf_searchar, snk68_ips_searchar, snk68_ipa_searchar },
+	{ "searcharu", "searchar", "SAR - Search And Rescue (US)", "1989", "SNK", "SNK 68000", "searchar", 90, 0, snk68_romr_searcharu, snk68_roml_searcharu, snk68_ipp_searchar, snk68_ipf_searchar, snk68_ips_searchar, snk68_ipa_searchar },
+	{ "searcharj", "searchar", "SAR - Search And Rescue (Japan version 3)", "1989", "SNK", "SNK 68000", "searchar", 90, 0, snk68_romr_searcharj, snk68_roml_searcharj, snk68_ipp_searchar, snk68_ipf_searchar, snk68_ips_searchar, snk68_ipa_searchar },
 };
 #define SNK68_GAME_COUNT 17

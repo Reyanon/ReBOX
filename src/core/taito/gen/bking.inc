@@ -210,6 +210,13 @@ static const rbx_ipt_field bking_ipf_bking[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog bking_ipa_bking[] = {
+	{ 26, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 27, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 28, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 29, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port bking_ipp_bking[] = {
 	{ "IN0", 0, 3 },
 	{ "IN1", 3, 7 },
@@ -321,6 +328,13 @@ static const rbx_ipt_field bking_ipf_bking2[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog bking_ipa_bking2[] = {
+	{ 26, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 27, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 28, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 29, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port bking_ipp_bking2[] = {
 	{ "IN0", 0, 3 },
 	{ "IN1", 3, 7 },
@@ -335,8 +349,8 @@ static const rbx_ipt_port bking_ipp_bking2[] = {
 };
 
 static const rbx_game bking_games[] = {
-	{ "bking", NULL, "Birdie King", "1982", "Taito", "Birdie King", "bking", 270, 0, bking_romr_bking, bking_roml_bking, bking_ipp_bking, bking_ipf_bking, bking_ips_bking },
-	{ "bking2", NULL, "Birdie King 2", "1983", "Taito", "Birdie King", "bking", 90, 0, bking_romr_bking2, bking_roml_bking2, bking_ipp_bking2, bking_ipf_bking2, bking_ips_bking2 },
-	{ "bking3", NULL, "Birdie King 3", "1984", "Taito", "Birdie King", "bking3", 90, 0, bking_romr_bking3, bking_roml_bking3, bking_ipp_bking2, bking_ipf_bking2, bking_ips_bking2 },
+	{ "bking", NULL, "Birdie King", "1982", "Taito", "Birdie King", "bking", 270, 0, bking_romr_bking, bking_roml_bking, bking_ipp_bking, bking_ipf_bking, bking_ips_bking, bking_ipa_bking },
+	{ "bking2", NULL, "Birdie King 2", "1983", "Taito", "Birdie King", "bking", 90, 0, bking_romr_bking2, bking_roml_bking2, bking_ipp_bking2, bking_ipf_bking2, bking_ips_bking2, bking_ipa_bking2 },
+	{ "bking3", NULL, "Birdie King 3", "1984", "Taito", "Birdie King", "bking3", 90, 0, bking_romr_bking3, bking_roml_bking3, bking_ipp_bking2, bking_ipf_bking2, bking_ips_bking2, bking_ipa_bking2 },
 };
 #define BKING_GAME_COUNT 3

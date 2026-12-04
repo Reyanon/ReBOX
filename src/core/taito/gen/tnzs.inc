@@ -785,6 +785,11 @@ static const rbx_ipt_field tnzs_ipf_arknid2u[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog tnzs_ipa_arknid2u[] = {
+	{ 25, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 26, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port tnzs_ipp_arknid2u[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -860,6 +865,11 @@ static const rbx_ipt_field tnzs_ipf_arknoid2[] = {
 	{ 0x1, 0x0, RBX_IPT_COIN2, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog tnzs_ipa_arknoid2[] = {
+	{ 25, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 26, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port tnzs_ipp_arknoid2[] = {
 	{ "DSWA", 0, 6 },
@@ -1517,6 +1527,11 @@ static const rbx_ipt_field tnzs_ipf_jpopnics[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog tnzs_ipa_jpopnics[] = {
+	{ 24, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 25, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port tnzs_ipp_jpopnics[] = {
 	{ "DSWA", 0, 8 },
 	{ "DSWB", 8, 5 },
@@ -2013,6 +2028,11 @@ static const rbx_ipt_field tnzs_ipf_plumppop[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog tnzs_ipa_plumppop[] = {
+	{ 37, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 38, 70, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port tnzs_ipp_plumppop[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -2355,16 +2375,16 @@ static const rbx_ipt_port tnzs_ipp_tnzsop[] = {
 };
 
 static const rbx_game tnzs_games[] = {
-	{ "plumppop", NULL, "Plump Pop (Japan)", "1987", "Taito", "Taito TNZS", "plumppop", 0, 0, tnzs_romr_plumppop, tnzs_roml_plumppop, tnzs_ipp_plumppop, tnzs_ipf_plumppop, tnzs_ips_plumppop },
-	{ "jpopnics", NULL, "Jumping Pop (Nics, Korean hack of Plump Pop)", "1992", "Nics", "Taito TNZS", "jpopnics", 0, RBX_GF_IMPERFECT_GFX, tnzs_romr_jpopnics, tnzs_roml_jpopnics, tnzs_ipp_jpopnics, tnzs_ipf_jpopnics, tnzs_ips_jpopnics },
+	{ "plumppop", NULL, "Plump Pop (Japan)", "1987", "Taito", "Taito TNZS", "plumppop", 0, 0, tnzs_romr_plumppop, tnzs_roml_plumppop, tnzs_ipp_plumppop, tnzs_ipf_plumppop, tnzs_ips_plumppop, tnzs_ipa_plumppop },
+	{ "jpopnics", NULL, "Jumping Pop (Nics, Korean hack of Plump Pop)", "1992", "Nics", "Taito TNZS", "jpopnics", 0, RBX_GF_IMPERFECT_GFX, tnzs_romr_jpopnics, tnzs_roml_jpopnics, tnzs_ipp_jpopnics, tnzs_ipf_jpopnics, tnzs_ips_jpopnics, tnzs_ipa_jpopnics },
 	{ "extrmatn", NULL, "Extermination (World)", "1987", "Taito", "Taito TNZS", "extrmatn", 270, 0, tnzs_romr_extrmatn, tnzs_roml_extrmatn, tnzs_ipp_extrmatn, tnzs_ipf_extrmatn, tnzs_ips_extrmatn },
 	{ "extrmatnu", "extrmatn", "Extermination (US, World Games)", "1987", "Taito (World Games license)", "Taito TNZS", "extrmatn", 270, 0, tnzs_romr_extrmatnu, tnzs_roml_extrmatnu, tnzs_ipp_extrmatn, tnzs_ipf_extrmatn, tnzs_ips_extrmatn },
 	{ "extrmatnur", "extrmatn", "Extermination (US, Romstar)", "1987", "Taito America (Romstar license)", "Taito TNZS", "extrmatn", 270, 0, tnzs_romr_extrmatnur, tnzs_roml_extrmatnur, tnzs_ipp_extrmatn, tnzs_ipf_extrmatn, tnzs_ips_extrmatn },
 	{ "extrmatnj", "extrmatn", "Extermination (Japan)", "1987", "Taito", "Taito TNZS", "extrmatn", 270, 0, tnzs_romr_extrmatnj, tnzs_roml_extrmatnj, tnzs_ipp_extrmatn, tnzs_ipf_extrmatn, tnzs_ips_extrmatn },
-	{ "arknoid2", NULL, "Arkanoid: Revenge of DOH (World)", "1987", "Taito", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2, tnzs_roml_arknoid2, tnzs_ipp_arknoid2, tnzs_ipf_arknoid2, tnzs_ips_arknoid2 },
-	{ "arknoid2u", "arknoid2", "Arkanoid: Revenge of DOH (US)", "1987", "Taito America (Romstar license)", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2u, tnzs_roml_arknoid2u, tnzs_ipp_arknid2u, tnzs_ipf_arknid2u, tnzs_ips_arknid2u },
-	{ "arknoid2j", "arknoid2", "Arkanoid: Revenge of DOH (Japan)", "1987", "Taito", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2j, tnzs_roml_arknoid2j, tnzs_ipp_arknid2u, tnzs_ipf_arknid2u, tnzs_ips_arknid2u },
-	{ "arknoid2b", "arknoid2", "Arkanoid: Revenge of DOH (Japan bootleg)", "1987", "bootleg", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2b, tnzs_roml_arknoid2b, tnzs_ipp_arknid2u, tnzs_ipf_arknid2u, tnzs_ips_arknid2u },
+	{ "arknoid2", NULL, "Arkanoid: Revenge of DOH (World)", "1987", "Taito", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2, tnzs_roml_arknoid2, tnzs_ipp_arknoid2, tnzs_ipf_arknoid2, tnzs_ips_arknoid2, tnzs_ipa_arknoid2 },
+	{ "arknoid2u", "arknoid2", "Arkanoid: Revenge of DOH (US)", "1987", "Taito America (Romstar license)", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2u, tnzs_roml_arknoid2u, tnzs_ipp_arknid2u, tnzs_ipf_arknid2u, tnzs_ips_arknid2u, tnzs_ipa_arknid2u },
+	{ "arknoid2j", "arknoid2", "Arkanoid: Revenge of DOH (Japan)", "1987", "Taito", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2j, tnzs_roml_arknoid2j, tnzs_ipp_arknid2u, tnzs_ipf_arknid2u, tnzs_ips_arknid2u, tnzs_ipa_arknid2u },
+	{ "arknoid2b", "arknoid2", "Arkanoid: Revenge of DOH (Japan bootleg)", "1987", "bootleg", "Taito TNZS", "arknoid2", 270, 0, tnzs_romr_arknoid2b, tnzs_roml_arknoid2b, tnzs_ipp_arknid2u, tnzs_ipf_arknid2u, tnzs_ips_arknid2u, tnzs_ipa_arknid2u },
 	{ "drtoppel", NULL, "Dr. Toppel's Adventure (World)", "1987", "Kaneko / Taito", "Taito TNZS", "extrmatn", 90, 0, tnzs_romr_drtoppel, tnzs_roml_drtoppel, tnzs_ipp_drtoppel, tnzs_ipf_drtoppel, tnzs_ips_drtoppel },
 	{ "drtoppelu", "drtoppel", "Dr. Toppel's Adventure (US)", "1987", "Kaneko / Taito America", "Taito TNZS", "extrmatn", 90, 0, tnzs_romr_drtoppelu, tnzs_roml_drtoppelu, tnzs_ipp_drtopplu, tnzs_ipf_drtopplu, tnzs_ips_drtopplu },
 	{ "drtoppelj", "drtoppel", "Dr. Toppel's Tankentai (Japan)", "1987", "Kaneko / Taito", "Taito TNZS", "extrmatn", 90, 0, tnzs_romr_drtoppelj, tnzs_roml_drtoppelj, tnzs_ipp_drtopplu, tnzs_ipf_drtopplu, tnzs_ips_drtopplu },

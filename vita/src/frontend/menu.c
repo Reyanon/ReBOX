@@ -644,7 +644,7 @@ static int main_kind(int row)
 enum { S_SLOT, S_SAVE, S_LOAD, S_BACK, S_COUNT };
 
 #define D_NEON_N 7   // (user 11-22: the list's corridor knobs, in the list's options for now; the games' stay fixed)
-enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_MONITOR, D_CROP, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_THEME,
+enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_MONITOR, D_CROP, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_ART_OP, D_THEME,
 	D_LAYOUT, D_NEON,
 	D_NEONGAP = D_NEON + D_NEON_N, D_BACK, D_COUNT };   // (D_NEONGAP: the list corridor's walls apart, user 11-22)
 // the rows shown: Border color only with a border that shows it (Color, Marquee); the list's neon only in builds with
@@ -654,6 +654,11 @@ enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_MONITOR, D_CROP, D_FILTER, D_SCA
 #else
 #define NEON_ROWS 0
 #endif
+static const char *art_op_name(int k)   // (Off: opaque; then 90% .. 10%)
+{
+	static const char *const n[10] = { "Off", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%" };
+	return n[k >= 0 && k < 10 ? k : 0];
+}
 static int disp_list(int *k)
 {
 	int n = 0;
@@ -662,6 +667,7 @@ static int disp_list(int *k)
 			// (the game's view, in a game only: Monitor for a cabinet of several, Crop; user 12-01)
 			(d != D_MONITOR || (!s_list_mode && rbx_screens() > 1)) && (d != D_CROP || !s_list_mode) &&
 			(d != D_BORDER_COL || g_settings.border == RBX_BORDER_COLOR || g_settings.border == RBX_BORDER_MARQUEE) &&
+			(d != D_ART_OP || g_settings.border == RBX_BORDER_ARTWORK) &&   // (the bezel's opacity, issue #33)
 			(d < D_NEON || d > D_NEONGAP || NEON_ROWS))
 			k[n++] = d;
 	return n;
@@ -1124,6 +1130,7 @@ static const char *page_row_help(void)
 		case D_SCAN: return "Scanlines over the game picture, as on an arcade monitor";
 		case D_SCAN_STR: return "How dark the scanlines are";
 		case D_BORDER: return "Beside the game picture (4:3, Integer): black, a graphic, a color, or the marquee on a color";
+		case D_ART_OP: return "How much of the MAME artwork (bezel) shows: Off (all), or 90% to 10%";
 		case D_BORDER_COL: return "The border color (Border: Color, Marquee)";
 		case D_THEME: return "The colors of the menus";
 		case D_LAYOUT: return "The game list's layout (themes in ux0:data/rebox/themes/, see THEMES.md)";
@@ -1860,6 +1867,13 @@ static int item_choices(const char **out, int *cur, const char **title)
 		case D_SCAN: v = scan; n = RBX_SCAN_COUNT; *cur = g_settings.scan_type; *title = "Scanlines"; break;
 		case D_SCAN_STR: v = scan_str; n = RBX_SCAN_STRENGTH_COUNT; *cur = g_settings.scan_strength; *title = "Scanline strength"; break;
 		case D_BORDER: v = border; n = RBX_BORDER_COUNT; *cur = g_settings.border; *title = "Border"; break;
+		case D_ART_OP: {
+			static const char *ao[10];
+			for (int i = 0; i < 10; i++)
+				ao[i] = art_op_name(i);
+			v = ao; n = 10; *cur = g_settings.art_opacity; *title = "Artwork opacity";
+			break;
+		}
 		case D_BORDER_COL: v = border_col; n = RBX_BCOL_COUNT; *cur = g_settings.border_color; *title = "Border color"; break;
 		case D_THEME: v = s_theme_name; n = RBX_THEME_COUNT; *cur = g_settings.theme; *title = "Menu colors"; break;
 		case D_LAYOUT: {
@@ -2156,6 +2170,7 @@ static void change(int dir)
 			break;
 		}
 		case D_BORDER_COL: g_settings.border_color = wrap(g_settings.border_color + dir, RBX_BCOL_COUNT); break;
+		case D_ART_OP: g_settings.art_opacity = wrap(g_settings.art_opacity + dir, 10); break;
 		case D_THEME:
 			g_settings.theme = wrap(g_settings.theme + dir, RBX_THEME_COUNT);
 			s_drawn_h = 0; // (every colour changes: the whole screen again)
@@ -4268,7 +4283,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		}
 		case PAGE_DISPLAY: {
 			static const char *const names[D_NEON] = { "Show FPS", "Frame buffer", "Screen", "Rotate", "Monitor", "Crop", "Filter",
-				"Scanlines", "Scanline strength", "Border (4:3 / 2x)", "Border color", "Menu colors", "Layout" };
+				"Scanlines", "Scanline strength", "Border (4:3 / 2x)", "Border color", "Artwork opacity", "Menu colors", "Layout" };
 			const int d = disp_kind(i);
 			static char nn[48];
 			if (d == D_NEONGAP)
@@ -4296,6 +4311,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 			case D_SCAN_STR: v = scan_str[g_settings.scan_strength]; break;
 			case D_BORDER: v = border[g_settings.border]; break;
 			case D_BORDER_COL: v = border_col[g_settings.border_color]; break;
+			case D_ART_OP: v = art_op_name(g_settings.art_opacity); break;
 			case D_THEME: v = s_theme_name[g_settings.theme]; break;
 			case D_LAYOUT: {
 				const char *lv[RBX_LT_MAX];

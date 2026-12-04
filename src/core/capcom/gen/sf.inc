@@ -649,6 +649,11 @@ static const rbx_ipt_field sf_ipf_sfan[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 68, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff00, 0x0, RBX_IPT_PEDAL2, 2, 0, 0, "", 68, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog sf_ipa_sfan[] = {
+	{ 72, 100, 25, 25, 0x0, 0xff, 0 },
+	{ 73, 100, 25, 25, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port sf_ipp_sfan[] = {
 	{ "DSW1", 0, 12 },
 	{ "DSW2", 12, 10 },
@@ -983,10 +988,10 @@ static const rbx_game sf_games[] = {
 	{ "sf", NULL, "Street Fighter (US, set 1)", "1987", "Capcom", "Capcom Street Fighter", "sfus", 0, 0, sf_romr_sf, sf_roml_sf, sf_ipp_sfus, sf_ipf_sfus, sf_ips_sfus },
 	{ "sfua", "sf", "Street Fighter (US, set 2) (protected)", "1987", "Capcom", "Capcom Street Fighter", "sfjp", 0, 0, sf_romr_sfua, sf_roml_sfua, sf_ipp_sfjp, sf_ipf_sfjp, sf_ips_sfjp },
 	{ "sfj", "sf", "Street Fighter (Japan) (protected)", "1987", "Capcom", "Capcom Street Fighter", "sfjp", 0, 0, sf_romr_sfj, sf_roml_sfj, sf_ipp_sfjp, sf_ipf_sfjp, sf_ips_sfjp },
-	{ "sfjan", "sf", "Street Fighter (Japan, pneumatic buttons)", "1987", "Capcom", "Capcom Street Fighter", "sfan", 0, 0, sf_romr_sfjan, sf_roml_sfjan, sf_ipp_sfan, sf_ipf_sfan, sf_ips_sfan },
+	{ "sfjan", "sf", "Street Fighter (Japan, pneumatic buttons)", "1987", "Capcom", "Capcom Street Fighter", "sfan", 0, 0, sf_romr_sfjan, sf_roml_sfjan, sf_ipp_sfan, sf_ipf_sfan, sf_ips_sfan, sf_ipa_sfan },
 	{ "sfjbl", "sf", "Street Fighter (Japan, bootleg)", "1987", "bootleg", "Capcom Street Fighter", "sfjp", 0, 0, sf_romr_sfjbl, sf_roml_sfjbl, sf_ipp_sfjp, sf_ipf_sfjp, sf_ips_sfjp },
-	{ "sfan", "sf", "Street Fighter (World, pneumatic buttons)", "1987", "Capcom", "Capcom Street Fighter", "sfan", 0, 0, sf_romr_sfan, sf_roml_sfan, sf_ipp_sfan, sf_ipf_sfan, sf_ips_sfan },
-	{ "sfp", "sf", "Street Fighter (prototype)", "1987", "Capcom", "Capcom Street Fighter", "sfp", 0, 0, sf_romr_sfp, sf_roml_sfp, sf_ipp_sfan, sf_ipf_sfan, sf_ips_sfan },
+	{ "sfan", "sf", "Street Fighter (World, pneumatic buttons)", "1987", "Capcom", "Capcom Street Fighter", "sfan", 0, 0, sf_romr_sfan, sf_roml_sfan, sf_ipp_sfan, sf_ipf_sfan, sf_ips_sfan, sf_ipa_sfan },
+	{ "sfp", "sf", "Street Fighter (prototype)", "1987", "Capcom", "Capcom Street Fighter", "sfp", 0, 0, sf_romr_sfp, sf_roml_sfp, sf_ipp_sfan, sf_ipf_sfan, sf_ips_sfan, sf_ipa_sfan },
 	{ "sfw", "sf", "Street Fighter (World) (protected)", "1987", "Capcom", "Capcom Street Fighter", "sfjp", 0, 0, sf_romr_sfw, sf_roml_sfw, sf_ipp_sfjp, sf_ipf_sfjp, sf_ips_sfjp },
 };
 #define SF_GAME_COUNT 8

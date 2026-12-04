@@ -253,6 +253,15 @@ static const rbx_ipt_field konamim2_ipf_evilngt[] = {
 	{ 0x4, 0x4, RBX_IPT_SERVICE, 1, 0, 1, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffb, 0xfffb, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamim2_ipa_evilngt[] = {
+	{ 36, 50, 20, 20, 0x0, 0x27f, 0 },
+	{ 37, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 38, 50, 20, 20, 0x0, 0x27f, 0 },
+	{ 39, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 40, 50, 20, 20, 0x0, 0x27f, 0 },
+	{ 41, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamim2_ipp_evilngt[] = {
 	{ "DSW", 0, 1 },
 	{ "P1", 1, 11 },
@@ -414,6 +423,15 @@ static const rbx_ipt_field konamim2_ipf_hellngt[] = {
 	{ 0x4, 0x4, RBX_IPT_SERVICE, 1, 0, 1, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffb, 0xfffb, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamim2_ipa_hellngt[] = {
+	{ 36, 50, 16, 16, 0x0, 0x1ff, 0 },
+	{ 37, 50, 16, 16, 0x0, 0x17f, 0 },
+	{ 38, 50, 16, 16, 0x0, 0x1ff, 0 },
+	{ 39, 50, 16, 16, 0x0, 0x17f, 0 },
+	{ 40, 50, 16, 16, 0x0, 0x1ff, 0 },
+	{ 41, 50, 16, 16, 0x0, 0x17f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamim2_ipp_hellngt[] = {
 	{ "DSW", 0, 1 },
 	{ "P1", 1, 11 },
@@ -573,6 +591,13 @@ static const rbx_ipt_field konamim2_ipf_totlvice[] = {
 	{ 0x4, 0x4, RBX_IPT_SERVICE, 1, 0, 1, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffb, 0xfffb, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamim2_ipa_totlvice[] = {
+	{ 36, 50, 20, 20, 0x0, 0x27f, 0 },
+	{ 37, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 38, 50, 20, 20, 0x0, 0x27f, 0 },
+	{ 39, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamim2_ipp_totlvice[] = {
 	{ "DSW", 0, 1 },
 	{ "P1", 1, 11 },
@@ -589,13 +614,13 @@ static const rbx_ipt_port konamim2_ipp_totlvice[] = {
 
 static const rbx_game konamim2_games[] = {
 	{ "polystar", NULL, "Tobe! Polystars (ver JAA)", "1997", "Konami", "Konami M2", "polystar", 0, RBX_GF_IMPERFECT_SND, konamim2_romr_polystar, konamim2_roml_polystar, konamim2_ipp_polystar, konamim2_ipf_polystar, konamim2_ips_polystar },
-	{ "totlvice", NULL, "Total Vice (ver EBA)", "1997", "Konami", "Konami M2", "totlvice", 0, 0, konamim2_romr_totlvice, konamim2_roml_totlvice, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice },
-	{ "totlvicj", "totlvice", "Total Vice (ver JAD)", "1997", "Konami", "Konami M2", "totlvice", 0, RBX_GF_NOT_WORKING, konamim2_romr_totlvicj, konamim2_roml_totlvicj, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice },
-	{ "totlvica", "totlvice", "Total Vice (ver AAB)", "1997", "Konami", "Konami M2", "totlvice", 0, RBX_GF_NOT_WORKING, konamim2_romr_totlvica, konamim2_roml_totlvica, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice },
-	{ "totlvicu", "totlvice", "Total Vice (ver UAC)", "1997", "Konami", "Konami M2", "totlvice", 0, RBX_GF_NOT_WORKING, konamim2_romr_totlvicu, konamim2_roml_totlvicu, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice },
+	{ "totlvice", NULL, "Total Vice (ver EBA)", "1997", "Konami", "Konami M2", "totlvice", 0, 0, konamim2_romr_totlvice, konamim2_roml_totlvice, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice, konamim2_ipa_totlvice },
+	{ "totlvicj", "totlvice", "Total Vice (ver JAD)", "1997", "Konami", "Konami M2", "totlvice", 0, RBX_GF_NOT_WORKING, konamim2_romr_totlvicj, konamim2_roml_totlvicj, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice, konamim2_ipa_totlvice },
+	{ "totlvica", "totlvice", "Total Vice (ver AAB)", "1997", "Konami", "Konami M2", "totlvice", 0, RBX_GF_NOT_WORKING, konamim2_romr_totlvica, konamim2_roml_totlvica, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice, konamim2_ipa_totlvice },
+	{ "totlvicu", "totlvice", "Total Vice (ver UAC)", "1997", "Konami", "Konami M2", "totlvice", 0, RBX_GF_NOT_WORKING, konamim2_romr_totlvicu, konamim2_roml_totlvicu, konamim2_ipp_totlvice, konamim2_ipf_totlvice, konamim2_ips_totlvice, konamim2_ipa_totlvice },
 	{ "btltryst", NULL, "Battle Tryst (ver JAC)", "1998", "Konami", "Konami M2", "btltryst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamim2_romr_btltryst, konamim2_roml_btltryst, konamim2_ipp_btltryst, konamim2_ipf_btltryst, konamim2_ips_btltryst },
 	{ "heatof11", NULL, "Heat of Eleven '98 (ver EAA)", "1998", "Konami", "Konami M2", "heatof11", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamim2_romr_heatof11, konamim2_roml_heatof11, konamim2_ipp_heatof11, konamim2_ipf_heatof11, konamim2_ips_heatof11 },
-	{ "evilngt", NULL, "Evil Night (ver UBA)", "1998", "Konami", "Konami M2", "evilngt", 0, 0, konamim2_romr_evilngt, konamim2_roml_evilngt, konamim2_ipp_evilngt, konamim2_ipf_evilngt, konamim2_ips_evilngt },
-	{ "hellngt", "evilngt", "Hell Night (ver EAA)", "1998", "Konami", "Konami M2", "hellngt", 0, 0, konamim2_romr_hellngt, konamim2_roml_hellngt, konamim2_ipp_hellngt, konamim2_ipf_hellngt, konamim2_ips_hellngt },
+	{ "evilngt", NULL, "Evil Night (ver UBA)", "1998", "Konami", "Konami M2", "evilngt", 0, 0, konamim2_romr_evilngt, konamim2_roml_evilngt, konamim2_ipp_evilngt, konamim2_ipf_evilngt, konamim2_ips_evilngt, konamim2_ipa_evilngt },
+	{ "hellngt", "evilngt", "Hell Night (ver EAA)", "1998", "Konami", "Konami M2", "hellngt", 0, 0, konamim2_romr_hellngt, konamim2_roml_hellngt, konamim2_ipp_hellngt, konamim2_ipf_hellngt, konamim2_ips_hellngt, konamim2_ipa_hellngt },
 };
 #define KONAMIM2_GAME_COUNT 9

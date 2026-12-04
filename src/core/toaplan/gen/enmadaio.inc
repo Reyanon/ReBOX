@@ -227,6 +227,10 @@ static const rbx_ipt_field enmadaio_ipf_enmadaio[] = {
 	{ 0x4000, 0x4000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 120, 2, 255, 0, 0x0, 0x0 },
 	{ 0x8000, 0x8000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 122, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog enmadaio_ipa_enmadaio[] = {
+	{ 63, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port enmadaio_ipp_enmadaio[] = {
 	{ "SYS", 0, 8 },
 	{ "DSWA", 8, 7 },
@@ -238,6 +242,6 @@ static const rbx_ipt_port enmadaio_ipp_enmadaio[] = {
 };
 
 static const rbx_game enmadaio_games[] = {
-	{ "enmadaio", NULL, "Enma Daio (Japan)", "1993", "Toaplan / Taito", "Toaplan GP9001", "enmadaio", 0, 0, enmadaio_romr_enmadaio, enmadaio_roml_enmadaio, enmadaio_ipp_enmadaio, enmadaio_ipf_enmadaio, enmadaio_ips_enmadaio },
+	{ "enmadaio", NULL, "Enma Daio (Japan)", "1993", "Toaplan / Taito", "Toaplan GP9001", "enmadaio", 0, 0, enmadaio_romr_enmadaio, enmadaio_roml_enmadaio, enmadaio_ipp_enmadaio, enmadaio_ipf_enmadaio, enmadaio_ips_enmadaio, enmadaio_ipa_enmadaio },
 };
 #define ENMADAIO_GAME_COUNT 1

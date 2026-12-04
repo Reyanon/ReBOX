@@ -5,6 +5,8 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_NINTENDO_DIR}/nintendo_module.c
   ${RBX_NINTENDO_DIR}/boards/vsnes.c
   ${RBX_NINTENDO_DIR}/boards/punchout.c
+  ${RBX_NINTENDO_DIR}/boards/dkong.c
+  ${RBX_NINTENDO_DIR}/sound/dkong_snd.c
   ${RBX_NINTENDO_DIR}/video/ppu2c0x.c
   ${RBX_NINTENDO_DIR}/sound/nes_apu.c
 )

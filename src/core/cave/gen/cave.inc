@@ -2430,6 +2430,13 @@ static const rbx_ipt_field cave_ipf_ppsatan[] = {
 	{ 0x8000, 0x0, RBX_IPT_BUTTON1, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x18, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog cave_ipa_ppsatan[] = {
+	{ 11, 35, 8, 8, 0x0, 0x13f, 0 },
+	{ 13, 35, 8, 8, 0x0, 0xdf, 0 },
+	{ 14, 35, 8, 8, 0x0, 0x13f, 0 },
+	{ 16, 35, 8, 8, 0x0, 0xdf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port cave_ipp_ppsatan[] = {
 	{ "SYSTEM", 0, 11 },
 	{ "TOUCH1_X", 11, 2 },
@@ -2649,7 +2656,7 @@ static const rbx_game cave_games[] = {
 	{ "pacslot", NULL, "Pac-Slot", "1996", "Namco", "Cave 68000", "pacslot", 0, 0, cave_romr_pacslot, cave_roml_pacslot, cave_ipp_pacslot, cave_ipf_pacslot, cave_ips_pacslot },
 	{ "paceight", NULL, "Pac-Eight", "1996", "Namco", "Cave 68000", "paceight", 0, 0, cave_romr_paceight, cave_roml_paceight, cave_ipp_paceight, cave_ipf_paceight, cave_ips_paceight },
 	{ "paccarn", NULL, "Pac-Carnival", "1996", "Namco", "Cave 68000", "paccarn", 0, 0, cave_romr_paccarn, cave_roml_paccarn, cave_ipp_paccarn, cave_ipf_paccarn, cave_ips_paccarn },
-	{ "ppsatan", NULL, "Poka Poka Satan (Japan)", "1996", "Kato Seisakujo Co., Ltd.", "Cave 68000", "ppsatan", 0, RBX_GF_IMPERFECT_GFX, cave_romr_ppsatan, cave_roml_ppsatan, cave_ipp_ppsatan, cave_ipf_ppsatan, cave_ips_ppsatan },
+	{ "ppsatan", NULL, "Poka Poka Satan (Japan)", "1996", "Kato Seisakujo Co., Ltd.", "Cave 68000", "ppsatan", 0, RBX_GF_IMPERFECT_GFX, cave_romr_ppsatan, cave_roml_ppsatan, cave_ipp_ppsatan, cave_ipf_ppsatan, cave_ips_ppsatan, cave_ipa_ppsatan },
 	{ "tekkencw", NULL, "Tekken Card World", "1997", "Namco", "Cave 68000", "tekkencw", 0, 0, cave_romr_tekkencw, cave_roml_tekkencw, cave_ipp_tekkencw, cave_ipf_tekkencw, cave_ips_tekkencw },
 	{ "tekkenbs", NULL, "Tekken Battle Scratch", "1998", "Namco", "Cave 68000", "tekkenbs", 0, 0, cave_romr_tekkenbs, cave_roml_tekkenbs, cave_ipp_tekkenbs, cave_ipf_tekkenbs, cave_ips_tekkenbs },
 	{ "ddonpach", NULL, "DoDonPachi (World, 1997 2/ 5 Master Ver.)", "1997", "Cave (Atlus license)", "Cave 68000", "ddonpach", 270, 0, cave_romr_ddonpach, cave_roml_ddonpach, cave_ipp_cave, cave_ipf_cave, cave_ips_cave },

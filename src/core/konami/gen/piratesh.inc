@@ -107,6 +107,10 @@ static const rbx_ipt_field piratesh_ipf_piratesh[] = {
 	{ 0x4000, 0x4000, RBX_IPT_DIPSWITCH, 1, 0, 0, "DSW2:6", 28, 2, 255, 0, 0x0, 0x0 },
 	{ 0x8000, 0x8000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Redemption Type", 30, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog piratesh_ipa_piratesh[] = {
+	{ 19, 25, 1, 1, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port piratesh_ipp_piratesh[] = {
 	{ "IN0", 0, 16 },
 	{ "SPECIAL", 16, 3 },
@@ -118,6 +122,6 @@ static const rbx_ipt_port piratesh_ipp_piratesh[] = {
 };
 
 static const rbx_game piratesh_games[] = {
-	{ "piratesh", NULL, "Pirate Ship (ver UAA)", "1995", "Konami", "Konami Pirate Ship", "piratesh", 90, RBX_GF_IMPERFECT_GFX, piratesh_romr_piratesh, piratesh_roml_piratesh, piratesh_ipp_piratesh, piratesh_ipf_piratesh, piratesh_ips_piratesh },
+	{ "piratesh", NULL, "Pirate Ship (ver UAA)", "1995", "Konami", "Konami Pirate Ship", "piratesh", 90, RBX_GF_IMPERFECT_GFX, piratesh_romr_piratesh, piratesh_roml_piratesh, piratesh_ipp_piratesh, piratesh_ipf_piratesh, piratesh_ips_piratesh, piratesh_ipa_piratesh },
 };
 #define PIRATESH_GAME_COUNT 1

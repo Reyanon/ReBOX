@@ -2162,6 +2162,11 @@ static const rbx_ipt_field segaxbd_ipf_abcop[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_abcop[] = {
+	{ 21, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 22, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_abcop[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -2250,6 +2255,12 @@ static const rbx_ipt_field segaxbd_ipf_aburner[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaxbd_ipa_aburner[] = {
+	{ 21, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 22, 100, 4, 4, 0x40, 0xc0, 1 },
+	{ 23, 100, 79, 79, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaxbd_ipp_aburner[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
@@ -2343,6 +2354,12 @@ static const rbx_ipt_field segaxbd_ipf_aburner2[] = {
 	{ 0xff, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_aburner2[] = {
+	{ 20, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 21, 100, 4, 4, 0x40, 0xc0, 1 },
+	{ 22, 100, 79, 79, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_aburner2[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -2431,6 +2448,12 @@ static const rbx_ipt_field segaxbd_ipf_gprider[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 46, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x10, RBX_IPT_PEDAL, 1, 0, 0, "", 46, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x10, RBX_IPT_PEDAL2, 1, 0, 0, "", 46, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaxbd_ipa_gprider[] = {
+	{ 21, 100, 4, 4, 0x1, 0xff, 0 },
+	{ 22, 100, 20, 20, 0x10, 0xef, 1 },
+	{ 23, 100, 40, 40, 0x10, 0xef, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaxbd_ipp_gprider[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
@@ -2589,6 +2612,15 @@ static const rbx_ipt_field segaxbd_ipf_gprider_double[] = {
 	{ 0xff, 0x10, RBX_IPT_PEDAL, 2, 0, 0, "", 92, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x10, RBX_IPT_PEDAL2, 2, 0, 0, "", 92, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_gprider_double[] = {
+	{ 21, 100, 4, 4, 0x1, 0xff, 0 },
+	{ 22, 100, 20, 20, 0x10, 0xef, 1 },
+	{ 23, 100, 40, 40, 0x10, 0xef, 1 },
+	{ 45, 100, 4, 4, 0x1, 0xff, 0 },
+	{ 46, 100, 20, 20, 0x10, 0xef, 1 },
+	{ 47, 100, 40, 40, 0x10, 0xef, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_gprider_double[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -2697,6 +2729,11 @@ static const rbx_ipt_field segaxbd_ipf_lastsurv[] = {
 	{ 0xe0, 0xe0, RBX_IPT_UNUSED, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_lastsurv[] = {
+	{ 24, 1, 10, 0, 0x0, 0xf, 0 },
+	{ 29, 1, 10, 0, 0x0, 0xf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_lastsurv[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -2792,6 +2829,13 @@ static const rbx_ipt_field segaxbd_ipf_loffire[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_loffire[] = {
+	{ 25, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 26, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 27, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 28, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_loffire[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -2881,6 +2925,12 @@ static const rbx_ipt_field segaxbd_ipf_rachero[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaxbd_ipa_rachero[] = {
+	{ 21, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 22, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 23, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaxbd_ipp_rachero[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
@@ -3056,6 +3106,12 @@ static const rbx_ipt_field segaxbd_ipf_smgp[] = {
 	{ 0xff, 0x38, RBX_IPT_PEDAL, 1, 0, 0, "", 51, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x28, RBX_IPT_PEDAL2, 1, 0, 0, "", 51, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_smgp[] = {
+	{ 18, 100, 4, 4, 0x38, 0xc8, 0 },
+	{ 19, 100, 20, 20, 0x38, 0xb8, 0 },
+	{ 20, 100, 40, 40, 0x28, 0xa8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_smgp[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -3144,6 +3200,12 @@ static const rbx_ipt_field segaxbd_ipf_thndrbd1[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaxbd_ipa_thndrbd1[] = {
+	{ 21, 100, 4, 4, 0x1, 0xff, 1 },
+	{ 22, 100, 79, 79, 0x0, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x1, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaxbd_ipp_thndrbd1[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
@@ -3234,6 +3296,12 @@ static const rbx_ipt_field segaxbd_ipf_thndrbld[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaxbd_ipa_thndrbld[] = {
+	{ 21, 100, 4, 4, 0x1, 0xff, 1 },
+	{ 22, 100, 79, 79, 0x0, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x1, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaxbd_ipp_thndrbld[] = {
 	{ "mainpcb:IO0PORTA", 0, 3 },
 	{ "mainpcb:IO0PORTB", 3, 1 },
@@ -3248,48 +3316,48 @@ static const rbx_ipt_port segaxbd_ipp_thndrbld[] = {
 };
 
 static const rbx_game segaxbd_games[] = {
-	{ "aburner", NULL, "After Burner (VER 1.32, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner, segaxbd_roml_aburner, segaxbd_ipp_aburner, segaxbd_ipf_aburner, segaxbd_ips_aburner },
-	{ "aburner131", "aburner", "After Burner (VER 1.31, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner131, segaxbd_roml_aburner131, segaxbd_ipp_aburner, segaxbd_ipf_aburner, segaxbd_ips_aburner },
-	{ "aburner2", NULL, "After Burner II (VER 2.00, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner2, segaxbd_roml_aburner2, segaxbd_ipp_aburner2, segaxbd_ipf_aburner2, segaxbd_ips_aburner2 },
-	{ "aburner2g", "aburner2", "After Burner II (German, VER 2.01, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner2g, segaxbd_roml_aburner2g, segaxbd_ipp_aburner2, segaxbd_ipf_aburner2, segaxbd_ips_aburner2 },
-	{ "thndrbld", NULL, "Thunder Blade (upright) (FD1094 317-0056)", "1987", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_thndrbld, segaxbd_roml_thndrbld, segaxbd_ipp_thndrbld, segaxbd_ipf_thndrbld, segaxbd_ips_thndrbld },
-	{ "thndrbld1", "thndrbld", "Thunder Blade (deluxe/standing) (unprotected)", "1987", "Sega", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_thndrbld1, segaxbd_roml_thndrbld1, segaxbd_ipp_thndrbd1, segaxbd_ipf_thndrbd1, segaxbd_ips_thndrbd1 },
-	{ "lastsurv", NULL, "Last Survivor (Japan) (FD1094 317-0083)", "1989", "Sega", "Sega X-Board", "sega_lastsurv_fd1094", 0, 0, segaxbd_romr_lastsurv, segaxbd_roml_lastsurv, segaxbd_ipp_lastsurv, segaxbd_ipf_lastsurv, segaxbd_ips_lastsurv },
-	{ "loffire", NULL, "Line of Fire / Bakudan Yarou (World) (FD1094 317-0136)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094:loffire", 0, 0, segaxbd_romr_loffire, segaxbd_roml_loffire, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire },
-	{ "loffireu", "loffire", "Line of Fire / Bakudan Yarou (US) (FD1094 317-0135)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094:loffire", 0, 0, segaxbd_romr_loffireu, segaxbd_roml_loffireu, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire },
-	{ "loffirej", "loffire", "Line of Fire / Bakudan Yarou (Japan) (FD1094 317-0134)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094:loffire", 0, 0, segaxbd_romr_loffirej, segaxbd_roml_loffirej, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire },
-	{ "rachero", NULL, "Racing Hero (FD1094 317-0144)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_rachero, segaxbd_roml_rachero, segaxbd_ipp_rachero, segaxbd_ipf_rachero, segaxbd_ips_rachero },
-	{ "smgp", NULL, "Super Monaco GP (World, Rev B) (FD1094 317-0126a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgp, segaxbd_roml_smgp, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgp6", "smgp", "Super Monaco GP (World, Rev A) (FD1094 317-0126a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgp6, segaxbd_roml_smgp6, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgp5", "smgp", "Super Monaco GP (World) (FD1094 317-0126)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgp5, segaxbd_roml_smgp5, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpu", "smgp", "Super Monaco GP (US, Rev C) (FD1094 317-0125a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpu, segaxbd_roml_smgpu, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpu1", "smgp", "Super Monaco GP (US, Rev B) (FD1094 317-0125a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpu1, segaxbd_roml_smgpu1, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpu2", "smgp", "Super Monaco GP (US, Rev A) (FD1094 317-0125a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpu2, segaxbd_roml_smgpu2, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpj", "smgp", "Super Monaco GP (Japan, Rev B) (FD1094 317-0124a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpj, segaxbd_roml_smgpj, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpja", "smgp", "Super Monaco GP (Japan, Rev A) (FD1094 317-0124a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpja, segaxbd_roml_smgpja, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "abcop", NULL, "A.B. Cop (World) (FD1094 317-0169b)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_abcop, segaxbd_roml_abcop, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop },
-	{ "abcopj", "abcop", "A.B. Cop (Japan) (FD1094 317-0169b)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_abcopj, segaxbd_roml_abcopj, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop },
-	{ "gpriders", "gprider", "GP Rider (World, FD1094 317-0163)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094:gprider", 0, 0, segaxbd_romr_gpriders, segaxbd_roml_gpriders, segaxbd_ipp_gprider, segaxbd_ipf_gprider, segaxbd_ips_gprider },
-	{ "gpriderus", "gprider", "GP Rider (US, FD1094 317-0162)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094:gprider", 0, 0, segaxbd_romr_gpriderus, segaxbd_roml_gpriderus, segaxbd_ipp_gprider, segaxbd_ipf_gprider, segaxbd_ips_gprider },
-	{ "gpriderjs", "gprider", "GP Rider (Japan, FD1094 317-0161)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094:gprider", 0, 0, segaxbd_romr_gpriderjs, segaxbd_roml_gpriderjs, segaxbd_ipp_gprider, segaxbd_ipf_gprider, segaxbd_ips_gprider },
-	{ "gprider", NULL, "GP Rider (World, FD1094 317-0163) (Twin setup)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094_double:gprider_double", 0, 0, segaxbd_romr_gprider, segaxbd_roml_gprider, segaxbd_ipp_gprider_double, segaxbd_ipf_gprider_double, segaxbd_ips_gprider_double },
-	{ "gprideru", "gprider", "GP Rider (US, FD1094 317-0162) (Twin setup)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094_double:gprider_double", 0, 0, segaxbd_romr_gprideru, segaxbd_roml_gprideru, segaxbd_ipp_gprider_double, segaxbd_ipf_gprider_double, segaxbd_ips_gprider_double },
-	{ "gpriderj", "gprider", "GP Rider (Japan, FD1094 317-0161) (Twin setup)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094_double:gprider_double", 0, 0, segaxbd_romr_gpriderj, segaxbd_roml_gpriderj, segaxbd_ipp_gprider_double, segaxbd_ipf_gprider_double, segaxbd_ips_gprider_double },
+	{ "aburner", NULL, "After Burner (VER 1.32, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner, segaxbd_roml_aburner, segaxbd_ipp_aburner, segaxbd_ipf_aburner, segaxbd_ips_aburner, segaxbd_ipa_aburner },
+	{ "aburner131", "aburner", "After Burner (VER 1.31, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner131, segaxbd_roml_aburner131, segaxbd_ipp_aburner, segaxbd_ipf_aburner, segaxbd_ips_aburner, segaxbd_ipa_aburner },
+	{ "aburner2", NULL, "After Burner II (VER 2.00, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner2, segaxbd_roml_aburner2, segaxbd_ipp_aburner2, segaxbd_ipf_aburner2, segaxbd_ips_aburner2, segaxbd_ipa_aburner2 },
+	{ "aburner2g", "aburner2", "After Burner II (German, VER 2.01, deluxe/upright)", "1987", "Sega", "Sega X-Board", "sega_aburner2:aburner2", 0, 0, segaxbd_romr_aburner2g, segaxbd_roml_aburner2g, segaxbd_ipp_aburner2, segaxbd_ipf_aburner2, segaxbd_ips_aburner2, segaxbd_ipa_aburner2 },
+	{ "thndrbld", NULL, "Thunder Blade (upright) (FD1094 317-0056)", "1987", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_thndrbld, segaxbd_roml_thndrbld, segaxbd_ipp_thndrbld, segaxbd_ipf_thndrbld, segaxbd_ips_thndrbld, segaxbd_ipa_thndrbld },
+	{ "thndrbld1", "thndrbld", "Thunder Blade (deluxe/standing) (unprotected)", "1987", "Sega", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_thndrbld1, segaxbd_roml_thndrbld1, segaxbd_ipp_thndrbd1, segaxbd_ipf_thndrbd1, segaxbd_ips_thndrbd1, segaxbd_ipa_thndrbd1 },
+	{ "lastsurv", NULL, "Last Survivor (Japan) (FD1094 317-0083)", "1989", "Sega", "Sega X-Board", "sega_lastsurv_fd1094", 0, 0, segaxbd_romr_lastsurv, segaxbd_roml_lastsurv, segaxbd_ipp_lastsurv, segaxbd_ipf_lastsurv, segaxbd_ips_lastsurv, segaxbd_ipa_lastsurv },
+	{ "loffire", NULL, "Line of Fire / Bakudan Yarou (World) (FD1094 317-0136)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094:loffire", 0, 0, segaxbd_romr_loffire, segaxbd_roml_loffire, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire, segaxbd_ipa_loffire },
+	{ "loffireu", "loffire", "Line of Fire / Bakudan Yarou (US) (FD1094 317-0135)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094:loffire", 0, 0, segaxbd_romr_loffireu, segaxbd_roml_loffireu, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire, segaxbd_ipa_loffire },
+	{ "loffirej", "loffire", "Line of Fire / Bakudan Yarou (Japan) (FD1094 317-0134)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094:loffire", 0, 0, segaxbd_romr_loffirej, segaxbd_roml_loffirej, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire, segaxbd_ipa_loffire },
+	{ "rachero", NULL, "Racing Hero (FD1094 317-0144)", "1989", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_rachero, segaxbd_roml_rachero, segaxbd_ipp_rachero, segaxbd_ipf_rachero, segaxbd_ips_rachero, segaxbd_ipa_rachero },
+	{ "smgp", NULL, "Super Monaco GP (World, Rev B) (FD1094 317-0126a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgp, segaxbd_roml_smgp, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgp6", "smgp", "Super Monaco GP (World, Rev A) (FD1094 317-0126a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgp6, segaxbd_roml_smgp6, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgp5", "smgp", "Super Monaco GP (World) (FD1094 317-0126)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgp5, segaxbd_roml_smgp5, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpu", "smgp", "Super Monaco GP (US, Rev C) (FD1094 317-0125a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpu, segaxbd_roml_smgpu, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpu1", "smgp", "Super Monaco GP (US, Rev B) (FD1094 317-0125a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpu1, segaxbd_roml_smgpu1, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpu2", "smgp", "Super Monaco GP (US, Rev A) (FD1094 317-0125a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpu2, segaxbd_roml_smgpu2, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpj", "smgp", "Super Monaco GP (Japan, Rev B) (FD1094 317-0124a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpj, segaxbd_roml_smgpj, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpja", "smgp", "Super Monaco GP (Japan, Rev A) (FD1094 317-0124a)", "1989", "Sega", "Sega X-Board", "sega_smgp_fd1094:smgp", 0, 0, segaxbd_romr_smgpja, segaxbd_roml_smgpja, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "abcop", NULL, "A.B. Cop (World) (FD1094 317-0169b)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_abcop, segaxbd_roml_abcop, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop, segaxbd_ipa_abcop },
+	{ "abcopj", "abcop", "A.B. Cop (Japan) (FD1094 317-0169b)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094", 0, 0, segaxbd_romr_abcopj, segaxbd_roml_abcopj, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop, segaxbd_ipa_abcop },
+	{ "gpriders", "gprider", "GP Rider (World, FD1094 317-0163)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094:gprider", 0, 0, segaxbd_romr_gpriders, segaxbd_roml_gpriders, segaxbd_ipp_gprider, segaxbd_ipf_gprider, segaxbd_ips_gprider, segaxbd_ipa_gprider },
+	{ "gpriderus", "gprider", "GP Rider (US, FD1094 317-0162)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094:gprider", 0, 0, segaxbd_romr_gpriderus, segaxbd_roml_gpriderus, segaxbd_ipp_gprider, segaxbd_ipf_gprider, segaxbd_ips_gprider, segaxbd_ipa_gprider },
+	{ "gpriderjs", "gprider", "GP Rider (Japan, FD1094 317-0161)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094:gprider", 0, 0, segaxbd_romr_gpriderjs, segaxbd_roml_gpriderjs, segaxbd_ipp_gprider, segaxbd_ipf_gprider, segaxbd_ips_gprider, segaxbd_ipa_gprider },
+	{ "gprider", NULL, "GP Rider (World, FD1094 317-0163) (Twin setup)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094_double:gprider_double", 0, 0, segaxbd_romr_gprider, segaxbd_roml_gprider, segaxbd_ipp_gprider_double, segaxbd_ipf_gprider_double, segaxbd_ips_gprider_double, segaxbd_ipa_gprider_double },
+	{ "gprideru", "gprider", "GP Rider (US, FD1094 317-0162) (Twin setup)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094_double:gprider_double", 0, 0, segaxbd_romr_gprideru, segaxbd_roml_gprideru, segaxbd_ipp_gprider_double, segaxbd_ipf_gprider_double, segaxbd_ips_gprider_double, segaxbd_ipa_gprider_double },
+	{ "gpriderj", "gprider", "GP Rider (Japan, FD1094 317-0161) (Twin setup)", "1990", "Sega", "Sega X-Board", "sega_xboard_fd1094_double:gprider_double", 0, 0, segaxbd_romr_gpriderj, segaxbd_roml_gpriderj, segaxbd_ipp_gprider_double, segaxbd_ipf_gprider_double, segaxbd_ips_gprider_double, segaxbd_ipa_gprider_double },
 	{ "rascot", NULL, "Royal Ascot (Japan, terminal?)", "1991", "Sega", "Sega X-Board", "sega_rascot", 0, RBX_GF_NOT_WORKING, segaxbd_romr_rascot, segaxbd_roml_rascot, segaxbd_ipp_rascot, segaxbd_ipf_rascot, segaxbd_ips_rascot },
-	{ "thndrbldd", "thndrbld", "Thunder Blade (upright) (bootleg of FD1094 317-0056 set)", "1987", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_thndrbldd, segaxbd_roml_thndrbldd, segaxbd_ipp_thndrbld, segaxbd_ipf_thndrbld, segaxbd_ips_thndrbld },
-	{ "racherod", "rachero", "Racing Hero (bootleg of FD1094 317-0144 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_racherod, segaxbd_roml_racherod, segaxbd_ipp_rachero, segaxbd_ipf_rachero, segaxbd_ips_rachero },
-	{ "smgpd", "smgp", "Super Monaco GP (World, Rev B) (bootleg of FD1094 317-0126a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpd, segaxbd_roml_smgpd, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgp6d", "smgp", "Super Monaco GP (World, Rev A) (bootleg of FD1094 317-0126a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgp6d, segaxbd_roml_smgp6d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgp5d", "smgp", "Super Monaco GP (World) (bootleg of FD1094 317-0126 set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgp5d, segaxbd_roml_smgp5d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpud", "smgp", "Super Monaco GP (US, Rev C) (bootleg of FD1094 317-0125a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpud, segaxbd_roml_smgpud, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpu1d", "smgp", "Super Monaco GP (US, Rev B) (bootleg of FD1094 317-0125a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpu1d, segaxbd_roml_smgpu1d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpu2d", "smgp", "Super Monaco GP (US, Rev A) (bootleg of FD1094 317-0125a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpu2d, segaxbd_roml_smgpu2d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "smgpjd", "smgp", "Super Monaco GP (Japan, Rev B) (bootleg of FD1094 317-0124a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpjd, segaxbd_roml_smgpjd, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp },
-	{ "lastsurvd", "lastsurv", "Last Survivor (Japan) (bootleg of FD1094 317-0083 set)", "1989", "bootleg", "Sega X-Board", "sega_lastsurv", 0, 0, segaxbd_romr_lastsurvd, segaxbd_roml_lastsurvd, segaxbd_ipp_lastsurv, segaxbd_ipf_lastsurv, segaxbd_ips_lastsurv },
-	{ "abcopd", "abcop", "A.B. Cop (World) (bootleg of FD1094 317-0169b set)", "1990", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_abcopd, segaxbd_roml_abcopd, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop },
-	{ "abcopjd", "abcop", "A.B. Cop (Japan) (bootleg of FD1094 317-0169b set)", "1990", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_abcopjd, segaxbd_roml_abcopjd, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop },
-	{ "loffired", "loffire", "Line of Fire / Bakudan Yarou (World) (bootleg of FD1094 317-0136 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard:loffire", 0, 0, segaxbd_romr_loffired, segaxbd_roml_loffired, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire },
-	{ "loffireud", "loffire", "Line of Fire / Bakudan Yarou (US) (bootleg of FD1094 317-0135 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard:loffire", 0, 0, segaxbd_romr_loffireud, segaxbd_roml_loffireud, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire },
-	{ "loffirejd", "loffire", "Line of Fire / Bakudan Yarou (Japan) (bootleg of FD1094 317-0134 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard:loffire", 0, 0, segaxbd_romr_loffirejd, segaxbd_roml_loffirejd, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire },
+	{ "thndrbldd", "thndrbld", "Thunder Blade (upright) (bootleg of FD1094 317-0056 set)", "1987", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_thndrbldd, segaxbd_roml_thndrbldd, segaxbd_ipp_thndrbld, segaxbd_ipf_thndrbld, segaxbd_ips_thndrbld, segaxbd_ipa_thndrbld },
+	{ "racherod", "rachero", "Racing Hero (bootleg of FD1094 317-0144 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_racherod, segaxbd_roml_racherod, segaxbd_ipp_rachero, segaxbd_ipf_rachero, segaxbd_ips_rachero, segaxbd_ipa_rachero },
+	{ "smgpd", "smgp", "Super Monaco GP (World, Rev B) (bootleg of FD1094 317-0126a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpd, segaxbd_roml_smgpd, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgp6d", "smgp", "Super Monaco GP (World, Rev A) (bootleg of FD1094 317-0126a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgp6d, segaxbd_roml_smgp6d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgp5d", "smgp", "Super Monaco GP (World) (bootleg of FD1094 317-0126 set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgp5d, segaxbd_roml_smgp5d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpud", "smgp", "Super Monaco GP (US, Rev C) (bootleg of FD1094 317-0125a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpud, segaxbd_roml_smgpud, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpu1d", "smgp", "Super Monaco GP (US, Rev B) (bootleg of FD1094 317-0125a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpu1d, segaxbd_roml_smgpu1d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpu2d", "smgp", "Super Monaco GP (US, Rev A) (bootleg of FD1094 317-0125a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpu2d, segaxbd_roml_smgpu2d, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "smgpjd", "smgp", "Super Monaco GP (Japan, Rev B) (bootleg of FD1094 317-0124a set)", "1989", "bootleg", "Sega X-Board", "sega_smgp:smgp", 0, 0, segaxbd_romr_smgpjd, segaxbd_roml_smgpjd, segaxbd_ipp_smgp, segaxbd_ipf_smgp, segaxbd_ips_smgp, segaxbd_ipa_smgp },
+	{ "lastsurvd", "lastsurv", "Last Survivor (Japan) (bootleg of FD1094 317-0083 set)", "1989", "bootleg", "Sega X-Board", "sega_lastsurv", 0, 0, segaxbd_romr_lastsurvd, segaxbd_roml_lastsurvd, segaxbd_ipp_lastsurv, segaxbd_ipf_lastsurv, segaxbd_ips_lastsurv, segaxbd_ipa_lastsurv },
+	{ "abcopd", "abcop", "A.B. Cop (World) (bootleg of FD1094 317-0169b set)", "1990", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_abcopd, segaxbd_roml_abcopd, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop, segaxbd_ipa_abcop },
+	{ "abcopjd", "abcop", "A.B. Cop (Japan) (bootleg of FD1094 317-0169b set)", "1990", "bootleg", "Sega X-Board", "sega_xboard", 0, 0, segaxbd_romr_abcopjd, segaxbd_roml_abcopjd, segaxbd_ipp_abcop, segaxbd_ipf_abcop, segaxbd_ips_abcop, segaxbd_ipa_abcop },
+	{ "loffired", "loffire", "Line of Fire / Bakudan Yarou (World) (bootleg of FD1094 317-0136 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard:loffire", 0, 0, segaxbd_romr_loffired, segaxbd_roml_loffired, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire, segaxbd_ipa_loffire },
+	{ "loffireud", "loffire", "Line of Fire / Bakudan Yarou (US) (bootleg of FD1094 317-0135 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard:loffire", 0, 0, segaxbd_romr_loffireud, segaxbd_roml_loffireud, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire, segaxbd_ipa_loffire },
+	{ "loffirejd", "loffire", "Line of Fire / Bakudan Yarou (Japan) (bootleg of FD1094 317-0134 set)", "1989", "bootleg", "Sega X-Board", "sega_xboard:loffire", 0, 0, segaxbd_romr_loffirejd, segaxbd_roml_loffirejd, segaxbd_ipp_loffire, segaxbd_ipf_loffire, segaxbd_ips_loffire, segaxbd_ipa_loffire },
 };
 #define SEGAXBD_GAME_COUNT 43

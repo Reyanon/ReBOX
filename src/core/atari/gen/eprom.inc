@@ -208,6 +208,13 @@ static const rbx_ipt_field eprom_ipf_eprom[] = {
 	{ 0x4, 0x0, RBX_IPT_COIN3, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf8, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog eprom_ipa_eprom[] = {
+	{ 17, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 18, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 19, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 20, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port eprom_ipp_eprom[] = {
 	{ "260000", 0, 6 },
 	{ "260010", 6, 11 },
@@ -249,6 +256,13 @@ static const rbx_ipt_field eprom_ipf_guts[] = {
 	{ 0x2, 0x0, RBX_IPT_COIN2, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4, 0x0, RBX_IPT_COIN3, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf8, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog eprom_ipa_guts[] = {
+	{ 17, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 18, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 19, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 20, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port eprom_ipp_guts[] = {
 	{ "260000", 0, 6 },
@@ -302,10 +316,10 @@ static const rbx_ipt_port eprom_ipp_klaxp[] = {
 };
 
 static const rbx_game eprom_games[] = {
-	{ "eprom", NULL, "Escape from the Planet of the Robot Monsters (set 1)", "1989", "Atari Games", "Atari Escape", "eprom", 0, 0, eprom_romr_eprom, eprom_roml_eprom, eprom_ipp_eprom, eprom_ipf_eprom, eprom_ips_eprom },
-	{ "eprom2", "eprom", "Escape from the Planet of the Robot Monsters (set 2)", "1989", "Atari Games", "Atari Escape", "eprom", 0, 0, eprom_romr_eprom2, eprom_roml_eprom2, eprom_ipp_eprom, eprom_ipf_eprom, eprom_ips_eprom },
+	{ "eprom", NULL, "Escape from the Planet of the Robot Monsters (set 1)", "1989", "Atari Games", "Atari Escape", "eprom", 0, 0, eprom_romr_eprom, eprom_roml_eprom, eprom_ipp_eprom, eprom_ipf_eprom, eprom_ips_eprom, eprom_ipa_eprom },
+	{ "eprom2", "eprom", "Escape from the Planet of the Robot Monsters (set 2)", "1989", "Atari Games", "Atari Escape", "eprom", 0, 0, eprom_romr_eprom2, eprom_roml_eprom2, eprom_ipp_eprom, eprom_ipf_eprom, eprom_ips_eprom, eprom_ipa_eprom },
 	{ "klaxp1", "klax", "Klax (prototype set 1)", "1989", "Atari Games", "Atari Escape", "klaxp", 0, 0, eprom_romr_klaxp1, eprom_roml_klaxp1, eprom_ipp_klaxp, eprom_ipf_klaxp, eprom_ips_klaxp },
 	{ "klaxp2", "klax", "Klax (prototype set 2)", "1989", "Atari Games", "Atari Escape", "klaxp", 0, 0, eprom_romr_klaxp2, eprom_roml_klaxp2, eprom_ipp_klaxp, eprom_ipf_klaxp, eprom_ips_klaxp },
-	{ "guts", NULL, "Guts n' Glory (prototype)", "1989", "Atari Games", "Atari Escape", "guts", 0, 0, eprom_romr_guts, eprom_roml_guts, eprom_ipp_guts, eprom_ipf_guts, eprom_ips_guts },
+	{ "guts", NULL, "Guts n' Glory (prototype)", "1989", "Atari Games", "Atari Escape", "guts", 0, 0, eprom_romr_guts, eprom_roml_guts, eprom_ipp_guts, eprom_ipf_guts, eprom_ips_guts, eprom_ipa_guts },
 };
 #define EPROM_GAME_COUNT 5

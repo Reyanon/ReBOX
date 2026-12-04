@@ -644,6 +644,12 @@ static const rbx_ipt_field viper_ipf_code1d[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 44, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 44, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog viper_ipa_code1d[] = {
+	{ 41, 50, 50, 50, 0x0, 0xff, 1 },
+	{ 43, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 45, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port viper_ipp_code1d[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -758,6 +764,14 @@ static const rbx_ipt_field viper_ipf_gticlub2[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff00, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog viper_ipa_gticlub2[] = {
+	{ 41, 50, 50, 50, 0x8, 0x7, 0 },
+	{ 42, 50, 50, 50, 0x0, 0xff, 1 },
+	{ 44, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 46, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 48, 100, 25, 25, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_gticlub2[] = {
 	{ "IN0", 0, 1 },
@@ -874,6 +888,14 @@ static const rbx_ipt_field viper_ipf_gticlub2ea[] = {
 	{ 0xff00, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog viper_ipa_gticlub2ea[] = {
+	{ 41, 50, 50, 50, 0x8, 0x7, 0 },
+	{ 42, 50, 50, 50, 0x0, 0xff, 1 },
+	{ 44, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 46, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 48, 100, 25, 25, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port viper_ipp_gticlub2ea[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -966,6 +988,13 @@ static const rbx_ipt_field viper_ipf_jpark3[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog viper_ipa_jpark3[] = {
+	{ 34, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 36, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 38, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 40, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_jpark3[] = {
 	{ "IN0", 0, 1 },
@@ -1189,6 +1218,13 @@ static const rbx_ipt_field viper_ipf_mocapb[] = {
 	{ 0xf000, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_PEDAL2, 2, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog viper_ipa_mocapb[] = {
+	{ 41, 50, 25, 25, 0x0, 0xfff, 1 },
+	{ 43, 50, 25, 25, 0x0, 0xfff, 1 },
+	{ 45, 50, 25, 25, 0x0, 0xfff, 1 },
+	{ 47, 50, 25, 25, 0x0, 0xfff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port viper_ipp_mocapb[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -1294,6 +1330,13 @@ static const rbx_ipt_field viper_ipf_mocapglf[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog viper_ipa_mocapglf[] = {
+	{ 36, 15, 1, 1, 0x0, 0xffff, 0 },
+	{ 37, 15, 1, 1, 0x0, 0xffff, 0 },
+	{ 38, 15, 1, 1, 0x0, 0xffff, 0 },
+	{ 39, 15, 1, 1, 0x0, 0xffff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_mocapglf[] = {
 	{ "IN0", 0, 1 },
@@ -1407,6 +1450,13 @@ static const rbx_ipt_field viper_ipf_p911[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog viper_ipa_p911[] = {
+	{ 37, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 39, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 41, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 43, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port viper_ipp_p911[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -1518,6 +1568,13 @@ static const rbx_ipt_field viper_ipf_p9112[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog viper_ipa_p9112[] = {
+	{ 37, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 39, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 41, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 43, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_p9112[] = {
 	{ "IN0", 0, 1 },
@@ -2076,6 +2133,12 @@ static const rbx_ipt_field viper_ipf_thrild2[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog viper_ipa_thrild2[] = {
+	{ 41, 50, 50, 50, 0x800, 0x7ff, 0 },
+	{ 43, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 45, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port viper_ipp_thrild2[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -2291,6 +2354,13 @@ static const rbx_ipt_field viper_ipf_wcombat2p[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog viper_ipa_wcombat2p[] = {
+	{ 37, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 39, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 41, 15, 1, 1, 0xe0, 0x510, 0 },
+	{ 43, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_wcombat2p[] = {
 	{ "IN0", 0, 1 },
@@ -2508,6 +2578,13 @@ static const rbx_ipt_field viper_ipf_xtrial[] = {
 	{ 0xff00, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog viper_ipa_xtrial[] = {
+	{ 41, 50, 50, 50, 0x0, 0xff, 1 },
+	{ 43, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 45, 50, 25, 25, 0x0, 0xff, 1 },
+	{ 47, 100, 25, 25, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port viper_ipp_xtrial[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -2532,38 +2609,38 @@ static const rbx_game viper_games[] = {
 	{ "ppp2nd", "kviper", "ParaParaParadise 2nd Mix (JAA)", "2001", "Konami", "Konami Viper", "viper_ppp", 0, RBX_GF_NOT_WORKING, viper_romr_ppp2nd, viper_roml_ppp2nd, viper_ipp_ppp2nd, viper_ipf_ppp2nd, viper_ips_ppp2nd },
 	{ "ppp2nda", "ppp2nd", "ParaParaParadise 2nd Mix (AAA)", "2001", "Konami", "Konami Viper", "viper_ppp", 0, RBX_GF_NOT_WORKING, viper_romr_ppp2nda, viper_roml_ppp2nda, viper_ipp_ppp2nd, viper_ipf_ppp2nd, viper_ips_ppp2nd },
 	{ "boxingm", "kviper", "Boxing Mania: Ashita no Joe (ver JAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_boxingm, viper_roml_boxingm, viper_ipp_boxingm, viper_ipf_boxingm, viper_ips_boxingm },
-	{ "code1d", "kviper", "Code One Dispatch Ver 1.21 (ver UAD)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_code1d, viper_roml_code1d, viper_ipp_code1d, viper_ipf_code1d, viper_ips_code1d },
-	{ "code1db", "code1d", "Code One Dispatch Ver 1.16 (ver UAB)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_code1db, viper_roml_code1db, viper_ipp_code1d, viper_ipf_code1d, viper_ips_code1d },
-	{ "gticlub2", "kviper", "GTI Club: Corso Italiano (ver JAB)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_gticlub2, viper_roml_gticlub2, viper_ipp_gticlub2, viper_ipf_gticlub2, viper_ips_gticlub2 },
-	{ "gticlub2ea", "gticlub2", "Driving Party: Racing in Italy (ver EAA)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_gticlub2ea, viper_roml_gticlub2ea, viper_ipp_gticlub2ea, viper_ipf_gticlub2ea, viper_ips_gticlub2ea },
-	{ "jpark3", "kviper", "Jurassic Park III (ver EBC)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_jpark3, viper_roml_jpark3, viper_ipp_jpark3, viper_ipf_jpark3, viper_ips_jpark3 },
-	{ "jpark3u", "jpark3", "Jurassic Park III (ver UBC)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_jpark3u, viper_roml_jpark3u, viper_ipp_jpark3, viper_ipf_jpark3, viper_ips_jpark3 },
-	{ "mocapglf", "kviper", "Mocap Golf (ver EAA:B)", "2001", "Konami", "Konami Viper", "viper_omz", 90, RBX_GF_NOT_WORKING, viper_romr_mocapglf, viper_roml_mocapglf, viper_ipp_mocapglf, viper_ipf_mocapglf, viper_ips_mocapglf },
-	{ "mocapb", "kviper", "Mocap Boxing (ver AAB)", "2001", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_mocapb, viper_roml_mocapb, viper_ipp_mocapb, viper_ipf_mocapb, viper_ips_mocapb },
-	{ "mocapbj", "mocapb", "Mocap Boxing (ver JAA)", "2001", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_mocapbj, viper_roml_mocapbj, viper_ipp_mocapb, viper_ipf_mocapb, viper_ips_mocapb },
-	{ "p911", "kviper", "The Keisatsukan: Shinjuku 24-ji (ver AAE)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911, viper_roml_p911, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p911k", "p911", "The Keisatsukan: Shinjuku 24-ji (ver KAE)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911k, viper_roml_p911k, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p911ac", "p911", "The Keisatsukan: Shinjuku 24-ji (ver AAC)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911ac, viper_roml_p911ac, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p911kc", "p911", "The Keisatsukan: Shinjuku 24-ji (ver KAC)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911kc, viper_roml_p911kc, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p911ud", "p911", "Police 911 (ver UAD)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911ud, viper_roml_p911ud, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p911ed", "p911", "Police 24/7 (ver EAD)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911ed, viper_roml_p911ed, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p911j", "p911", "The Keisatsukan: Shinjuku 24-ji (ver JAE)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911j, viper_roml_p911j, viper_ipp_p911, viper_ipf_p911, viper_ips_p911 },
-	{ "p9112", "kviper", "Police 911 2 (VER. UAA:B)", "2001", "Konami", "Konami Viper", "viper_fbdongle", 90, RBX_GF_NOT_WORKING, viper_romr_p9112, viper_roml_p9112, viper_ipp_p9112, viper_ipf_p9112, viper_ips_p9112 },
+	{ "code1d", "kviper", "Code One Dispatch Ver 1.21 (ver UAD)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_code1d, viper_roml_code1d, viper_ipp_code1d, viper_ipf_code1d, viper_ips_code1d, viper_ipa_code1d },
+	{ "code1db", "code1d", "Code One Dispatch Ver 1.16 (ver UAB)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_code1db, viper_roml_code1db, viper_ipp_code1d, viper_ipf_code1d, viper_ips_code1d, viper_ipa_code1d },
+	{ "gticlub2", "kviper", "GTI Club: Corso Italiano (ver JAB)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_gticlub2, viper_roml_gticlub2, viper_ipp_gticlub2, viper_ipf_gticlub2, viper_ips_gticlub2, viper_ipa_gticlub2 },
+	{ "gticlub2ea", "gticlub2", "Driving Party: Racing in Italy (ver EAA)", "2000", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_gticlub2ea, viper_roml_gticlub2ea, viper_ipp_gticlub2ea, viper_ipf_gticlub2ea, viper_ips_gticlub2ea, viper_ipa_gticlub2ea },
+	{ "jpark3", "kviper", "Jurassic Park III (ver EBC)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_jpark3, viper_roml_jpark3, viper_ipp_jpark3, viper_ipf_jpark3, viper_ips_jpark3, viper_ipa_jpark3 },
+	{ "jpark3u", "jpark3", "Jurassic Park III (ver UBC)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_jpark3u, viper_roml_jpark3u, viper_ipp_jpark3, viper_ipf_jpark3, viper_ips_jpark3, viper_ipa_jpark3 },
+	{ "mocapglf", "kviper", "Mocap Golf (ver EAA:B)", "2001", "Konami", "Konami Viper", "viper_omz", 90, RBX_GF_NOT_WORKING, viper_romr_mocapglf, viper_roml_mocapglf, viper_ipp_mocapglf, viper_ipf_mocapglf, viper_ips_mocapglf, viper_ipa_mocapglf },
+	{ "mocapb", "kviper", "Mocap Boxing (ver AAB)", "2001", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_mocapb, viper_roml_mocapb, viper_ipp_mocapb, viper_ipf_mocapb, viper_ips_mocapb, viper_ipa_mocapb },
+	{ "mocapbj", "mocapb", "Mocap Boxing (ver JAA)", "2001", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_mocapbj, viper_roml_mocapbj, viper_ipp_mocapb, viper_ipf_mocapb, viper_ips_mocapb, viper_ipa_mocapb },
+	{ "p911", "kviper", "The Keisatsukan: Shinjuku 24-ji (ver AAE)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911, viper_roml_p911, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p911k", "p911", "The Keisatsukan: Shinjuku 24-ji (ver KAE)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911k, viper_roml_p911k, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p911ac", "p911", "The Keisatsukan: Shinjuku 24-ji (ver AAC)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911ac, viper_roml_p911ac, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p911kc", "p911", "The Keisatsukan: Shinjuku 24-ji (ver KAC)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911kc, viper_roml_p911kc, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p911ud", "p911", "Police 911 (ver UAD)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911ud, viper_roml_p911ud, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p911ed", "p911", "Police 24/7 (ver EAD)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911ed, viper_roml_p911ed, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p911j", "p911", "The Keisatsukan: Shinjuku 24-ji (ver JAE)", "2000", "Konami", "Konami Viper", "viper_fullbody", 90, RBX_GF_NOT_WORKING, viper_romr_p911j, viper_roml_p911j, viper_ipp_p911, viper_ipf_p911, viper_ips_p911, viper_ipa_p911 },
+	{ "p9112", "kviper", "Police 911 2 (VER. UAA:B)", "2001", "Konami", "Konami Viper", "viper_fbdongle", 90, RBX_GF_NOT_WORKING, viper_romr_p9112, viper_roml_p9112, viper_ipp_p9112, viper_ipf_p9112, viper_ips_p9112, viper_ipa_p9112 },
 	{ "sscopex", "kviper", "Silent Scope EX (ver EAC 1.20)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_sscopex, viper_roml_sscopex, viper_ipp_sscopex, viper_ipf_sscopex, viper_ips_sscopex },
 	{ "sscopexu", "sscopex", "Silent Scope EX (ver UAC 1.20)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_sscopexu, viper_roml_sscopexu, viper_ipp_sscopex, viper_ipf_sscopex, viper_ips_sscopex },
 	{ "sogeki", "sscopex", "Sogeki (ver JRB 1.01)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_sogeki, viper_roml_sogeki, viper_ipp_sogeki, viper_ipf_sogeki, viper_ips_sogeki },
 	{ "sscopefh", "kviper", "Silent Scope Fortune Hunter (ver EAA)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_sscopefh, viper_roml_sscopefh, viper_ipp_sscopefh, viper_ipf_sscopefh, viper_ips_sscopefh },
-	{ "thrild2", "kviper", "Thrill Drive 2 (ver EBB)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2, viper_roml_thrild2, viper_ipp_thrild2, viper_ipf_thrild2, viper_ips_thrild2 },
-	{ "thrild2j", "thrild2", "Thrill Drive 2 (ver JAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2j, viper_roml_thrild2j, viper_ipp_gticlub2, viper_ipf_gticlub2, viper_ips_gticlub2 },
-	{ "thrild2a", "thrild2", "Thrill Drive 2 (ver AAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2a, viper_roml_thrild2a, viper_ipp_gticlub2, viper_ipf_gticlub2, viper_ips_gticlub2 },
-	{ "thrild2c", "thrild2", "Thrill Drive 2 (ver EAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2c, viper_roml_thrild2c, viper_ipp_thrild2, viper_ipf_thrild2, viper_ips_thrild2 },
+	{ "thrild2", "kviper", "Thrill Drive 2 (ver EBB)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2, viper_roml_thrild2, viper_ipp_thrild2, viper_ipf_thrild2, viper_ips_thrild2, viper_ipa_thrild2 },
+	{ "thrild2j", "thrild2", "Thrill Drive 2 (ver JAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2j, viper_roml_thrild2j, viper_ipp_gticlub2, viper_ipf_gticlub2, viper_ips_gticlub2, viper_ipa_gticlub2 },
+	{ "thrild2a", "thrild2", "Thrill Drive 2 (ver AAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2a, viper_roml_thrild2a, viper_ipp_gticlub2, viper_ipf_gticlub2, viper_ips_gticlub2, viper_ipa_gticlub2 },
+	{ "thrild2c", "thrild2", "Thrill Drive 2 (ver EAA)", "2001", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_thrild2c, viper_roml_thrild2c, viper_ipp_thrild2, viper_ipf_thrild2, viper_ips_thrild2, viper_ipa_thrild2 },
 	{ "tsurugi", "kviper", "Tsurugi (ver EAB)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_tsurugi, viper_roml_tsurugi, viper_ipp_tsurugi, viper_ipf_tsurugi, viper_ips_tsurugi },
 	{ "tsurugij", "tsurugi", "Tsurugi (ver JAC)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_tsurugij, viper_roml_tsurugij, viper_ipp_tsurugi, viper_ipf_tsurugi, viper_ips_tsurugi },
 	{ "wcombat", "kviper", "World Combat (ver AAD:B)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_wcombat, viper_roml_wcombat, viper_ipp_wcombat4p, viper_ipf_wcombat4p, viper_ips_wcombat4p },
 	{ "wcombatk", "wcombat", "World Combat (ver KBC:B)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_wcombatk, viper_roml_wcombatk, viper_ipp_wcombat4p, viper_ipf_wcombat4p, viper_ips_wcombat4p },
-	{ "wcombatu", "wcombat", "World Combat / Warzaid (ver UCD:B)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_wcombatu, viper_roml_wcombatu, viper_ipp_wcombat2p, viper_ipf_wcombat2p, viper_ips_wcombat2p },
+	{ "wcombatu", "wcombat", "World Combat / Warzaid (ver UCD:B)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_wcombatu, viper_roml_wcombatu, viper_ipp_wcombat2p, viper_ipf_wcombat2p, viper_ips_wcombat2p, viper_ipa_wcombat2p },
 	{ "wcombatj", "wcombat", "World Combat (ver JAA)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_wcombatj, viper_roml_wcombatj, viper_ipp_wcombat4p, viper_ipf_wcombat4p, viper_ips_wcombat4p },
-	{ "xtrial", "kviper", "Xtrial Racing (ver JAB)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_xtrial, viper_roml_xtrial, viper_ipp_xtrial, viper_ipf_xtrial, viper_ips_xtrial },
+	{ "xtrial", "kviper", "Xtrial Racing (ver JAB)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_xtrial, viper_roml_xtrial, viper_ipp_xtrial, viper_ipf_xtrial, viper_ips_xtrial, viper_ipa_xtrial },
 	{ "mfightc", "kviper", "Mahjong Fight Club (ver JAD)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_mfightc, viper_roml_mfightc, viper_ipp_mfightc, viper_ipf_mfightc, viper_ips_mfightc },
 	{ "mfightcc", "mfightc", "Mahjong Fight Club (ver JAC)", "2002", "Konami", "Konami Viper", "viper", 0, RBX_GF_NOT_WORKING, viper_romr_mfightcc, viper_roml_mfightcc, viper_ipp_mfightc, viper_ipf_mfightc, viper_ips_mfightc },
 };

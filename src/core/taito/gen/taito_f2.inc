@@ -1577,6 +1577,11 @@ static const rbx_ipt_field taito_f2_ipf_cameltry[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_f2_ipa_cameltry[] = {
+	{ 35, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 36, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_f2_ipp_cameltry[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -1660,6 +1665,11 @@ static const rbx_ipt_field taito_f2_ipf_cameltryj[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_f2_ipa_cameltryj[] = {
+	{ 35, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 36, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_f2_ipp_cameltryj[] = {
 	{ "DSWA", 0, 6 },
@@ -2420,6 +2430,11 @@ static const rbx_ipt_field taito_f2_ipf_driftout[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_f2_ipa_driftout[] = {
+	{ 29, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 30, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_f2_ipp_driftout[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -2497,6 +2512,11 @@ static const rbx_ipt_field taito_f2_ipf_driftoutct[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_f2_ipa_driftoutct[] = {
+	{ 29, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 30, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_f2_ipp_driftoutct[] = {
 	{ "DSWA", 0, 6 },
@@ -6191,11 +6211,11 @@ static const rbx_game taito_f2_games[] = {
 	{ "thundfox", NULL, "Thunder Fox (World, rev 1)", "1990", "Taito", "Taito F2 System", "thundfox", 0, 0, taito_f2_romr_thundfox, taito_f2_roml_thundfox, taito_f2_ipp_thundfox, taito_f2_ipf_thundfox, taito_f2_ips_thundfox },
 	{ "thundfoxu", "thundfox", "Thunder Fox (US, rev 1)", "1990", "Taito America", "Taito F2 System", "thundfox", 0, 0, taito_f2_romr_thundfoxu, taito_f2_roml_thundfoxu, taito_f2_ipp_thundfoxu, taito_f2_ipf_thundfoxu, taito_f2_ips_thundfoxu },
 	{ "thundfoxj", "thundfox", "Thunder Fox (Japan, rev 1)", "1990", "Taito", "Taito F2 System", "thundfox", 0, 0, taito_f2_romr_thundfoxj, taito_f2_roml_thundfoxj, taito_f2_ipp_thundfoxj, taito_f2_ipf_thundfoxj, taito_f2_ips_thundfoxj },
-	{ "cameltry", NULL, "Cameltry (World, YM2610)", "1989", "Taito", "Taito F2 System", "cameltry", 0, 0, taito_f2_romr_cameltry, taito_f2_roml_cameltry, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry },
-	{ "cameltryu", "cameltry", "Cameltry (US, YM2610)", "1989", "Taito America", "Taito F2 System", "cameltry", 0, 0, taito_f2_romr_cameltryu, taito_f2_roml_cameltryu, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry },
-	{ "cameltryj", "cameltry", "Cameltry (Japan, YM2610)", "1989", "Taito", "Taito F2 System", "cameltry", 0, 0, taito_f2_romr_cameltryj, taito_f2_roml_cameltryj, taito_f2_ipp_cameltryj, taito_f2_ipf_cameltryj, taito_f2_ips_cameltryj },
-	{ "cameltrya", "cameltry", "Cameltry (World, YM2203 + M6295)", "1989", "Taito", "Taito F2 System", "cameltrya", 0, 0, taito_f2_romr_cameltrya, taito_f2_roml_cameltrya, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry },
-	{ "cameltryau", "cameltry", "Cameltry (US, YM2203 + M6295)", "1989", "Taito America", "Taito F2 System", "cameltrya", 0, 0, taito_f2_romr_cameltryau, taito_f2_roml_cameltryau, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry },
+	{ "cameltry", NULL, "Cameltry (World, YM2610)", "1989", "Taito", "Taito F2 System", "cameltry", 0, 0, taito_f2_romr_cameltry, taito_f2_roml_cameltry, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry, taito_f2_ipa_cameltry },
+	{ "cameltryu", "cameltry", "Cameltry (US, YM2610)", "1989", "Taito America", "Taito F2 System", "cameltry", 0, 0, taito_f2_romr_cameltryu, taito_f2_roml_cameltryu, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry, taito_f2_ipa_cameltry },
+	{ "cameltryj", "cameltry", "Cameltry (Japan, YM2610)", "1989", "Taito", "Taito F2 System", "cameltry", 0, 0, taito_f2_romr_cameltryj, taito_f2_roml_cameltryj, taito_f2_ipp_cameltryj, taito_f2_ipf_cameltryj, taito_f2_ips_cameltryj, taito_f2_ipa_cameltryj },
+	{ "cameltrya", "cameltry", "Cameltry (World, YM2203 + M6295)", "1989", "Taito", "Taito F2 System", "cameltrya", 0, 0, taito_f2_romr_cameltrya, taito_f2_roml_cameltrya, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry, taito_f2_ipa_cameltry },
+	{ "cameltryau", "cameltry", "Cameltry (US, YM2203 + M6295)", "1989", "Taito America", "Taito F2 System", "cameltrya", 0, 0, taito_f2_romr_cameltryau, taito_f2_roml_cameltryau, taito_f2_ipp_cameltry, taito_f2_ipf_cameltry, taito_f2_ips_cameltry, taito_f2_ipa_cameltry },
 	{ "qtorimon", NULL, "Quiz Torimonochou (Japan)", "1990", "Taito", "Taito F2 System", "qtorimon", 0, 0, taito_f2_romr_qtorimon, taito_f2_roml_qtorimon, taito_f2_ipp_qtorimon, taito_f2_ipf_qtorimon, taito_f2_ips_qtorimon },
 	{ "liquidk", NULL, "Liquid Kids (World)", "1990", "Taito", "Taito F2 System", "liquidk", 0, 0, taito_f2_romr_liquidk, taito_f2_roml_liquidk, taito_f2_ipp_liquidk, taito_f2_ipf_liquidk, taito_f2_ips_liquidk },
 	{ "liquidku", "liquidk", "Liquid Kids (US)", "1990", "Taito America", "Taito F2 System", "liquidk", 0, 0, taito_f2_romr_liquidku, taito_f2_roml_liquidku, taito_f2_ipp_liquidku, taito_f2_ipf_liquidku, taito_f2_ips_liquidku },
@@ -6246,9 +6266,9 @@ static const rbx_game taito_f2_games[] = {
 	{ "qjinsei", NULL, "Quiz Jinsei Gekijoh (Japan)", "1992", "Taito", "Taito F2 System", "qjinsei", 0, 0, taito_f2_romr_qjinsei, taito_f2_roml_qjinsei, taito_f2_ipp_qjinsei, taito_f2_ipf_qjinsei, taito_f2_ips_qjinsei },
 	{ "qcrayon", NULL, "Quiz Crayon Shinchan (Japan)", "1993", "Taito", "Taito F2 System", "qcrayon", 0, 0, taito_f2_romr_qcrayon, taito_f2_roml_qcrayon, taito_f2_ipp_qcrayon, taito_f2_ipf_qcrayon, taito_f2_ips_qcrayon },
 	{ "qcrayon2", NULL, "Crayon Shinchan Orato Asobo (Japan)", "1993", "Taito", "Taito F2 System", "qcrayon2", 0, 0, taito_f2_romr_qcrayon2, taito_f2_roml_qcrayon2, taito_f2_ipp_qcrayon2, taito_f2_ipf_qcrayon2, taito_f2_ips_qcrayon2 },
-	{ "driftout", NULL, "Drift Out (Europe)", "1991", "Visco", "Taito F2 System", "driftout", 270, 0, taito_f2_romr_driftout, taito_f2_roml_driftout, taito_f2_ipp_driftout, taito_f2_ipf_driftout, taito_f2_ips_driftout },
-	{ "driftoutct", "driftout", "Drift Out (Europe, Cameltry conversion)", "1991", "Visco", "Taito F2 System", "driftoutct", 270, 0, taito_f2_romr_driftoutct, taito_f2_roml_driftoutct, taito_f2_ipp_driftoutct, taito_f2_ipf_driftoutct, taito_f2_ips_driftoutct },
-	{ "driftoutj", "driftout", "Drift Out (Japan)", "1991", "Visco", "Taito F2 System", "driftout", 270, 0, taito_f2_romr_driftoutj, taito_f2_roml_driftoutj, taito_f2_ipp_driftout, taito_f2_ipf_driftout, taito_f2_ips_driftout },
-	{ "driveout", "driftout", "Drive Out (bootleg of Drift Out)", "1991", "bootleg (Electronic Devices)", "Taito F2 System", "driveout", 270, 0, taito_f2_romr_driveout, taito_f2_roml_driveout, taito_f2_ipp_driftout, taito_f2_ipf_driftout, taito_f2_ips_driftout },
+	{ "driftout", NULL, "Drift Out (Europe)", "1991", "Visco", "Taito F2 System", "driftout", 270, 0, taito_f2_romr_driftout, taito_f2_roml_driftout, taito_f2_ipp_driftout, taito_f2_ipf_driftout, taito_f2_ips_driftout, taito_f2_ipa_driftout },
+	{ "driftoutct", "driftout", "Drift Out (Europe, Cameltry conversion)", "1991", "Visco", "Taito F2 System", "driftoutct", 270, 0, taito_f2_romr_driftoutct, taito_f2_roml_driftoutct, taito_f2_ipp_driftoutct, taito_f2_ipf_driftoutct, taito_f2_ips_driftoutct, taito_f2_ipa_driftoutct },
+	{ "driftoutj", "driftout", "Drift Out (Japan)", "1991", "Visco", "Taito F2 System", "driftout", 270, 0, taito_f2_romr_driftoutj, taito_f2_roml_driftoutj, taito_f2_ipp_driftout, taito_f2_ipf_driftout, taito_f2_ips_driftout, taito_f2_ipa_driftout },
+	{ "driveout", "driftout", "Drive Out (bootleg of Drift Out)", "1991", "bootleg (Electronic Devices)", "Taito F2 System", "driveout", 270, 0, taito_f2_romr_driveout, taito_f2_roml_driveout, taito_f2_ipp_driftout, taito_f2_ipf_driftout, taito_f2_ips_driftout, taito_f2_ipa_driftout },
 };
 #define TAITO_F2_GAME_COUNT 71

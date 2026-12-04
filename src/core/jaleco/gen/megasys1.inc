@@ -3316,6 +3316,11 @@ static const rbx_ipt_field megasys1_ipf_peekaboo[] = {
 	{ 0x4000, 0x4000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Demo Sounds", 32, 2, 255, 0, 0x0, 0x0 },
 	{ 0x8000, 0x8000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Flip Screen", 34, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog megasys1_ipa_peekaboo[] = {
+	{ 16, 50, 10, 0, 0x18, 0xe0, 0 },
+	{ 17, 50, 10, 0, 0x18, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port megasys1_ipp_peekaboo[] = {
 	{ "SYSTEM", 0, 16 },
 	{ "P1", 16, 1 },
@@ -3924,7 +3929,7 @@ static const rbx_game megasys1_games[] = {
 	{ "chimerab", NULL, "Chimera Beast (Japan, prototype, set 1)", "1993", "Jaleco", "Jaleco Mega System 1", "system_C_iomcu", 0, 0, megasys1_romr_chimerab, megasys1_roml_chimerab, megasys1_ipp_chimerab, megasys1_ipf_chimerab, megasys1_ips_chimerab },
 	{ "chimeraba", "chimerab", "Chimera Beast (Japan, prototype, set 2)", "1993", "Jaleco", "Jaleco Mega System 1", "system_C_iosim:chimeraba", 0, 0, megasys1_romr_chimeraba, megasys1_roml_chimeraba, megasys1_ipp_chimerab, megasys1_ipf_chimerab, megasys1_ips_chimerab },
 	{ "cybattlr", NULL, "Cybattler", "1993", "Jaleco", "Jaleco Mega System 1", "system_C_iomcu", 90, 0, megasys1_romr_cybattlr, megasys1_roml_cybattlr, megasys1_ipp_cybattlr, megasys1_ipf_cybattlr, megasys1_ips_cybattlr },
-	{ "peekaboo", NULL, "Peek-a-Boo! (Japan, ver. 1.1)", "1993", "Jaleco", "Jaleco Mega System 1", "system_D:peekaboo", 0, 0, megasys1_romr_peekaboo, megasys1_roml_peekaboo, megasys1_ipp_peekaboo, megasys1_ipf_peekaboo, megasys1_ips_peekaboo },
-	{ "peekaboou", "peekaboo", "Peek-a-Boo! (North America, ver 1.0)", "1993", "Jaleco", "Jaleco Mega System 1", "system_D:peekaboo", 0, 0, megasys1_romr_peekaboou, megasys1_roml_peekaboou, megasys1_ipp_peekaboo, megasys1_ipf_peekaboo, megasys1_ips_peekaboo },
+	{ "peekaboo", NULL, "Peek-a-Boo! (Japan, ver. 1.1)", "1993", "Jaleco", "Jaleco Mega System 1", "system_D:peekaboo", 0, 0, megasys1_romr_peekaboo, megasys1_roml_peekaboo, megasys1_ipp_peekaboo, megasys1_ipf_peekaboo, megasys1_ips_peekaboo, megasys1_ipa_peekaboo },
+	{ "peekaboou", "peekaboo", "Peek-a-Boo! (North America, ver 1.0)", "1993", "Jaleco", "Jaleco Mega System 1", "system_D:peekaboo", 0, 0, megasys1_romr_peekaboou, megasys1_roml_peekaboou, megasys1_ipp_peekaboo, megasys1_ipf_peekaboo, megasys1_ips_peekaboo, megasys1_ipa_peekaboo },
 };
 #define MEGASYS1_GAME_COUNT 55

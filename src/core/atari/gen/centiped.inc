@@ -363,6 +363,11 @@ static const rbx_ipt_field centiped_ipf_bullsdrt[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog centiped_ipa_bullsdrt[] = {
+	{ 31, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 32, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port centiped_ipp_bullsdrt[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 8 },
@@ -452,6 +457,13 @@ static const rbx_ipt_field centiped_ipf_caterplr[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog centiped_ipa_caterplr[] = {
+	{ 33, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 34, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 35, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 36, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port centiped_ipp_caterplr[] = {
 	{ "IN0", 0, 5 },
@@ -544,6 +556,13 @@ static const rbx_ipt_field centiped_ipf_centiped[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog centiped_ipa_centiped[] = {
+	{ 33, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 34, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 35, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 36, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port centiped_ipp_centiped[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 8 },
@@ -630,6 +649,11 @@ static const rbx_ipt_field centiped_ipf_centiped4[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog centiped_ipa_centiped4[] = {
+	{ 29, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 30, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port centiped_ipp_centiped4[] = {
 	{ "IN0", 0, 5 },
@@ -804,6 +828,13 @@ static const rbx_ipt_field centiped_ipf_magworm[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog centiped_ipa_magworm[] = {
+	{ 26, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 27, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 28, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 29, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port centiped_ipp_magworm[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 8 },
@@ -906,6 +937,13 @@ static const rbx_ipt_field centiped_ipf_mazeinv[] = {
 	{ 0xff, 0x7f, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 49, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x7f, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 49, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x7f, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 49, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog centiped_ipa_mazeinv[] = {
+	{ 32, 100, 10, 10, 0x40, 0xbf, 1 },
+	{ 33, 100, 10, 10, 0x40, 0xbf, 0 },
+	{ 34, 100, 10, 10, 0x40, 0xbf, 0 },
+	{ 35, 100, 10, 10, 0x40, 0xbf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port centiped_ipp_mazeinv[] = {
 	{ "IN0", 0, 7 },
@@ -1017,6 +1055,13 @@ static const rbx_ipt_field centiped_ipf_milliped[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 49, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 49, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 49, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog centiped_ipa_milliped[] = {
+	{ 40, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 41, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 42, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 43, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port centiped_ipp_milliped[] = {
 	{ "IN0", 0, 6 },
@@ -1136,6 +1181,13 @@ static const rbx_ipt_field centiped_ipf_multiped[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog centiped_ipa_multiped[] = {
+	{ 48, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 49, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 50, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 51, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port centiped_ipp_multiped[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1217,6 +1269,13 @@ static const rbx_ipt_field centiped_ipf_warlords[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 3, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 4, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog centiped_ipa_warlords[] = {
+	{ 23, 50, 10, 0, 0x1d, 0xcb, 0 },
+	{ 24, 50, 10, 0, 0x1d, 0xcb, 0 },
+	{ 25, 50, 10, 0, 0x1d, 0xcb, 0 },
+	{ 26, 50, 10, 0, 0x1d, 0xcb, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port centiped_ipp_warlords[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 8 },
@@ -1230,23 +1289,23 @@ static const rbx_ipt_port centiped_ipp_warlords[] = {
 };
 
 static const rbx_game centiped_games[] = {
-	{ "centiped", NULL, "Centipede (revision 4)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped, centiped_roml_centiped, centiped_ipp_centiped4, centiped_ipf_centiped4, centiped_ips_centiped4 },
-	{ "centiped3", "centiped", "Centipede (revision 3)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped3, centiped_roml_centiped3, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
-	{ "centiped2", "centiped", "Centipede (revision 2)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped2, centiped_roml_centiped2, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
-	{ "centiped1", "centiped", "Centipede (revision 1)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped1, centiped_roml_centiped1, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
+	{ "centiped", NULL, "Centipede (revision 4)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped, centiped_roml_centiped, centiped_ipp_centiped4, centiped_ipf_centiped4, centiped_ips_centiped4, centiped_ipa_centiped4 },
+	{ "centiped3", "centiped", "Centipede (revision 3)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped3, centiped_roml_centiped3, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
+	{ "centiped2", "centiped", "Centipede (revision 2)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped2, centiped_roml_centiped2, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
+	{ "centiped1", "centiped", "Centipede (revision 1)", "1980", "Atari", "Atari Centipede", "centiped", 270, 0, centiped_romr_centiped1, centiped_roml_centiped1, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
 	{ "centipedj", "centiped", "Centipede (Japan, revision 3)", "1980", "Atari", "Atari Centipede", "centipedj", 270, 0, centiped_romr_centipedj, centiped_roml_centipedj, centiped_ipp_centipedj, centiped_ipf_centipedj, centiped_ips_centipedj },
-	{ "centipdb", "centiped", "Centipede (bootleg, set 1)", "1980", "bootleg", "Atari Centipede", "centipdb", 270, 0, centiped_romr_centipdb, centiped_roml_centipdb, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
-	{ "centipdb2", "centiped", "Centipede (bootleg, set 2)", "1980", "bootleg", "Atari Centipede", "centipdb", 270, 0, centiped_romr_centipdb2, centiped_roml_centipdb2, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
-	{ "centipdd", "centiped", "Centipede Dux (hack)", "1989", "hack (Two-Bit Score)", "Atari Centipede", "centiped", 270, 0, centiped_romr_centipdd, centiped_roml_centipdd, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
-	{ "caterplr", "centiped", "Caterpillar (bootleg of Centipede)", "1980", "bootleg (Olympia)", "Atari Centipede", "caterplr", 270, 0, centiped_romr_caterplr, centiped_roml_caterplr, centiped_ipp_caterplr, centiped_ipf_caterplr, centiped_ips_caterplr },
-	{ "millpac", "centiped", "Millpac (bootleg of Centipede)", "1980", "bootleg? (Valadon Automation)", "Atari Centipede", "centipdb", 270, 0, centiped_romr_millpac, centiped_roml_millpac, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped },
-	{ "magworm", "centiped", "Magic Worm (bootleg of Centipede, set 1)", "1980", "bootleg (Sidam)", "Atari Centipede", "magworm", 270, 0, centiped_romr_magworm, centiped_roml_magworm, centiped_ipp_magworm, centiped_ipf_magworm, centiped_ips_magworm },
-	{ "magworma", "centiped", "Magic Worm (bootleg of Centipede, set 2)", "1980", "bootleg", "Atari Centipede", "magworm", 270, RBX_GF_NOT_WORKING, centiped_romr_magworma, centiped_roml_magworma, centiped_ipp_magworm, centiped_ipf_magworm, centiped_ips_magworm },
-	{ "milliped", NULL, "Millipede", "1982", "Atari", "Atari Centipede", "milliped", 270, 0, centiped_romr_milliped, centiped_roml_milliped, centiped_ipp_milliped, centiped_ipf_milliped, centiped_ips_milliped },
-	{ "millipdd", "milliped", "Millipede Dux (hack)", "1989", "hack (Two-Bit Score)", "Atari Centipede", "milliped", 270, 0, centiped_romr_millipdd, centiped_roml_millipdd, centiped_ipp_milliped, centiped_ipf_milliped, centiped_ips_milliped },
-	{ "multiped", NULL, "Multipede (Centipede/Millipede multigame kit)", "2002", "hack (Braze Technologies)", "Atari Centipede", "multiped", 270, 0, centiped_romr_multiped, centiped_roml_multiped, centiped_ipp_multiped, centiped_ipf_multiped, centiped_ips_multiped },
-	{ "warlords", NULL, "Warlords", "1980", "Atari", "Atari Centipede", "warlords", 0, 0, centiped_romr_warlords, centiped_roml_warlords, centiped_ipp_warlords, centiped_ipf_warlords, centiped_ips_warlords },
-	{ "mazeinv", NULL, "Maze Invaders (prototype)", "1981", "Atari", "Atari Centipede", "mazeinv", 270, 0, centiped_romr_mazeinv, centiped_roml_mazeinv, centiped_ipp_mazeinv, centiped_ipf_mazeinv, centiped_ips_mazeinv },
-	{ "bullsdrt", NULL, "Bulls Eye Darts", "1985", "Shinkai Inc. (Magic Electronics Inc. license)", "Atari Centipede", "bullsdrt", 270, 0, centiped_romr_bullsdrt, centiped_roml_bullsdrt, centiped_ipp_bullsdrt, centiped_ipf_bullsdrt, centiped_ips_bullsdrt },
+	{ "centipdb", "centiped", "Centipede (bootleg, set 1)", "1980", "bootleg", "Atari Centipede", "centipdb", 270, 0, centiped_romr_centipdb, centiped_roml_centipdb, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
+	{ "centipdb2", "centiped", "Centipede (bootleg, set 2)", "1980", "bootleg", "Atari Centipede", "centipdb", 270, 0, centiped_romr_centipdb2, centiped_roml_centipdb2, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
+	{ "centipdd", "centiped", "Centipede Dux (hack)", "1989", "hack (Two-Bit Score)", "Atari Centipede", "centiped", 270, 0, centiped_romr_centipdd, centiped_roml_centipdd, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
+	{ "caterplr", "centiped", "Caterpillar (bootleg of Centipede)", "1980", "bootleg (Olympia)", "Atari Centipede", "caterplr", 270, 0, centiped_romr_caterplr, centiped_roml_caterplr, centiped_ipp_caterplr, centiped_ipf_caterplr, centiped_ips_caterplr, centiped_ipa_caterplr },
+	{ "millpac", "centiped", "Millpac (bootleg of Centipede)", "1980", "bootleg? (Valadon Automation)", "Atari Centipede", "centipdb", 270, 0, centiped_romr_millpac, centiped_roml_millpac, centiped_ipp_centiped, centiped_ipf_centiped, centiped_ips_centiped, centiped_ipa_centiped },
+	{ "magworm", "centiped", "Magic Worm (bootleg of Centipede, set 1)", "1980", "bootleg (Sidam)", "Atari Centipede", "magworm", 270, 0, centiped_romr_magworm, centiped_roml_magworm, centiped_ipp_magworm, centiped_ipf_magworm, centiped_ips_magworm, centiped_ipa_magworm },
+	{ "magworma", "centiped", "Magic Worm (bootleg of Centipede, set 2)", "1980", "bootleg", "Atari Centipede", "magworm", 270, RBX_GF_NOT_WORKING, centiped_romr_magworma, centiped_roml_magworma, centiped_ipp_magworm, centiped_ipf_magworm, centiped_ips_magworm, centiped_ipa_magworm },
+	{ "milliped", NULL, "Millipede", "1982", "Atari", "Atari Centipede", "milliped", 270, 0, centiped_romr_milliped, centiped_roml_milliped, centiped_ipp_milliped, centiped_ipf_milliped, centiped_ips_milliped, centiped_ipa_milliped },
+	{ "millipdd", "milliped", "Millipede Dux (hack)", "1989", "hack (Two-Bit Score)", "Atari Centipede", "milliped", 270, 0, centiped_romr_millipdd, centiped_roml_millipdd, centiped_ipp_milliped, centiped_ipf_milliped, centiped_ips_milliped, centiped_ipa_milliped },
+	{ "multiped", NULL, "Multipede (Centipede/Millipede multigame kit)", "2002", "hack (Braze Technologies)", "Atari Centipede", "multiped", 270, 0, centiped_romr_multiped, centiped_roml_multiped, centiped_ipp_multiped, centiped_ipf_multiped, centiped_ips_multiped, centiped_ipa_multiped },
+	{ "warlords", NULL, "Warlords", "1980", "Atari", "Atari Centipede", "warlords", 0, 0, centiped_romr_warlords, centiped_roml_warlords, centiped_ipp_warlords, centiped_ipf_warlords, centiped_ips_warlords, centiped_ipa_warlords },
+	{ "mazeinv", NULL, "Maze Invaders (prototype)", "1981", "Atari", "Atari Centipede", "mazeinv", 270, 0, centiped_romr_mazeinv, centiped_roml_mazeinv, centiped_ipp_mazeinv, centiped_ipf_mazeinv, centiped_ips_mazeinv, centiped_ipa_mazeinv },
+	{ "bullsdrt", NULL, "Bulls Eye Darts", "1985", "Shinkai Inc. (Magic Electronics Inc. license)", "Atari Centipede", "bullsdrt", 270, 0, centiped_romr_bullsdrt, centiped_roml_bullsdrt, centiped_ipp_bullsdrt, centiped_ipf_bullsdrt, centiped_ips_bullsdrt, centiped_ipa_bullsdrt },
 };
 #define CENTIPED_GAME_COUNT 18

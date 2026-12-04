@@ -200,6 +200,11 @@ static const rbx_ipt_field warpwarp_ipf_bombbee[] = {
 	{ 0xff, 0x60, RBX_IPT_PADDLE, 1, 0, 0, "", 21, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x60, RBX_IPT_PADDLE, 2, 0, 0, "", 21, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog warpwarp_ipa_bombbee[] = {
+	{ 12, 30, 10, 0, 0x14, 0xac, 1 },
+	{ 13, 30, 10, 0, 0x14, 0xac, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port warpwarp_ipp_bombbee[] = {
 	{ "IN0", 0, 8 },
 	{ "DSW1", 8, 4 },
@@ -247,6 +252,11 @@ static const rbx_ipt_field warpwarp_ipf_cutieq[] = {
 	{ 0xff, 0x60, RBX_IPT_PADDLE, 1, 0, 0, "", 21, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x60, RBX_IPT_PADDLE, 2, 0, 0, "", 21, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog warpwarp_ipa_cutieq[] = {
+	{ 12, 30, 10, 0, 0x14, 0xac, 1 },
+	{ 13, 30, 10, 0, 0x14, 0xac, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port warpwarp_ipp_cutieq[] = {
 	{ "IN0", 0, 8 },
 	{ "DSW1", 8, 4 },
@@ -291,6 +301,11 @@ static const rbx_ipt_field warpwarp_ipf_geebee[] = {
 	{ 0xc0, 0xc0, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x58, RBX_IPT_PADDLE, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x58, RBX_IPT_PADDLE, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog warpwarp_ipa_geebee[] = {
+	{ 13, 30, 15, 0, 0x10, 0xa0, 1 },
+	{ 14, 30, 15, 0, 0x10, 0xa0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port warpwarp_ipp_geebee[] = {
 	{ "SW0", 0, 7 },
@@ -337,6 +352,11 @@ static const rbx_ipt_field warpwarp_ipf_geebeeb[] = {
 	{ 0x30, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Replay", 10, 8, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x58, RBX_IPT_PADDLE, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x58, RBX_IPT_PADDLE, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog warpwarp_ipa_geebeeb[] = {
+	{ 13, 30, 15, 0, 0x10, 0xa0, 1 },
+	{ 14, 30, 15, 0, 0x10, 0xa0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port warpwarp_ipp_geebeeb[] = {
 	{ "SW0", 0, 7 },
@@ -644,16 +664,16 @@ static const rbx_ipt_port warpwarp_ipp_warpwarpr[] = {
 };
 
 static const rbx_game warpwarp_games[] = {
-	{ "geebee", NULL, "Gee Bee (Japan)", "1978", "Namco", "Namco Warp & Warp", "geebee", 90, 0, warpwarp_romr_geebee, warpwarp_roml_geebee, warpwarp_ipp_geebee, warpwarp_ipf_geebee, warpwarp_ips_geebee },
-	{ "geebeea", "geebee", "Gee Bee (UK)", "1978", "Namco (Alca license)", "Namco Warp & Warp", "geebeeb", 90, 0, warpwarp_romr_geebeea, warpwarp_roml_geebeea, warpwarp_ipp_geebeeb, warpwarp_ipf_geebeeb, warpwarp_ips_geebeeb },
-	{ "geebeeb", "geebee", "Gee Bee (Europe)", "1978", "Namco (F.lli Bertolino license)", "Namco Warp & Warp", "geebeeb", 90, 0, warpwarp_romr_geebeeb, warpwarp_roml_geebeeb, warpwarp_ipp_geebeeb, warpwarp_ipf_geebeeb, warpwarp_ips_geebeeb },
-	{ "geebeeg", "geebee", "Gee Bee (US)", "1978", "Namco (Gremlin license)", "Namco Warp & Warp", "geebee", 90, 0, warpwarp_romr_geebeeg, warpwarp_roml_geebeeg, warpwarp_ipp_geebee, warpwarp_ipf_geebee, warpwarp_ips_geebee },
+	{ "geebee", NULL, "Gee Bee (Japan)", "1978", "Namco", "Namco Warp & Warp", "geebee", 90, 0, warpwarp_romr_geebee, warpwarp_roml_geebee, warpwarp_ipp_geebee, warpwarp_ipf_geebee, warpwarp_ips_geebee, warpwarp_ipa_geebee },
+	{ "geebeea", "geebee", "Gee Bee (UK)", "1978", "Namco (Alca license)", "Namco Warp & Warp", "geebeeb", 90, 0, warpwarp_romr_geebeea, warpwarp_roml_geebeea, warpwarp_ipp_geebeeb, warpwarp_ipf_geebeeb, warpwarp_ips_geebeeb, warpwarp_ipa_geebeeb },
+	{ "geebeeb", "geebee", "Gee Bee (Europe)", "1978", "Namco (F.lli Bertolino license)", "Namco Warp & Warp", "geebeeb", 90, 0, warpwarp_romr_geebeeb, warpwarp_roml_geebeeb, warpwarp_ipp_geebeeb, warpwarp_ipf_geebeeb, warpwarp_ips_geebeeb, warpwarp_ipa_geebeeb },
+	{ "geebeeg", "geebee", "Gee Bee (US)", "1978", "Namco (Gremlin license)", "Namco Warp & Warp", "geebee", 90, 0, warpwarp_romr_geebeeg, warpwarp_roml_geebeeg, warpwarp_ipp_geebee, warpwarp_ipf_geebee, warpwarp_ips_geebee, warpwarp_ipa_geebee },
 	{ "sos", NULL, "SOS", "1979", "K.K. Tokki (Namco license)", "Namco Warp & Warp", "sos", 90, RBX_GF_IMPERFECT_SND, warpwarp_romr_sos, warpwarp_roml_sos, warpwarp_ipp_sos, warpwarp_ipf_sos, warpwarp_ips_sos },
 	{ "navarone", NULL, "Navarone", "1980", "Namco", "Namco Warp & Warp", "navarone", 90, RBX_GF_IMPERFECT_SND, warpwarp_romr_navarone, warpwarp_roml_navarone, warpwarp_ipp_navarone, warpwarp_ipf_navarone, warpwarp_ips_navarone },
 	{ "kaitein", "kaitei", "Kaitei Takara Sagashi (Namco license)", "1980", "K.K. Tokki (Namco license)", "Namco Warp & Warp", "kaitei", 90, 0, warpwarp_romr_kaitein, warpwarp_roml_kaitein, warpwarp_ipp_kaitein, warpwarp_ipf_kaitein, warpwarp_ips_kaitein },
 	{ "kaitei", NULL, "Kaitei Takara Sagashi", "1980", "K.K. Tokki", "Namco Warp & Warp", "kaitei", 90, 0, warpwarp_romr_kaitei, warpwarp_roml_kaitei, warpwarp_ipp_kaitei, warpwarp_ipf_kaitei, warpwarp_ips_kaitei },
-	{ "bombbee", NULL, "Bomb Bee", "1979", "Namco", "Namco Warp & Warp", "bombbee", 90, 0, warpwarp_romr_bombbee, warpwarp_roml_bombbee, warpwarp_ipp_bombbee, warpwarp_ipf_bombbee, warpwarp_ips_bombbee },
-	{ "cutieq", NULL, "Cutie Q", "1979", "Namco", "Namco Warp & Warp", "bombbee", 90, 0, warpwarp_romr_cutieq, warpwarp_roml_cutieq, warpwarp_ipp_cutieq, warpwarp_ipf_cutieq, warpwarp_ips_cutieq },
+	{ "bombbee", NULL, "Bomb Bee", "1979", "Namco", "Namco Warp & Warp", "bombbee", 90, 0, warpwarp_romr_bombbee, warpwarp_roml_bombbee, warpwarp_ipp_bombbee, warpwarp_ipf_bombbee, warpwarp_ips_bombbee, warpwarp_ipa_bombbee },
+	{ "cutieq", NULL, "Cutie Q", "1979", "Namco", "Namco Warp & Warp", "bombbee", 90, 0, warpwarp_romr_cutieq, warpwarp_roml_cutieq, warpwarp_ipp_cutieq, warpwarp_ipf_cutieq, warpwarp_ips_cutieq, warpwarp_ipa_cutieq },
 	{ "warpwarp", NULL, "Warp & Warp", "1981", "Namco", "Namco Warp & Warp", "warpwarp", 90, 0, warpwarp_romr_warpwarp, warpwarp_roml_warpwarp, warpwarp_ipp_warpwarp, warpwarp_ipf_warpwarp, warpwarp_ips_warpwarp },
 	{ "warpwarpr", "warpwarp", "Warp Warp (Rock-Ola set 1)", "1981", "Namco (Rock-Ola license)", "Namco Warp & Warp", "warpwarp", 90, 0, warpwarp_romr_warpwarpr, warpwarp_roml_warpwarpr, warpwarp_ipp_warpwarpr, warpwarp_ipf_warpwarpr, warpwarp_ips_warpwarpr },
 	{ "warpwarpr2", "warpwarp", "Warp Warp (Rock-Ola set 2)", "1981", "Namco (Rock-Ola license)", "Namco Warp & Warp", "warpwarp", 90, 0, warpwarp_romr_warpwarpr2, warpwarp_roml_warpwarpr2, warpwarp_ipp_warpwarpr, warpwarp_ipf_warpwarpr, warpwarp_ips_warpwarpr },

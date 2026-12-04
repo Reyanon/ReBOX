@@ -4,19 +4,30 @@
 */
 #include "../rbx_module.h"
 
+#include <string.h>
+
 #include "gen/docastle.inc"
+#include "gen/mrdo.inc"
+#include "gen/ladybug.inc"
 
 extern const rbx_driver rbx_drv_docastle;
+extern const rbx_driver rbx_drv_mrdo;
+extern const rbx_driver rbx_drv_ladybug;
 
 static const rbx_board_tab s_boards[] = {
 	{ docastle_games, DOCASTLE_GAME_COUNT, &rbx_drv_docastle },
+	{ mrdo_games, MRDO_GAME_COUNT, &rbx_drv_mrdo },
+	{ ladybug_games, LADYBUG_GAME_COUNT, &rbx_drv_ladybug },
 };
 
-static const char *const s_groups[] = { "Universal" };
+static const char *const s_groups[] = { "Universal", "Mr. Do!", "Lady Bug" };
 
 static int group(const rbx_game *g)
 {
-	(void)g;
+	if (!strcmp(g->board, "Universal Mr. Do!"))
+		return 1;
+	if (!strcmp(g->board, "Universal Lady Bug"))
+		return 2;
 	return 0;
 }
 

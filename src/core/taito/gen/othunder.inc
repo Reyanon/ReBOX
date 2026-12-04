@@ -250,6 +250,13 @@ static const rbx_ipt_field othunder_ipf_othunder[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7, 0x7, RBX_IPT_CONFIG, 1, 0, 0, "Stereo Separation", 32, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog othunder_ipa_othunder[] = {
+	{ 28, 25, 13, 13, 0x0, 0xff, 1 },
+	{ 29, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 30, 25, 13, 13, 0x0, 0xff, 1 },
+	{ 31, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port othunder_ipp_othunder[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -336,6 +343,13 @@ static const rbx_ipt_field othunder_ipf_othunderj[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7, 0x7, RBX_IPT_CONFIG, 1, 0, 0, "Stereo Separation", 32, 4, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog othunder_ipa_othunderj[] = {
+	{ 28, 25, 13, 13, 0x0, 0xff, 1 },
+	{ 29, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 30, 25, 13, 13, 0x0, 0xff, 1 },
+	{ 31, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port othunder_ipp_othunderj[] = {
 	{ "DSWA", 0, 6 },
@@ -424,6 +438,13 @@ static const rbx_ipt_field othunder_ipf_othunderu[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7, 0x7, RBX_IPT_CONFIG, 1, 0, 0, "Stereo Separation", 32, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog othunder_ipa_othunderu[] = {
+	{ 28, 25, 13, 13, 0x0, 0xff, 1 },
+	{ 29, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 30, 25, 13, 13, 0x0, 0xff, 1 },
+	{ 31, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port othunder_ipp_othunderu[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -439,11 +460,11 @@ static const rbx_ipt_port othunder_ipp_othunderu[] = {
 };
 
 static const rbx_game othunder_games[] = {
-	{ "othunder", NULL, "Operation Thunderbolt (World, rev 1)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunder, othunder_roml_othunder, othunder_ipp_othunder, othunder_ipf_othunder, othunder_ips_othunder },
-	{ "othundero", "othunder", "Operation Thunderbolt (World)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othundero, othunder_roml_othundero, othunder_ipp_othunder, othunder_ipf_othunder, othunder_ips_othunder },
-	{ "othunderu", "othunder", "Operation Thunderbolt (US, rev 1)", "1988", "Taito America", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderu, othunder_roml_othunderu, othunder_ipp_othunderu, othunder_ipf_othunderu, othunder_ips_othunderu },
-	{ "othunderua", "othunder", "Operation Thunderbolt (US)", "1988", "Taito America", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderua, othunder_roml_othunderua, othunder_ipp_othunderu, othunder_ipf_othunderu, othunder_ips_othunderu },
-	{ "othunderj", "othunder", "Operation Thunderbolt (Japan)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderj, othunder_roml_othunderj, othunder_ipp_othunderj, othunder_ipf_othunderj, othunder_ips_othunderj },
-	{ "othunderjsc", "othunder", "Operation Thunderbolt (Japan, SC)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderjsc, othunder_roml_othunderjsc, othunder_ipp_othunderj, othunder_ipf_othunderj, othunder_ips_othunderj },
+	{ "othunder", NULL, "Operation Thunderbolt (World, rev 1)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunder, othunder_roml_othunder, othunder_ipp_othunder, othunder_ipf_othunder, othunder_ips_othunder, othunder_ipa_othunder },
+	{ "othundero", "othunder", "Operation Thunderbolt (World)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othundero, othunder_roml_othundero, othunder_ipp_othunder, othunder_ipf_othunder, othunder_ips_othunder, othunder_ipa_othunder },
+	{ "othunderu", "othunder", "Operation Thunderbolt (US, rev 1)", "1988", "Taito America", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderu, othunder_roml_othunderu, othunder_ipp_othunderu, othunder_ipf_othunderu, othunder_ips_othunderu, othunder_ipa_othunderu },
+	{ "othunderua", "othunder", "Operation Thunderbolt (US)", "1988", "Taito America", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderua, othunder_roml_othunderua, othunder_ipp_othunderu, othunder_ipf_othunderu, othunder_ips_othunderu, othunder_ipa_othunderu },
+	{ "othunderj", "othunder", "Operation Thunderbolt (Japan)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderj, othunder_roml_othunderj, othunder_ipp_othunderj, othunder_ipf_othunderj, othunder_ips_othunderj, othunder_ipa_othunderj },
+	{ "othunderjsc", "othunder", "Operation Thunderbolt (Japan, SC)", "1988", "Taito", "Operation Thunderbolt", "othunder", 0, 0, othunder_romr_othunderjsc, othunder_roml_othunderjsc, othunder_ipp_othunderj, othunder_ipf_othunderj, othunder_ips_othunderj, othunder_ipa_othunderj },
 };
 #define OTHUNDER_GAME_COUNT 6

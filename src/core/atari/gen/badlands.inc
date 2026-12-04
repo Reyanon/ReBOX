@@ -58,6 +58,11 @@ static const rbx_ipt_field badlands_ipf_badlands[] = {
 	{ 0x2, 0x0, RBX_IPT_BUTTON1, 2, 0, 0, "Pedal", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffc, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog badlands_ipa_badlands[] = {
+	{ 9, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 11, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port badlands_ipp_badlands[] = {
 	{ "FE4000", 0, 9 },
 	{ "FE6000", 9, 2 },
@@ -68,6 +73,6 @@ static const rbx_ipt_port badlands_ipp_badlands[] = {
 };
 
 static const rbx_game badlands_games[] = {
-	{ "badlands", NULL, "Bad Lands", "1989", "Atari Games", "Atari Bad Lands", "badlands:badlands", 0, 0, badlands_romr_badlands, badlands_roml_badlands, badlands_ipp_badlands, badlands_ipf_badlands, badlands_ips_badlands },
+	{ "badlands", NULL, "Bad Lands", "1989", "Atari Games", "Atari Bad Lands", "badlands:badlands", 0, 0, badlands_romr_badlands, badlands_roml_badlands, badlands_ipp_badlands, badlands_ipf_badlands, badlands_ips_badlands, badlands_ipa_badlands },
 };
 #define BADLANDS_GAME_COUNT 1

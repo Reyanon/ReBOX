@@ -158,6 +158,13 @@ static const rbx_ipt_field slapshot_ipf_opwolf3[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog slapshot_ipa_opwolf3[] = {
+	{ 33, 30, 20, 20, 0x10, 0xf0, 1 },
+	{ 34, 30, 20, 20, 0x10, 0xf0, 0 },
+	{ 35, 30, 20, 20, 0x10, 0xf0, 1 },
+	{ 36, 30, 20, 20, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port slapshot_ipp_opwolf3[] = {
 	{ "COINS", 0, 8 },
 	{ "BUTTONS", 8, 8 },
@@ -220,8 +227,8 @@ static const rbx_ipt_port slapshot_ipp_slapshot[] = {
 static const rbx_game slapshot_games[] = {
 	{ "slapshot", NULL, "Slap Shot (Ver 3.0 O)", "1994", "Taito", "Slap Shot", "slapshot", 0, 0, slapshot_romr_slapshot, slapshot_roml_slapshot, slapshot_ipp_slapshot, slapshot_ipf_slapshot, slapshot_ips_slapshot },
 	{ "slapshotj", "slapshot", "Slap Shot (Ver 2.2 J)", "1994", "Taito", "Slap Shot", "slapshot", 0, 0, slapshot_romr_slapshotj, slapshot_roml_slapshotj, slapshot_ipp_slapshot, slapshot_ipf_slapshot, slapshot_ips_slapshot },
-	{ "opwolf3", NULL, "Operation Wolf 3 (World)", "1994", "Taito", "Slap Shot", "opwolf3", 0, 0, slapshot_romr_opwolf3, slapshot_roml_opwolf3, slapshot_ipp_opwolf3, slapshot_ipf_opwolf3, slapshot_ips_opwolf3 },
-	{ "opwolf3u", "opwolf3", "Operation Wolf 3 (US)", "1994", "Taito America", "Slap Shot", "opwolf3", 0, 0, slapshot_romr_opwolf3u, slapshot_roml_opwolf3u, slapshot_ipp_opwolf3, slapshot_ipf_opwolf3, slapshot_ips_opwolf3 },
-	{ "opwolf3j", "opwolf3", "Operation Wolf 3 (Japan)", "1994", "Taito", "Slap Shot", "opwolf3", 0, 0, slapshot_romr_opwolf3j, slapshot_roml_opwolf3j, slapshot_ipp_opwolf3, slapshot_ipf_opwolf3, slapshot_ips_opwolf3 },
+	{ "opwolf3", NULL, "Operation Wolf 3 (World)", "1994", "Taito", "Slap Shot", "opwolf3", 0, 0, slapshot_romr_opwolf3, slapshot_roml_opwolf3, slapshot_ipp_opwolf3, slapshot_ipf_opwolf3, slapshot_ips_opwolf3, slapshot_ipa_opwolf3 },
+	{ "opwolf3u", "opwolf3", "Operation Wolf 3 (US)", "1994", "Taito America", "Slap Shot", "opwolf3", 0, 0, slapshot_romr_opwolf3u, slapshot_roml_opwolf3u, slapshot_ipp_opwolf3, slapshot_ipf_opwolf3, slapshot_ips_opwolf3, slapshot_ipa_opwolf3 },
+	{ "opwolf3j", "opwolf3", "Operation Wolf 3 (Japan)", "1994", "Taito", "Slap Shot", "opwolf3", 0, 0, slapshot_romr_opwolf3j, slapshot_roml_opwolf3j, slapshot_ipp_opwolf3, slapshot_ipf_opwolf3, slapshot_ips_opwolf3, slapshot_ipa_opwolf3 },
 };
 #define SLAPSHOT_GAME_COUNT 5

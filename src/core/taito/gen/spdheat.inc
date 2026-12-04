@@ -198,6 +198,17 @@ static const rbx_ipt_field spdheat_ipf_spdheat[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 4, 0, 0, "", 72, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x40, RBX_IPT_PEDAL, 4, 0, 0, "", 72, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog spdheat_ipa_spdheat[] = {
+	{ 55, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 56, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 57, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 58, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 59, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 60, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 61, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 62, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port spdheat_ipp_spdheat[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "DSWA", 8, 8 },
@@ -357,6 +368,17 @@ static const rbx_ipt_field spdheat_ipf_spdheatj[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 4, 0, 0, "", 72, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x40, RBX_IPT_PEDAL, 4, 0, 0, "", 72, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog spdheat_ipa_spdheatj[] = {
+	{ 55, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 56, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 57, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 58, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 59, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 60, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 61, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 62, 25, 10, 10, 0x40, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port spdheat_ipp_spdheatj[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "DSWA", 8, 8 },
@@ -378,7 +400,7 @@ static const rbx_ipt_port spdheat_ipp_spdheatj[] = {
 };
 
 static const rbx_game spdheat_games[] = {
-	{ "spdheat", NULL, "Super Dead Heat (World)", "1985", "Taito", "Super Dead Heat", "spdheat", 0, RBX_GF_IMPERFECT_SND, spdheat_romr_spdheat, spdheat_roml_spdheat, spdheat_ipp_spdheat, spdheat_ipf_spdheat, spdheat_ips_spdheat },
-	{ "spdheatj", "spdheat", "Super Dead Heat (Japan)", "1985", "Taito", "Super Dead Heat", "spdheat", 0, RBX_GF_IMPERFECT_SND, spdheat_romr_spdheatj, spdheat_roml_spdheatj, spdheat_ipp_spdheatj, spdheat_ipf_spdheatj, spdheat_ips_spdheatj },
+	{ "spdheat", NULL, "Super Dead Heat (World)", "1985", "Taito", "Super Dead Heat", "spdheat", 0, RBX_GF_IMPERFECT_SND, spdheat_romr_spdheat, spdheat_roml_spdheat, spdheat_ipp_spdheat, spdheat_ipf_spdheat, spdheat_ips_spdheat, spdheat_ipa_spdheat },
+	{ "spdheatj", "spdheat", "Super Dead Heat (Japan)", "1985", "Taito", "Super Dead Heat", "spdheat", 0, RBX_GF_IMPERFECT_SND, spdheat_romr_spdheatj, spdheat_roml_spdheatj, spdheat_ipp_spdheatj, spdheat_ipf_spdheatj, spdheat_ips_spdheatj, spdheat_ipa_spdheatj },
 };
 #define SPDHEAT_GAME_COUNT 2

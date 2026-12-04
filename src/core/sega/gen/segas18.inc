@@ -2453,6 +2453,15 @@ static const rbx_ipt_field segas18_ipf_lghost[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 3, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_CONFIG, 1, 0, 0, "Correct P1/P3 Gun Offsets", 50, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas18_ipa_lghost[] = {
+	{ 32, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 33, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 34, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 35, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 36, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 37, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas18_ipp_lghost[] = {
 	{ "P1", 0, 7 },
 	{ "P2", 7, 8 },
@@ -2852,6 +2861,13 @@ static const rbx_ipt_field segas18_ipf_wwally[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas18_ipa_wwally[] = {
+	{ 22, 75, 5, 5, 0x0, 0xfff, 1 },
+	{ 23, 75, 5, 5, 0x0, 0xfff, 0 },
+	{ 24, 75, 5, 5, 0x0, 0xfff, 1 },
+	{ 25, 75, 5, 5, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas18_ipp_wwally[] = {
 	{ "P1", 0, 2 },
 	{ "P2", 2, 2 },
@@ -2949,6 +2965,15 @@ static const rbx_ipt_field segas18_ipf_wwally3p[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 3, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 3, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas18_ipa_wwally3p[] = {
+	{ 25, 75, 5, 5, 0x0, 0xfff, 1 },
+	{ 26, 75, 5, 5, 0x0, 0xfff, 0 },
+	{ 27, 75, 5, 5, 0x0, 0xfff, 1 },
+	{ 28, 75, 5, 5, 0x0, 0xfff, 0 },
+	{ 29, 75, 5, 5, 0x0, 0xfff, 1 },
+	{ 30, 75, 5, 5, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas18_ipp_wwally3p[] = {
 	{ "P1", 0, 3 },
 	{ "P2", 3, 2 },
@@ -2983,9 +3008,9 @@ static const rbx_game segas18_games[] = {
 	{ "ddcrewj", "ddcrew", "D. D. Crew (Japan, 4 Players) (FD1094 317-0185)", "1991", "Sega", "Sega System 18", "ddcrew4p_fd1094:ddcrew4p", 0, 0, segas18_romr_ddcrewj, segas18_roml_ddcrewj, segas18_ipp_ddcrew4p, segas18_ipf_ddcrew4p, segas18_ips_ddcrew4p },
 	{ "ddcrewj2", "ddcrew", "D. D. Crew (Japan, 2 Players) (FD1094 317-0182)", "1991", "Sega", "Sega System 18", "system18_fd1094:generic_5987", 0, 0, segas18_romr_ddcrewj2, segas18_roml_ddcrewj2, segas18_ipp_ddcrew2p, segas18_ipf_ddcrew2p, segas18_ips_ddcrew2p },
 	{ "hamaway", NULL, "Hammer Away (Japan, prototype)", "1991", "Sega / Santos", "Sega System 18", "system18:hamaway", 90, 0, segas18_romr_hamaway, segas18_roml_hamaway, segas18_ipp_hamaway, segas18_ipf_hamaway, segas18_ips_hamaway },
-	{ "lghost", NULL, "Laser Ghost (World) (FD1094 317-0166)", "1990", "Sega", "Sega System 18", "lghost_fd1094:lghost", 0, 0, segas18_romr_lghost, segas18_roml_lghost, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost },
-	{ "lghostu", "lghost", "Laser Ghost (US) (FD1094 317-0165)", "1990", "Sega", "Sega System 18", "lghost_fd1094:lghost", 0, 0, segas18_romr_lghostu, segas18_roml_lghostu, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost },
-	{ "lghostj", "lghost", "Laser Ghost (Japan) (FD1094 317-0164)", "1990", "Sega", "Sega System 18", "lghost_fd1094:lghost", 0, 0, segas18_romr_lghostj, segas18_roml_lghostj, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost },
+	{ "lghost", NULL, "Laser Ghost (World) (FD1094 317-0166)", "1990", "Sega", "Sega System 18", "lghost_fd1094:lghost", 0, 0, segas18_romr_lghost, segas18_roml_lghost, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost, segas18_ipa_lghost },
+	{ "lghostu", "lghost", "Laser Ghost (US) (FD1094 317-0165)", "1990", "Sega", "Sega System 18", "lghost_fd1094:lghost", 0, 0, segas18_romr_lghostu, segas18_roml_lghostu, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost, segas18_ipa_lghost },
+	{ "lghostj", "lghost", "Laser Ghost (Japan) (FD1094 317-0164)", "1990", "Sega", "Sega System 18", "lghost_fd1094:lghost", 0, 0, segas18_romr_lghostj, segas18_roml_lghostj, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost, segas18_ipa_lghost },
 	{ "mwalk", NULL, "Michael Jackson's Moonwalker (World) (FD1094/8751 317-0159)", "1990", "Sega", "Sega System 18", "system18_fd1094_i8751:generic_5874", 0, 0, segas18_romr_mwalk, segas18_roml_mwalk, segas18_ipp_mwalk, segas18_ipf_mwalk, segas18_ips_mwalk },
 	{ "mwalku", "mwalk", "Michael Jackson's Moonwalker (US) (FD1094/8751 317-0158)", "1990", "Sega", "Sega System 18", "system18_fd1094_i8751:generic_5874", 0, 0, segas18_romr_mwalku, segas18_roml_mwalku, segas18_ipp_mwalka, segas18_ipf_mwalka, segas18_ips_mwalka },
 	{ "mwalkj", "mwalk", "Michael Jackson's Moonwalker (Japan) (FD1094/8751 317-0157)", "1990", "Sega", "Sega System 18", "system18_fd1094_i8751:generic_5874", 0, 0, segas18_romr_mwalkj, segas18_roml_mwalkj, segas18_ipp_mwalk, segas18_ipf_mwalk, segas18_ips_mwalk },
@@ -2994,9 +3019,9 @@ static const rbx_game segas18_games[] = {
 	{ "shdancer", NULL, "Shadow Dancer (World)", "1989", "Sega", "Sega System 18", "system18:generic_shad", 0, 0, segas18_romr_shdancer, segas18_roml_shdancer, segas18_ipp_shdancer, segas18_ipf_shdancer, segas18_ips_shdancer },
 	{ "shdancerj", "shdancer", "Shadow Dancer (Japan)", "1989", "Sega", "Sega System 18", "system18:generic_shad", 0, 0, segas18_romr_shdancerj, segas18_roml_shdancerj, segas18_ipp_shdancer, segas18_ipf_shdancer, segas18_ips_shdancer },
 	{ "shdancer1", "shdancer", "Shadow Dancer (US)", "1989", "Sega", "Sega System 18", "system18:generic_shad", 0, 0, segas18_romr_shdancer1, segas18_roml_shdancer1, segas18_ipp_shdancer, segas18_ipf_shdancer, segas18_ips_shdancer },
-	{ "wwallyj", NULL, "Wally wo Sagase! (rev B, Japan, 2 players) (FD1094 317-0197B)", "1992", "Sega", "Sega System 18", "wwally_fd1094:wwally", 0, 0, segas18_romr_wwallyj, segas18_roml_wwallyj, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally },
-	{ "wwallyja", "wwallyj", "Wally wo Sagase! (rev A, Japan, 2 players) (FD1094 317-0197A)", "1992", "Sega", "Sega System 18", "wwally_fd1094:wwally", 0, 0, segas18_romr_wwallyja, segas18_roml_wwallyja, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally },
-	{ "wwallyja3p", "wwallyj", "Wally wo Sagase! (rev A, Japan, 3 players) (FD1094 317-0198A)", "1992", "Sega", "Sega System 18", "wwally_fd1094:wwally", 0, 0, segas18_romr_wwallyja3p, segas18_roml_wwallyja3p, segas18_ipp_wwally3p, segas18_ipf_wwally3p, segas18_ips_wwally3p },
+	{ "wwallyj", NULL, "Wally wo Sagase! (rev B, Japan, 2 players) (FD1094 317-0197B)", "1992", "Sega", "Sega System 18", "wwally_fd1094:wwally", 0, 0, segas18_romr_wwallyj, segas18_roml_wwallyj, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally, segas18_ipa_wwally },
+	{ "wwallyja", "wwallyj", "Wally wo Sagase! (rev A, Japan, 2 players) (FD1094 317-0197A)", "1992", "Sega", "Sega System 18", "wwally_fd1094:wwally", 0, 0, segas18_romr_wwallyja, segas18_roml_wwallyja, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally, segas18_ipa_wwally },
+	{ "wwallyja3p", "wwallyj", "Wally wo Sagase! (rev A, Japan, 3 players) (FD1094 317-0198A)", "1992", "Sega", "Sega System 18", "wwally_fd1094:wwally", 0, 0, segas18_romr_wwallyja3p, segas18_roml_wwallyja3p, segas18_ipp_wwally3p, segas18_ipf_wwally3p, segas18_ips_wwally3p, segas18_ipa_wwally3p },
 	{ "astorm3d", "astorm", "Alien Storm (World, 3 Players) (bootleg of FD1094 317-0148 set)", "1990", "bootleg", "Sega System 18", "system18:generic_5874", 0, 0, segas18_romr_astorm3d, segas18_roml_astorm3d, segas18_ipp_astorm, segas18_ipf_astorm, segas18_ips_astorm },
 	{ "astormud", "astorm", "Alien Storm (US, 3 Players) (bootleg of FD1094 317-0147 set)", "1990", "bootleg", "Sega System 18", "system18:generic_5874", 0, 0, segas18_romr_astormud, segas18_roml_astormud, segas18_ipp_astorm, segas18_ipf_astorm, segas18_ips_astorm },
 	{ "astormjd", "astorm", "Alien Storm (Japan, 2 Players) (bootleg of FD1094 317-0146 set)", "1990", "bootleg", "Sega System 18", "system18:generic_5874", 0, 0, segas18_romr_astormjd, segas18_roml_astormjd, segas18_ipp_astorm2p, segas18_ipf_astorm2p, segas18_ips_astorm2p },
@@ -3011,12 +3036,12 @@ static const rbx_game segas18_games[] = {
 	{ "ddcrew1d", "ddcrew", "D. D. Crew (World, 4 Players) (bootleg of FD1094 317-0187 set)", "1991", "bootleg", "Sega System 18", "ddcrew4p:ddcrew4p", 0, 0, segas18_romr_ddcrew1d, segas18_roml_ddcrew1d, segas18_ipp_ddcrew4p, segas18_ipf_ddcrew4p, segas18_ips_ddcrew4p },
 	{ "ddcrewjd", "ddcrew", "D. D. Crew (Japan, 4 Players) (bootleg of FD1094 317-0185 set)", "1991", "bootleg", "Sega System 18", "ddcrew4p:ddcrew4p", 0, 0, segas18_romr_ddcrewjd, segas18_roml_ddcrewjd, segas18_ipp_ddcrew4p, segas18_ipf_ddcrew4p, segas18_ips_ddcrew4p },
 	{ "ddcrewj2d", "ddcrew", "D. D. Crew (Japan, 2 Players) (bootleg of FD1094 317-0182 set)", "1991", "bootleg", "Sega System 18", "system18:generic_5987", 0, 0, segas18_romr_ddcrewj2d, segas18_roml_ddcrewj2d, segas18_ipp_ddcrew2p, segas18_ipf_ddcrew2p, segas18_ips_ddcrew2p },
-	{ "lghostd", "lghost", "Laser Ghost (World) (bootleg of FD1094 317-0166 set)", "1990", "bootleg", "Sega System 18", "lghost:lghost", 0, 0, segas18_romr_lghostd, segas18_roml_lghostd, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost },
-	{ "lghostud", "lghost", "Laser Ghost (US) (bootleg of FD1094 317-0165 set)", "1990", "bootleg", "Sega System 18", "lghost:lghost", 0, 0, segas18_romr_lghostud, segas18_roml_lghostud, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost },
+	{ "lghostd", "lghost", "Laser Ghost (World) (bootleg of FD1094 317-0166 set)", "1990", "bootleg", "Sega System 18", "lghost:lghost", 0, 0, segas18_romr_lghostd, segas18_roml_lghostd, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost, segas18_ipa_lghost },
+	{ "lghostud", "lghost", "Laser Ghost (US) (bootleg of FD1094 317-0165 set)", "1990", "bootleg", "Sega System 18", "lghost:lghost", 0, 0, segas18_romr_lghostud, segas18_roml_lghostud, segas18_ipp_lghost, segas18_ipf_lghost, segas18_ips_lghost, segas18_ipa_lghost },
 	{ "mwalkd", "mwalk", "Michael Jackson's Moonwalker (World) (bootleg of FD1094/8751 317-0159 set)", "1990", "bootleg", "Sega System 18", "system18_i8751:generic_5874", 0, 0, segas18_romr_mwalkd, segas18_roml_mwalkd, segas18_ipp_mwalk, segas18_ipf_mwalk, segas18_ips_mwalk },
 	{ "mwalkud", "mwalk", "Michael Jackson's Moonwalker (US) (bootleg of FD1094/8751 317-0158 set)", "1990", "bootleg", "Sega System 18", "system18_i8751:generic_5874", 0, 0, segas18_romr_mwalkud, segas18_roml_mwalkud, segas18_ipp_mwalka, segas18_ipf_mwalka, segas18_ips_mwalka },
 	{ "mwalkjd", "mwalk", "Michael Jackson's Moonwalker (Japan) (bootleg of FD1094/8751 317-0157 set)", "1990", "bootleg", "Sega System 18", "system18_i8751:generic_5874", 0, 0, segas18_romr_mwalkjd, segas18_roml_mwalkjd, segas18_ipp_mwalk, segas18_ipf_mwalk, segas18_ips_mwalk },
-	{ "wwallyjd", "wwallyj", "Wally wo Sagase! (rev B, Japan) (bootleg of FD1094 317-0197B set)", "1992", "bootleg", "Sega System 18", "wwally:wwally", 0, 0, segas18_romr_wwallyjd, segas18_roml_wwallyjd, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally },
-	{ "wwallyjad", "wwallyj", "Wally wo Sagase! (rev A, Japan) (bootleg of FD1094 317-0197A set)", "1992", "bootleg", "Sega System 18", "wwally:wwally", 0, 0, segas18_romr_wwallyjad, segas18_roml_wwallyjad, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally },
+	{ "wwallyjd", "wwallyj", "Wally wo Sagase! (rev B, Japan) (bootleg of FD1094 317-0197B set)", "1992", "bootleg", "Sega System 18", "wwally:wwally", 0, 0, segas18_romr_wwallyjd, segas18_roml_wwallyjd, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally, segas18_ipa_wwally },
+	{ "wwallyjad", "wwallyj", "Wally wo Sagase! (rev A, Japan) (bootleg of FD1094 317-0197A set)", "1992", "bootleg", "Sega System 18", "wwally:wwally", 0, 0, segas18_romr_wwallyjad, segas18_roml_wwallyjad, segas18_ipp_wwally, segas18_ipf_wwally, segas18_ips_wwally, segas18_ipa_wwally },
 };
 #define SEGAS18_GAME_COUNT 52

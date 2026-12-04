@@ -1161,6 +1161,10 @@ static const rbx_ipt_field exidy_ipf_teetert[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog exidy_ipa_teetert[] = {
+	{ 15, 5, 30, 30, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port exidy_ipp_teetert[] = {
 	{ "DSW", 0, 4 },
 	{ "IN0", 4, 7 },
@@ -1235,7 +1239,7 @@ static const rbx_game exidy_games[] = {
 	{ "venture5a", "venture", "Venture (version 5 set 2)", "1981", "Exidy", "Exidy 6502", "venture", 0, 0, exidy_romr_venture5a, exidy_roml_venture5a, exidy_ipp_venture, exidy_ipf_venture, exidy_ips_venture },
 	{ "venture4", "venture", "Venture (version 4)", "1981", "Exidy", "Exidy 6502", "venture", 0, 0, exidy_romr_venture4, exidy_roml_venture4, exidy_ipp_venture, exidy_ipf_venture, exidy_ips_venture },
 	{ "venture5b", "venture", "Venture (version 5 set 2, bootleg)", "1981", "bootleg", "Exidy 6502", "venture", 0, 0, exidy_romr_venture5b, exidy_roml_venture5b, exidy_ipp_venture, exidy_ipf_venture, exidy_ips_venture },
-	{ "teetert", NULL, "Teeter Torture (prototype)", "1982", "Exidy", "Exidy 6502", "teetert", 0, 0, exidy_romr_teetert, exidy_roml_teetert, exidy_ipp_teetert, exidy_ipf_teetert, exidy_ips_teetert },
+	{ "teetert", NULL, "Teeter Torture (prototype)", "1982", "Exidy", "Exidy 6502", "teetert", 0, 0, exidy_romr_teetert, exidy_roml_teetert, exidy_ipp_teetert, exidy_ipf_teetert, exidy_ips_teetert, exidy_ipa_teetert },
 	{ "pepper2", NULL, "Pepper II (version 8)", "1982", "Exidy", "Exidy 6502", "pepper2", 0, 0, exidy_romr_pepper2, exidy_roml_pepper2, exidy_ipp_pepper2, exidy_ipf_pepper2, exidy_ips_pepper2 },
 	{ "pepper27", "pepper2", "Pepper II (version 7)", "1982", "Exidy", "Exidy 6502", "pepper2", 0, 0, exidy_romr_pepper27, exidy_roml_pepper27, exidy_ipp_pepper2, exidy_ipf_pepper2, exidy_ips_pepper2 },
 	{ "hardhat", NULL, "Hard Hat", "1982", "Exidy", "Exidy 6502", "pepper2", 0, 0, exidy_romr_hardhat, exidy_roml_hardhat, exidy_ipp_pepper2, exidy_ipf_pepper2, exidy_ips_pepper2 },

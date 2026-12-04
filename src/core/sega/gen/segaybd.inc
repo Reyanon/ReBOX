@@ -1441,6 +1441,12 @@ static const rbx_ipt_field segaybd_ipf_gforce2[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaybd_ipa_gforce2[] = {
+	{ 22, 100, 4, 4, 0x1, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x1, 0xff, 1 },
+	{ 24, 100, 79, 79, 0x1, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaybd_ipp_gforce2[] = {
 	{ "P1", 0, 1 },
 	{ "GENERAL", 1, 8 },
@@ -1528,6 +1534,12 @@ static const rbx_ipt_field segaybd_ipf_gloc[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaybd_ipa_gloc[] = {
+	{ 21, 100, 4, 4, 0x40, 0xc0, 1 },
+	{ 22, 100, 79, 79, 0x0, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaybd_ipp_gloc[] = {
 	{ "P1", 0, 1 },
 	{ "GENERAL", 1, 8 },
@@ -1597,6 +1609,13 @@ static const rbx_ipt_field segaybd_ipf_glocr360[] = {
 	{ 0xff, 0x7f, RBX_IPT_AD_STICK_X, 3, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x7f, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x7f, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaybd_ipa_glocr360[] = {
+	{ 16, 100, 4, 4, 0x0, 0xff, 0 },
+	{ 17, 100, 4, 4, 0x0, 0xff, 0 },
+	{ 18, 100, 4, 4, 0x0, 0xff, 1 },
+	{ 19, 100, 4, 4, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaybd_ipp_glocr360[] = {
 	{ "P1", 0, 1 },
@@ -1686,6 +1705,12 @@ static const rbx_ipt_field segaybd_ipf_pdrift[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaybd_ipa_pdrift[] = {
+	{ 21, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 22, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaybd_ipp_pdrift[] = {
 	{ "P1", 0, 1 },
 	{ "GENERAL", 1, 8 },
@@ -1774,6 +1799,12 @@ static const rbx_ipt_field segaybd_ipf_pdrifte[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaybd_ipa_pdrifte[] = {
+	{ 22, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 23, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 24, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaybd_ipp_pdrifte[] = {
 	{ "P1", 0, 1 },
 	{ "GENERAL", 1, 8 },
@@ -1861,6 +1892,12 @@ static const rbx_ipt_field segaybd_ipf_pdriftj[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaybd_ipa_pdriftj[] = {
+	{ 22, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 23, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 24, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaybd_ipp_pdriftj[] = {
 	{ "P1", 0, 1 },
@@ -2004,6 +2041,12 @@ static const rbx_ipt_field segaybd_ipf_pdriftl[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 85, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Communication Mode", 87, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaybd_ipa_pdriftl[] = {
+	{ 21, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 22, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaybd_ipp_pdriftl[] = {
 	{ "P1", 0, 1 },
 	{ "GENERAL", 1, 8 },
@@ -2079,6 +2122,13 @@ static const rbx_ipt_field segaybd_ipf_rchase[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaybd_ipa_rchase[] = {
+	{ 20, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 21, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 22, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 23, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaybd_ipp_rchase[] = {
 	{ "P1", 0, 1 },
@@ -2168,6 +2218,12 @@ static const rbx_ipt_field segaybd_ipf_strkfgtr[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaybd_ipa_strkfgtr[] = {
+	{ 21, 100, 4, 4, 0x40, 0xc0, 1 },
+	{ 22, 100, 79, 79, 0x0, 0xff, 0 },
+	{ 23, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaybd_ipp_strkfgtr[] = {
 	{ "P1", 0, 1 },
 	{ "GENERAL", 1, 8 },
@@ -2181,26 +2237,26 @@ static const rbx_ipt_port segaybd_ipp_strkfgtr[] = {
 };
 
 static const rbx_game segaybd_games[] = {
-	{ "gforce2", NULL, "Galaxy Force 2", "1988", "Sega", "Sega Y-Board", "yboard:gforce2", 0, 0, segaybd_romr_gforce2, segaybd_roml_gforce2, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2 },
-	{ "gforce2sd", "gforce2", "Galaxy Force 2 (Super Deluxe unit)", "1988", "Sega", "Sega Y-Board", "yboard_deluxe:gforce2", 0, 0, segaybd_romr_gforce2sd, segaybd_roml_gforce2sd, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2 },
-	{ "gforce2ja", "gforce2", "Galaxy Force 2 (Japan, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard:gforce2", 0, 0, segaybd_romr_gforce2ja, segaybd_roml_gforce2ja, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2 },
-	{ "gforce2j", "gforce2", "Galaxy Force 2 (Japan)", "1988", "Sega", "Sega Y-Board", "yboard:gforce2", 0, 0, segaybd_romr_gforce2j, segaybd_roml_gforce2j, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2 },
-	{ "gloc", NULL, "G-LOC Air Battle (World)", "1990", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_gloc, segaybd_roml_gloc, segaybd_ipp_gloc, segaybd_ipf_gloc, segaybd_ips_gloc },
-	{ "glocj", "gloc", "G-LOC Air Battle (Japan)", "1990", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_glocj, segaybd_roml_glocj, segaybd_ipp_gloc, segaybd_ipf_gloc, segaybd_ips_gloc },
-	{ "glocu", "gloc", "G-LOC Air Battle (US)", "1990", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_glocu, segaybd_roml_glocu, segaybd_ipp_gloc, segaybd_ipf_gloc, segaybd_ips_gloc },
-	{ "glocr360", "gloc", "G-LOC R360 (World)", "1990", "Sega", "Sega Y-Board", "yboard:r360", 0, 0, segaybd_romr_glocr360, segaybd_roml_glocr360, segaybd_ipp_glocr360, segaybd_ipf_glocr360, segaybd_ips_glocr360 },
-	{ "glocr360j", "gloc", "G-LOC R360 (Japan)", "1990", "Sega", "Sega Y-Board", "yboard:r360", 0, 0, segaybd_romr_glocr360j, segaybd_roml_glocr360j, segaybd_ipp_glocr360, segaybd_ipf_glocr360, segaybd_ips_glocr360 },
-	{ "pdrift", NULL, "Power Drift (World, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdrift, segaybd_roml_pdrift, segaybd_ipp_pdrift, segaybd_ipf_pdrift, segaybd_ips_pdrift },
-	{ "pdrifta", "pdrift", "Power Drift (World)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdrifta, segaybd_roml_pdrifta, segaybd_ipp_pdrift, segaybd_ipf_pdrift, segaybd_ips_pdrift },
-	{ "pdrifte", "pdrift", "Power Drift (World, earlier)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdrifte, segaybd_roml_pdrifte, segaybd_ipp_pdrifte, segaybd_ipf_pdrifte, segaybd_ips_pdrifte },
-	{ "pdriftj", "pdrift", "Power Drift (Japan, Rev C)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdriftj, segaybd_roml_pdriftj, segaybd_ipp_pdriftj, segaybd_ipf_pdriftj, segaybd_ips_pdriftj },
-	{ "pdriftjb", "pdrift", "Power Drift (Japan, Rev B)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdriftjb, segaybd_roml_pdriftjb, segaybd_ipp_pdriftj, segaybd_ipf_pdriftj, segaybd_ips_pdriftj },
-	{ "pdriftja", "pdrift", "Power Drift (Japan, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdriftja, segaybd_roml_pdriftja, segaybd_ipp_pdriftj, segaybd_ipf_pdriftj, segaybd_ips_pdriftj },
-	{ "pdriftl", NULL, "Power Drift - Link Version (Japan, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard_link:pdrift", 0, 0, segaybd_romr_pdriftl, segaybd_roml_pdriftl, segaybd_ipp_pdriftl, segaybd_ipf_pdriftl, segaybd_ips_pdriftl },
-	{ "rchase", NULL, "Rail Chase (World)", "1991", "Sega", "Sega Y-Board", "yboard:rchase", 0, 0, segaybd_romr_rchase, segaybd_roml_rchase, segaybd_ipp_rchase, segaybd_ipf_rchase, segaybd_ips_rchase },
-	{ "rchasej", "rchase", "Rail Chase (Japan)", "1991", "Sega", "Sega Y-Board", "yboard:rchase", 0, 0, segaybd_romr_rchasej, segaybd_roml_rchasej, segaybd_ipp_rchase, segaybd_ipf_rchase, segaybd_ips_rchase },
-	{ "rchasejb", "rchase", "Rail Chase (Japan, Rev B)", "1991", "Sega", "Sega Y-Board", "yboard:rchase", 0, 0, segaybd_romr_rchasejb, segaybd_roml_rchasejb, segaybd_ipp_rchase, segaybd_ipf_rchase, segaybd_ips_rchase },
-	{ "strkfgtr", NULL, "Strike Fighter (World)", "1991", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_strkfgtr, segaybd_roml_strkfgtr, segaybd_ipp_strkfgtr, segaybd_ipf_strkfgtr, segaybd_ips_strkfgtr },
-	{ "strkfgtrj", "strkfgtr", "Strike Fighter (Japan)", "1991", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_strkfgtrj, segaybd_roml_strkfgtrj, segaybd_ipp_strkfgtr, segaybd_ipf_strkfgtr, segaybd_ips_strkfgtr },
+	{ "gforce2", NULL, "Galaxy Force 2", "1988", "Sega", "Sega Y-Board", "yboard:gforce2", 0, 0, segaybd_romr_gforce2, segaybd_roml_gforce2, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2, segaybd_ipa_gforce2 },
+	{ "gforce2sd", "gforce2", "Galaxy Force 2 (Super Deluxe unit)", "1988", "Sega", "Sega Y-Board", "yboard_deluxe:gforce2", 0, 0, segaybd_romr_gforce2sd, segaybd_roml_gforce2sd, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2, segaybd_ipa_gforce2 },
+	{ "gforce2ja", "gforce2", "Galaxy Force 2 (Japan, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard:gforce2", 0, 0, segaybd_romr_gforce2ja, segaybd_roml_gforce2ja, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2, segaybd_ipa_gforce2 },
+	{ "gforce2j", "gforce2", "Galaxy Force 2 (Japan)", "1988", "Sega", "Sega Y-Board", "yboard:gforce2", 0, 0, segaybd_romr_gforce2j, segaybd_roml_gforce2j, segaybd_ipp_gforce2, segaybd_ipf_gforce2, segaybd_ips_gforce2, segaybd_ipa_gforce2 },
+	{ "gloc", NULL, "G-LOC Air Battle (World)", "1990", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_gloc, segaybd_roml_gloc, segaybd_ipp_gloc, segaybd_ipf_gloc, segaybd_ips_gloc, segaybd_ipa_gloc },
+	{ "glocj", "gloc", "G-LOC Air Battle (Japan)", "1990", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_glocj, segaybd_roml_glocj, segaybd_ipp_gloc, segaybd_ipf_gloc, segaybd_ips_gloc, segaybd_ipa_gloc },
+	{ "glocu", "gloc", "G-LOC Air Battle (US)", "1990", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_glocu, segaybd_roml_glocu, segaybd_ipp_gloc, segaybd_ipf_gloc, segaybd_ips_gloc, segaybd_ipa_gloc },
+	{ "glocr360", "gloc", "G-LOC R360 (World)", "1990", "Sega", "Sega Y-Board", "yboard:r360", 0, 0, segaybd_romr_glocr360, segaybd_roml_glocr360, segaybd_ipp_glocr360, segaybd_ipf_glocr360, segaybd_ips_glocr360, segaybd_ipa_glocr360 },
+	{ "glocr360j", "gloc", "G-LOC R360 (Japan)", "1990", "Sega", "Sega Y-Board", "yboard:r360", 0, 0, segaybd_romr_glocr360j, segaybd_roml_glocr360j, segaybd_ipp_glocr360, segaybd_ipf_glocr360, segaybd_ips_glocr360, segaybd_ipa_glocr360 },
+	{ "pdrift", NULL, "Power Drift (World, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdrift, segaybd_roml_pdrift, segaybd_ipp_pdrift, segaybd_ipf_pdrift, segaybd_ips_pdrift, segaybd_ipa_pdrift },
+	{ "pdrifta", "pdrift", "Power Drift (World)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdrifta, segaybd_roml_pdrifta, segaybd_ipp_pdrift, segaybd_ipf_pdrift, segaybd_ips_pdrift, segaybd_ipa_pdrift },
+	{ "pdrifte", "pdrift", "Power Drift (World, earlier)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdrifte, segaybd_roml_pdrifte, segaybd_ipp_pdrifte, segaybd_ipf_pdrifte, segaybd_ips_pdrifte, segaybd_ipa_pdrifte },
+	{ "pdriftj", "pdrift", "Power Drift (Japan, Rev C)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdriftj, segaybd_roml_pdriftj, segaybd_ipp_pdriftj, segaybd_ipf_pdriftj, segaybd_ips_pdriftj, segaybd_ipa_pdriftj },
+	{ "pdriftjb", "pdrift", "Power Drift (Japan, Rev B)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdriftjb, segaybd_roml_pdriftjb, segaybd_ipp_pdriftj, segaybd_ipf_pdriftj, segaybd_ips_pdriftj, segaybd_ipa_pdriftj },
+	{ "pdriftja", "pdrift", "Power Drift (Japan, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard:pdrift", 0, 0, segaybd_romr_pdriftja, segaybd_roml_pdriftja, segaybd_ipp_pdriftj, segaybd_ipf_pdriftj, segaybd_ips_pdriftj, segaybd_ipa_pdriftj },
+	{ "pdriftl", NULL, "Power Drift - Link Version (Japan, Rev A)", "1988", "Sega", "Sega Y-Board", "yboard_link:pdrift", 0, 0, segaybd_romr_pdriftl, segaybd_roml_pdriftl, segaybd_ipp_pdriftl, segaybd_ipf_pdriftl, segaybd_ips_pdriftl, segaybd_ipa_pdriftl },
+	{ "rchase", NULL, "Rail Chase (World)", "1991", "Sega", "Sega Y-Board", "yboard:rchase", 0, 0, segaybd_romr_rchase, segaybd_roml_rchase, segaybd_ipp_rchase, segaybd_ipf_rchase, segaybd_ips_rchase, segaybd_ipa_rchase },
+	{ "rchasej", "rchase", "Rail Chase (Japan)", "1991", "Sega", "Sega Y-Board", "yboard:rchase", 0, 0, segaybd_romr_rchasej, segaybd_roml_rchasej, segaybd_ipp_rchase, segaybd_ipf_rchase, segaybd_ips_rchase, segaybd_ipa_rchase },
+	{ "rchasejb", "rchase", "Rail Chase (Japan, Rev B)", "1991", "Sega", "Sega Y-Board", "yboard:rchase", 0, 0, segaybd_romr_rchasejb, segaybd_roml_rchasejb, segaybd_ipp_rchase, segaybd_ipf_rchase, segaybd_ips_rchase, segaybd_ipa_rchase },
+	{ "strkfgtr", NULL, "Strike Fighter (World)", "1991", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_strkfgtr, segaybd_roml_strkfgtr, segaybd_ipp_strkfgtr, segaybd_ipf_strkfgtr, segaybd_ips_strkfgtr, segaybd_ipa_strkfgtr },
+	{ "strkfgtrj", "strkfgtr", "Strike Fighter (Japan)", "1991", "Sega", "Sega Y-Board", "yboard:gloc", 0, 0, segaybd_romr_strkfgtrj, segaybd_roml_strkfgtrj, segaybd_ipp_strkfgtr, segaybd_ipf_strkfgtr, segaybd_ips_strkfgtr, segaybd_ipa_strkfgtr },
 };
 #define SEGAYBD_GAME_COUNT 21

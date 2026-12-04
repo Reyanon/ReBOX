@@ -140,6 +140,7 @@ typedef struct {
 	int filter;
 	int scan_type;                      // RBX_SCAN_*
 	int scan_strength;                  // RBX_SCAN_LIGHT..HEAVY
+	int art_opacity;                    // the MAME artwork (bezel): 0 Off (opaque), k: (10 - k) x 10% (issue #33, OLED burn-in)
 	int border;                         // RBX_BORDER_*
 	int border_color;                   // RBX_BCOL_*
 	int menu_confirm;                   // RBX_CONFIRM_*

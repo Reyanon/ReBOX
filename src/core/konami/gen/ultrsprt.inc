@@ -39,6 +39,13 @@ static const rbx_ipt_field ultrsprt_ipf_ultrsprt[] = {
 	{ 0x4, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_SERVICE, 1, 0, 1, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ultrsprt_ipa_ultrsprt[] = {
+	{ 0, 200, 30, 30, 0x0, 0xfff, 1 },
+	{ 1, 200, 30, 30, 0x0, 0xfff, 0 },
+	{ 2, 200, 30, 30, 0x0, 0xfff, 1 },
+	{ 3, 200, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ultrsprt_ipp_ultrsprt[] = {
 	{ "P1X", 0, 1 },
 	{ "P1Y", 1, 1 },
@@ -50,6 +57,6 @@ static const rbx_ipt_port ultrsprt_ipp_ultrsprt[] = {
 };
 
 static const rbx_game ultrsprt_games[] = {
-	{ "fiveside", NULL, "Five a Side Soccer (ver UAA)", "1995", "Konami", "Konami Ultra Sports", "ultrsprt", 90, 0, ultrsprt_romr_fiveside, ultrsprt_roml_fiveside, ultrsprt_ipp_ultrsprt, ultrsprt_ipf_ultrsprt, ultrsprt_ips_ultrsprt },
+	{ "fiveside", NULL, "Five a Side Soccer (ver UAA)", "1995", "Konami", "Konami Ultra Sports", "ultrsprt", 90, 0, ultrsprt_romr_fiveside, ultrsprt_roml_fiveside, ultrsprt_ipp_ultrsprt, ultrsprt_ipf_ultrsprt, ultrsprt_ips_ultrsprt, ultrsprt_ipa_ultrsprt },
 };
 #define ULTRSPRT_GAME_COUNT 1

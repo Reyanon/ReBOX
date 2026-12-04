@@ -103,6 +103,13 @@ static const rbx_ipt_field lemmings_ipf_lemmings[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog lemmings_ipa_lemmings[] = {
+	{ 29, 70, 10, 10, 0x0, 0xff, 1 },
+	{ 30, 70, 10, 10, 0x0, 0xff, 0 },
+	{ 31, 70, 10, 10, 0x0, 0xff, 1 },
+	{ 32, 70, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port lemmings_ipp_lemmings[] = {
 	{ "INPUTS", 0, 16 },
 	{ "SYSTEM", 16, 4 },
@@ -115,6 +122,6 @@ static const rbx_ipt_port lemmings_ipp_lemmings[] = {
 };
 
 static const rbx_game lemmings_games[] = {
-	{ "lemmings", NULL, "Lemmings (US prototype)", "1991", "Data East USA", "DECO 16 Lemmings", "lemmings", 0, 0, lemmings_romr_lemmings, lemmings_roml_lemmings, lemmings_ipp_lemmings, lemmings_ipf_lemmings, lemmings_ips_lemmings },
+	{ "lemmings", NULL, "Lemmings (US prototype)", "1991", "Data East USA", "DECO 16 Lemmings", "lemmings", 0, 0, lemmings_romr_lemmings, lemmings_roml_lemmings, lemmings_ipp_lemmings, lemmings_ipf_lemmings, lemmings_ips_lemmings, lemmings_ipa_lemmings },
 };
 #define LEMMINGS_GAME_COUNT 1

@@ -10164,6 +10164,12 @@ static const rbx_ipt_field galaxian_ipf_moonwar[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 10, 0, 2, 1, 0x8, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog galaxian_ipa_moonwar[] = {
+	{ 17, 25, 4, 4, 0x0, 0xff, 1 },
+	{ 18, 25, 4, 4, 0x0, 0xff, 0 },
+	{ 19, 25, 4, 4, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port galaxian_ipp_moonwar[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 8 },
@@ -10206,6 +10212,11 @@ static const rbx_ipt_field galaxian_ipf_moonwara[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog galaxian_ipa_moonwara[] = {
+	{ 17, 25, 4, 4, 0x0, 0xff, 0 },
+	{ 18, 25, 4, 4, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port galaxian_ipp_moonwara[] = {
 	{ "IN0", 0, 4 },
@@ -12991,8 +13002,8 @@ static const rbx_game galaxian_games[] = {
 	{ "scobrag", "scobra", "Super Cobra (bootleg, set 2)", "1981", "bootleg (A.V.G. by Zaccaria)", "Namco Galaxian", "scobra:scobra", 90, 0, galaxian_romr_scobrag, galaxian_roml_scobrag, galaxian_ipp_scobras, galaxian_ipf_scobras, galaxian_ips_scobras },
 	{ "scobraggi", "scobra", "Super Cobra (bootleg, set 3)", "1981", "bootleg (Cocamatic)", "Namco Galaxian", "scobra:scobra", 90, 0, galaxian_romr_scobraggi, galaxian_roml_scobraggi, galaxian_ipp_scobras, galaxian_ipf_scobras, galaxian_ips_scobras },
 	{ "suprheli", "scobra", "Super Heli (bootleg of Super Cobra)", "1981", "bootleg", "Namco Galaxian", "scobra:scobra", 90, 0, galaxian_romr_suprheli, galaxian_roml_suprheli, galaxian_ipp_scobras, galaxian_ipf_scobras, galaxian_ips_scobras },
-	{ "moonwar", NULL, "Moonwar", "1981", "Stern Electronics", "Namco Galaxian", "moonwar:scobra", 90, 0, galaxian_romr_moonwar, galaxian_roml_moonwar, galaxian_ipp_moonwar, galaxian_ipf_moonwar, galaxian_ips_moonwar },
-	{ "moonwara", "moonwar", "Moonwar (older)", "1981", "Stern Electronics", "Namco Galaxian", "moonwar:scobra", 90, 0, galaxian_romr_moonwara, galaxian_roml_moonwara, galaxian_ipp_moonwara, galaxian_ipf_moonwara, galaxian_ips_moonwara },
+	{ "moonwar", NULL, "Moonwar", "1981", "Stern Electronics", "Namco Galaxian", "moonwar:scobra", 90, 0, galaxian_romr_moonwar, galaxian_roml_moonwar, galaxian_ipp_moonwar, galaxian_ipf_moonwar, galaxian_ips_moonwar, galaxian_ipa_moonwar },
+	{ "moonwara", "moonwar", "Moonwar (older)", "1981", "Stern Electronics", "Namco Galaxian", "moonwar:scobra", 90, 0, galaxian_romr_moonwara, galaxian_roml_moonwara, galaxian_ipp_moonwara, galaxian_ipf_moonwara, galaxian_ips_moonwara, galaxian_ipa_moonwara },
 	{ "armorcar", NULL, "Armored Car (set 1)", "1981", "Stern Electronics", "Namco Galaxian", "scobra:scobra", 90, 0, galaxian_romr_armorcar, galaxian_roml_armorcar, galaxian_ipp_armorcar, galaxian_ipf_armorcar, galaxian_ips_armorcar },
 	{ "armorcar2", "armorcar", "Armored Car (set 2)", "1981", "Stern Electronics", "Namco Galaxian", "scobra:scobra", 90, 0, galaxian_romr_armorcar2, galaxian_roml_armorcar2, galaxian_ipp_armorcar2, galaxian_ipf_armorcar2, galaxian_ips_armorcar2 },
 	{ "tazmania", NULL, "Tazz-Mania (set 1)", "1982", "Stern Electronics", "Namco Galaxian", "scobra:scobra", 90, 0, galaxian_romr_tazmania, galaxian_roml_tazmania, galaxian_ipp_tazmania, galaxian_ipf_tazmania, galaxian_ips_tazmania },

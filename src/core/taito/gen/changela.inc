@@ -157,6 +157,11 @@ static const rbx_ipt_field changela_ipf_changela[] = {
 	{ 0x3, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 82, 0, 0, 1, 0x20, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_BUTTON2, 1, 0, 1, "Gear Shift", 82, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog changela_ipa_changela[] = {
+	{ 34, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 35, 10, 1, 1, 0x0, 0x2, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port changela_ipp_changela[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -172,6 +177,6 @@ static const rbx_ipt_port changela_ipp_changela[] = {
 };
 
 static const rbx_game changela_games[] = {
-	{ "changela", NULL, "Change Lanes", "1983", "Taito America", "Change Lanes", "changela", 180, 0, changela_romr_changela, changela_roml_changela, changela_ipp_changela, changela_ipf_changela, changela_ips_changela },
+	{ "changela", NULL, "Change Lanes", "1983", "Taito America", "Change Lanes", "changela", 180, 0, changela_romr_changela, changela_roml_changela, changela_ipp_changela, changela_ipf_changela, changela_ips_changela, changela_ipa_changela },
 };
 #define CHANGELA_GAME_COUNT 1

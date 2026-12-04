@@ -1,0 +1,9 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Artwork opacity": "아트워크 불투명도",
+  "How much of the MAME artwork (bezel) shows: Off (all), or 90% to 10%": "MAME 아트워크(베젤)를 보이는 정도: 끄기(전부), 또는 90%~10%"
+ }
+}

@@ -16,6 +16,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEGA_DIR}/boards/mdboot.c
   ${RBX_SEGA_DIR}/boards/segae.c
   ${RBX_SEGA_DIR}/boards/vicdual.c
+  ${RBX_SEGA_DIR}/boards/zaxxon.c
   ${RBX_SEGA_DIR}/video/s315_5313.c
   ${RBX_SEGA_DIR}/video/c2_vdp.c
   ${RBX_SEGA_DIR}/video/sms_vdp.c
@@ -23,5 +24,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEGA_DIR}/machine/fd1089.c
   ${RBX_SEGA_DIR}/machine/segaic16m.c
   ${RBX_SEGA_DIR}/machine/segapcm.c
+  ${RBX_SEGA_DIR}/machine/segausb.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_SEGA)

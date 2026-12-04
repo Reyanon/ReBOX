@@ -1751,6 +1751,11 @@ static const rbx_ipt_field kaneko16_ipf_gtmr[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 18, 0, 4, 1, 0x1800, 0x1000 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 4, 2, 0x1800, 0x1000 },
 };
+static const rbx_ipt_analog kaneko16_ipa_gtmr[] = {
+	{ 41, 30, 25, 25, 0x0, 0xff, 0 },
+	{ 43, 70, 25, 25, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port kaneko16_ipp_gtmr[] = {
 	{ "P1", 0, 9 },
 	{ "P2", 9, 9 },
@@ -1828,6 +1833,12 @@ static const rbx_ipt_field kaneko16_ipf_gtmr2[] = {
 	{ 0x2000, 0x2000, RBX_IPT_BUTTON7, 1, 0, 0, "", 15, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4000, 0x4000, RBX_IPT_BUTTON8, 1, 0, 0, "", 15, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8000, 0x8000, RBX_IPT_UNKNOWN, 1, 0, 0, "", 15, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog kaneko16_ipa_gtmr2[] = {
+	{ 37, 30, 1, 1, 0x0, 0xff, 0 },
+	{ 38, 30, 1, 1, 0x0, 0xff, 0 },
+	{ 39, 30, 1, 1, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port kaneko16_ipp_gtmr2[] = {
 	{ "P1", 0, 8 },
@@ -2182,16 +2193,16 @@ static const rbx_game kaneko16_games[] = {
 	{ "bloodwar", NULL, "Blood Warrior", "1994", "Kaneko", "Kaneko 16", "bloodwar:gtmr", 0, 0, kaneko16_romr_bloodwar, kaneko16_roml_bloodwar, kaneko16_ipp_bloodwar, kaneko16_ipf_bloodwar, kaneko16_ips_bloodwar },
 	{ "oedfight", "bloodwar", "Oedo Fight (Japan, Bloodshed version)", "1994", "Kaneko", "Kaneko 16", "bloodwar:gtmr", 0, 0, kaneko16_romr_oedfight, kaneko16_roml_oedfight, kaneko16_ipp_bloodwar, kaneko16_ipf_bloodwar, kaneko16_ips_bloodwar },
 	{ "oedfighta", "bloodwar", "Oedo Fight (Japan, Bloodless version)", "1994", "Kaneko", "Kaneko 16", "bloodwar:gtmr", 0, 0, kaneko16_romr_oedfighta, kaneko16_roml_oedfighta, kaneko16_ipp_bloodwar, kaneko16_ipf_bloodwar, kaneko16_ips_bloodwar },
-	{ "gtmr", NULL, "1000 Miglia: Great 1000 Miles Rally (Taiwan 94/07/18)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmr, kaneko16_roml_gtmr, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr },
-	{ "gtmra", "gtmr", "1000 Miglia: Great 1000 Miles Rally (94/06/13)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmra, kaneko16_roml_gtmra, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr },
-	{ "gtmrb", "gtmr", "1000 Miglia: Great 1000 Miles Rally (94/05/26)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmrb, kaneko16_roml_gtmrb, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr },
-	{ "gtmro", "gtmr", "1000 Miglia: Great 1000 Miles Rally (94/05/10)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmro, kaneko16_roml_gtmro, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr },
-	{ "gtmre", "gtmr", "Great 1000 Miles Rally: Evolution Model!!! (94/09/06)", "1994", "Kaneko", "Kaneko 16", "gtmre:gtmr", 0, 0, kaneko16_romr_gtmre, kaneko16_roml_gtmre, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr },
-	{ "gtmrusa", "gtmr", "Great 1000 Miles Rally: U.S.A Version! (94/09/06)", "1994", "Kaneko", "Kaneko 16", "gtmre:gtmr", 0, 0, kaneko16_romr_gtmrusa, kaneko16_roml_gtmrusa, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr },
-	{ "gtmr2", NULL, "Mille Miglia 2: Great 1000 Miles Rally (95/05/24)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2, kaneko16_roml_gtmr2, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2 },
-	{ "gtmr2a", "gtmr2", "Mille Miglia 2: Great 1000 Miles Rally (95/04/04)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2a, kaneko16_roml_gtmr2a, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2 },
-	{ "gtmr2u", "gtmr2", "Great 1000 Miles Rally 2 USA (95/07/11)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2u, kaneko16_roml_gtmr2u, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2 },
-	{ "gtmr2ua", "gtmr2", "Great 1000 Miles Rally 2 USA (95/05/18)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2ua, kaneko16_roml_gtmr2ua, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2 },
+	{ "gtmr", NULL, "1000 Miglia: Great 1000 Miles Rally (Taiwan 94/07/18)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmr, kaneko16_roml_gtmr, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr, kaneko16_ipa_gtmr },
+	{ "gtmra", "gtmr", "1000 Miglia: Great 1000 Miles Rally (94/06/13)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmra, kaneko16_roml_gtmra, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr, kaneko16_ipa_gtmr },
+	{ "gtmrb", "gtmr", "1000 Miglia: Great 1000 Miles Rally (94/05/26)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmrb, kaneko16_roml_gtmrb, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr, kaneko16_ipa_gtmr },
+	{ "gtmro", "gtmr", "1000 Miglia: Great 1000 Miles Rally (94/05/10)", "1994", "Kaneko", "Kaneko 16", "gtmr:gtmr", 0, 0, kaneko16_romr_gtmro, kaneko16_roml_gtmro, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr, kaneko16_ipa_gtmr },
+	{ "gtmre", "gtmr", "Great 1000 Miles Rally: Evolution Model!!! (94/09/06)", "1994", "Kaneko", "Kaneko 16", "gtmre:gtmr", 0, 0, kaneko16_romr_gtmre, kaneko16_roml_gtmre, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr, kaneko16_ipa_gtmr },
+	{ "gtmrusa", "gtmr", "Great 1000 Miles Rally: U.S.A Version! (94/09/06)", "1994", "Kaneko", "Kaneko 16", "gtmre:gtmr", 0, 0, kaneko16_romr_gtmrusa, kaneko16_roml_gtmrusa, kaneko16_ipp_gtmr, kaneko16_ipf_gtmr, kaneko16_ips_gtmr, kaneko16_ipa_gtmr },
+	{ "gtmr2", NULL, "Mille Miglia 2: Great 1000 Miles Rally (95/05/24)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2, kaneko16_roml_gtmr2, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2, kaneko16_ipa_gtmr2 },
+	{ "gtmr2a", "gtmr2", "Mille Miglia 2: Great 1000 Miles Rally (95/04/04)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2a, kaneko16_roml_gtmr2a, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2, kaneko16_ipa_gtmr2 },
+	{ "gtmr2u", "gtmr2", "Great 1000 Miles Rally 2 USA (95/07/11)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2u, kaneko16_roml_gtmr2u, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2, kaneko16_ipa_gtmr2 },
+	{ "gtmr2ua", "gtmr2", "Great 1000 Miles Rally 2 USA (95/05/18)", "1995", "Kaneko", "Kaneko 16", "gtmr2:gtmr", 0, 0, kaneko16_romr_gtmr2ua, kaneko16_roml_gtmr2ua, kaneko16_ipp_gtmr2, kaneko16_ipf_gtmr2, kaneko16_ips_gtmr2, kaneko16_ipa_gtmr2 },
 	{ "brapboys", NULL, "B.Rap Boys (World)", "1992", "Kaneko", "Kaneko 16", "brapboys:brapboys", 0, 0, kaneko16_romr_brapboys, kaneko16_roml_brapboys, kaneko16_ipp_brapboys, kaneko16_ipf_brapboys, kaneko16_ips_brapboys },
 	{ "brapboysp", "brapboys", "B.Rap Boys Special (World, newer)", "1992", "Kaneko", "Kaneko 16", "brapboys:brapboys", 0, 0, kaneko16_romr_brapboysp, kaneko16_roml_brapboysp, kaneko16_ipp_brapboys, kaneko16_ipf_brapboys, kaneko16_ips_brapboys },
 	{ "brapboysp2", "brapboys", "B.Rap Boys Special (World, older)", "1992", "Kaneko", "Kaneko 16", "brapboys:brapboys", 0, 0, kaneko16_romr_brapboysp2, kaneko16_roml_brapboysp2, kaneko16_ipp_brapboys, kaneko16_ipf_brapboys, kaneko16_ips_brapboys },

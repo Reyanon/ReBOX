@@ -607,6 +607,11 @@ static const rbx_ipt_field arkanoid_ipf_ark1ball[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog arkanoid_ipa_ark1ball[] = {
+	{ 22, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port arkanoid_ipp_ark1ball[] = {
 	{ "SYSTEM", 0, 7 },
 	{ "SYSTEM2", 7, 1 },
@@ -662,6 +667,11 @@ static const rbx_ipt_field arkanoid_ipf_arkangc[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog arkanoid_ipa_arkangc[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port arkanoid_ipp_arkangc[] = {
 	{ "SYSTEM", 0, 8 },
@@ -719,6 +729,11 @@ static const rbx_ipt_field arkanoid_ipf_arkangc2[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog arkanoid_ipa_arkangc2[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port arkanoid_ipp_arkangc2[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "SYSTEM2", 8, 1 },
@@ -772,6 +787,11 @@ static const rbx_ipt_field arkanoid_ipf_arkanoid[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog arkanoid_ipa_arkanoid[] = {
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 22, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port arkanoid_ipp_arkanoid[] = {
 	{ "SYSTEM", 0, 7 },
@@ -827,6 +847,11 @@ static const rbx_ipt_field arkanoid_ipf_arkanoidj[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog arkanoid_ipa_arkanoidj[] = {
+	{ 22, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port arkanoid_ipp_arkanoidj[] = {
 	{ "SYSTEM", 0, 7 },
@@ -884,6 +909,11 @@ static const rbx_ipt_field arkanoid_ipf_arkatayt[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog arkanoid_ipa_arkatayt[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port arkanoid_ipp_arkatayt[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "SYSTEM2", 8, 1 },
@@ -939,6 +969,11 @@ static const rbx_ipt_field arkanoid_ipf_arkgcbl[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog arkanoid_ipa_arkgcbl[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port arkanoid_ipp_arkgcbl[] = {
 	{ "SYSTEM", 0, 8 },
@@ -996,6 +1031,11 @@ static const rbx_ipt_field arkanoid_ipf_arktayt2[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog arkanoid_ipa_arktayt2[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port arkanoid_ipp_arktayt2[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "SYSTEM2", 8, 1 },
@@ -1051,6 +1091,11 @@ static const rbx_ipt_field arkanoid_ipf_block2[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog arkanoid_ipa_block2[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port arkanoid_ipp_block2[] = {
 	{ "SYSTEM", 0, 8 },
@@ -1142,6 +1187,11 @@ static const rbx_ipt_field arkanoid_ipf_cruisin5[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog arkanoid_ipa_cruisin5[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port arkanoid_ipp_cruisin5[] = {
 	{ "SYSTEM", 0, 8 },
@@ -1239,6 +1289,11 @@ static const rbx_ipt_field arkanoid_ipf_paddle2[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog arkanoid_ipa_paddle2[] = {
+	{ 23, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 24, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port arkanoid_ipp_paddle2[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "SYSTEM2", 8, 1 },
@@ -1288,35 +1343,35 @@ static const rbx_ipt_port arkanoid_ipp_tetrsark[] = {
 };
 
 static const rbx_game arkanoid_games[] = {
-	{ "arkanoid", NULL, "Arkanoid (World, older)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoid, arkanoid_roml_arkanoid, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid },
-	{ "arkanoidu", "arkanoid", "Arkanoid (US, newer)", "1986", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidu, arkanoid_roml_arkanoidu, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid },
-	{ "arkanoiduo", "arkanoid", "Arkanoid (US, older)", "1986", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoiduo, arkanoid_roml_arkanoiduo, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid },
-	{ "arkanoidj", "arkanoid", "Arkanoid (Japan, newer)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidj, arkanoid_roml_arkanoidj, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj },
-	{ "arkanoidja", "arkanoid", "Arkanoid (Japan, newer w/level select)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidja, arkanoid_roml_arkanoidja, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj },
-	{ "arkanoidjb", "arkanoid", "Arkanoid (Japan, older)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidjb, arkanoid_roml_arkanoidjb, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj },
-	{ "arkanoidpe", "arkanoid", "Arkanoid (Phoenix Electronics license)", "1986", "Taito (Phoenix Electronics license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidpe, arkanoid_roml_arkanoidpe, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid },
-	{ "arkanoidjbl", "arkanoid", "Arkanoid (bootleg with MCU, set 1)", "1986", "bootleg", "Arkanoid", "p3mcu", 90, 0, arkanoid_romr_arkanoidjbl, arkanoid_roml_arkanoidjbl, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj },
-	{ "arkanoidjbl2", "arkanoid", "Arkanoid (bootleg with MCU, set 2)", "1986", "bootleg (Beta)", "Arkanoid", "p3mcu", 90, 0, arkanoid_romr_arkanoidjbl2, arkanoid_roml_arkanoidjbl2, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj },
-	{ "ark1ball", "arkanoid", "Arkanoid (bootleg with MCU, harder)", "1986", "bootleg", "Arkanoid", "p3mcuay", 90, 0, arkanoid_romr_ark1ball, arkanoid_roml_ark1ball, arkanoid_ipp_ark1ball, arkanoid_ipf_ark1ball, arkanoid_ips_ark1ball },
-	{ "arkangc", "arkanoid", "Arkanoid (Game Corporation bootleg, set 1)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkangc, arkanoid_roml_arkangc, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc },
-	{ "arkangc2", "arkanoid", "Arkanoid (Game Corporation bootleg, set 2)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkangc2, arkanoid_roml_arkangc2, arkanoid_ipp_arkangc2, arkanoid_ipf_arkangc2, arkanoid_ips_arkangc2 },
-	{ "arkblock", "arkanoid", "Block (Game Corporation bootleg, set 1)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkblock, arkanoid_roml_arkblock, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc },
-	{ "arkbloc2", "arkanoid", "Block (Game Corporation bootleg, set 2)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkbloc2, arkanoid_roml_arkbloc2, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc },
-	{ "arkbloc3", "arkanoid", "Block (Game Corporation bootleg, set 3)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkbloc3, arkanoid_roml_arkbloc3, arkanoid_ipp_block2, arkanoid_ipf_block2, arkanoid_ips_block2 },
-	{ "block2", "arkanoid", "Block 2 (S.P.A. bootleg)", "1986", "bootleg (S.P.A.)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_block2, arkanoid_roml_block2, arkanoid_ipp_block2, arkanoid_ipf_block2, arkanoid_ips_block2 },
-	{ "arkgcbl", "arkanoid", "Arkanoid (bootleg on Block hardware, set 1)", "1986", "bootleg", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arkgcbl, arkanoid_roml_arkgcbl, arkanoid_ipp_arkgcbl, arkanoid_ipf_arkgcbl, arkanoid_ips_arkgcbl },
-	{ "arkgcbla", "arkanoid", "Arkanoid (bootleg on Block hardware, set 2)", "1986", "bootleg", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arkgcbla, arkanoid_roml_arkgcbla, arkanoid_ipp_arkgcbl, arkanoid_ipf_arkgcbl, arkanoid_ips_arkgcbl },
-	{ "paddle2", "arkanoid", "Paddle 2 (bootleg on Block hardware)", "1988", "bootleg", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_paddle2, arkanoid_roml_paddle2, arkanoid_ipp_paddle2, arkanoid_ipf_paddle2, arkanoid_ips_paddle2 },
-	{ "arkatayt", "arkanoid", "Arkanoid (Tayto bootleg)", "1986", "bootleg (Tayto)", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arkatayt, arkanoid_roml_arkatayt, arkanoid_ipp_arkatayt, arkanoid_ipf_arkatayt, arkanoid_ips_arkatayt },
-	{ "arktayt2", "arkanoid", "Arkanoid (Tayto bootleg, harder)", "1986", "bootleg (Tayto)", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arktayt2, arkanoid_roml_arktayt2, arkanoid_ipp_arktayt2, arkanoid_ipf_arktayt2, arkanoid_ips_arktayt2 },
-	{ "arkaboot", "arkanoid", "Arkanoid (bootleg of version Japan, older)", "1986", "bootleg", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkaboot, arkanoid_roml_arkaboot, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc },
-	{ "arkatour", NULL, "Tournament Arkanoid (US, older)", "1987", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkatour, arkanoid_roml_arkatour, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid },
-	{ "arkatour2", "arkatour", "Tournament Arkanoid (US, newer)", "1987", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, RBX_GF_NOT_WORKING, arkanoid_romr_arkatour2, arkanoid_roml_arkatour2, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid },
+	{ "arkanoid", NULL, "Arkanoid (World, older)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoid, arkanoid_roml_arkanoid, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid, arkanoid_ipa_arkanoid },
+	{ "arkanoidu", "arkanoid", "Arkanoid (US, newer)", "1986", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidu, arkanoid_roml_arkanoidu, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid, arkanoid_ipa_arkanoid },
+	{ "arkanoiduo", "arkanoid", "Arkanoid (US, older)", "1986", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoiduo, arkanoid_roml_arkanoiduo, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid, arkanoid_ipa_arkanoid },
+	{ "arkanoidj", "arkanoid", "Arkanoid (Japan, newer)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidj, arkanoid_roml_arkanoidj, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj, arkanoid_ipa_arkanoidj },
+	{ "arkanoidja", "arkanoid", "Arkanoid (Japan, newer w/level select)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidja, arkanoid_roml_arkanoidja, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj, arkanoid_ipa_arkanoidj },
+	{ "arkanoidjb", "arkanoid", "Arkanoid (Japan, older)", "1986", "Taito", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidjb, arkanoid_roml_arkanoidjb, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj, arkanoid_ipa_arkanoidj },
+	{ "arkanoidpe", "arkanoid", "Arkanoid (Phoenix Electronics license)", "1986", "Taito (Phoenix Electronics license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkanoidpe, arkanoid_roml_arkanoidpe, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid, arkanoid_ipa_arkanoid },
+	{ "arkanoidjbl", "arkanoid", "Arkanoid (bootleg with MCU, set 1)", "1986", "bootleg", "Arkanoid", "p3mcu", 90, 0, arkanoid_romr_arkanoidjbl, arkanoid_roml_arkanoidjbl, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj, arkanoid_ipa_arkanoidj },
+	{ "arkanoidjbl2", "arkanoid", "Arkanoid (bootleg with MCU, set 2)", "1986", "bootleg (Beta)", "Arkanoid", "p3mcu", 90, 0, arkanoid_romr_arkanoidjbl2, arkanoid_roml_arkanoidjbl2, arkanoid_ipp_arkanoidj, arkanoid_ipf_arkanoidj, arkanoid_ips_arkanoidj, arkanoid_ipa_arkanoidj },
+	{ "ark1ball", "arkanoid", "Arkanoid (bootleg with MCU, harder)", "1986", "bootleg", "Arkanoid", "p3mcuay", 90, 0, arkanoid_romr_ark1ball, arkanoid_roml_ark1ball, arkanoid_ipp_ark1ball, arkanoid_ipf_ark1ball, arkanoid_ips_ark1ball, arkanoid_ipa_ark1ball },
+	{ "arkangc", "arkanoid", "Arkanoid (Game Corporation bootleg, set 1)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkangc, arkanoid_roml_arkangc, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc, arkanoid_ipa_arkangc },
+	{ "arkangc2", "arkanoid", "Arkanoid (Game Corporation bootleg, set 2)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkangc2, arkanoid_roml_arkangc2, arkanoid_ipp_arkangc2, arkanoid_ipf_arkangc2, arkanoid_ips_arkangc2, arkanoid_ipa_arkangc2 },
+	{ "arkblock", "arkanoid", "Block (Game Corporation bootleg, set 1)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkblock, arkanoid_roml_arkblock, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc, arkanoid_ipa_arkangc },
+	{ "arkbloc2", "arkanoid", "Block (Game Corporation bootleg, set 2)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkbloc2, arkanoid_roml_arkbloc2, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc, arkanoid_ipa_arkangc },
+	{ "arkbloc3", "arkanoid", "Block (Game Corporation bootleg, set 3)", "1986", "bootleg (Game Corporation)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkbloc3, arkanoid_roml_arkbloc3, arkanoid_ipp_block2, arkanoid_ipf_block2, arkanoid_ips_block2, arkanoid_ipa_block2 },
+	{ "block2", "arkanoid", "Block 2 (S.P.A. bootleg)", "1986", "bootleg (S.P.A.)", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_block2, arkanoid_roml_block2, arkanoid_ipp_block2, arkanoid_ipf_block2, arkanoid_ips_block2, arkanoid_ipa_block2 },
+	{ "arkgcbl", "arkanoid", "Arkanoid (bootleg on Block hardware, set 1)", "1986", "bootleg", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arkgcbl, arkanoid_roml_arkgcbl, arkanoid_ipp_arkgcbl, arkanoid_ipf_arkgcbl, arkanoid_ips_arkgcbl, arkanoid_ipa_arkgcbl },
+	{ "arkgcbla", "arkanoid", "Arkanoid (bootleg on Block hardware, set 2)", "1986", "bootleg", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arkgcbla, arkanoid_roml_arkgcbla, arkanoid_ipp_arkgcbl, arkanoid_ipf_arkgcbl, arkanoid_ips_arkgcbl, arkanoid_ipa_arkgcbl },
+	{ "paddle2", "arkanoid", "Paddle 2 (bootleg on Block hardware)", "1988", "bootleg", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_paddle2, arkanoid_roml_paddle2, arkanoid_ipp_paddle2, arkanoid_ipf_paddle2, arkanoid_ips_paddle2, arkanoid_ipa_paddle2 },
+	{ "arkatayt", "arkanoid", "Arkanoid (Tayto bootleg)", "1986", "bootleg (Tayto)", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arkatayt, arkanoid_roml_arkatayt, arkanoid_ipp_arkatayt, arkanoid_ipf_arkatayt, arkanoid_ips_arkatayt, arkanoid_ipa_arkatayt },
+	{ "arktayt2", "arkanoid", "Arkanoid (Tayto bootleg, harder)", "1986", "bootleg (Tayto)", "Arkanoid", "aysnd", 90, 0, arkanoid_romr_arktayt2, arkanoid_roml_arktayt2, arkanoid_ipp_arktayt2, arkanoid_ipf_arktayt2, arkanoid_ips_arktayt2, arkanoid_ipa_arktayt2 },
+	{ "arkaboot", "arkanoid", "Arkanoid (bootleg of version Japan, older)", "1986", "bootleg", "Arkanoid", "bootleg", 90, 0, arkanoid_romr_arkaboot, arkanoid_roml_arkaboot, arkanoid_ipp_arkangc, arkanoid_ipf_arkangc, arkanoid_ips_arkangc, arkanoid_ipa_arkangc },
+	{ "arkatour", NULL, "Tournament Arkanoid (US, older)", "1987", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, 0, arkanoid_romr_arkatour, arkanoid_roml_arkatour, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid, arkanoid_ipa_arkanoid },
+	{ "arkatour2", "arkatour", "Tournament Arkanoid (US, newer)", "1987", "Taito America (Romstar license)", "Arkanoid", "arkanoid", 90, RBX_GF_NOT_WORKING, arkanoid_romr_arkatour2, arkanoid_roml_arkatour2, arkanoid_ipp_arkanoid, arkanoid_ipf_arkanoid, arkanoid_ips_arkanoid, arkanoid_ipa_arkanoid },
 	{ "tetrsark", NULL, "Tetris (D.R. Korea, set 1, encrypted)", "19??", "D.R. Korea", "Arkanoid", "bootleg", 0, 0, arkanoid_romr_tetrsark, arkanoid_roml_tetrsark, arkanoid_ipp_tetrsark, arkanoid_ipf_tetrsark, arkanoid_ips_tetrsark },
 	{ "tetrsark2", "tetrsark", "Tetris (D.R. Korea, set 2)", "19??", "D.R. Korea", "Arkanoid", "bootleg", 0, 0, arkanoid_romr_tetrsark2, arkanoid_roml_tetrsark2, arkanoid_ipp_tetrsark, arkanoid_ipf_tetrsark, arkanoid_ips_tetrsark },
 	{ "hexa", NULL, "Hexa", "1990", "D.R. Korea", "Arkanoid", "hexa", 0, RBX_GF_IMPERFECT_SND, arkanoid_romr_hexa, arkanoid_roml_hexa, arkanoid_ipp_hexa, arkanoid_ipf_hexa, arkanoid_ips_hexa },
 	{ "hexaa", "hexa", "Hexa (with 2xZ80, protected)", "1990", "D.R. Korea", "Arkanoid", "hexaa", 0, RBX_GF_NOT_WORKING, arkanoid_romr_hexaa, arkanoid_roml_hexaa, arkanoid_ipp_hexa, arkanoid_ipf_hexa, arkanoid_ips_hexa },
 	{ "brixian", NULL, "Brixian", "1993", "Cheil Computer System", "Arkanoid", "brixian", 0, 0, arkanoid_romr_brixian, arkanoid_roml_brixian, arkanoid_ipp_brixian, arkanoid_ipf_brixian, arkanoid_ips_brixian },
-	{ "cruisin5", NULL, "Cruisin 5: Cruise Back", "2023", "Abyss", "Arkanoid", "cruisin5", 90, 0, arkanoid_romr_cruisin5, arkanoid_roml_cruisin5, arkanoid_ipp_cruisin5, arkanoid_ipf_cruisin5, arkanoid_ips_cruisin5 },
+	{ "cruisin5", NULL, "Cruisin 5: Cruise Back", "2023", "Abyss", "Arkanoid", "cruisin5", 90, 0, arkanoid_romr_cruisin5, arkanoid_roml_cruisin5, arkanoid_ipp_cruisin5, arkanoid_ipf_cruisin5, arkanoid_ips_cruisin5, arkanoid_ipa_cruisin5 },
 };
 #define ARKANOID_GAME_COUNT 30

@@ -543,6 +543,13 @@ static const rbx_ipt_field cabal_ipf_cabalt[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog cabal_ipa_cabalt[] = {
+	{ 23, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 24, 100, 30, 30, 0x0, 0xfff, 1 },
+	{ 25, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 26, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port cabal_ipp_cabalt[] = {
 	{ "DSW", 0, 12 },
 	{ "COIN", 12, 2 },
@@ -560,8 +567,8 @@ static const rbx_game cabal_games[] = {
 	{ "cabalukj", "cabal", "Cabal (UK, Joystick)", "1989", "TAD Corporation (Electrocoin license)", "Seibu Cabal", "cabal", 0, 0, cabal_romr_cabalukj, cabal_roml_cabalukj, cabal_ipp_cabalj, cabal_ipf_cabalj, cabal_ips_cabalj },
 	{ "cabalbl", "cabal", "Cabal (bootleg of Joystick version, set 1, alternate sound hardware)", "1988", "bootleg (Red Corporation)", "Seibu Cabal", "cabalbl", 0, RBX_GF_IMPERFECT_SND, cabal_romr_cabalbl, cabal_roml_cabalbl, cabal_ipp_cabalbl, cabal_ipf_cabalbl, cabal_ips_cabalbl },
 	{ "cabalbl2", "cabal", "Cabal (bootleg of Joystick version, set 2)", "1988", "bootleg", "Seibu Cabal", "cabalbl2", 0, 0, cabal_romr_cabalbl2, cabal_roml_cabalbl2, cabal_ipp_cabalj, cabal_ipf_cabalj, cabal_ips_cabalj },
-	{ "cabalus", "cabal", "Cabal (US set 1, Trackball)", "1988", "TAD Corporation (Fabtek license)", "Seibu Cabal", "cabalt", 0, 0, cabal_romr_cabalus, cabal_roml_cabalus, cabal_ipp_cabalt, cabal_ipf_cabalt, cabal_ips_cabalt },
-	{ "cabalus2", "cabal", "Cabal (US set 2, Trackball)", "1988", "TAD Corporation (Fabtek license)", "Seibu Cabal", "cabalt", 0, 0, cabal_romr_cabalus2, cabal_roml_cabalus2, cabal_ipp_cabalt, cabal_ipf_cabalt, cabal_ips_cabalt },
-	{ "cabaluk", "cabal", "Cabal (UK, Trackball)", "1989", "TAD Corporation (Electrocoin license)", "Seibu Cabal", "cabalt", 0, 0, cabal_romr_cabaluk, cabal_roml_cabaluk, cabal_ipp_cabalt, cabal_ipf_cabalt, cabal_ips_cabalt },
+	{ "cabalus", "cabal", "Cabal (US set 1, Trackball)", "1988", "TAD Corporation (Fabtek license)", "Seibu Cabal", "cabalt", 0, 0, cabal_romr_cabalus, cabal_roml_cabalus, cabal_ipp_cabalt, cabal_ipf_cabalt, cabal_ips_cabalt, cabal_ipa_cabalt },
+	{ "cabalus2", "cabal", "Cabal (US set 2, Trackball)", "1988", "TAD Corporation (Fabtek license)", "Seibu Cabal", "cabalt", 0, 0, cabal_romr_cabalus2, cabal_roml_cabalus2, cabal_ipp_cabalt, cabal_ipf_cabalt, cabal_ips_cabalt, cabal_ipa_cabalt },
+	{ "cabaluk", "cabal", "Cabal (UK, Trackball)", "1989", "TAD Corporation (Electrocoin license)", "Seibu Cabal", "cabalt", 0, 0, cabal_romr_cabaluk, cabal_roml_cabaluk, cabal_ipp_cabalt, cabal_ipf_cabalt, cabal_ips_cabalt, cabal_ipa_cabalt },
 };
 #define CABAL_GAME_COUNT 8

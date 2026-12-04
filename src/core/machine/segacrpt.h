@@ -11,7 +11,7 @@
 // -1: an unknown part (nothing done)
 int segacrpt_decode(const char *part, uint8_t *rom, uint8_t *opcodes);
 // the same over `size` bytes from address 0 (a bank on its own: MAME's set_banksize); only the parts used so far
-// ("315-5018"), else -1
+// ("315-5018"; Zaxxon hardware: "315-5013", "315-5061", "315-5098"), else -1
 int segacrpt_decode_size(const char *part, uint8_t *rom, uint8_t *opcodes, int size);
 
 #endif

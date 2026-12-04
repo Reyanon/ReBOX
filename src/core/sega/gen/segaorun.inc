@@ -1509,6 +1509,12 @@ static const rbx_ipt_field segaorun_ipf_outrun[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaorun_ipa_outrun[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 18, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaorun_ipp_outrun[] = {
 	{ "SERVICE", 0, 8 },
 	{ "UNKNOWN", 8, 1 },
@@ -1593,6 +1599,12 @@ static const rbx_ipt_field segaorun_ipf_outrundx[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaorun_ipa_outrundx[] = {
+	{ 17, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 18, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 19, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaorun_ipp_outrundx[] = {
 	{ "SERVICE", 0, 8 },
@@ -1679,6 +1691,12 @@ static const rbx_ipt_field segaorun_ipf_outrundxeh[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaorun_ipa_outrundxeh[] = {
+	{ 17, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 18, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 19, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaorun_ipp_outrundxeh[] = {
 	{ "SERVICE", 0, 8 },
 	{ "UNKNOWN", 8, 1 },
@@ -1762,6 +1780,12 @@ static const rbx_ipt_field segaorun_ipf_outruneh[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaorun_ipa_outruneh[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 18, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaorun_ipp_outruneh[] = {
 	{ "SERVICE", 0, 8 },
@@ -1848,6 +1872,12 @@ static const rbx_ipt_field segaorun_ipf_shangon[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaorun_ipa_shangon[] = {
+	{ 17, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 18, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 19, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaorun_ipp_shangon[] = {
 	{ "SERVICE", 0, 1 },
 	{ "UNKNOWN", 1, 8 },
@@ -1931,6 +1961,12 @@ static const rbx_ipt_field segaorun_ipf_toutrun[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaorun_ipa_toutrun[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 18, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaorun_ipp_toutrun[] = {
 	{ "SERVICE", 0, 8 },
@@ -2016,6 +2052,12 @@ static const rbx_ipt_field segaorun_ipf_toutrunc[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaorun_ipa_toutrunc[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 18, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaorun_ipp_toutrunc[] = {
 	{ "SERVICE", 0, 8 },
 	{ "UNKNOWN", 8, 1 },
@@ -2099,6 +2141,12 @@ static const rbx_ipt_field segaorun_ipf_toutrunct[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segaorun_ipa_toutrunct[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 18, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaorun_ipp_toutrunct[] = {
 	{ "SERVICE", 0, 8 },
@@ -2184,6 +2232,12 @@ static const rbx_ipt_field segaorun_ipf_toutrunm[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segaorun_ipa_toutrunm[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 18, 100, 40, 40, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segaorun_ipp_toutrunm[] = {
 	{ "SERVICE", 0, 8 },
 	{ "UNKNOWN", 8, 1 },
@@ -2197,32 +2251,32 @@ static const rbx_ipt_port segaorun_ipp_toutrunm[] = {
 };
 
 static const rbx_game segaorun_games[] = {
-	{ "outrun", NULL, "Out Run (sitdown/upright, Rev B)", "1986", "Sega", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrun, segaorun_roml_outrun, segaorun_ipp_outrun, segaorun_ipf_outrun, segaorun_ips_outrun },
-	{ "outrunra", "outrun", "Out Run (sitdown/upright, Rev A)", "1986", "Sega", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrunra, segaorun_roml_outrunra, segaorun_ipp_outrun, segaorun_ipf_outrun, segaorun_ips_outrun },
-	{ "outrundx", "outrun", "Out Run (deluxe sitdown)", "1986", "Sega", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrundx, segaorun_roml_outrundx, segaorun_ipp_outrundx, segaorun_ipf_outrundx, segaorun_ips_outrundx },
-	{ "outrundxj", "outrun", "Out Run (Japan, deluxe sitdown) (FD1089A 317-0019)", "1986", "Sega", "Sega Out Run", "outrun_fd1089a:outrun", 0, 0, segaorun_romr_outrundxj, segaorun_roml_outrundxj, segaorun_ipp_outrundx, segaorun_ipf_outrundx, segaorun_ips_outrundx },
-	{ "outrundxa", "outrun", "Out Run (deluxe sitdown earlier version)", "1986", "Sega", "Sega Out Run", "outrundx:outrun", 0, 0, segaorun_romr_outrundxa, segaorun_roml_outrundxa, segaorun_ipp_outrundx, segaorun_ipf_outrundx, segaorun_ips_outrundx },
-	{ "outrunb", "outrun", "Out Run (bootleg)", "1986", "bootleg", "Sega Out Run", "outrun:outrunb", 0, 0, segaorun_romr_outrunb, segaorun_roml_outrunb, segaorun_ipp_outrun, segaorun_ipf_outrun, segaorun_ips_outrun },
-	{ "outruneh", "outrun", "Out Run (sitdown/upright, Rev B) (Enhanced Edition v2.0.3)", "2020", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outruneh, segaorun_roml_outruneh, segaorun_ipp_outruneh, segaorun_ipf_outruneh, segaorun_ips_outruneh },
-	{ "outruneha", "outrun", "Out Run (sitdown/upright, Rev B) (Enhanced Edition v1.1.0)", "2014", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outruneha, segaorun_roml_outruneha, segaorun_ipp_outruneh, segaorun_ipf_outruneh, segaorun_ips_outruneh },
-	{ "outrundxeh", "outrun", "Out Run (deluxe sitdown) (Enhanced Edition v2.0.3)", "2020", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrundxeh, segaorun_roml_outrundxeh, segaorun_ipp_outrundxeh, segaorun_ipf_outrundxeh, segaorun_ips_outrundxeh },
-	{ "outrundxeha", "outrun", "Out Run (deluxe sitdown) (Enhanced Edition v1.0.3)", "2013", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrundxeha, segaorun_roml_outrundxeha, segaorun_ipp_outrundxeh, segaorun_ipf_outrundxeh, segaorun_ips_outrundxeh },
-	{ "shangon", NULL, "Super Hang-On (sitdown/upright) (unprotected)", "1987", "Sega", "Sega Out Run", "shangon:shangon", 0, 0, segaorun_romr_shangon, segaorun_roml_shangon, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon },
-	{ "shangon3", "shangon", "Super Hang-On (sitdown/upright) (FD1089B 317-0034)", "1987", "Sega", "Sega Out Run", "shangon_fd1089b:shangon", 0, 0, segaorun_romr_shangon3, segaorun_roml_shangon3, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon },
-	{ "shangon2", "shangon", "Super Hang-On (mini ride-on, Rev A) (FD1089B 317-0034)", "1987", "Sega", "Sega Out Run", "shangon_fd1089b:shangon", 0, 0, segaorun_romr_shangon2, segaorun_roml_shangon2, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon },
-	{ "shangon1", "shangon", "Super Hang-On (mini ride-on) (FD1089B 317-0034)", "1987", "Sega", "Sega Out Run", "shangon_fd1089b:shangon", 0, 0, segaorun_romr_shangon1, segaorun_roml_shangon1, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon },
-	{ "shangonle", "shangon", "Limited Edition Hang-On", "1991", "Sega", "Sega Out Run", "shangon:shangon", 0, 0, segaorun_romr_shangonle, segaorun_roml_shangonle, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon },
-	{ "shangon3d", "shangon", "Super Hang-On (sitdown/upright) (bootleg of FD1089B 317-0034 set)", "1987", "bootleg", "Sega Out Run", "shangon:shangon", 0, 0, segaorun_romr_shangon3d, segaorun_roml_shangon3d, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon },
-	{ "toutrun", NULL, "Turbo Out Run (Out Run upgrade) (FD1094 317-0118)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun, segaorun_roml_toutrun, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun },
-	{ "toutrunj", "toutrun", "Turbo Out Run (Japan, Out Run upgrade) (FD1094 317-0117)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrunj, segaorun_roml_toutrunj, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun },
-	{ "toutrun3", "toutrun", "Turbo Out Run (cockpit) (FD1094 317-0107)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun3, segaorun_roml_toutrun3, segaorun_ipp_toutrunc, segaorun_ipf_toutrunc, segaorun_ips_toutrunc },
-	{ "toutrun2", "toutrun", "Turbo Out Run (cockpit) (FD1094 317-0106)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun2, segaorun_roml_toutrun2, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct },
-	{ "toutrun1", "toutrun", "Turbo Out Run (deluxe cockpit) (FD1094 317-0109)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun1, segaorun_roml_toutrun1, segaorun_ipp_toutrunm, segaorun_ipf_toutrunm, segaorun_ips_toutrunm },
-	{ "toutrunj1", "toutrun", "Turbo Out Run (Japan, cockpit) (FD1094 317-0101)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrunj1, segaorun_roml_toutrunj1, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct },
-	{ "toutrund", "toutrun", "Turbo Out Run (Out Run upgrade) (bootleg of FD1094 317-0118 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrund, segaorun_roml_toutrund, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun },
-	{ "toutrunjd", "toutrun", "Turbo Out Run (Japan, Out Run upgrade) (bootleg of FD1094 317-0117 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrunjd, segaorun_roml_toutrunjd, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun },
-	{ "toutrun3d", "toutrun", "Turbo Out Run (cockpit) (bootleg of FD1094 317-0107 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrun3d, segaorun_roml_toutrun3d, segaorun_ipp_toutrunc, segaorun_ipf_toutrunc, segaorun_ips_toutrunc },
-	{ "toutrunj1d", "toutrun", "Turbo Out Run (Japan, cockpit) (bootleg of FD1094 317-0101 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrunj1d, segaorun_roml_toutrunj1d, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct },
-	{ "toutrun2d", "toutrun", "Turbo Out Run (cockpit) (bootleg of FD1094 317-0106 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrun2d, segaorun_roml_toutrun2d, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct },
+	{ "outrun", NULL, "Out Run (sitdown/upright, Rev B)", "1986", "Sega", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrun, segaorun_roml_outrun, segaorun_ipp_outrun, segaorun_ipf_outrun, segaorun_ips_outrun, segaorun_ipa_outrun },
+	{ "outrunra", "outrun", "Out Run (sitdown/upright, Rev A)", "1986", "Sega", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrunra, segaorun_roml_outrunra, segaorun_ipp_outrun, segaorun_ipf_outrun, segaorun_ips_outrun, segaorun_ipa_outrun },
+	{ "outrundx", "outrun", "Out Run (deluxe sitdown)", "1986", "Sega", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrundx, segaorun_roml_outrundx, segaorun_ipp_outrundx, segaorun_ipf_outrundx, segaorun_ips_outrundx, segaorun_ipa_outrundx },
+	{ "outrundxj", "outrun", "Out Run (Japan, deluxe sitdown) (FD1089A 317-0019)", "1986", "Sega", "Sega Out Run", "outrun_fd1089a:outrun", 0, 0, segaorun_romr_outrundxj, segaorun_roml_outrundxj, segaorun_ipp_outrundx, segaorun_ipf_outrundx, segaorun_ips_outrundx, segaorun_ipa_outrundx },
+	{ "outrundxa", "outrun", "Out Run (deluxe sitdown earlier version)", "1986", "Sega", "Sega Out Run", "outrundx:outrun", 0, 0, segaorun_romr_outrundxa, segaorun_roml_outrundxa, segaorun_ipp_outrundx, segaorun_ipf_outrundx, segaorun_ips_outrundx, segaorun_ipa_outrundx },
+	{ "outrunb", "outrun", "Out Run (bootleg)", "1986", "bootleg", "Sega Out Run", "outrun:outrunb", 0, 0, segaorun_romr_outrunb, segaorun_roml_outrunb, segaorun_ipp_outrun, segaorun_ipf_outrun, segaorun_ips_outrun, segaorun_ipa_outrun },
+	{ "outruneh", "outrun", "Out Run (sitdown/upright, Rev B) (Enhanced Edition v2.0.3)", "2020", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outruneh, segaorun_roml_outruneh, segaorun_ipp_outruneh, segaorun_ipf_outruneh, segaorun_ips_outruneh, segaorun_ipa_outruneh },
+	{ "outruneha", "outrun", "Out Run (sitdown/upright, Rev B) (Enhanced Edition v1.1.0)", "2014", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outruneha, segaorun_roml_outruneha, segaorun_ipp_outruneh, segaorun_ipf_outruneh, segaorun_ips_outruneh, segaorun_ipa_outruneh },
+	{ "outrundxeh", "outrun", "Out Run (deluxe sitdown) (Enhanced Edition v2.0.3)", "2020", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrundxeh, segaorun_roml_outrundxeh, segaorun_ipp_outrundxeh, segaorun_ipf_outrundxeh, segaorun_ips_outrundxeh, segaorun_ipa_outrundxeh },
+	{ "outrundxeha", "outrun", "Out Run (deluxe sitdown) (Enhanced Edition v1.0.3)", "2013", "hack (Chris White)", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_outrundxeha, segaorun_roml_outrundxeha, segaorun_ipp_outrundxeh, segaorun_ipf_outrundxeh, segaorun_ips_outrundxeh, segaorun_ipa_outrundxeh },
+	{ "shangon", NULL, "Super Hang-On (sitdown/upright) (unprotected)", "1987", "Sega", "Sega Out Run", "shangon:shangon", 0, 0, segaorun_romr_shangon, segaorun_roml_shangon, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon, segaorun_ipa_shangon },
+	{ "shangon3", "shangon", "Super Hang-On (sitdown/upright) (FD1089B 317-0034)", "1987", "Sega", "Sega Out Run", "shangon_fd1089b:shangon", 0, 0, segaorun_romr_shangon3, segaorun_roml_shangon3, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon, segaorun_ipa_shangon },
+	{ "shangon2", "shangon", "Super Hang-On (mini ride-on, Rev A) (FD1089B 317-0034)", "1987", "Sega", "Sega Out Run", "shangon_fd1089b:shangon", 0, 0, segaorun_romr_shangon2, segaorun_roml_shangon2, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon, segaorun_ipa_shangon },
+	{ "shangon1", "shangon", "Super Hang-On (mini ride-on) (FD1089B 317-0034)", "1987", "Sega", "Sega Out Run", "shangon_fd1089b:shangon", 0, 0, segaorun_romr_shangon1, segaorun_roml_shangon1, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon, segaorun_ipa_shangon },
+	{ "shangonle", "shangon", "Limited Edition Hang-On", "1991", "Sega", "Sega Out Run", "shangon:shangon", 0, 0, segaorun_romr_shangonle, segaorun_roml_shangonle, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon, segaorun_ipa_shangon },
+	{ "shangon3d", "shangon", "Super Hang-On (sitdown/upright) (bootleg of FD1089B 317-0034 set)", "1987", "bootleg", "Sega Out Run", "shangon:shangon", 0, 0, segaorun_romr_shangon3d, segaorun_roml_shangon3d, segaorun_ipp_shangon, segaorun_ipf_shangon, segaorun_ips_shangon, segaorun_ipa_shangon },
+	{ "toutrun", NULL, "Turbo Out Run (Out Run upgrade) (FD1094 317-0118)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun, segaorun_roml_toutrun, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun, segaorun_ipa_toutrun },
+	{ "toutrunj", "toutrun", "Turbo Out Run (Japan, Out Run upgrade) (FD1094 317-0117)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrunj, segaorun_roml_toutrunj, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun, segaorun_ipa_toutrun },
+	{ "toutrun3", "toutrun", "Turbo Out Run (cockpit) (FD1094 317-0107)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun3, segaorun_roml_toutrun3, segaorun_ipp_toutrunc, segaorun_ipf_toutrunc, segaorun_ips_toutrunc, segaorun_ipa_toutrunc },
+	{ "toutrun2", "toutrun", "Turbo Out Run (cockpit) (FD1094 317-0106)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun2, segaorun_roml_toutrun2, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct, segaorun_ipa_toutrunct },
+	{ "toutrun1", "toutrun", "Turbo Out Run (deluxe cockpit) (FD1094 317-0109)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrun1, segaorun_roml_toutrun1, segaorun_ipp_toutrunm, segaorun_ipf_toutrunm, segaorun_ips_toutrunm, segaorun_ipa_toutrunm },
+	{ "toutrunj1", "toutrun", "Turbo Out Run (Japan, cockpit) (FD1094 317-0101)", "1989", "Sega", "Sega Out Run", "outrun_fd1094:outrun", 0, 0, segaorun_romr_toutrunj1, segaorun_roml_toutrunj1, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct, segaorun_ipa_toutrunct },
+	{ "toutrund", "toutrun", "Turbo Out Run (Out Run upgrade) (bootleg of FD1094 317-0118 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrund, segaorun_roml_toutrund, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun, segaorun_ipa_toutrun },
+	{ "toutrunjd", "toutrun", "Turbo Out Run (Japan, Out Run upgrade) (bootleg of FD1094 317-0117 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrunjd, segaorun_roml_toutrunjd, segaorun_ipp_toutrun, segaorun_ipf_toutrun, segaorun_ips_toutrun, segaorun_ipa_toutrun },
+	{ "toutrun3d", "toutrun", "Turbo Out Run (cockpit) (bootleg of FD1094 317-0107 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrun3d, segaorun_roml_toutrun3d, segaorun_ipp_toutrunc, segaorun_ipf_toutrunc, segaorun_ips_toutrunc, segaorun_ipa_toutrunc },
+	{ "toutrunj1d", "toutrun", "Turbo Out Run (Japan, cockpit) (bootleg of FD1094 317-0101 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrunj1d, segaorun_roml_toutrunj1d, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct, segaorun_ipa_toutrunct },
+	{ "toutrun2d", "toutrun", "Turbo Out Run (cockpit) (bootleg of FD1094 317-0106 set)", "1989", "bootleg", "Sega Out Run", "outrun:outrun", 0, 0, segaorun_romr_toutrun2d, segaorun_roml_toutrun2d, segaorun_ipp_toutrunct, segaorun_ipf_toutrunct, segaorun_ips_toutrunct, segaorun_ipa_toutrunct },
 };
 #define SEGAORUN_GAME_COUNT 27

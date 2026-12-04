@@ -674,6 +674,11 @@ static const rbx_ipt_field seta2_ipf_deerhunt[] = {
 	{ 0x2, 0x2, RBX_IPT_BUTTON2, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffc, 0xfffc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta2_ipa_deerhunt[] = {
+	{ 13, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 14, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta2_ipp_deerhunt[] = {
 	{ "DSW1", 0, 5 },
 	{ "DSW2", 5, 8 },
@@ -1743,6 +1748,10 @@ static const rbx_ipt_field seta2_ipf_telpacfl[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PADDLE, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta2_ipa_telpacfl[] = {
+	{ 43, 15, 15, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta2_ipp_telpacfl[] = {
 	{ "DSW1", 0, 8 },
 	{ "DSW2", 8, 3 },
@@ -1834,6 +1843,13 @@ static const rbx_ipt_field seta2_ipf_trophyh[] = {
 	{ 0x20, 0x20, RBX_IPT_BUTTON2, 2, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffcc, 0xffcc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta2_ipa_trophyh[] = {
+	{ 14, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 15, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 16, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 17, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta2_ipp_trophyh[] = {
 	{ "DSW1", 0, 6 },
 	{ "DSW2", 6, 8 },
@@ -1922,6 +1938,13 @@ static const rbx_ipt_field seta2_ipf_trophyht[] = {
 	{ 0x2, 0x2, RBX_IPT_BUTTON1, 2, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffc, 0xfffc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta2_ipa_trophyht[] = {
+	{ 14, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 15, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 16, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 17, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta2_ipp_trophyht[] = {
 	{ "DSW1", 0, 6 },
 	{ "DSW2", 6, 8 },
@@ -2002,6 +2025,11 @@ static const rbx_ipt_field seta2_ipf_turkhunt[] = {
 	{ 0x1, 0x1, RBX_IPT_BUTTON1, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0x2, 0x2, RBX_IPT_BUTTON2, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfffc, 0xfffc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog seta2_ipa_turkhunt[] = {
+	{ 13, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 14, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta2_ipp_turkhunt[] = {
 	{ "DSW1", 0, 5 },
@@ -2095,6 +2123,13 @@ static const rbx_ipt_field seta2_ipf_wschamp[] = {
 	{ 0x20, 0x20, RBX_IPT_BUTTON2, 2, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffcc, 0xffcc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta2_ipa_wschamp[] = {
+	{ 14, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 15, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 16, 35, 10, 10, 0x25, 0xc5, 0 },
+	{ 17, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta2_ipp_wschamp[] = {
 	{ "DSW1", 0, 6 },
 	{ "DSW2", 6, 8 },
@@ -2115,7 +2150,7 @@ static const rbx_game seta2_games[] = {
 	{ "mj4simai", NULL, "Wakakusamonogatari Mahjong Yonshimai (Japan)", "1996", "Maboroshi Ware", "Seta 2", "mj4simai", 0, 0, seta2_romr_mj4simai, seta2_roml_mj4simai, seta2_ipp_mj4simai, seta2_ipf_mj4simai, seta2_ips_mj4simai },
 	{ "myangel", NULL, "Kosodate Quiz My Angel (Japan)", "1996", "MOSS / Namco", "Seta 2", "myangel", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_myangel, seta2_roml_myangel, seta2_ipp_myangel, seta2_ipf_myangel, seta2_ips_myangel },
 	{ "myangel2", NULL, "Kosodate Quiz My Angel 2 (Japan)", "1997", "MOSS / Namco", "Seta 2", "myangel2", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_myangel2, seta2_roml_myangel2, seta2_ipp_myangel2, seta2_ipf_myangel2, seta2_ips_myangel2 },
-	{ "telpacfl", NULL, "TelePachi Fever Lion (V1.0)", "1996", "Sunsoft", "Seta 2", "telpacfl", 270, RBX_GF_IMPERFECT_GFX, seta2_romr_telpacfl, seta2_roml_telpacfl, seta2_ipp_telpacfl, seta2_ipf_telpacfl, seta2_ips_telpacfl },
+	{ "telpacfl", NULL, "TelePachi Fever Lion (V1.0)", "1996", "Sunsoft", "Seta 2", "telpacfl", 270, RBX_GF_IMPERFECT_GFX, seta2_romr_telpacfl, seta2_roml_telpacfl, seta2_ipp_telpacfl, seta2_ipf_telpacfl, seta2_ips_telpacfl, seta2_ipa_telpacfl },
 	{ "reelquak", NULL, "Reel'N Quake! (Version 1.05)", "1997", "<unknown>", "Seta 2", "reelquak", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_reelquak, seta2_roml_reelquak, seta2_ipp_reelquak, seta2_ipf_reelquak, seta2_ips_reelquak },
 	{ "endrichs", NULL, "Endless Riches (Ver 1.21)", "1999", "E.N.Tiger", "Seta 2", "reelquak", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_endrichs, seta2_roml_endrichs, seta2_ipp_endrichs, seta2_ipf_endrichs, seta2_ips_endrichs },
 	{ "endrichsa", "endrichs", "Endless Riches (Ver 1.20)", "1999", "E.N.Tiger", "Seta 2", "reelquak", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_endrichsa, seta2_roml_endrichsa, seta2_ipp_endrichs, seta2_ipf_endrichs, seta2_ips_endrichs },
@@ -2127,18 +2162,18 @@ static const rbx_game seta2_games[] = {
 	{ "ablastb", "penbros", "Hong Tian Lei (A-Blast) (bootleg)", "2000", "bootleg", "Seta 2", "ablastb", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, seta2_romr_ablastb, seta2_roml_ablastb, seta2_ipp_penbros, seta2_ipf_penbros, seta2_ips_penbros },
 	{ "blnctry", NULL, "Balance Try (Japan, ver 1.00)", "1999", "Namco", "Seta 2", "namcostr", 0, RBX_GF_NOT_WORKING, seta2_romr_blnctry, seta2_roml_blnctry, seta2_ipp_blnctry, seta2_ipf_blnctry, seta2_ips_blnctry },
 	{ "namcostr", NULL, "Namco Stars", "2000", "Namco", "Seta 2", "namcostr", 0, RBX_GF_NOT_WORKING, seta2_romr_namcostr, seta2_roml_namcostr, seta2_ipp_blnctry, seta2_ipf_blnctry, seta2_ips_blnctry },
-	{ "deerhunt", NULL, "Deer Hunting USA V4.3", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhunt, seta2_roml_deerhunt, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "deerhunta", "deerhunt", "Deer Hunting USA V4.2", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhunta, seta2_roml_deerhunta, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "deerhuntb", "deerhunt", "Deer Hunting USA V4.0", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntb, seta2_roml_deerhuntb, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "deerhuntc", "deerhunt", "Deer Hunting USA V3", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntc, seta2_roml_deerhuntc, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "deerhuntd", "deerhunt", "Deer Hunting USA V2", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntd, seta2_roml_deerhuntd, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "deerhunte", "deerhunt", "Deer Hunting USA V1", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhunte, seta2_roml_deerhunte, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "deerhuntj", "deerhunt", "Deer Hunting USA V4.4.1 (Japan)", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntj, seta2_roml_deerhuntj, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt },
-	{ "turkhunt", NULL, "Turkey Hunting USA V1.00", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_turkhunt, seta2_roml_turkhunt, seta2_ipp_turkhunt, seta2_ipf_turkhunt, seta2_ips_turkhunt },
-	{ "wschamp", NULL, "Wing Shooting Championship V2.00", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_wschamp, seta2_roml_wschamp, seta2_ipp_wschamp, seta2_ipf_wschamp, seta2_ips_wschamp },
-	{ "wschampa", "wschamp", "Wing Shooting Championship V1.01", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_wschampa, seta2_roml_wschampa, seta2_ipp_wschamp, seta2_ipf_wschamp, seta2_ips_wschamp },
-	{ "wschampb", "wschamp", "Wing Shooting Championship V1.00", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_wschampb, seta2_roml_wschampb, seta2_ipp_wschamp, seta2_ipf_wschamp, seta2_ips_wschamp },
-	{ "trophyh", NULL, "Trophy Hunting - Bear & Moose V1.00", "2002", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_trophyh, seta2_roml_trophyh, seta2_ipp_trophyh, seta2_ipf_trophyh, seta2_ips_trophyh },
-	{ "trophyht", "trophyh", "Trophy Hunting - Bear & Moose V1.00 (location test)", "2002", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_trophyht, seta2_roml_trophyht, seta2_ipp_trophyht, seta2_ipf_trophyht, seta2_ips_trophyht },
+	{ "deerhunt", NULL, "Deer Hunting USA V4.3", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhunt, seta2_roml_deerhunt, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "deerhunta", "deerhunt", "Deer Hunting USA V4.2", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhunta, seta2_roml_deerhunta, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "deerhuntb", "deerhunt", "Deer Hunting USA V4.0", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntb, seta2_roml_deerhuntb, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "deerhuntc", "deerhunt", "Deer Hunting USA V3", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntc, seta2_roml_deerhuntc, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "deerhuntd", "deerhunt", "Deer Hunting USA V2", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntd, seta2_roml_deerhuntd, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "deerhunte", "deerhunt", "Deer Hunting USA V1", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhunte, seta2_roml_deerhunte, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "deerhuntj", "deerhunt", "Deer Hunting USA V4.4.1 (Japan)", "2000", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_deerhuntj, seta2_roml_deerhuntj, seta2_ipp_deerhunt, seta2_ipf_deerhunt, seta2_ips_deerhunt, seta2_ipa_deerhunt },
+	{ "turkhunt", NULL, "Turkey Hunting USA V1.00", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_turkhunt, seta2_roml_turkhunt, seta2_ipp_turkhunt, seta2_ipf_turkhunt, seta2_ips_turkhunt, seta2_ipa_turkhunt },
+	{ "wschamp", NULL, "Wing Shooting Championship V2.00", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_wschamp, seta2_roml_wschamp, seta2_ipp_wschamp, seta2_ipf_wschamp, seta2_ips_wschamp, seta2_ipa_wschamp },
+	{ "wschampa", "wschamp", "Wing Shooting Championship V1.01", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_wschampa, seta2_roml_wschampa, seta2_ipp_wschamp, seta2_ipf_wschamp, seta2_ips_wschamp, seta2_ipa_wschamp },
+	{ "wschampb", "wschamp", "Wing Shooting Championship V1.00", "2001", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_wschampb, seta2_roml_wschampb, seta2_ipp_wschamp, seta2_ipf_wschamp, seta2_ips_wschamp, seta2_ipa_wschamp },
+	{ "trophyh", NULL, "Trophy Hunting - Bear & Moose V1.00", "2002", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_trophyh, seta2_roml_trophyh, seta2_ipp_trophyh, seta2_ipf_trophyh, seta2_ips_trophyh, seta2_ipa_trophyh },
+	{ "trophyht", "trophyh", "Trophy Hunting - Bear & Moose V1.00 (location test)", "2002", "Sammy USA Corporation", "Seta 2", "samshoot", 0, RBX_GF_IMPERFECT_GFX, seta2_romr_trophyht, seta2_roml_trophyht, seta2_ipp_trophyht, seta2_ipf_trophyht, seta2_ips_trophyht, seta2_ipa_trophyht },
 };
 #define SETA2_GAME_COUNT 32

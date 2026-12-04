@@ -639,6 +639,10 @@ static const rbx_ipt_field segas24_ipf_dcclub[] = {
 	{ 0xc0, 0xc0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 44, 4, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas24_ipa_dcclub[] = {
+	{ 24, 16, 16, 16, 0x0, 0xbf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas24_ipp_dcclub[] = {
 	{ "P1", 0, 5 },
 	{ "P2", 5, 1 },
@@ -728,6 +732,11 @@ static const rbx_ipt_field segas24_ipf_dcclubj[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0xfff, RBX_IPT_UNUSED, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas24_ipa_dcclubj[] = {
+	{ 24, 16, 16, 16, 0x0, 0xbf, 0 },
+	{ 25, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas24_ipp_dcclubj[] = {
 	{ "P1", 0, 5 },
@@ -940,6 +949,17 @@ static const rbx_ipt_field segas24_ipf_hotrod[] = {
 	{ 0xff, 0x1, RBX_IPT_PEDAL, 3, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x1, RBX_IPT_PEDAL, 4, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas24_ipa_hotrod[] = {
+	{ 35, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 36, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 37, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 38, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 39, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 40, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 41, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 42, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas24_ipp_hotrod[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -1052,6 +1072,17 @@ static const rbx_ipt_field segas24_ipf_hotrodj[] = {
 	{ 0xff, 0x1, RBX_IPT_PEDAL, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x1, RBX_IPT_PEDAL, 3, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x1, RBX_IPT_PEDAL, 4, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas24_ipa_hotrodj[] = {
+	{ 35, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 36, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 37, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 38, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 39, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 40, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 41, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 42, 25, 15, 15, 0x1, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas24_ipp_hotrodj[] = {
 	{ "P1", 0, 8 },
@@ -1670,6 +1701,11 @@ static const rbx_ipt_field segas24_ipf_roughrac[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas24_ipa_roughrac[] = {
+	{ 34, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 35, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas24_ipp_roughrac[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -1759,6 +1795,10 @@ static const rbx_ipt_field segas24_ipf_sgmast[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Gameplay", 40, 2, 255, 0, 0x0, 0x0 },
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 42, 8, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas24_ipa_sgmast[] = {
+	{ 23, 16, 16, 16, 0x0, 0xbf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas24_ipp_sgmast[] = {
 	{ "P1", 0, 5 },
@@ -1850,6 +1890,11 @@ static const rbx_ipt_field segas24_ipf_sgmastj[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0xfff, RBX_IPT_UNUSED, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas24_ipa_sgmastj[] = {
+	{ 23, 16, 16, 16, 0x0, 0xbf, 0 },
+	{ 24, 25, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas24_ipp_sgmastj[] = {
 	{ "P1", 0, 5 },
@@ -1959,10 +2004,10 @@ static const rbx_ipt_port segas24_ipp_sspirits[] = {
 };
 
 static const rbx_game segas24_games[] = {
-	{ "hotrod", NULL, "Hot Rod (World, 3 Players, Turbo set 1, Floppy Based)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotrod, segas24_roml_hotrod, segas24_ipp_hotrod, segas24_ipf_hotrod, segas24_ips_hotrod },
-	{ "hotroda", "hotrod", "Hot Rod (World, 3 Players, Turbo set 2, Floppy Based)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotroda, segas24_roml_hotroda, segas24_ipp_hotrod, segas24_ipf_hotrod, segas24_ips_hotrod },
-	{ "hotrodj", "hotrod", "Hot Rod (Japan, 4 Players, Floppy Based, Rev C)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotrodj, segas24_roml_hotrodj, segas24_ipp_hotrodj, segas24_ipf_hotrodj, segas24_ips_hotrodj },
-	{ "hotrodja", "hotrod", "Hot Rod (Japan, 4 Players, Floppy Based, Rev B)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotrodja, segas24_roml_hotrodja, segas24_ipp_hotrodj, segas24_ipf_hotrodj, segas24_ips_hotrodj },
+	{ "hotrod", NULL, "Hot Rod (World, 3 Players, Turbo set 1, Floppy Based)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotrod, segas24_roml_hotrod, segas24_ipp_hotrod, segas24_ipf_hotrod, segas24_ips_hotrod, segas24_ipa_hotrod },
+	{ "hotroda", "hotrod", "Hot Rod (World, 3 Players, Turbo set 2, Floppy Based)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotroda, segas24_roml_hotroda, segas24_ipp_hotrod, segas24_ipf_hotrod, segas24_ips_hotrod, segas24_ipa_hotrod },
+	{ "hotrodj", "hotrod", "Hot Rod (Japan, 4 Players, Floppy Based, Rev C)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotrodj, segas24_roml_hotrodj, segas24_ipp_hotrodj, segas24_ipf_hotrodj, segas24_ips_hotrodj, segas24_ipa_hotrodj },
+	{ "hotrodja", "hotrod", "Hot Rod (Japan, 4 Players, Floppy Based, Rev B)", "1988", "Sega", "Sega System 24", "system24_floppy_hotrod:hotrod", 0, 0, segas24_romr_hotrodja, segas24_roml_hotrodja, segas24_ipp_hotrodj, segas24_ipf_hotrodj, segas24_ips_hotrodj, segas24_ipa_hotrodj },
 	{ "sspirits", NULL, "Scramble Spirits (World, Floppy Based)", "1988", "Sega", "Sega System 24", "system24_floppy:sspirits", 270, 0, segas24_romr_sspirits, segas24_roml_sspirits, segas24_ipp_sspirits, segas24_ipf_sspirits, segas24_ips_sspirits },
 	{ "sspiritj", "sspirits", "Scramble Spirits (Japan, Floppy DS3-5000-02-REV-A Based)", "1988", "Sega", "Sega System 24", "system24_floppy:sspiritj", 270, 0, segas24_romr_sspiritj, segas24_roml_sspiritj, segas24_ipp_sspirits, segas24_ipf_sspirits, segas24_ips_sspirits },
 	{ "sspirtfc", "sspirits", "Scramble Spirits (World, Floppy Based, FD1094 317-0058-02c)", "1988", "Sega", "Sega System 24", "system24_floppy_fd1094:sspirits", 270, RBX_GF_NOT_WORKING, segas24_romr_sspirtfc, segas24_roml_sspirtfc, segas24_ipp_sspirits, segas24_ipf_sspirits, segas24_ips_sspirits },
@@ -1971,16 +2016,16 @@ static const rbx_game segas24_games[] = {
 	{ "crkdown", NULL, "Crack Down (World, Floppy Based, FD1094 317-0058-04c)", "1989", "Sega", "Sega System 24", "system24_floppy_fd1094:crkdown", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_crkdown, segas24_roml_crkdown, segas24_ipp_crkdown, segas24_ipf_crkdown, segas24_ips_crkdown },
 	{ "crkdownu", "crkdown", "Crack Down (US, Floppy Based, FD1094 317-0058-04d)", "1989", "Sega", "Sega System 24", "system24_floppy_fd1094:crkdown", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_crkdownu, segas24_roml_crkdownu, segas24_ipp_crkdown, segas24_ipf_crkdown, segas24_ips_crkdown },
 	{ "crkdownj", "crkdown", "Crack Down (Japan, Floppy Based, FD1094 317-0058-04b Rev A)", "1989", "Sega", "Sega System 24", "system24_floppy_fd1094:crkdown", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_crkdownj, segas24_roml_crkdownj, segas24_ipp_crkdown, segas24_ipf_crkdown, segas24_ips_crkdown },
-	{ "sgmast", NULL, "Super Masters Golf (World?, Floppy Based, FD1094 317-0058-05d?)", "1989", "Sega", "Sega System 24", "system24_floppy_dcclub:sgmast", 0, 0, segas24_romr_sgmast, segas24_roml_sgmast, segas24_ipp_sgmast, segas24_ipf_sgmast, segas24_ips_sgmast },
-	{ "sgmastc", "sgmast", "Jumbo Ozaki Super Masters Golf (World, Floppy Based, FD1094 317-0058-05c)", "1989", "Sega", "Sega System 24", "system24_floppy_dcclub:sgmast", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_sgmastc, segas24_roml_sgmastc, segas24_ipp_sgmast, segas24_ipf_sgmast, segas24_ips_sgmast },
-	{ "sgmastj", "sgmast", "Jumbo Ozaki Super Masters Golf (Japan, Floppy Based, FD1094 317-0058-05b)", "1989", "Sega", "Sega System 24", "sgmastj:sgmast", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_sgmastj, segas24_roml_sgmastj, segas24_ipp_sgmastj, segas24_ipf_sgmastj, segas24_ips_sgmastj },
-	{ "roughrac", NULL, "Rough Racer (Japan, Floppy Based, FD1094 317-0058-06b)", "1990", "Sega", "Sega System 24", "system24_floppy_fd_upd:roughrac", 0, 0, segas24_romr_roughrac, segas24_roml_roughrac, segas24_ipp_roughrac, segas24_ipf_roughrac, segas24_ips_roughrac },
+	{ "sgmast", NULL, "Super Masters Golf (World?, Floppy Based, FD1094 317-0058-05d?)", "1989", "Sega", "Sega System 24", "system24_floppy_dcclub:sgmast", 0, 0, segas24_romr_sgmast, segas24_roml_sgmast, segas24_ipp_sgmast, segas24_ipf_sgmast, segas24_ips_sgmast, segas24_ipa_sgmast },
+	{ "sgmastc", "sgmast", "Jumbo Ozaki Super Masters Golf (World, Floppy Based, FD1094 317-0058-05c)", "1989", "Sega", "Sega System 24", "system24_floppy_dcclub:sgmast", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_sgmastc, segas24_roml_sgmastc, segas24_ipp_sgmast, segas24_ipf_sgmast, segas24_ips_sgmast, segas24_ipa_sgmast },
+	{ "sgmastj", "sgmast", "Jumbo Ozaki Super Masters Golf (Japan, Floppy Based, FD1094 317-0058-05b)", "1989", "Sega", "Sega System 24", "sgmastj:sgmast", 0, RBX_GF_IMPERFECT_GFX, segas24_romr_sgmastj, segas24_roml_sgmastj, segas24_ipp_sgmastj, segas24_ipf_sgmastj, segas24_ips_sgmastj, segas24_ipa_sgmastj },
+	{ "roughrac", NULL, "Rough Racer (Japan, Floppy Based, FD1094 317-0058-06b)", "1990", "Sega", "Sega System 24", "system24_floppy_fd_upd:roughrac", 0, 0, segas24_romr_roughrac, segas24_roml_roughrac, segas24_ipp_roughrac, segas24_ipf_roughrac, segas24_ips_roughrac, segas24_ipa_roughrac },
 	{ "bnzabros", NULL, "Bonanza Bros (US, Floppy DS3-5000-07d? Based)", "1990", "Sega", "Sega System 24", "system24_floppy_rom:bnzabros", 0, 0, segas24_romr_bnzabros, segas24_roml_bnzabros, segas24_ipp_bnzabros, segas24_ipf_bnzabros, segas24_ips_bnzabros },
 	{ "bnzabrosj", "bnzabros", "Bonanza Bros (Japan, Floppy DS3-5000-07b Based)", "1990", "Sega", "Sega System 24", "system24_floppy_rom:bnzabros", 0, 0, segas24_romr_bnzabrosj, segas24_roml_bnzabrosj, segas24_ipp_bnzabros, segas24_ipf_bnzabros, segas24_ips_bnzabros },
 	{ "qsww", NULL, "Quiz Syukudai wo Wasuremashita (Japan, Floppy Based, FD1094 317-0058-08b)", "1991", "Sega", "Sega System 24", "system24_floppy_fd1094:qsww", 0, 0, segas24_romr_qsww, segas24_roml_qsww, segas24_ipp_qsww, segas24_ipf_qsww, segas24_ips_qsww },
-	{ "dcclubfd", "dcclub", "Dynamic Country Club (US, Floppy Based, FD1094 317-0058-09d)", "1991", "Sega", "Sega System 24", "system24_floppy_dcclub:dcclubfd", 0, 0, segas24_romr_dcclubfd, segas24_roml_dcclubfd, segas24_ipp_dcclub, segas24_ipf_dcclub, segas24_ips_dcclub },
-	{ "dcclub", NULL, "Dynamic Country Club (World, ROM Based)", "1991", "Sega", "Sega System 24", "dcclub:dcclub", 0, 0, segas24_romr_dcclub, segas24_roml_dcclub, segas24_ipp_dcclub, segas24_ipf_dcclub, segas24_ips_dcclub },
-	{ "dcclubj", "dcclub", "Dynamic Country Club (Japan, ROM Based)", "1991", "Sega", "Sega System 24", "dcclubj:dcclub", 0, 0, segas24_romr_dcclubj, segas24_roml_dcclubj, segas24_ipp_dcclubj, segas24_ipf_dcclubj, segas24_ips_dcclubj },
+	{ "dcclubfd", "dcclub", "Dynamic Country Club (US, Floppy Based, FD1094 317-0058-09d)", "1991", "Sega", "Sega System 24", "system24_floppy_dcclub:dcclubfd", 0, 0, segas24_romr_dcclubfd, segas24_roml_dcclubfd, segas24_ipp_dcclub, segas24_ipf_dcclub, segas24_ips_dcclub, segas24_ipa_dcclub },
+	{ "dcclub", NULL, "Dynamic Country Club (World, ROM Based)", "1991", "Sega", "Sega System 24", "dcclub:dcclub", 0, 0, segas24_romr_dcclub, segas24_roml_dcclub, segas24_ipp_dcclub, segas24_ipf_dcclub, segas24_ips_dcclub, segas24_ipa_dcclub },
+	{ "dcclubj", "dcclub", "Dynamic Country Club (Japan, ROM Based)", "1991", "Sega", "Sega System 24", "dcclubj:dcclub", 0, 0, segas24_romr_dcclubj, segas24_roml_dcclubj, segas24_ipp_dcclubj, segas24_ipf_dcclubj, segas24_ips_dcclubj, segas24_ipa_dcclubj },
 	{ "qrouka", NULL, "Quiz Rouka Ni Tattenasai (Japan, ROM Based)", "1991", "Sega", "Sega System 24", "system24_rom:qrouka", 0, 0, segas24_romr_qrouka, segas24_roml_qrouka, segas24_ipp_qrouka, segas24_ipf_qrouka, segas24_ips_qrouka },
 	{ "quizmeku", NULL, "Quiz Mekurumeku Story (Japan, ROM Based)", "1992", "Sega", "Sega System 24", "system24_rom:quizmeku", 0, 0, segas24_romr_quizmeku, segas24_roml_quizmeku, segas24_ipp_quizmeku, segas24_ipf_quizmeku, segas24_ips_quizmeku },
 	{ "mahmajn", NULL, "Tokoro San no MahMahjan (Japan, ROM Based)", "1992", "Sega", "Sega System 24", "mahmajn:mahmajn", 0, 0, segas24_romr_mahmajn, segas24_roml_mahmajn, segas24_ipp_mahmajn, segas24_ipf_mahmajn, segas24_ips_mahmajn },

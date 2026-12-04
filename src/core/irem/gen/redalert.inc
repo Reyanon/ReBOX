@@ -179,6 +179,10 @@ static const rbx_ipt_field redalert_ipf_panther[] = {
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 14, 2, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_POSITIONAL_V, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog redalert_ipa_panther[] = {
+	{ 22, 70, 3, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port redalert_ipp_panther[] = {
 	{ "COIN", 0, 4 },
 	{ "KEY1", 4, 8 },
@@ -243,7 +247,7 @@ static const rbx_ipt_port redalert_ipp_redalert[] = {
 };
 
 static const rbx_game redalert_games[] = {
-	{ "panther", NULL, "Panther (bootleg?)", "1981", "Irem", "Irem Red Alert", "panther", 270, 0, redalert_romr_panther, redalert_roml_panther, redalert_ipp_panther, redalert_ipf_panther, redalert_ips_panther },
+	{ "panther", NULL, "Panther (bootleg?)", "1981", "Irem", "Irem Red Alert", "panther", 270, 0, redalert_romr_panther, redalert_roml_panther, redalert_ipp_panther, redalert_ipf_panther, redalert_ips_panther, redalert_ipa_panther },
 	{ "redalert", NULL, "Red Alert", "1981", "Irem (GDI license)", "Irem Red Alert", "redalert", 270, 0, redalert_romr_redalert, redalert_roml_redalert, redalert_ipp_redalert, redalert_ipf_redalert, redalert_ips_redalert },
 	{ "ww3", "redalert", "WW III", "1981", "Irem", "Irem Red Alert", "ww3", 270, 0, redalert_romr_ww3, redalert_roml_ww3, redalert_ipp_redalert, redalert_ipf_redalert, redalert_ips_redalert },
 	{ "demoneye", NULL, "Demoneye-X", "1981", "Irem", "Irem Red Alert", "demoneye", 270, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, redalert_romr_demoneye, redalert_roml_demoneye, redalert_ipp_demoneye, redalert_ipf_demoneye, redalert_ips_demoneye },

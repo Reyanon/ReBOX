@@ -100,6 +100,12 @@ static const rbx_ipt_field offtwall_ipf_offtwall[] = {
 	{ 0x8, 0x0, RBX_IPT_SERVICE1, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog offtwall_ipa_offtwall[] = {
+	{ 35, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 37, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 39, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port offtwall_ipp_offtwall[] = {
 	{ "260000", 0, 16 },
 	{ "260002", 16, 9 },
@@ -113,7 +119,7 @@ static const rbx_ipt_port offtwall_ipp_offtwall[] = {
 };
 
 static const rbx_game offtwall_games[] = {
-	{ "offtwall", NULL, "Off the Wall (2/3-player upright)", "1991", "Atari Games", "Atari Off the Wall", "offtwall:offtwall", 0, 0, offtwall_romr_offtwall, offtwall_roml_offtwall, offtwall_ipp_offtwall, offtwall_ipf_offtwall, offtwall_ips_offtwall },
-	{ "offtwallc", "offtwall", "Off the Wall (2-player cocktail)", "1991", "Atari Games", "Atari Off the Wall", "offtwall:offtwalc", 0, 0, offtwall_romr_offtwallc, offtwall_roml_offtwallc, offtwall_ipp_offtwall, offtwall_ipf_offtwall, offtwall_ips_offtwall },
+	{ "offtwall", NULL, "Off the Wall (2/3-player upright)", "1991", "Atari Games", "Atari Off the Wall", "offtwall:offtwall", 0, 0, offtwall_romr_offtwall, offtwall_roml_offtwall, offtwall_ipp_offtwall, offtwall_ipf_offtwall, offtwall_ips_offtwall, offtwall_ipa_offtwall },
+	{ "offtwallc", "offtwall", "Off the Wall (2-player cocktail)", "1991", "Atari Games", "Atari Off the Wall", "offtwall:offtwalc", 0, 0, offtwall_romr_offtwallc, offtwall_roml_offtwallc, offtwall_ipp_offtwall, offtwall_ipf_offtwall, offtwall_ips_offtwall, offtwall_ipa_offtwall },
 };
 #define OFFTWALL_GAME_COUNT 2

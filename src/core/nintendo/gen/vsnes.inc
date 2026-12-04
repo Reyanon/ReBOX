@@ -1411,6 +1411,11 @@ static const rbx_ipt_field vsnes_ipf_duckhunt[] = {
 	{ 0x20, 0x20, RBX_IPT_DIPSWITCH, 1, 0, 0, "Misses per game", 14, 2, 255, 0, 0x0, 0x0 },
 	{ 0xc0, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 16, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog vsnes_ipa_duckhunt[] = {
+	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port vsnes_ipp_duckhunt[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 1 },
@@ -1759,6 +1764,11 @@ static const rbx_ipt_field vsnes_ipf_hogalley[] = {
 	{ 0x18, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 10, 4, 255, 0, 0x0, 0x0 },
 	{ 0x20, 0x20, RBX_IPT_DIPSWITCH, 1, 0, 0, "Misses per game", 14, 2, 255, 0, 0x0, 0x0 },
 	{ 0xc0, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 16, 4, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog vsnes_ipa_hogalley[] = {
+	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port vsnes_ipp_hogalley[] = {
 	{ "IN0", 0, 5 },
@@ -2783,6 +2793,11 @@ static const rbx_ipt_field vsnes_ipf_vsfdf[] = {
 	{ 0x60, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty (Damage)", 14, 4, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty (Enemy)", 18, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog vsnes_ipa_vsfdf[] = {
+	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port vsnes_ipp_vsfdf[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 1 },
@@ -2896,6 +2911,11 @@ static const rbx_ipt_field vsnes_ipf_vsgshoe[] = {
 	{ 0x20, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 14, 2, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bullets per Balloon", 16, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Man Awarded", 18, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog vsnes_ipa_vsgshoe[] = {
+	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port vsnes_ipp_vsgshoe[] = {
 	{ "IN0", 0, 5 },
@@ -3617,11 +3637,11 @@ static const rbx_game vsnes_games[] = {
 	{ "topgun", NULL, "Vs. Top Gun", "1987", "Konami", "Nintendo VS. System", "topgun:vsvram", 0, 0, vsnes_romr_topgun, vsnes_roml_topgun, vsnes_ipp_topgun, vsnes_ipf_topgun, vsnes_ips_topgun },
 	{ "bnglngby", NULL, "Vs. Raid on Bungeling Bay (RD4-2 B)", "1985", "Nintendo / Broderbund Software Inc.", "Nintendo VS. System", "vsnes:bnglngby", 0, 0, vsnes_romr_bnglngby, vsnes_roml_bnglngby, vsnes_ipp_bnglngby, vsnes_ipf_bnglngby, vsnes_ips_bnglngby },
 	{ "supxevs", NULL, "Vs. Super Xevious", "1986", "Namco", "Nintendo VS. System", "vsnes:supxevs", 0, 0, vsnes_romr_supxevs, vsnes_roml_supxevs, vsnes_ipp_supxevs, vsnes_ipf_supxevs, vsnes_ips_supxevs },
-	{ "duckhunt", NULL, "Vs. Duck Hunt (set DH3 E)", "1985", "Nintendo", "Nintendo VS. System", "vsnes:vsgun", 0, 0, vsnes_romr_duckhunt, vsnes_roml_duckhunt, vsnes_ipp_duckhunt, vsnes_ipf_duckhunt, vsnes_ips_duckhunt },
-	{ "hogalley", NULL, "Vs. Hogan's Alley (set HA4-1 E-1)", "1985", "Nintendo", "Nintendo VS. System", "vsnes:vsgun", 0, 0, vsnes_romr_hogalley, vsnes_roml_hogalley, vsnes_ipp_hogalley, vsnes_ipf_hogalley, vsnes_ips_hogalley },
-	{ "hogalleyi", "hogalley", "Vs. Hogan's Alley (Italian bootleg)", "1985", "bootleg (Sipem)", "Nintendo VS. System", "vsnes:vsgun", 0, RBX_GF_NOT_WORKING, vsnes_romr_hogalleyi, vsnes_roml_hogalleyi, vsnes_ipp_hogalley, vsnes_ipf_hogalley, vsnes_ips_hogalley },
-	{ "vsgshoe", NULL, "Vs. Gumshoe (set GM5)", "1986", "Nintendo", "Nintendo VS. System", "vsgshoe:vsgshoe", 0, 0, vsnes_romr_vsgshoe, vsnes_roml_vsgshoe, vsnes_ipp_vsgshoe, vsnes_ipf_vsgshoe, vsnes_ips_vsgshoe },
-	{ "vsfdf", NULL, "Vs. Freedom Force", "1988", "Sunsoft", "Nintendo VS. System", "vsnes:vsfdf", 0, 0, vsnes_romr_vsfdf, vsnes_roml_vsfdf, vsnes_ipp_vsfdf, vsnes_ipf_vsfdf, vsnes_ips_vsfdf },
+	{ "duckhunt", NULL, "Vs. Duck Hunt (set DH3 E)", "1985", "Nintendo", "Nintendo VS. System", "vsnes:vsgun", 0, 0, vsnes_romr_duckhunt, vsnes_roml_duckhunt, vsnes_ipp_duckhunt, vsnes_ipf_duckhunt, vsnes_ips_duckhunt, vsnes_ipa_duckhunt },
+	{ "hogalley", NULL, "Vs. Hogan's Alley (set HA4-1 E-1)", "1985", "Nintendo", "Nintendo VS. System", "vsnes:vsgun", 0, 0, vsnes_romr_hogalley, vsnes_roml_hogalley, vsnes_ipp_hogalley, vsnes_ipf_hogalley, vsnes_ips_hogalley, vsnes_ipa_hogalley },
+	{ "hogalleyi", "hogalley", "Vs. Hogan's Alley (Italian bootleg)", "1985", "bootleg (Sipem)", "Nintendo VS. System", "vsnes:vsgun", 0, RBX_GF_NOT_WORKING, vsnes_romr_hogalleyi, vsnes_roml_hogalleyi, vsnes_ipp_hogalley, vsnes_ipf_hogalley, vsnes_ips_hogalley, vsnes_ipa_hogalley },
+	{ "vsgshoe", NULL, "Vs. Gumshoe (set GM5)", "1986", "Nintendo", "Nintendo VS. System", "vsgshoe:vsgshoe", 0, 0, vsnes_romr_vsgshoe, vsnes_roml_vsgshoe, vsnes_ipp_vsgshoe, vsnes_ipf_vsgshoe, vsnes_ips_vsgshoe, vsnes_ipa_vsgshoe },
+	{ "vsfdf", NULL, "Vs. Freedom Force", "1988", "Sunsoft", "Nintendo VS. System", "vsnes:vsfdf", 0, 0, vsnes_romr_vsfdf, vsnes_roml_vsfdf, vsnes_ipp_vsfdf, vsnes_ipf_vsfdf, vsnes_ips_vsfdf, vsnes_ipa_vsfdf },
 	{ "vstennis", NULL, "Vs. Tennis (Japan/USA, set TE A-3)", "1984", "Nintendo Co., Ltd.", "Nintendo VS. System", "vsdual:vsdual", 0, 0, vsnes_romr_vstennis, vsnes_roml_vstennis, vsnes_ipp_vstennis, vsnes_ipf_vstennis, vsnes_ips_vstennis },
 	{ "vstennisa", "vstennis", "Vs. Tennis (Japan/USA, set 2)", "1984", "Nintendo Co., Ltd.", "Nintendo VS. System", "vsdual:vsdual", 0, 0, vsnes_romr_vstennisa, vsnes_roml_vstennisa, vsnes_ipp_vstennis, vsnes_ipf_vstennis, vsnes_ips_vstennis },
 	{ "vstennisb", "vstennis", "Vs. Tennis (Japan/USA, set 3)", "1984", "Nintendo Co., Ltd.", "Nintendo VS. System", "vsdual:vsdual", 0, RBX_GF_IMPERFECT_GFX, vsnes_romr_vstennisb, vsnes_roml_vstennisb, vsnes_ipp_vstennis, vsnes_ipf_vstennis, vsnes_ips_vstennis },

@@ -136,6 +136,13 @@ static const rbx_ipt_field foodf_ipf_foodf[] = {
 	{ 0x30, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coin B", 9, 4, 255, 0, 0x0, 0x0 },
 	{ 0xc0, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coinage", 13, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog foodf_ipa_foodf[] = {
+	{ 0, 100, 10, 10, 0x0, 0xff, 1 },
+	{ 1, 100, 10, 10, 0x0, 0xff, 1 },
+	{ 2, 100, 10, 10, 0x0, 0xff, 1 },
+	{ 3, 100, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port foodf_ipp_foodf[] = {
 	{ "STICK0_X", 0, 1 },
 	{ "STICK1_X", 1, 1 },
@@ -147,9 +154,9 @@ static const rbx_ipt_port foodf_ipp_foodf[] = {
 };
 
 static const rbx_game foodf_games[] = {
-	{ "foodf", NULL, "Food Fight (rev 3)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodf, foodf_roml_foodf, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf },
-	{ "foodf2", "foodf", "Food Fight (rev 2)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodf2, foodf_roml_foodf2, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf },
-	{ "foodf1", "foodf", "Food Fight (rev 1)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodf1, foodf_roml_foodf1, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf },
-	{ "foodfc", "foodf", "Food Fight (cocktail)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodfc, foodf_roml_foodfc, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf },
+	{ "foodf", NULL, "Food Fight (rev 3)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodf, foodf_roml_foodf, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf, foodf_ipa_foodf },
+	{ "foodf2", "foodf", "Food Fight (rev 2)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodf2, foodf_roml_foodf2, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf, foodf_ipa_foodf },
+	{ "foodf1", "foodf", "Food Fight (rev 1)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodf1, foodf_roml_foodf1, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf, foodf_ipa_foodf },
+	{ "foodfc", "foodf", "Food Fight (cocktail)", "1982", "General Computer Corporation (Atari license)", "Atari Food Fight", "foodf", 0, 0, foodf_romr_foodfc, foodf_roml_foodfc, foodf_ipp_foodf, foodf_ipf_foodf, foodf_ips_foodf, foodf_ipa_foodf },
 };
 #define FOODF_GAME_COUNT 4

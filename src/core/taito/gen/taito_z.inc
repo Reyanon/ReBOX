@@ -2197,6 +2197,11 @@ static const rbx_ipt_field taito_z_ipf_bshark[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 288, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick V (VARIABLE REGISTER)", 288, 256, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_bshark[] = {
+	{ 29, 20, 4, 4, 0x35, 0xcc, 1 },
+	{ 31, 20, 4, 4, 0x32, 0xd5, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_bshark[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -2790,6 +2795,11 @@ static const rbx_ipt_field taito_z_ipf_bsharkj[] = {
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick H (VARIABLE REGISTER)", 32, 256, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 288, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick V (VARIABLE REGISTER)", 288, 256, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_bsharkj[] = {
+	{ 29, 20, 4, 4, 0x35, 0xcc, 1 },
+	{ 31, 20, 4, 4, 0x32, 0xd5, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_bsharkj[] = {
 	{ "DSWA", 0, 6 },
@@ -3459,6 +3469,11 @@ static const rbx_ipt_field taito_z_ipf_bsharku[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 288, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick V (VARIABLE REGISTER)", 288, 256, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_bsharku[] = {
+	{ 29, 20, 4, 4, 0x35, 0xcc, 1 },
+	{ 31, 20, 4, 4, 0x32, 0xd5, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_bsharku[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -3569,6 +3584,13 @@ static const rbx_ipt_field taito_z_ipf_chasehq[] = {
 	{ 0xffff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 0, 1, 0x3, 0x2 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 1, 0x2, 0x0 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 1, 0x2, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_chasehq[] = {
+	{ 58, 100, 10, 10, 0x20, 0xe0, 0 },
+	{ 59, 100, 2, 2, 0x0, 0xffff, 0 },
+	{ 60, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 61, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_chasehq[] = {
 	{ "DSWA", 0, 5 },
@@ -3684,6 +3706,13 @@ static const rbx_ipt_field taito_z_ipf_chasehqj[] = {
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 1, 0x2, 0x0 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 1, 0x2, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_chasehqj[] = {
+	{ 58, 100, 10, 10, 0x20, 0xe0, 0 },
+	{ 59, 100, 2, 2, 0x0, 0xffff, 0 },
+	{ 60, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 61, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_chasehqj[] = {
 	{ "DSWA", 0, 5 },
 	{ "DSWB", 5, 6 },
@@ -3767,6 +3796,13 @@ static const rbx_ipt_field taito_z_ipf_contcirc[] = {
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 1, 0x1, 0x1 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 1, 0x1, 0x1 },
 };
+static const rbx_ipt_analog taito_z_ipa_contcirc[] = {
+	{ 27, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 28, 100, 2, 2, 0x0, 0xffff, 1 },
+	{ 29, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 30, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_contcirc[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -3845,6 +3881,13 @@ static const rbx_ipt_field taito_z_ipf_contcrcj[] = {
 	{ 0xffff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 1, 1, 0x10, 0x10 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 1, 0x1, 0x1 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 1, 0x1, 0x1 },
+};
+static const rbx_ipt_analog taito_z_ipa_contcrcj[] = {
+	{ 27, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 28, 100, 2, 2, 0x0, 0xffff, 1 },
+	{ 29, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 30, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_contcrcj[] = {
 	{ "DSWA", 0, 6 },
@@ -3925,6 +3968,13 @@ static const rbx_ipt_field taito_z_ipf_contcrcu[] = {
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 1, 0x1, 0x1 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 1, 0x1, 0x1 },
 };
+static const rbx_ipt_analog taito_z_ipa_contcrcu[] = {
+	{ 27, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 28, 100, 2, 2, 0x0, 0xffff, 1 },
+	{ 29, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 30, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_contcrcu[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -4004,6 +4054,10 @@ static const rbx_ipt_field taito_z_ipf_dblaxle[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_dblaxle[] = {
+	{ 30, 100, 4, 4, 0x40, 0xc0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_dblaxle[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 7 },
@@ -4080,6 +4134,10 @@ static const rbx_ipt_field taito_z_ipf_dblaxles[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_dblaxles[] = {
+	{ 30, 100, 4, 4, 0x40, 0xc0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_dblaxles[] = {
 	{ "DSWA", 0, 6 },
@@ -4304,6 +4362,11 @@ static const rbx_ipt_field taito_z_ipf_enforceja[] = {
 	{ 0xfe, 0xfe, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_enforceja[] = {
+	{ 26, 20, 4, 4, 0x0, 0xff, 0 },
+	{ 27, 20, 4, 4, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_enforceja[] = {
 	{ "DSWA", 0, 6 },
@@ -4895,6 +4958,11 @@ static const rbx_ipt_field taito_z_ipf_nghtstrj[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick H (VARIABLE REGISTER)", 32, 256, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick V (VARIABLE REGISTER)", 288, 256, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_nghtstrj[] = {
+	{ 28, 60, 15, 15, 0x0, 0xff, 0 },
+	{ 29, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_nghtstrj[] = {
 	{ "DSWA", 0, 6 },
@@ -5489,6 +5557,11 @@ static const rbx_ipt_field taito_z_ipf_nghtstru[] = {
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick H (VARIABLE REGISTER)", 32, 256, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick V (VARIABLE REGISTER)", 288, 256, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_nghtstru[] = {
+	{ 28, 60, 15, 15, 0x0, 0xff, 0 },
+	{ 29, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_nghtstru[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -6082,6 +6155,11 @@ static const rbx_ipt_field taito_z_ipf_nightstr[] = {
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick H (VARIABLE REGISTER)", 32, 256, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Adjust Stick V (VARIABLE REGISTER)", 288, 256, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_nightstr[] = {
+	{ 28, 60, 15, 15, 0x0, 0xff, 0 },
+	{ 29, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_nightstr[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -6162,6 +6240,10 @@ static const rbx_ipt_field taito_z_ipf_pwheelsj[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_pwheelsj[] = {
+	{ 30, 100, 4, 4, 0x40, 0xc0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_pwheelsj[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 7 },
@@ -6240,6 +6322,11 @@ static const rbx_ipt_field taito_z_ipf_racingb[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 1, 1, 0x8, 0x8 },
 	{ 0xffff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 1, 1, 0x8, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_racingb[] = {
+	{ 30, 100, 4, 4, 0x0, 0xff, 0 },
+	{ 31, 100, 4, 4, 0x0, 0xffff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_racingb[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 7 },
@@ -6315,6 +6402,10 @@ static const rbx_ipt_field taito_z_ipf_sci[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_sci[] = {
+	{ 29, 100, 10, 10, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_sci[] = {
 	{ "DSWA", 0, 6 },
@@ -6392,6 +6483,10 @@ static const rbx_ipt_field taito_z_ipf_scij[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_scij[] = {
+	{ 29, 100, 10, 10, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_scij[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -6467,6 +6562,10 @@ static const rbx_ipt_field taito_z_ipf_sciu[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_sciu[] = {
+	{ 29, 100, 10, 10, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_sciu[] = {
 	{ "DSWA", 0, 6 },
@@ -6550,6 +6649,13 @@ static const rbx_ipt_field taito_z_ipf_spacegnj[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_z_ipa_spacegnj[] = {
+	{ 33, 25, 13, 0, 0x0, 0xff, 1 },
+	{ 34, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 35, 25, 13, 0, 0x0, 0xff, 1 },
+	{ 36, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_spacegnj[] = {
 	{ "DSWA", 0, 6 },
@@ -6638,6 +6744,13 @@ static const rbx_ipt_field taito_z_ipf_spacegnu[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_spacegnu[] = {
+	{ 33, 25, 13, 0, 0x0, 0xff, 1 },
+	{ 34, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 35, 25, 13, 0, 0x0, 0xff, 1 },
+	{ 36, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_spacegnu[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 7 },
@@ -6725,6 +6838,13 @@ static const rbx_ipt_field taito_z_ipf_spacegun[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_z_ipa_spacegun[] = {
+	{ 33, 25, 13, 0, 0x0, 0xff, 1 },
+	{ 34, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 35, 25, 13, 0, 0x0, 0xff, 1 },
+	{ 36, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_z_ipp_spacegun[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 7 },
@@ -6740,42 +6860,42 @@ static const rbx_ipt_port taito_z_ipp_spacegun[] = {
 };
 
 static const rbx_game taito_z_games[] = {
-	{ "contcirc", NULL, "Continental Circus (World)", "1987", "Taito", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcirc, taito_z_roml_contcirc, taito_z_ipp_contcirc, taito_z_ipf_contcirc, taito_z_ips_contcirc },
-	{ "contcircu", "contcirc", "Continental Circus (US set 1)", "1987", "Taito America", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcircu, taito_z_roml_contcircu, taito_z_ipp_contcrcu, taito_z_ipf_contcrcu, taito_z_ips_contcrcu },
-	{ "contcircua", "contcirc", "Continental Circus (US set 2)", "1987", "Taito America", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcircua, taito_z_roml_contcircua, taito_z_ipp_contcrcj, taito_z_ipf_contcrcj, taito_z_ips_contcrcj },
-	{ "contcircj", "contcirc", "Continental Circus (Japan)", "1987", "Taito", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcircj, taito_z_roml_contcircj, taito_z_ipp_contcrcj, taito_z_ipf_contcrcj, taito_z_ips_contcrcj },
-	{ "chasehq", NULL, "Chase H.Q. (World)", "1988", "Taito", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehq, taito_z_roml_chasehq, taito_z_ipp_chasehq, taito_z_ipf_chasehq, taito_z_ips_chasehq },
-	{ "chasehqj", "chasehq", "Chase H.Q. (Japan)", "1988", "Taito", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehqj, taito_z_roml_chasehqj, taito_z_ipp_chasehqj, taito_z_ipf_chasehqj, taito_z_ips_chasehqj },
-	{ "chasehqju", "chasehq", "Chase H.Q. (Japan, upright?)", "1988", "Taito", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehqju, taito_z_roml_chasehqju, taito_z_ipp_chasehq, taito_z_ipf_chasehq, taito_z_ips_chasehq },
-	{ "chasehqu", "chasehq", "Chase H.Q. (US)", "1988", "Taito America", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehqu, taito_z_roml_chasehqu, taito_z_ipp_chasehq, taito_z_ipf_chasehq, taito_z_ips_chasehq },
+	{ "contcirc", NULL, "Continental Circus (World)", "1987", "Taito", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcirc, taito_z_roml_contcirc, taito_z_ipp_contcirc, taito_z_ipf_contcirc, taito_z_ips_contcirc, taito_z_ipa_contcirc },
+	{ "contcircu", "contcirc", "Continental Circus (US set 1)", "1987", "Taito America", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcircu, taito_z_roml_contcircu, taito_z_ipp_contcrcu, taito_z_ipf_contcrcu, taito_z_ips_contcrcu, taito_z_ipa_contcrcu },
+	{ "contcircua", "contcirc", "Continental Circus (US set 2)", "1987", "Taito America", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcircua, taito_z_roml_contcircua, taito_z_ipp_contcrcj, taito_z_ipf_contcrcj, taito_z_ips_contcrcj, taito_z_ipa_contcrcj },
+	{ "contcircj", "contcirc", "Continental Circus (Japan)", "1987", "Taito", "Taito Z System", "contcirc", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_contcircj, taito_z_roml_contcircj, taito_z_ipp_contcrcj, taito_z_ipf_contcrcj, taito_z_ips_contcrcj, taito_z_ipa_contcrcj },
+	{ "chasehq", NULL, "Chase H.Q. (World)", "1988", "Taito", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehq, taito_z_roml_chasehq, taito_z_ipp_chasehq, taito_z_ipf_chasehq, taito_z_ips_chasehq, taito_z_ipa_chasehq },
+	{ "chasehqj", "chasehq", "Chase H.Q. (Japan)", "1988", "Taito", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehqj, taito_z_roml_chasehqj, taito_z_ipp_chasehqj, taito_z_ipf_chasehqj, taito_z_ips_chasehqj, taito_z_ipa_chasehqj },
+	{ "chasehqju", "chasehq", "Chase H.Q. (Japan, upright?)", "1988", "Taito", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehqju, taito_z_roml_chasehqju, taito_z_ipp_chasehq, taito_z_ipf_chasehq, taito_z_ips_chasehq, taito_z_ipa_chasehq },
+	{ "chasehqu", "chasehq", "Chase H.Q. (US)", "1988", "Taito America", "Taito Z System", "chasehq", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_chasehqu, taito_z_roml_chasehqu, taito_z_ipp_chasehq, taito_z_ipf_chasehq, taito_z_ips_chasehq, taito_z_ipa_chasehq },
 	{ "enforce", NULL, "Enforce (World)", "1988", "Taito", "Taito Z System", "enforce", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_enforce, taito_z_roml_enforce, taito_z_ipp_enforce, taito_z_ipf_enforce, taito_z_ips_enforce },
 	{ "enforcej", "enforce", "Enforce (Japan)", "1988", "Taito", "Taito Z System", "enforce", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_enforcej, taito_z_roml_enforcej, taito_z_ipp_enforcej, taito_z_ipf_enforcej, taito_z_ips_enforcej },
-	{ "enforceja", "enforce", "Enforce (Japan, Analog Controls)", "1988", "Taito", "Taito Z System", "enforce", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_enforceja, taito_z_roml_enforceja, taito_z_ipp_enforceja, taito_z_ipf_enforceja, taito_z_ips_enforceja },
-	{ "bshark", NULL, "Battle Shark (World)", "1989", "Taito", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bshark, taito_z_roml_bshark, taito_z_ipp_bshark, taito_z_ipf_bshark, taito_z_ips_bshark },
-	{ "bsharku", "bshark", "Battle Shark (US)", "1989", "Taito America", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharku, taito_z_roml_bsharku, taito_z_ipp_bsharku, taito_z_ipf_bsharku, taito_z_ips_bsharku },
-	{ "bsharkuo", "bshark", "Battle Shark (US, older)", "1989", "Taito America", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharkuo, taito_z_roml_bsharkuo, taito_z_ipp_bsharku, taito_z_ipf_bsharku, taito_z_ips_bsharku },
-	{ "bsharkj", "bshark", "Battle Shark (Japan)", "1989", "Taito", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharkj, taito_z_roml_bsharkj, taito_z_ipp_bsharkj, taito_z_ipf_bsharkj, taito_z_ips_bsharkj },
+	{ "enforceja", "enforce", "Enforce (Japan, Analog Controls)", "1988", "Taito", "Taito Z System", "enforce", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_enforceja, taito_z_roml_enforceja, taito_z_ipp_enforceja, taito_z_ipf_enforceja, taito_z_ips_enforceja, taito_z_ipa_enforceja },
+	{ "bshark", NULL, "Battle Shark (World)", "1989", "Taito", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bshark, taito_z_roml_bshark, taito_z_ipp_bshark, taito_z_ipf_bshark, taito_z_ips_bshark, taito_z_ipa_bshark },
+	{ "bsharku", "bshark", "Battle Shark (US)", "1989", "Taito America", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharku, taito_z_roml_bsharku, taito_z_ipp_bsharku, taito_z_ipf_bsharku, taito_z_ips_bsharku, taito_z_ipa_bsharku },
+	{ "bsharkuo", "bshark", "Battle Shark (US, older)", "1989", "Taito America", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharkuo, taito_z_roml_bsharkuo, taito_z_ipp_bsharku, taito_z_ipf_bsharku, taito_z_ips_bsharku, taito_z_ipa_bsharku },
+	{ "bsharkj", "bshark", "Battle Shark (Japan)", "1989", "Taito", "Taito Z System", "bshark", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharkj, taito_z_roml_bsharkj, taito_z_ipp_bsharkj, taito_z_ipf_bsharkj, taito_z_ips_bsharkj, taito_z_ipa_bsharkj },
 	{ "bsharkjjs", "bshark", "Battle Shark (Japan, Joystick)", "1989", "Taito", "Taito Z System", "bsharkjjs", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_bsharkjjs, taito_z_roml_bsharkjjs, taito_z_ipp_bsharkjjs, taito_z_ipf_bsharkjjs, taito_z_ips_bsharkjjs },
-	{ "sci", NULL, "Special Criminal Investigation (World set 1)", "1989", "Taito", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_sci, taito_z_roml_sci, taito_z_ipp_sci, taito_z_ipf_sci, taito_z_ips_sci },
-	{ "scia", "sci", "Special Criminal Investigation (World set 2)", "1989", "Taito", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_scia, taito_z_roml_scia, taito_z_ipp_sci, taito_z_ipf_sci, taito_z_ips_sci },
-	{ "scij", "sci", "Special Criminal Investigation (Japan)", "1989", "Taito", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_scij, taito_z_roml_scij, taito_z_ipp_scij, taito_z_ipf_scij, taito_z_ips_scij },
-	{ "sciu", "sci", "Special Criminal Investigation (US)", "1989", "Taito America", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_sciu, taito_z_roml_sciu, taito_z_ipp_sciu, taito_z_ipf_sciu, taito_z_ips_sciu },
-	{ "scin", "sci", "Super Special Criminal Investigation (Negro Torino hack)", "1991", "hack (Negro Torino)", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_scin, taito_z_roml_scin, taito_z_ipp_sci, taito_z_ipf_sci, taito_z_ips_sci },
-	{ "nightstr", NULL, "Night Striker (World)", "1989", "Taito", "Taito Z System", "nightstr", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_nightstr, taito_z_roml_nightstr, taito_z_ipp_nightstr, taito_z_ipf_nightstr, taito_z_ips_nightstr },
-	{ "nightstrj", "nightstr", "Night Striker (Japan)", "1989", "Taito", "Taito Z System", "nightstr", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_nightstrj, taito_z_roml_nightstrj, taito_z_ipp_nghtstrj, taito_z_ipf_nghtstrj, taito_z_ips_nghtstrj },
-	{ "nightstru", "nightstr", "Night Striker (US)", "1989", "Taito America", "Taito Z System", "nightstr", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_nightstru, taito_z_roml_nightstru, taito_z_ipp_nghtstru, taito_z_ipf_nghtstru, taito_z_ips_nghtstru },
+	{ "sci", NULL, "Special Criminal Investigation (World set 1)", "1989", "Taito", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_sci, taito_z_roml_sci, taito_z_ipp_sci, taito_z_ipf_sci, taito_z_ips_sci, taito_z_ipa_sci },
+	{ "scia", "sci", "Special Criminal Investigation (World set 2)", "1989", "Taito", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_scia, taito_z_roml_scia, taito_z_ipp_sci, taito_z_ipf_sci, taito_z_ips_sci, taito_z_ipa_sci },
+	{ "scij", "sci", "Special Criminal Investigation (Japan)", "1989", "Taito", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_scij, taito_z_roml_scij, taito_z_ipp_scij, taito_z_ipf_scij, taito_z_ips_scij, taito_z_ipa_scij },
+	{ "sciu", "sci", "Special Criminal Investigation (US)", "1989", "Taito America", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_sciu, taito_z_roml_sciu, taito_z_ipp_sciu, taito_z_ipf_sciu, taito_z_ips_sciu, taito_z_ipa_sciu },
+	{ "scin", "sci", "Super Special Criminal Investigation (Negro Torino hack)", "1991", "hack (Negro Torino)", "Taito Z System", "sci", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_scin, taito_z_roml_scin, taito_z_ipp_sci, taito_z_ipf_sci, taito_z_ips_sci, taito_z_ipa_sci },
+	{ "nightstr", NULL, "Night Striker (World)", "1989", "Taito", "Taito Z System", "nightstr", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_nightstr, taito_z_roml_nightstr, taito_z_ipp_nightstr, taito_z_ipf_nightstr, taito_z_ips_nightstr, taito_z_ipa_nightstr },
+	{ "nightstrj", "nightstr", "Night Striker (Japan)", "1989", "Taito", "Taito Z System", "nightstr", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_nightstrj, taito_z_roml_nightstrj, taito_z_ipp_nghtstrj, taito_z_ipf_nghtstrj, taito_z_ips_nghtstrj, taito_z_ipa_nghtstrj },
+	{ "nightstru", "nightstr", "Night Striker (US)", "1989", "Taito America", "Taito Z System", "nightstr", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_nightstru, taito_z_roml_nightstru, taito_z_ipp_nghtstru, taito_z_ipf_nghtstru, taito_z_ips_nghtstru, taito_z_ipa_nghtstru },
 	{ "aquajack", NULL, "Aqua Jack (World)", "1990", "Taito", "Taito Z System", "aquajack", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_aquajack, taito_z_roml_aquajack, taito_z_ipp_aquajack, taito_z_ipf_aquajack, taito_z_ips_aquajack },
 	{ "aquajacku", "aquajack", "Aqua Jack (US)", "1990", "Taito America", "Taito Z System", "aquajack", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_aquajacku, taito_z_roml_aquajacku, taito_z_ipp_aquajack, taito_z_ipf_aquajack, taito_z_ips_aquajack },
 	{ "aquajackj", "aquajack", "Aqua Jack (Japan)", "1990", "Taito", "Taito Z System", "aquajack", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_aquajackj, taito_z_roml_aquajackj, taito_z_ipp_aquajckj, taito_z_ipf_aquajckj, taito_z_ips_aquajckj },
-	{ "spacegun", NULL, "Space Gun (World)", "1990", "Taito", "Taito Z System", "spacegun", 0, 0, taito_z_romr_spacegun, taito_z_roml_spacegun, taito_z_ipp_spacegun, taito_z_ipf_spacegun, taito_z_ips_spacegun },
-	{ "spacegunj", "spacegun", "Space Gun (Japan)", "1990", "Taito", "Taito Z System", "spacegun", 0, 0, taito_z_romr_spacegunj, taito_z_roml_spacegunj, taito_z_ipp_spacegnj, taito_z_ipf_spacegnj, taito_z_ips_spacegnj },
-	{ "spacegunu", "spacegun", "Space Gun (US)", "1990", "Taito America", "Taito Z System", "spacegun", 0, 0, taito_z_romr_spacegunu, taito_z_roml_spacegunu, taito_z_ipp_spacegnu, taito_z_ipf_spacegnu, taito_z_ips_spacegnu },
-	{ "dblaxle", NULL, "Double Axle (US, Rev 1, set 1)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxle, taito_z_roml_dblaxle, taito_z_ipp_dblaxles, taito_z_ipf_dblaxles, taito_z_ips_dblaxles },
-	{ "dblaxleua", "dblaxle", "Double Axle (US, Rev 1, set 2)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxleua, taito_z_roml_dblaxleua, taito_z_ipp_dblaxles, taito_z_ipf_dblaxles, taito_z_ips_dblaxles },
-	{ "dblaxleu", "dblaxle", "Double Axle (US)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxleu, taito_z_roml_dblaxleu, taito_z_ipp_dblaxles, taito_z_ipf_dblaxles, taito_z_ips_dblaxles },
-	{ "dblaxleul", "dblaxle", "Double Axle (US, Rev 1, Linkable)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxleul, taito_z_roml_dblaxleul, taito_z_ipp_dblaxle, taito_z_ipf_dblaxle, taito_z_ips_dblaxle },
-	{ "pwheelsj", "dblaxle", "Power Wheels (Japan, Rev 2, Linkable)", "1991", "Taito", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_pwheelsj, taito_z_roml_pwheelsj, taito_z_ipp_pwheelsj, taito_z_ipf_pwheelsj, taito_z_ips_pwheelsj },
-	{ "racingb", NULL, "Racing Beat (World)", "1991", "Taito", "Taito Z System", "racingb", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_racingb, taito_z_roml_racingb, taito_z_ipp_racingb, taito_z_ipf_racingb, taito_z_ips_racingb },
-	{ "racingbj", "racingb", "Racing Beat (Japan)", "1991", "Taito", "Taito Z System", "racingb", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_racingbj, taito_z_roml_racingbj, taito_z_ipp_racingb, taito_z_ipf_racingb, taito_z_ips_racingb },
+	{ "spacegun", NULL, "Space Gun (World)", "1990", "Taito", "Taito Z System", "spacegun", 0, 0, taito_z_romr_spacegun, taito_z_roml_spacegun, taito_z_ipp_spacegun, taito_z_ipf_spacegun, taito_z_ips_spacegun, taito_z_ipa_spacegun },
+	{ "spacegunj", "spacegun", "Space Gun (Japan)", "1990", "Taito", "Taito Z System", "spacegun", 0, 0, taito_z_romr_spacegunj, taito_z_roml_spacegunj, taito_z_ipp_spacegnj, taito_z_ipf_spacegnj, taito_z_ips_spacegnj, taito_z_ipa_spacegnj },
+	{ "spacegunu", "spacegun", "Space Gun (US)", "1990", "Taito America", "Taito Z System", "spacegun", 0, 0, taito_z_romr_spacegunu, taito_z_roml_spacegunu, taito_z_ipp_spacegnu, taito_z_ipf_spacegnu, taito_z_ips_spacegnu, taito_z_ipa_spacegnu },
+	{ "dblaxle", NULL, "Double Axle (US, Rev 1, set 1)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxle, taito_z_roml_dblaxle, taito_z_ipp_dblaxles, taito_z_ipf_dblaxles, taito_z_ips_dblaxles, taito_z_ipa_dblaxles },
+	{ "dblaxleua", "dblaxle", "Double Axle (US, Rev 1, set 2)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxleua, taito_z_roml_dblaxleua, taito_z_ipp_dblaxles, taito_z_ipf_dblaxles, taito_z_ips_dblaxles, taito_z_ipa_dblaxles },
+	{ "dblaxleu", "dblaxle", "Double Axle (US)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxleu, taito_z_roml_dblaxleu, taito_z_ipp_dblaxles, taito_z_ipf_dblaxles, taito_z_ips_dblaxles, taito_z_ipa_dblaxles },
+	{ "dblaxleul", "dblaxle", "Double Axle (US, Rev 1, Linkable)", "1991", "Taito America", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_dblaxleul, taito_z_roml_dblaxleul, taito_z_ipp_dblaxle, taito_z_ipf_dblaxle, taito_z_ips_dblaxle, taito_z_ipa_dblaxle },
+	{ "pwheelsj", "dblaxle", "Power Wheels (Japan, Rev 2, Linkable)", "1991", "Taito", "Taito Z System", "dblaxle", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_pwheelsj, taito_z_roml_pwheelsj, taito_z_ipp_pwheelsj, taito_z_ipf_pwheelsj, taito_z_ips_pwheelsj, taito_z_ipa_pwheelsj },
+	{ "racingb", NULL, "Racing Beat (World)", "1991", "Taito", "Taito Z System", "racingb", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_racingb, taito_z_roml_racingb, taito_z_ipp_racingb, taito_z_ipf_racingb, taito_z_ips_racingb, taito_z_ipa_racingb },
+	{ "racingbj", "racingb", "Racing Beat (Japan)", "1991", "Taito", "Taito Z System", "racingb", 0, RBX_GF_IMPERFECT_GFX, taito_z_romr_racingbj, taito_z_roml_racingbj, taito_z_ipp_racingb, taito_z_ipf_racingb, taito_z_ips_racingb, taito_z_ipa_racingb },
 };
 #define TAITO_Z_GAME_COUNT 37

@@ -181,6 +181,13 @@ static const rbx_ipt_field topspeed_ipf_fullthrl[] = {
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 2, 0x3, 0x2 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 2, 0x3, 0x2 },
 };
+static const rbx_ipt_analog topspeed_ipa_fullthrl[] = {
+	{ 24, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 25, 100, 2, 2, 0x0, 0xffff, 0 },
+	{ 26, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 27, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port topspeed_ipp_fullthrl[] = {
 	{ "DSWA", 0, 5 },
 	{ "DSWB", 5, 5 },
@@ -257,6 +264,13 @@ static const rbx_ipt_field topspeed_ipf_topspeed[] = {
 	{ 0x7, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 0, 2, 0x3, 0x2 },
 	{ 0x7, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 32, 0, 0, 2, 0x3, 0x2 },
 };
+static const rbx_ipt_analog topspeed_ipa_topspeed[] = {
+	{ 24, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 25, 100, 2, 2, 0x0, 0xffff, 0 },
+	{ 26, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 27, 25, 1, 1, 0x0, 0x7, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port topspeed_ipp_topspeed[] = {
 	{ "DSWA", 0, 5 },
 	{ "DSWB", 5, 5 },
@@ -270,8 +284,8 @@ static const rbx_ipt_port topspeed_ipp_topspeed[] = {
 };
 
 static const rbx_game topspeed_games[] = {
-	{ "topspeed", NULL, "Top Speed (World, rev 1)", "1987", "Taito", "Top Speed", "topspeed", 0, 0, topspeed_romr_topspeed, topspeed_roml_topspeed, topspeed_ipp_topspeed, topspeed_ipf_topspeed, topspeed_ips_topspeed },
-	{ "topspeedu", "topspeed", "Top Speed (US)", "1987", "Taito America (Romstar license)", "Top Speed", "topspeed", 0, 0, topspeed_romr_topspeedu, topspeed_roml_topspeedu, topspeed_ipp_fullthrl, topspeed_ipf_fullthrl, topspeed_ips_fullthrl },
-	{ "fullthrl", "topspeed", "Full Throttle (Japan)", "1987", "Taito", "Top Speed", "topspeed", 0, 0, topspeed_romr_fullthrl, topspeed_roml_fullthrl, topspeed_ipp_fullthrl, topspeed_ipf_fullthrl, topspeed_ips_fullthrl },
+	{ "topspeed", NULL, "Top Speed (World, rev 1)", "1987", "Taito", "Top Speed", "topspeed", 0, 0, topspeed_romr_topspeed, topspeed_roml_topspeed, topspeed_ipp_topspeed, topspeed_ipf_topspeed, topspeed_ips_topspeed, topspeed_ipa_topspeed },
+	{ "topspeedu", "topspeed", "Top Speed (US)", "1987", "Taito America (Romstar license)", "Top Speed", "topspeed", 0, 0, topspeed_romr_topspeedu, topspeed_roml_topspeedu, topspeed_ipp_fullthrl, topspeed_ipf_fullthrl, topspeed_ips_fullthrl, topspeed_ipa_fullthrl },
+	{ "fullthrl", "topspeed", "Full Throttle (Japan)", "1987", "Taito", "Top Speed", "topspeed", 0, 0, topspeed_romr_fullthrl, topspeed_roml_fullthrl, topspeed_ipp_fullthrl, topspeed_ipf_fullthrl, topspeed_ips_fullthrl, topspeed_ipa_fullthrl },
 };
 #define TOPSPEED_GAME_COUNT 3

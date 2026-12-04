@@ -70,6 +70,10 @@ static const rbx_ipt_field m14_ipf_m14[] = {
 	{ 0x1, 0x0, RBX_IPT_COIN1, 1, 1, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 	{ 0x2, 0x0, RBX_IPT_COIN2, 1, 1, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog m14_ipa_m14[] = {
+	{ 0, 10, 10, 0, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port m14_ipp_m14[] = {
 	{ "AN_PADDLE", 0, 1 },
 	{ "IN0", 1, 8 },
@@ -80,6 +84,6 @@ static const rbx_ipt_port m14_ipp_m14[] = {
 };
 
 static const rbx_game m14_games[] = {
-	{ "ptrmj", NULL, "PT Reach Mahjong (Japan)", "1979", "Irem", "Irem M14", "m14", 0, RBX_GF_IMPERFECT_SND, m14_romr_ptrmj, m14_roml_ptrmj, m14_ipp_m14, m14_ipf_m14, m14_ips_m14 },
+	{ "ptrmj", NULL, "PT Reach Mahjong (Japan)", "1979", "Irem", "Irem M14", "m14", 0, RBX_GF_IMPERFECT_SND, m14_romr_ptrmj, m14_roml_ptrmj, m14_ipp_m14, m14_ipf_m14, m14_ips_m14, m14_ipa_m14 },
 };
 #define M14_GAME_COUNT 1

@@ -81,6 +81,15 @@ static const rbx_ipt_field konamigq_ipf_konamigq[] = {
 	{ 0x2, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 12, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 12, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigq_ipa_konamigq[] = {
+	{ 0, 25, 15, 15, 0x7d, 0x1bc, 0 },
+	{ 1, 25, 15, 15, 0x0, 0xef, 0 },
+	{ 2, 25, 15, 15, 0x7d, 0x1bc, 0 },
+	{ 3, 25, 15, 15, 0x0, 0xef, 0 },
+	{ 4, 25, 15, 15, 0x7d, 0x1bc, 0 },
+	{ 5, 25, 15, 15, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigq_ipp_konamigq[] = {
 	{ "GUNX1", 0, 1 },
 	{ "GUNY1", 1, 1 },
@@ -96,6 +105,6 @@ static const rbx_ipt_port konamigq_ipp_konamigq[] = {
 };
 
 static const rbx_game konamigq_games[] = {
-	{ "cryptklr", NULL, "Crypt Killer (GQ420 UAA)", "1995", "Konami", "Konami GQ", "konamigq", 0, 0, konamigq_romr_cryptklr, konamigq_roml_cryptklr, konamigq_ipp_konamigq, konamigq_ipf_konamigq, konamigq_ips_konamigq },
+	{ "cryptklr", NULL, "Crypt Killer (GQ420 UAA)", "1995", "Konami", "Konami GQ", "konamigq", 0, 0, konamigq_romr_cryptklr, konamigq_roml_cryptklr, konamigq_ipp_konamigq, konamigq_ipf_konamigq, konamigq_ips_konamigq, konamigq_ipa_konamigq },
 };
 #define KONAMIGQ_GAME_COUNT 1

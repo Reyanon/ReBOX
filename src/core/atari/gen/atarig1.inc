@@ -646,6 +646,12 @@ static const rbx_ipt_field atarig1_ipf_hydra[] = {
 	{ 0x4, 0x0, RBX_IPT_COIN3, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf8, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarig1_ipa_hydra[] = {
+	{ 10, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 11, 70, 10, 10, 0x0, 0xff, 0 },
+	{ 12, 100, 16, 16, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarig1_ipp_hydra[] = {
 	{ "IN0", 0, 10 },
 	{ "ADC0", 10, 1 },
@@ -739,9 +745,9 @@ static const rbx_ipt_port atarig1_ipp_pitfightp2[] = {
 };
 
 static const rbx_game atarig1_games[] = {
-	{ "hydra", NULL, "Hydra", "1990", "Atari Games", "Atari G1", "hydra:hydra", 0, 0, atarig1_romr_hydra, atarig1_roml_hydra, atarig1_ipp_hydra, atarig1_ipf_hydra, atarig1_ips_hydra },
-	{ "hydrap", "hydra", "Hydra (prototype 5/14/90)", "1990", "Atari Games", "Atari G1", "hydrap:hydrap", 0, 0, atarig1_romr_hydrap, atarig1_roml_hydrap, atarig1_ipp_hydra, atarig1_ipf_hydra, atarig1_ips_hydra },
-	{ "hydrap2", "hydra", "Hydra (prototype 5/25/90)", "1990", "Atari Games", "Atari G1", "hydrap:hydrap", 0, 0, atarig1_romr_hydrap2, atarig1_roml_hydrap2, atarig1_ipp_hydra, atarig1_ipf_hydra, atarig1_ips_hydra },
+	{ "hydra", NULL, "Hydra", "1990", "Atari Games", "Atari G1", "hydra:hydra", 0, 0, atarig1_romr_hydra, atarig1_roml_hydra, atarig1_ipp_hydra, atarig1_ipf_hydra, atarig1_ips_hydra, atarig1_ipa_hydra },
+	{ "hydrap", "hydra", "Hydra (prototype 5/14/90)", "1990", "Atari Games", "Atari G1", "hydrap:hydrap", 0, 0, atarig1_romr_hydrap, atarig1_roml_hydrap, atarig1_ipp_hydra, atarig1_ipf_hydra, atarig1_ips_hydra, atarig1_ipa_hydra },
+	{ "hydrap2", "hydra", "Hydra (prototype 5/25/90)", "1990", "Atari Games", "Atari G1", "hydrap:hydrap", 0, 0, atarig1_romr_hydrap2, atarig1_roml_hydrap2, atarig1_ipp_hydra, atarig1_ipf_hydra, atarig1_ips_hydra, atarig1_ipa_hydra },
 	{ "pitfight", NULL, "Pit Fighter (rev 9)", "1990", "Atari Games", "Atari G1", "pfslap114:pitfight", 0, 0, atarig1_romr_pitfight, atarig1_roml_pitfight, atarig1_ipp_pitfight, atarig1_ipf_pitfight, atarig1_ips_pitfight },
 	{ "pitfight7", "pitfight", "Pit Fighter (rev 7)", "1990", "Atari Games", "Atari G1", "pfslap112:pitfight", 0, 0, atarig1_romr_pitfight7, atarig1_roml_pitfight7, atarig1_ipp_pitfight, atarig1_ipf_pitfight, atarig1_ips_pitfight },
 	{ "pitfight6", "pitfight", "Pit Fighter (rev 6)", "1990", "Atari Games", "Atari G1", "pfslap113:pitfight", 0, 0, atarig1_romr_pitfight6, atarig1_roml_pitfight6, atarig1_ipp_pitfight, atarig1_ipf_pitfight, atarig1_ips_pitfight },

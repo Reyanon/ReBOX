@@ -841,11 +841,21 @@ static aj_blk *aj_compile(uint32_t pc)
 	k->body = (uint32_t)(uintptr_t)code + s_aj_prologue * 4;
 	k->pc = (uint16_t)pc;
 	k->n = (uint16_t)n;
-	k->gen = s_aj_gen;
+	const uint32_t gen0 = __atomic_load_n(&s_aj_gen, __ATOMIC_ACQUIRE);
 	for (unsigned i = 0; i < n; i++) {   // (its words: a write into one moves s_aj_gen)
 		const uint32_t a = (pc + i) & 0x3fff;
-		s_aj_code[a >> 5] |= 1u << (a & 31);
+		__atomic_or_fetch(&s_aj_code[a >> 5], 1u << (a & 31), __ATOMIC_RELAXED);
 	}
+	if (s_aj_queued) {
+		// (the worker runs the ADSP meanwhile: a word it wrote while this block was made, before the marks above were
+		// there, moved no generation (issue #26: UMK3 stopped for good on the AAMA screen, the sound board loading
+		// its program then). The words again now that the marks are seen: one changed, no block)
+		__atomic_thread_fence(__ATOMIC_SEQ_CST);
+		for (unsigned i = 0; i < n; i++)
+			if (__atomic_load_n(&src[(pc + i) & 0x3ff], __ATOMIC_RELAXED) != k->ops[i])
+				return NULL;
+	}
+	k->gen = gen0;
 	s_aj_npool++;
 	__atomic_store_n(&s_aj_tab[pc & 0x3fff], k, __ATOMIC_RELEASE);   // (the worker may look now)
 	s_aj_made++;

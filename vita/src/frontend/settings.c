@@ -322,7 +322,7 @@ static void read_dips(const char *key, int val)
 
 // Per-game overridable items (global values kept in s_global)
 typedef struct {
-	int show_fps, aspect, filter, scan_type, scan_strength, border, border_color, rotate;
+	int show_fps, aspect, filter, scan_type, scan_strength, border, border_color, rotate, art_opacity;
 	rbx_port port[RBX_PROFILES];
 	int touch_keys, touch_show;
 	int frame_buffer;
@@ -334,7 +334,7 @@ static void part_get(game_part *g)
 {
 	g->show_fps = g_settings.show_fps; g->aspect = g_settings.aspect; g->filter = g_settings.filter;
 	g->scan_type = g_settings.scan_type; g->scan_strength = g_settings.scan_strength;
-	g->border = g_settings.border; g->border_color = g_settings.border_color;
+	g->border = g_settings.border; g->border_color = g_settings.border_color; g->art_opacity = g_settings.art_opacity;
 	memcpy(g->port, g_settings.port, sizeof(g->port));
 	g->rotate = g_settings.rotate;
 	g->touch_keys = g_settings.touch_keys; g->touch_show = g_settings.touch_show;
@@ -344,7 +344,7 @@ static void part_set(const game_part *g)
 {
 	g_settings.show_fps = g->show_fps; g_settings.aspect = g->aspect; g_settings.filter = g->filter;
 	g_settings.scan_type = g->scan_type; g_settings.scan_strength = g->scan_strength;
-	g_settings.border = g->border; g_settings.border_color = g->border_color;
+	g_settings.border = g->border; g_settings.border_color = g->border_color; g_settings.art_opacity = g->art_opacity;
 	memcpy(g_settings.port, g->port, sizeof(g->port));
 	g_settings.rotate = g->rotate;
 	g_settings.touch_keys = g->touch_keys; g_settings.touch_show = g->touch_show;
@@ -512,6 +512,7 @@ static int read_part(const char *key, int val)
 	else if (!strcmp(key, "filter")) g_settings.filter = clampi(val, 0, RBX_FILTER_COUNT - 1);
 	else if (!strcmp(key, "scan_type")) g_settings.scan_type = clampi(val, 0, RBX_SCAN_COUNT - 1);
 	else if (!strcmp(key, "scan_strength")) g_settings.scan_strength = clampi(val, 0, RBX_SCAN_STRENGTH_COUNT - 1);
+	else if (!strcmp(key, "art_opacity")) g_settings.art_opacity = clampi(val, 0, 9);
 	else if (!strcmp(key, "border")) g_settings.border = clampi(val, 0, RBX_BORDER_COUNT - 1);
 	else if (!strcmp(key, "border_color")) g_settings.border_color = clampi(val, 0, RBX_BCOL_COUNT - 1);
 	else if (!strcmp(key, "turbo_attack")) s_old_turbo[0] = key_val(val, RBX_KEY_NONE);
@@ -554,7 +555,7 @@ static void write_part(FILE *f, const game_part *g, int ports)
 	fprintf(f, "keyver=5\n"); // (first: the keys below are read with it; 3: a profile per device, 4, 5: the sticks)
 	fprintf(f, "show_fps=%d\naspect=%d\nfilter=%d\n", g->show_fps, g->aspect, g->filter);
 	fprintf(f, "scan_type=%d\nscan_strength=%d\n", g->scan_type, g->scan_strength);
-	fprintf(f, "border=%d\nborder_color=%d\n", g->border, g->border_color);
+	fprintf(f, "border=%d\nborder_color=%d\nart_opacity=%d\n", g->border, g->border_color, g->art_opacity);
 	if (ports)
 		write_ports(f, g->port, g->touch_keys, g->touch_show);
 	fprintf(f, "rotate=%d\n", g->rotate);

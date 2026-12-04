@@ -139,6 +139,11 @@ static const rbx_ipt_field chqflag_ipf_chqflag[] = {
 	{ 0xff, 0x38, RBX_IPT_PEDAL, 1, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog chqflag_ipa_chqflag[] = {
+	{ 24, 100, 9, 9, 0x38, 0xa0, 0 },
+	{ 25, 100, 3, 3, 0x60, 0xa0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port chqflag_ipp_chqflag[] = {
 	{ "DSW1", 0, 2 },
 	{ "DSW2", 2, 7 },
@@ -236,6 +241,11 @@ static const rbx_ipt_field chqflag_ipf_chqflagj[] = {
 	{ 0xff, 0x38, RBX_IPT_PEDAL, 1, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog chqflag_ipa_chqflagj[] = {
+	{ 24, 100, 9, 9, 0x38, 0xa0, 0 },
+	{ 25, 100, 3, 3, 0x60, 0xa0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port chqflag_ipp_chqflagj[] = {
 	{ "DSW1", 0, 2 },
 	{ "DSW2", 2, 7 },
@@ -248,7 +258,7 @@ static const rbx_ipt_port chqflag_ipp_chqflagj[] = {
 };
 
 static const rbx_game chqflag_games[] = {
-	{ "chqflag", NULL, "Chequered Flag", "1988", "Konami", "Konami Chequered Flag", "chqflag", 90, RBX_GF_IMPERFECT_SND, chqflag_romr_chqflag, chqflag_roml_chqflag, chqflag_ipp_chqflag, chqflag_ipf_chqflag, chqflag_ips_chqflag },
-	{ "chqflagj", "chqflag", "Chequered Flag (Japan)", "1988", "Konami", "Konami Chequered Flag", "chqflag", 90, RBX_GF_IMPERFECT_SND, chqflag_romr_chqflagj, chqflag_roml_chqflagj, chqflag_ipp_chqflagj, chqflag_ipf_chqflagj, chqflag_ips_chqflagj },
+	{ "chqflag", NULL, "Chequered Flag", "1988", "Konami", "Konami Chequered Flag", "chqflag", 90, RBX_GF_IMPERFECT_SND, chqflag_romr_chqflag, chqflag_roml_chqflag, chqflag_ipp_chqflag, chqflag_ipf_chqflag, chqflag_ips_chqflag, chqflag_ipa_chqflag },
+	{ "chqflagj", "chqflag", "Chequered Flag (Japan)", "1988", "Konami", "Konami Chequered Flag", "chqflag", 90, RBX_GF_IMPERFECT_SND, chqflag_romr_chqflagj, chqflag_roml_chqflagj, chqflag_ipp_chqflagj, chqflag_ipf_chqflagj, chqflag_ips_chqflagj, chqflag_ipa_chqflagj },
 };
 #define CHQFLAG_GAME_COUNT 2

@@ -365,6 +365,11 @@ static const rbx_ipt_field deadang_ipf_ghunter[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog deadang_ipa_ghunter[] = {
+	{ 34, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 35, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port deadang_ipp_ghunter[] = {
 	{ "COIN", 0, 8 },
 	{ "P1_P2", 8, 15 },
@@ -379,7 +384,7 @@ static const rbx_game deadang_games[] = {
 	{ "popnruna", "popnrun", "Pop'n Run: The Video Game (set 2)", "1987", "Seibu Kaihatsu", "Seibu Dead Angle", "popnrun", 0, RBX_GF_NOT_WORKING, deadang_romr_popnruna, deadang_roml_popnruna, deadang_ipp_deadang, deadang_ipf_deadang, deadang_ips_deadang },
 	{ "deadang", NULL, "Dead Angle", "1988", "Seibu Kaihatsu", "Seibu Dead Angle", "deadang", 0, 0, deadang_romr_deadang, deadang_roml_deadang, deadang_ipp_deadang, deadang_ipf_deadang, deadang_ips_deadang },
 	{ "leadang", "deadang", "Lead Angle (Japan)", "1988", "Seibu Kaihatsu", "Seibu Dead Angle", "deadang", 0, 0, deadang_romr_leadang, deadang_roml_leadang, deadang_ipp_deadang, deadang_ipf_deadang, deadang_ips_deadang },
-	{ "ghunter", "deadang", "Gang Hunter / Dead Angle", "1988", "Seibu Kaihatsu", "Seibu Dead Angle", "ghunter", 0, 0, deadang_romr_ghunter, deadang_roml_ghunter, deadang_ipp_ghunter, deadang_ipf_ghunter, deadang_ips_ghunter },
-	{ "ghunters", "deadang", "Gang Hunter / Dead Angle (Spain)", "1988", "Seibu Kaihatsu (SegaSA / Sonic license)", "Seibu Dead Angle", "ghunter", 0, 0, deadang_romr_ghunters, deadang_roml_ghunters, deadang_ipp_ghunter, deadang_ipf_ghunter, deadang_ips_ghunter },
+	{ "ghunter", "deadang", "Gang Hunter / Dead Angle", "1988", "Seibu Kaihatsu", "Seibu Dead Angle", "ghunter", 0, 0, deadang_romr_ghunter, deadang_roml_ghunter, deadang_ipp_ghunter, deadang_ipf_ghunter, deadang_ips_ghunter, deadang_ipa_ghunter },
+	{ "ghunters", "deadang", "Gang Hunter / Dead Angle (Spain)", "1988", "Seibu Kaihatsu (SegaSA / Sonic license)", "Seibu Dead Angle", "ghunter", 0, 0, deadang_romr_ghunters, deadang_roml_ghunters, deadang_ipp_ghunter, deadang_ipf_ghunter, deadang_ips_ghunter, deadang_ipa_ghunter },
 };
 #define DEADANG_GAME_COUNT 6

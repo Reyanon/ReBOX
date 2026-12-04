@@ -2301,6 +2301,11 @@ static const rbx_ipt_field snk_ipf_bermudaa[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_bermudaa[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_bermudaa[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 5 },
@@ -2385,6 +2390,11 @@ static const rbx_ipt_field snk_ipf_bermudat[] = {
 	{ 0x30, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 22, 0, 255, 0, 0x0, 0x0 },
 	{ 0xc0, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Game Style", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog snk_ipa_bermudat[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port snk_ipp_bermudat[] = {
 	{ "IN0", 0, 8 },
@@ -2634,6 +2644,13 @@ static const rbx_ipt_field snk_ipf_countryc[] = {
 	{ 0x80, 0x80, RBX_IPT_BUTTON1, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7f, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_BUTTON2, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog snk_ipa_countryc[] = {
+	{ 23, 50, 30, 30, 0x0, 0x7f, 1 },
+	{ 25, 50, 30, 30, 0x0, 0x7f, 0 },
+	{ 27, 50, 30, 30, 0x0, 0x7f, 1 },
+	{ 29, 50, 30, 30, 0x0, 0x7f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port snk_ipp_countryc[] = {
 	{ "IN0", 0, 8 },
@@ -3009,6 +3026,13 @@ static const rbx_ipt_field snk_ipf_fsoccer[] = {
 	{ 0x70, 0x70, RBX_IPT_DIPSWITCH, 1, 0, 0, "Play Time (Type A)", 23, 8, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 31, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_fsoccer[] = {
+	{ 48, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 50, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 52, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 54, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_fsoccer[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3216,6 +3240,11 @@ static const rbx_ipt_field snk_ipf_gwar[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x30, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_gwar[] = {
+	{ 13, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 19, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_gwar[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 5 },
@@ -3308,6 +3337,11 @@ static const rbx_ipt_field snk_ipf_gwarb[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x30, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x0, RBX_IPT_CONFIG, 1, 0, 0, "Joystick mode", 33, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog snk_ipa_gwarb[] = {
+	{ 13, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 19, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port snk_ipp_gwarb[] = {
 	{ "IN0", 0, 8 },
@@ -3481,6 +3515,11 @@ static const rbx_ipt_field snk_ipf_ikari[] = {
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Allow Continue", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_ikari[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_ikari[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 5 },
@@ -3566,6 +3605,11 @@ static const rbx_ipt_field snk_ipf_ikaria[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Allow Continue", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog snk_ipa_ikaria[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port snk_ipp_ikaria[] = {
 	{ "IN0", 0, 8 },
@@ -3736,6 +3780,11 @@ static const rbx_ipt_field snk_ipf_ikarinc[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog snk_ipa_ikarinc[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port snk_ipp_ikarinc[] = {
 	{ "IN0", 0, 8 },
@@ -4269,6 +4318,13 @@ static const rbx_ipt_field snk_ipf_tdfever[] = {
 	{ 0x70, 0x70, RBX_IPT_DIPSWITCH, 1, 0, 0, "Play Time (Type A)", 24, 8, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Flip Screen", 32, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_tdfever[] = {
+	{ 48, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 50, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 52, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 54, 25, 10, 10, 0x0, 0x7f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_tdfever[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -4359,6 +4415,11 @@ static const rbx_ipt_field snk_ipf_tnk3[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Allow Continue", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0xc1, 0xc1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog snk_ipa_tnk3[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port snk_ipp_tnk3[] = {
 	{ "IN0", 0, 8 },
@@ -4614,6 +4675,11 @@ static const rbx_ipt_field snk_ipf_victroad[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Credits Buy Lives During Play", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_victroad[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_victroad[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 5 },
@@ -4700,6 +4766,11 @@ static const rbx_ipt_field snk_ipf_worldwar[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x34, 0x34, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 7, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog snk_ipa_worldwar[] = {
+	{ 12, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 17, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port snk_ipp_worldwar[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 5 },
@@ -4724,8 +4795,8 @@ static const rbx_game snk_games[] = {
 	{ "aso", NULL, "ASO - Armored Scrum Object", "1985", "SNK", "SNK Triple Z80", "aso", 270, 0, snk_romr_aso, snk_roml_aso, snk_ipp_aso, snk_ipf_aso, snk_ips_aso },
 	{ "alphamis", "aso", "Alpha Mission", "1985", "SNK", "SNK Triple Z80", "aso", 270, 0, snk_romr_alphamis, snk_roml_alphamis, snk_ipp_alphamis, snk_ipf_alphamis, snk_ips_alphamis },
 	{ "arian", "aso", "Arian Mission", "1985", "SNK", "SNK Triple Z80", "aso", 270, 0, snk_romr_arian, snk_roml_arian, snk_ipp_alphamis, snk_ipf_alphamis, snk_ips_alphamis },
-	{ "tnk3", NULL, "T.N.K III (US)", "1985", "SNK", "SNK Triple Z80", "tnk3", 270, 0, snk_romr_tnk3, snk_roml_tnk3, snk_ipp_tnk3, snk_ipf_tnk3, snk_ips_tnk3 },
-	{ "tnk3j", "tnk3", "T.A.N.K (Japan)", "1985", "SNK", "SNK Triple Z80", "tnk3", 270, 0, snk_romr_tnk3j, snk_roml_tnk3j, snk_ipp_tnk3, snk_ipf_tnk3, snk_ips_tnk3 },
+	{ "tnk3", NULL, "T.N.K III (US)", "1985", "SNK", "SNK Triple Z80", "tnk3", 270, 0, snk_romr_tnk3, snk_roml_tnk3, snk_ipp_tnk3, snk_ipf_tnk3, snk_ips_tnk3, snk_ipa_tnk3 },
+	{ "tnk3j", "tnk3", "T.A.N.K (Japan)", "1985", "SNK", "SNK Triple Z80", "tnk3", 270, 0, snk_romr_tnk3j, snk_roml_tnk3j, snk_ipp_tnk3, snk_ipf_tnk3, snk_ips_tnk3, snk_ipa_tnk3 },
 	{ "tnk3b", "tnk3", "T.A.N.K (bootleg, 8-way joystick)", "1985", "bootleg", "SNK Triple Z80", "tnk3", 270, 0, snk_romr_tnk3b, snk_roml_tnk3b, snk_ipp_tnk3b, snk_ipf_tnk3b, snk_ips_tnk3b },
 	{ "athena", NULL, "Athena", "1986", "SNK", "SNK Triple Z80", "athena", 0, 0, snk_romr_athena, snk_roml_athena, snk_ipp_athena, snk_ipf_athena, snk_ips_athena },
 	{ "athenab", "athena", "Athena (bootleg)", "1986", "bootleg", "SNK Triple Z80", "athena", 0, 0, snk_romr_athenab, snk_roml_athenab, snk_ipp_athena, snk_ipf_athena, snk_ips_athena },
@@ -4733,38 +4804,38 @@ static const rbx_game snk_games[] = {
 	{ "fitegolf", NULL, "Lee Trevino's Fighting Golf (World?)", "1988", "SNK", "SNK Triple Z80", "fitegolf", 0, 0, snk_romr_fitegolf, snk_roml_fitegolf, snk_ipp_fitegolf, snk_ipf_fitegolf, snk_ips_fitegolf },
 	{ "fitegolfu", "fitegolf", "Lee Trevino's Fighting Golf (US, Ver 2, set 1)", "1988", "SNK", "SNK Triple Z80", "fitegolf", 0, 0, snk_romr_fitegolfu, snk_roml_fitegolfu, snk_ipp_fitegolfu, snk_ipf_fitegolfu, snk_ips_fitegolfu },
 	{ "fitegolfua", "fitegolf", "Lee Trevino's Fighting Golf (US, Ver 2, set 2)", "1988", "SNK", "SNK Triple Z80", "fitegolf2", 0, 0, snk_romr_fitegolfua, snk_roml_fitegolfua, snk_ipp_fitegolfu, snk_ipf_fitegolfu, snk_ips_fitegolfu },
-	{ "countryc", NULL, "Country Club", "1988", "SNK", "SNK Triple Z80", "countryc", 0, 0, snk_romr_countryc, snk_roml_countryc, snk_ipp_countryc, snk_ipf_countryc, snk_ips_countryc },
-	{ "ikari", NULL, "Ikari Warriors (US JAMMA)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikari, snk_roml_ikari, snk_ipp_ikari, snk_ipf_ikari, snk_ips_ikari },
-	{ "ikaria", "ikari", "Ikari Warriors (US, set 1)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikaria, snk_roml_ikaria, snk_ipp_ikaria, snk_ipf_ikaria, snk_ips_ikaria },
-	{ "ikaria2", "ikari", "Ikari Warriors (US, set 2)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikaria2, snk_roml_ikaria2, snk_ipp_ikaria, snk_ipf_ikaria, snk_ips_ikaria },
-	{ "ikarinc", "ikari", "Ikari Warriors (US No Continues)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikarinc, snk_roml_ikarinc, snk_ipp_ikarinc, snk_ipf_ikarinc, snk_ips_ikarinc },
-	{ "ikarijp", "ikari", "Ikari (Japan No Continues)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikarijp, snk_roml_ikarijp, snk_ipp_ikarinc, snk_ipf_ikarinc, snk_ips_ikarinc },
+	{ "countryc", NULL, "Country Club", "1988", "SNK", "SNK Triple Z80", "countryc", 0, 0, snk_romr_countryc, snk_roml_countryc, snk_ipp_countryc, snk_ipf_countryc, snk_ips_countryc, snk_ipa_countryc },
+	{ "ikari", NULL, "Ikari Warriors (US JAMMA)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikari, snk_roml_ikari, snk_ipp_ikari, snk_ipf_ikari, snk_ips_ikari, snk_ipa_ikari },
+	{ "ikaria", "ikari", "Ikari Warriors (US, set 1)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikaria, snk_roml_ikaria, snk_ipp_ikaria, snk_ipf_ikaria, snk_ips_ikaria, snk_ipa_ikaria },
+	{ "ikaria2", "ikari", "Ikari Warriors (US, set 2)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikaria2, snk_roml_ikaria2, snk_ipp_ikaria, snk_ipf_ikaria, snk_ips_ikaria, snk_ipa_ikaria },
+	{ "ikarinc", "ikari", "Ikari Warriors (US No Continues)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikarinc, snk_roml_ikarinc, snk_ipp_ikarinc, snk_ipf_ikarinc, snk_ips_ikarinc, snk_ipa_ikarinc },
+	{ "ikarijp", "ikari", "Ikari (Japan No Continues)", "1986", "SNK", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikarijp, snk_roml_ikarijp, snk_ipp_ikarinc, snk_ipf_ikarinc, snk_ips_ikarinc, snk_ipa_ikarinc },
 	{ "ikarijpb", "ikari", "Ikari (Joystick hack bootleg)", "1986", "bootleg", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikarijpb, snk_roml_ikarijpb, snk_ipp_ikarijpb, snk_ipf_ikarijpb, snk_ips_ikarijpb },
 	{ "ikariram", "ikari", "Rambo 3 (bootleg of Ikari, Joystick hack)", "1986", "bootleg", "SNK Triple Z80", "ikari", 270, 0, snk_romr_ikariram, snk_roml_ikariram, snk_ipp_ikarijpb, snk_ipf_ikarijpb, snk_ips_ikarijpb },
-	{ "victroad", NULL, "Victory Road", "1986", "SNK", "SNK Triple Z80", "victroad", 270, 0, snk_romr_victroad, snk_roml_victroad, snk_ipp_victroad, snk_ipf_victroad, snk_ips_victroad },
-	{ "dogosoke", "victroad", "Dogou Souken (Japan)", "1986", "SNK", "SNK Triple Z80", "victroad", 270, 0, snk_romr_dogosoke, snk_roml_dogosoke, snk_ipp_victroad, snk_ipf_victroad, snk_ips_victroad },
+	{ "victroad", NULL, "Victory Road", "1986", "SNK", "SNK Triple Z80", "victroad", 270, 0, snk_romr_victroad, snk_roml_victroad, snk_ipp_victroad, snk_ipf_victroad, snk_ips_victroad, snk_ipa_victroad },
+	{ "dogosoke", "victroad", "Dogou Souken (Japan)", "1986", "SNK", "SNK Triple Z80", "victroad", 270, 0, snk_romr_dogosoke, snk_roml_dogosoke, snk_ipp_victroad, snk_ipf_victroad, snk_ips_victroad, snk_ipa_victroad },
 	{ "dogosokb", "victroad", "Dogou Souken (Joystick hack bootleg)", "1986", "bootleg", "SNK Triple Z80", "victroad", 270, 0, snk_romr_dogosokb, snk_roml_dogosokb, snk_ipp_dogosokb, snk_ipf_dogosokb, snk_ips_dogosokb },
-	{ "bermudat", NULL, "Bermuda Triangle (World?)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_bermudat, snk_roml_bermudat, snk_ipp_bermudat, snk_ipf_bermudat, snk_ips_bermudat },
-	{ "bermudatj", "bermudat", "Bermuda Triangle (Japan)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_bermudatj, snk_roml_bermudatj, snk_ipp_bermudat, snk_ipf_bermudat, snk_ips_bermudat },
-	{ "worldwar", NULL, "World Wars (World?)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_worldwar, snk_roml_worldwar, snk_ipp_worldwar, snk_ipf_worldwar, snk_ips_worldwar },
-	{ "bermudata", "worldwar", "Bermuda Triangle (World Wars) (US)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_bermudata, snk_roml_bermudata, snk_ipp_bermudaa, snk_ipf_bermudaa, snk_ips_bermudaa },
+	{ "bermudat", NULL, "Bermuda Triangle (World?)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_bermudat, snk_roml_bermudat, snk_ipp_bermudat, snk_ipf_bermudat, snk_ips_bermudat, snk_ipa_bermudat },
+	{ "bermudatj", "bermudat", "Bermuda Triangle (Japan)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_bermudatj, snk_roml_bermudatj, snk_ipp_bermudat, snk_ipf_bermudat, snk_ips_bermudat, snk_ipa_bermudat },
+	{ "worldwar", NULL, "World Wars (World?)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_worldwar, snk_roml_worldwar, snk_ipp_worldwar, snk_ipf_worldwar, snk_ips_worldwar, snk_ipa_worldwar },
+	{ "bermudata", "worldwar", "Bermuda Triangle (World Wars) (US)", "1987", "SNK", "SNK Triple Z80", "bermudat", 270, 0, snk_romr_bermudata, snk_roml_bermudata, snk_ipp_bermudaa, snk_ipf_bermudaa, snk_ips_bermudaa, snk_ipa_bermudaa },
 	{ "psychos", NULL, "Psycho Soldier (US)", "1987", "SNK", "SNK Triple Z80", "psychos", 0, 0, snk_romr_psychos, snk_roml_psychos, snk_ipp_psychos, snk_ipf_psychos, snk_ips_psychos },
 	{ "psychosj", "psychos", "Psycho Soldier (Japan)", "1987", "SNK", "SNK Triple Z80", "psychos", 0, 0, snk_romr_psychosj, snk_roml_psychosj, snk_ipp_psychos, snk_ipf_psychos, snk_ips_psychos },
-	{ "gwar", NULL, "Guerrilla War (US)", "1987", "SNK", "SNK Triple Z80", "gwar", 270, 0, snk_romr_gwar, snk_roml_gwar, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar },
-	{ "gwarj", "gwar", "Guevara (Japan)", "1987", "SNK", "SNK Triple Z80", "gwar", 270, 0, snk_romr_gwarj, snk_roml_gwarj, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar },
-	{ "gwara", "gwar", "Guerrilla War (Version 1, set 1)", "1987", "SNK", "SNK Triple Z80", "gwara", 270, 0, snk_romr_gwara, snk_roml_gwara, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar },
-	{ "gwarab", "gwar", "Guerrilla War (Version 1, set 2)", "1987", "SNK", "SNK Triple Z80", "gwara", 270, 0, snk_romr_gwarab, snk_roml_gwarab, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar },
-	{ "gwarb", "gwar", "Guerrilla War (Joystick hack bootleg)", "1987", "bootleg", "SNK Triple Z80", "gwar", 270, 0, snk_romr_gwarb, snk_roml_gwarb, snk_ipp_gwarb, snk_ipf_gwarb, snk_ips_gwarb },
+	{ "gwar", NULL, "Guerrilla War (US)", "1987", "SNK", "SNK Triple Z80", "gwar", 270, 0, snk_romr_gwar, snk_roml_gwar, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar, snk_ipa_gwar },
+	{ "gwarj", "gwar", "Guevara (Japan)", "1987", "SNK", "SNK Triple Z80", "gwar", 270, 0, snk_romr_gwarj, snk_roml_gwarj, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar, snk_ipa_gwar },
+	{ "gwara", "gwar", "Guerrilla War (Version 1, set 1)", "1987", "SNK", "SNK Triple Z80", "gwara", 270, 0, snk_romr_gwara, snk_roml_gwara, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar, snk_ipa_gwar },
+	{ "gwarab", "gwar", "Guerrilla War (Version 1, set 2)", "1987", "SNK", "SNK Triple Z80", "gwara", 270, 0, snk_romr_gwarab, snk_roml_gwarab, snk_ipp_gwar, snk_ipf_gwar, snk_ips_gwar, snk_ipa_gwar },
+	{ "gwarb", "gwar", "Guerrilla War (Joystick hack bootleg)", "1987", "bootleg", "SNK Triple Z80", "gwar", 270, 0, snk_romr_gwarb, snk_roml_gwarb, snk_ipp_gwarb, snk_ipf_gwarb, snk_ips_gwarb, snk_ipa_gwarb },
 	{ "chopper", NULL, "Chopper I (US Ver 2)", "1988", "SNK", "SNK Triple Z80", "choppera", 270, 0, snk_romr_chopper, snk_roml_chopper, snk_ipp_choppera, snk_ipf_choppera, snk_ips_choppera },
 	{ "choppera", "chopper", "Chopper I (US Ver 1?)", "1988", "SNK", "SNK Triple Z80", "chopper1", 270, 0, snk_romr_choppera, snk_roml_choppera, snk_ipp_chopper, snk_ipf_chopper, snk_ips_chopper },
 	{ "chopperb", "chopper", "Chopper I (US)", "1988", "SNK", "SNK Triple Z80", "chopper1", 270, 0, snk_romr_chopperb, snk_roml_chopperb, snk_ipp_chopper, snk_ipf_chopper, snk_ips_chopper },
 	{ "legofair", "chopper", "Koukuu Kihei Monogatari - The Legend of Air Cavalry (Japan)", "1988", "SNK", "SNK Triple Z80", "chopper1", 270, 0, snk_romr_legofair, snk_roml_legofair, snk_ipp_chopper, snk_ipf_chopper, snk_ips_chopper },
-	{ "tdfever", NULL, "TouchDown Fever (US)", "1987", "SNK", "SNK Triple Z80", "tdfever", 90, 0, snk_romr_tdfever, snk_roml_tdfever, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever },
-	{ "tdfeverj", "tdfever", "TouchDown Fever (Japan)", "1987", "SNK", "SNK Triple Z80", "tdfever", 90, 0, snk_romr_tdfeverj, snk_roml_tdfeverj, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever },
-	{ "tdfever2", "tdfever", "TouchDown Fever 2", "1988", "SNK", "SNK Triple Z80", "tdfever2", 90, 0, snk_romr_tdfever2, snk_roml_tdfever2, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever },
-	{ "tdfever2b", "tdfever", "TouchDown Fever 2 (bootleg)", "1988", "bootleg", "SNK Triple Z80", "tdfever2", 90, 0, snk_romr_tdfever2b, snk_roml_tdfever2b, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever },
-	{ "fsoccer", NULL, "Fighting Soccer (version 4)", "1988", "SNK", "SNK Triple Z80", "tdfever2", 0, 0, snk_romr_fsoccer, snk_roml_fsoccer, snk_ipp_fsoccer, snk_ipf_fsoccer, snk_ips_fsoccer },
-	{ "fsoccerj", "fsoccer", "Fighting Soccer (Japan)", "1988", "SNK", "SNK Triple Z80", "tdfever2", 0, 0, snk_romr_fsoccerj, snk_roml_fsoccerj, snk_ipp_fsoccer, snk_ipf_fsoccer, snk_ips_fsoccer },
+	{ "tdfever", NULL, "TouchDown Fever (US)", "1987", "SNK", "SNK Triple Z80", "tdfever", 90, 0, snk_romr_tdfever, snk_roml_tdfever, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever, snk_ipa_tdfever },
+	{ "tdfeverj", "tdfever", "TouchDown Fever (Japan)", "1987", "SNK", "SNK Triple Z80", "tdfever", 90, 0, snk_romr_tdfeverj, snk_roml_tdfeverj, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever, snk_ipa_tdfever },
+	{ "tdfever2", "tdfever", "TouchDown Fever 2", "1988", "SNK", "SNK Triple Z80", "tdfever2", 90, 0, snk_romr_tdfever2, snk_roml_tdfever2, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever, snk_ipa_tdfever },
+	{ "tdfever2b", "tdfever", "TouchDown Fever 2 (bootleg)", "1988", "bootleg", "SNK Triple Z80", "tdfever2", 90, 0, snk_romr_tdfever2b, snk_roml_tdfever2b, snk_ipp_tdfever, snk_ipf_tdfever, snk_ips_tdfever, snk_ipa_tdfever },
+	{ "fsoccer", NULL, "Fighting Soccer (version 4)", "1988", "SNK", "SNK Triple Z80", "tdfever2", 0, 0, snk_romr_fsoccer, snk_roml_fsoccer, snk_ipp_fsoccer, snk_ipf_fsoccer, snk_ips_fsoccer, snk_ipa_fsoccer },
+	{ "fsoccerj", "fsoccer", "Fighting Soccer (Japan)", "1988", "SNK", "SNK Triple Z80", "tdfever2", 0, 0, snk_romr_fsoccerj, snk_roml_fsoccerj, snk_ipp_fsoccer, snk_ipf_fsoccer, snk_ips_fsoccer, snk_ipa_fsoccer },
 	{ "fsoccerb", "fsoccer", "Fighting Soccer (Joystick hack bootleg)", "1988", "bootleg", "SNK Triple Z80", "tdfever2", 0, 0, snk_romr_fsoccerb, snk_roml_fsoccerb, snk_ipp_fsoccerb, snk_ipf_fsoccerb, snk_ips_fsoccerb },
 	{ "fsoccerba", "fsoccer", "Fighting Soccer (Joystick hack bootleg, alt)", "1988", "bootleg", "SNK Triple Z80", "tdfever2", 0, 0, snk_romr_fsoccerba, snk_roml_fsoccerba, snk_ipp_fsoccerb, snk_ipf_fsoccerb, snk_ips_fsoccerb },
 };

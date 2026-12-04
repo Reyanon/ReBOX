@@ -315,6 +315,11 @@ static const rbx_ipt_field zr107_ipf_jetwave[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog zr107_ipa_jetwave[] = {
+	{ 23, 25, 4, 4, 0x70, 0x90, 1 },
+	{ 24, 25, 4, 4, 0x0, 0x20, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port zr107_ipp_jetwave[] = {
 	{ "IN1", 0, 1 },
 	{ "IN2", 1, 2 },
@@ -362,6 +367,12 @@ static const rbx_ipt_field zr107_ipf_midnrun[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog zr107_ipa_midnrun[] = {
+	{ 21, 25, 16, 16, 0x0, 0xff, 0 },
+	{ 22, 25, 16, 16, 0x0, 0x80, 0 },
+	{ 23, 25, 16, 16, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port zr107_ipp_midnrun[] = {
 	{ "IN1", 0, 1 },
 	{ "IN2", 1, 2 },
@@ -375,16 +386,16 @@ static const rbx_ipt_port zr107_ipp_midnrun[] = {
 };
 
 static const rbx_game zr107_games[] = {
-	{ "midnrun", NULL, "Midnight Run: Road Fighter 2 (EAA, Euro v1.11)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnrun, zr107_roml_midnrun, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "midnrunj", "midnrun", "Midnight Run: Road Fighter 2 (JAD, Japan v1.10)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnrunj, zr107_roml_midnrunj, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "midnruna", "midnrun", "Midnight Run: Road Fighter 2 (AAA, Asia v1.10, older sound program)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnruna, zr107_roml_midnruna, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "midnruna2", "midnrun", "Midnight Run: Road Fighter 2 (AAA, Asia v1.10, newer sound program)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnruna2, zr107_roml_midnruna2, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "windheat", NULL, "Winding Heat (EAA, Euro v2.11)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheat, zr107_roml_windheat, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "windheatu", "windheat", "Winding Heat (UBC, USA v2.22)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheatu, zr107_roml_windheatu, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "windheatj", "windheat", "Winding Heat (JAA, Japan v2.11)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheatj, zr107_roml_windheatj, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "windheata", "windheat", "Winding Heat (AAA, Asia v2.11)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheata, zr107_roml_windheata, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun },
-	{ "jetwave", NULL, "Jet Wave (EAB, Euro v1.04)", "1996", "Konami", "Konami ZR107", "jetwave", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_jetwave, zr107_roml_jetwave, zr107_ipp_jetwave, zr107_ipf_jetwave, zr107_ips_jetwave },
-	{ "waveshrk", "jetwave", "Wave Shark (UAB, USA v1.04)", "1996", "Konami", "Konami ZR107", "jetwave", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_waveshrk, zr107_roml_waveshrk, zr107_ipp_jetwave, zr107_ipf_jetwave, zr107_ips_jetwave },
-	{ "jetwavej", "jetwave", "Jet Wave (JAB, Japan v1.04)", "1996", "Konami", "Konami ZR107", "jetwave", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_jetwavej, zr107_roml_jetwavej, zr107_ipp_jetwave, zr107_ipf_jetwave, zr107_ips_jetwave },
+	{ "midnrun", NULL, "Midnight Run: Road Fighter 2 (EAA, Euro v1.11)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnrun, zr107_roml_midnrun, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "midnrunj", "midnrun", "Midnight Run: Road Fighter 2 (JAD, Japan v1.10)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnrunj, zr107_roml_midnrunj, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "midnruna", "midnrun", "Midnight Run: Road Fighter 2 (AAA, Asia v1.10, older sound program)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnruna, zr107_roml_midnruna, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "midnruna2", "midnrun", "Midnight Run: Road Fighter 2 (AAA, Asia v1.10, newer sound program)", "1995", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_midnruna2, zr107_roml_midnruna2, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "windheat", NULL, "Winding Heat (EAA, Euro v2.11)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheat, zr107_roml_windheat, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "windheatu", "windheat", "Winding Heat (UBC, USA v2.22)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheatu, zr107_roml_windheatu, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "windheatj", "windheat", "Winding Heat (JAA, Japan v2.11)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheatj, zr107_roml_windheatj, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "windheata", "windheat", "Winding Heat (AAA, Asia v2.11)", "1996", "Konami", "Konami ZR107", "midnrun", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_windheata, zr107_roml_windheata, zr107_ipp_midnrun, zr107_ipf_midnrun, zr107_ips_midnrun, zr107_ipa_midnrun },
+	{ "jetwave", NULL, "Jet Wave (EAB, Euro v1.04)", "1996", "Konami", "Konami ZR107", "jetwave", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_jetwave, zr107_roml_jetwave, zr107_ipp_jetwave, zr107_ipf_jetwave, zr107_ips_jetwave, zr107_ipa_jetwave },
+	{ "waveshrk", "jetwave", "Wave Shark (UAB, USA v1.04)", "1996", "Konami", "Konami ZR107", "jetwave", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_waveshrk, zr107_roml_waveshrk, zr107_ipp_jetwave, zr107_ipf_jetwave, zr107_ips_jetwave, zr107_ipa_jetwave },
+	{ "jetwavej", "jetwave", "Jet Wave (JAB, Japan v1.04)", "1996", "Konami", "Konami ZR107", "jetwave", 0, RBX_GF_IMPERFECT_GFX, zr107_romr_jetwavej, zr107_roml_jetwavej, zr107_ipp_jetwave, zr107_ipf_jetwave, zr107_ips_jetwave, zr107_ipa_jetwave },
 };
 #define ZR107_GAME_COUNT 11

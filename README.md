@@ -80,7 +80,7 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **6282 sets**, parents and clones: about 30% of the 20545 arcade sets that work in MAME 0.289.
+ReBOX runs **6478 sets**, parents and clones: about 30% of the 20545 arcade sets that work in MAME 0.289.
 
 The columns of the table:
 - *Sets*: the number of sets ReBOX runs on that board.
@@ -138,10 +138,12 @@ shows the other working MAME boards that are not ported yet, greyed out.
 |  | System E | 10 | 100% |
 |  | VIC Dual | 60 | 100% |
 |  | Mega Drive based bootlegs | 16 | 76% |
+|  | Zaxxon (Zaxxon, Super Zaxxon, Future Spy, Congo Bongo, ...) | 12 | 100% |
 | **SNK** | Alpha 68K | 27 | 100% |
 |  | Neo Geo | 241 | 85% |
 |  | SNK 68000 | 16 | 94% |
 |  | Triple Z80 (Ikari Warriors, TNK III, Guerrilla War, ...) | 55 | 100% |
+|  | SNK 6502 (Vanguard, Fantasy, Nibbler, Satan of Saturn, ...) | 24 | 100% |
 |  | Single-game boards (1 drivers: prehisle) | 5 | 100% |
 | **Seibu** | COP | 66 | 89% |
 |  | SPI | 60 | 100% |
@@ -169,6 +171,7 @@ shows the other working MAME boards that are not ported yet, greyed out.
 | **IGS** | PGM | 150 | 100% |
 |  | PGM2 | 22 | 95% |
 | **Midway** | MCR | 33 | 100% |
+|  | Astrocade (Gorf, Wizard of Wor, Robby Roto, Professor Pac-Man, ...) | 13 | 93% |
 |  | MCR-3 | 11 | 100% |
 |  | MCR-68k | 12 | 92% |
 |  | T-Unit | 29 | 100% |
@@ -214,8 +217,11 @@ shows the other working MAME boards that are not ported yet, greyed out.
 |  | CG-1V / GAE1 (Alligator Hunt, World Rally 2, Snow Board, Bang!, ...) | 42 | 93% |
 | **Nintendo** | VS. System / DualSystem | 56 | 100% |
 |  | Punch-Out!! / Super Punch-Out!! / Arm Wrestling | 9 | 100% |
+|  | Donkey Kong (Donkey Kong, Donkey Kong Jr., Donkey Kong 3, Radar Scope, ...) | 38 | 79% |
 | **Nichibutsu** | Armed F (Terra Force, Legion, Crazy Climber 2, ...) | 19 | 100% |
 |  | Crazy Climber (Crazy Kong, River Patrol, Swimmer, ...) | 40 | 95% |
+|  | Terra Cresta (Terra Cresta, Kid no Hore Hore Daisakusen, ...) | 11 | 100% |
+|  | Galivan (Galivan, Dangar, Ninja Emaki, ...) | 14 | 100% |
 | **Orca** | Kyugo (Gyrodine, Repulse, Airwolf, ...) | 21 | 100% |
 |  | Marine Boy | 8 | 80% |
 |  | OVG-40c (Zodiack, Dog Fight, Moguchan, ...) | 6 | 100% |
@@ -228,9 +234,13 @@ shows the other working MAME boards that are not ported yet, greyed out.
 | **SunA** | SunA 8-bit (Hard Head, Super Ranger, Spark Man, ...) | 21 | 95% |
 | **Cinematronics** | Jack the Giantkiller hardware (Jack, Treasure Hunt, Zzyzzyxx, ...) | 17 | 100% |
 | **Universal** | Mr. Do's Castle hardware (Do's Castle, Do! Run Run, ...) | 17 | 100% |
+|  | Mr. Do! | 9 | 100% |
+|  | Lady Bug (Lady Bug, Snap Jack, Cosmic Avenger, Dorodon) | 7 | 100% |
 | **UPL** | Ninja-Kid II hardware (Ninja-Kid II, Mutant Night, Atomic Robo-kid, ...) | 16 | 100% |
 | **Playmark** | Playmark (Big Twin, World Beach Volley, Excelsior, Hard Times, ...) | 14 | 100% |
 | **Epos** | Tristar 8000 / 9000 (Megadon, Catapult, The Glob, ...) | 12 | 100% |
+| **Amstar / Centuri** | Phoenix (Phoenix, Pleiads, Capitol, Survival, ...) | 50 | 100% |
+| **Valadon** | Bagman (Bagman, Super Bagman, Pickin', Botanic, ...) | 18 | 100% |
 
 **Speed.** The heaviest game of each board was measured on a PS Vita at 444 MHz in play (coin, start, buttons
 pressed):

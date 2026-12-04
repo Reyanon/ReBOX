@@ -3043,6 +3043,13 @@ static const rbx_ipt_field m72_ipf_poundfor[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog m72_ipa_poundfor[] = {
+	{ 27, 100, 25, 25, 0x0, 0xfff, 0 },
+	{ 28, 100, 25, 25, 0x0, 0xfff, 1 },
+	{ 29, 100, 25, 25, 0x0, 0xfff, 1 },
+	{ 30, 100, 25, 25, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port m72_ipp_poundfor[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 9 },
@@ -3490,9 +3497,9 @@ static const rbx_game m72_games[] = {
 	{ "ltswords", NULL, "Lightning Swords (World)", "1991", "Irem", "Irem M72", "kengo", 0, 0, m72_romr_ltswords, m72_roml_ltswords, m72_ipp_kengo, m72_ipf_kengo, m72_ips_kengo },
 	{ "kengo", "ltswords", "Ken-Go (World)", "1991", "Irem", "Irem M72", "kengo", 0, 0, m72_romr_kengo, m72_roml_kengo, m72_ipp_kengo, m72_ipf_kengo, m72_ips_kengo },
 	{ "kengoj", "ltswords", "Ken-Go (Japan)", "1991", "Irem", "Irem M72", "kengo", 0, 0, m72_romr_kengoj, m72_roml_kengoj, m72_ipp_kengo, m72_ipf_kengo, m72_ips_kengo },
-	{ "poundfor", NULL, "Pound for Pound (World)", "1990", "Irem", "Irem M72", "poundfor", 270, 0, m72_romr_poundfor, m72_roml_poundfor, m72_ipp_poundfor, m72_ipf_poundfor, m72_ips_poundfor },
-	{ "poundforj", "poundfor", "Pound for Pound (Japan)", "1990", "Irem", "Irem M72", "poundfor", 270, 0, m72_romr_poundforj, m72_roml_poundforj, m72_ipp_poundfor, m72_ipf_poundfor, m72_ips_poundfor },
-	{ "poundforu", "poundfor", "Pound for Pound (US)", "1990", "Irem America", "Irem M72", "poundfor", 270, 0, m72_romr_poundforu, m72_roml_poundforu, m72_ipp_poundfor, m72_ipf_poundfor, m72_ips_poundfor },
+	{ "poundfor", NULL, "Pound for Pound (World)", "1990", "Irem", "Irem M72", "poundfor", 270, 0, m72_romr_poundfor, m72_roml_poundfor, m72_ipp_poundfor, m72_ipf_poundfor, m72_ips_poundfor, m72_ipa_poundfor },
+	{ "poundforj", "poundfor", "Pound for Pound (Japan)", "1990", "Irem", "Irem M72", "poundfor", 270, 0, m72_romr_poundforj, m72_roml_poundforj, m72_ipp_poundfor, m72_ipf_poundfor, m72_ips_poundfor, m72_ipa_poundfor },
+	{ "poundforu", "poundfor", "Pound for Pound (US)", "1990", "Irem America", "Irem M72", "poundfor", 270, 0, m72_romr_poundforu, m72_roml_poundforu, m72_ipp_poundfor, m72_ipf_poundfor, m72_ips_poundfor, m72_ipa_poundfor },
 	{ "lohtb", "loht", "Legend of Hero Tonma (Playmark unprotected bootleg)", "1989", "bootleg (Playmark)", "Irem M72", "lohtb", 0, RBX_GF_NOT_WORKING, m72_romr_lohtb, m72_roml_lohtb, m72_ipp_loht, m72_ipf_loht, m72_ips_loht },
 	{ "loht_ms", "loht", "Legend of Hero Tonma (Gaelco bootleg, Modular System)", "1989", "bootleg (Gaelco / Ervisa)", "Irem M72", "lohtb", 0, RBX_GF_NOT_WORKING, m72_romr_loht_ms, m72_roml_loht_ms, m72_ipp_loht, m72_ipf_loht, m72_ips_loht },
 	{ "hharryb2", "hharry", "Hammerin' Harry (Playmark bootleg)", "1990", "bootleg (Playmark)", "Irem M72", "hharryu", 0, RBX_GF_NOT_WORKING, m72_romr_hharryb2, m72_roml_hharryb2, m72_ipp_hharry, m72_ipf_hharry, m72_ips_hharry },

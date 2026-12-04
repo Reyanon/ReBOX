@@ -59,6 +59,11 @@ static const rbx_ipt_field ssrj_ipf_ssrj[] = {
 	{ 0x30, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Controls", 17, 4, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x40, RBX_IPT_UNKNOWN, 1, 0, 0, "", 21, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ssrj_ipa_ssrj[] = {
+	{ 3, 50, 32, 32, 0x0, 0x7, 0 },
+	{ 4, 50, 4, 4, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ssrj_ipp_ssrj[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 1 },
@@ -68,6 +73,6 @@ static const rbx_ipt_port ssrj_ipp_ssrj[] = {
 };
 
 static const rbx_game ssrj_games[] = {
-	{ "ssrj", NULL, "Super Speed Race Junior (Japan)", "1985", "Taito", "Super Speed Race Jr", "ssrj", 90, RBX_GF_IMPERFECT_GFX, ssrj_romr_ssrj, ssrj_roml_ssrj, ssrj_ipp_ssrj, ssrj_ipf_ssrj, ssrj_ips_ssrj },
+	{ "ssrj", NULL, "Super Speed Race Junior (Japan)", "1985", "Taito", "Super Speed Race Jr", "ssrj", 90, RBX_GF_IMPERFECT_GFX, ssrj_romr_ssrj, ssrj_roml_ssrj, ssrj_ipp_ssrj, ssrj_ipf_ssrj, ssrj_ips_ssrj, ssrj_ipa_ssrj },
 };
 #define SSRJ_GAME_COUNT 1

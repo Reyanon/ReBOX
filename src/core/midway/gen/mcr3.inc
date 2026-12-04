@@ -341,6 +341,10 @@ static const rbx_ipt_field mcr3_ipf_crater[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr3_ipa_crater[] = {
+	{ 8, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr3_ipp_crater[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 1 },
@@ -399,6 +403,13 @@ static const rbx_ipt_field mcr3_ipf_demoderm[] = {
 	{ 0x40, 0x40, RBX_IPT_BUTTON1, 4, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_BUTTON2, 4, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr3_ipa_demoderm[] = {
+	{ 10, 50, 10, 10, 0x0, 0x3f, 1 },
+	{ 11, 50, 10, 10, 0x0, 0x3f, 1 },
+	{ 14, 50, 10, 10, 0x0, 0x3f, 1 },
+	{ 15, 50, 10, 10, 0x0, 0x3f, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr3_ipp_demoderm[] = {
 	{ "MONO.IP0", 0, 8 },
 	{ "MONO.IP1", 8, 2 },
@@ -444,6 +455,13 @@ static const rbx_ipt_field mcr3_ipf_maxrpm[] = {
 	{ 0x4, 0x4, RBX_IPT_JOYSTICK_UP, 2, 0, 0, "", 7, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_JOYSTICK_DOWN, 2, 0, 0, "", 7, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0xf0, RBX_IPT_UNUSED, 1, 0, 0, "", 7, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr3_ipa_maxrpm[] = {
+	{ 8, 100, 10, 10, 0x30, 0xff, 1 },
+	{ 14, 100, 10, 10, 0x30, 0xff, 1 },
+	{ 15, 40, 10, 10, 0x34, 0xb4, 1 },
+	{ 16, 40, 10, 10, 0x34, 0xb4, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr3_ipp_maxrpm[] = {
 	{ "MONO.IP0", 0, 8 },
@@ -669,6 +687,11 @@ static const rbx_ipt_field mcr3_ipf_spyhunt[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x74, RBX_IPT_PADDLE, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr3_ipa_spyhunt[] = {
+	{ 14, 100, 10, 10, 0x30, 0xff, 0 },
+	{ 22, 40, 10, 10, 0x34, 0xb4, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr3_ipp_spyhunt[] = {
 	{ "ssio:IP0", 0, 7 },
 	{ "ssio:IP1", 7, 7 },
@@ -779,6 +802,11 @@ static const rbx_ipt_field mcr3_ipf_turbotag[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x60, RBX_IPT_PADDLE, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr3_ipa_turbotag[] = {
+	{ 14, 100, 10, 10, 0x3c, 0xb4, 0 },
+	{ 22, 40, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr3_ipp_turbotag[] = {
 	{ "ssio:IP0", 0, 7 },
 	{ "ssio:IP1", 7, 7 },
@@ -791,16 +819,16 @@ static const rbx_ipt_port mcr3_ipp_turbotag[] = {
 };
 
 static const rbx_game mcr3_games[] = {
-	{ "demoderm", "demoderb", "Demolition Derby (MCR-3 Mono Board Version)", "1984", "Bally Midway", "Midway MCR-3", "mono_tcs:demoderm", 0, 0, mcr3_romr_demoderm, mcr3_roml_demoderm, mcr3_ipp_demoderm, mcr3_ipf_demoderm, mcr3_ips_demoderm },
+	{ "demoderm", "demoderb", "Demolition Derby (MCR-3 Mono Board Version)", "1984", "Bally Midway", "Midway MCR-3", "mono_tcs:demoderm", 0, 0, mcr3_romr_demoderm, mcr3_roml_demoderm, mcr3_ipp_demoderm, mcr3_ipf_demoderm, mcr3_ips_demoderm, mcr3_ipa_demoderm },
 	{ "sarge", NULL, "Sarge", "1985", "Bally Midway", "Midway MCR-3", "mono_tcs:sarge", 0, 0, mcr3_romr_sarge, mcr3_roml_sarge, mcr3_ipp_sarge, mcr3_ipf_sarge, mcr3_ips_sarge },
-	{ "maxrpm", NULL, "Max RPM (ver 2)", "1986", "Bally Midway", "Midway MCR-3", "maxrpm:maxrpm", 0, 0, mcr3_romr_maxrpm, mcr3_roml_maxrpm, mcr3_ipp_maxrpm, mcr3_ipf_maxrpm, mcr3_ips_maxrpm },
+	{ "maxrpm", NULL, "Max RPM (ver 2)", "1986", "Bally Midway", "Midway MCR-3", "maxrpm:maxrpm", 0, 0, mcr3_romr_maxrpm, mcr3_roml_maxrpm, mcr3_ipp_maxrpm, mcr3_ipf_maxrpm, mcr3_ips_maxrpm, mcr3_ipa_maxrpm },
 	{ "rampage", NULL, "Rampage (Rev 3, 8/27/86)", "1986", "Bally Midway", "Midway MCR-3", "mono_sg:rampage", 0, 0, mcr3_romr_rampage, mcr3_roml_rampage, mcr3_ipp_rampage, mcr3_ipf_rampage, mcr3_ips_rampage },
 	{ "rampage2", "rampage", "Rampage (Rev 2, 8/4/86)", "1986", "Bally Midway", "Midway MCR-3", "mono_sg:rampage", 0, 0, mcr3_romr_rampage2, mcr3_roml_rampage2, mcr3_ipp_rampage, mcr3_ipf_rampage, mcr3_ips_rampage },
 	{ "powerdrv", NULL, "Power Drive", "1986", "Bally Midway", "Midway MCR-3", "mono_sg:powerdrv", 0, 0, mcr3_romr_powerdrv, mcr3_roml_powerdrv, mcr3_ipp_powerdrv, mcr3_ipf_powerdrv, mcr3_ips_powerdrv },
 	{ "stargrds", NULL, "Star Guards", "1987", "Bally Midway", "Midway MCR-3", "mono_sg:stargrds", 0, 0, mcr3_romr_stargrds, mcr3_roml_stargrds, mcr3_ipp_stargrds, mcr3_ipf_stargrds, mcr3_ips_stargrds },
-	{ "spyhunt", NULL, "Spy Hunter", "1983", "Bally Midway", "Midway MCR-3", "spyhunt:spyhunt", 90, 0, mcr3_romr_spyhunt, mcr3_roml_spyhunt, mcr3_ipp_spyhunt, mcr3_ipf_spyhunt, mcr3_ips_spyhunt },
-	{ "spyhuntp", "spyhunt", "Spy Hunter (Playtronic license)", "1983", "Bally Midway (Playtronic license)", "Midway MCR-3", "spyhunt:spyhunt", 90, 0, mcr3_romr_spyhuntp, mcr3_roml_spyhuntp, mcr3_ipp_spyhunt, mcr3_ipf_spyhunt, mcr3_ips_spyhunt },
-	{ "crater", NULL, "Crater Raider", "1984", "Bally Midway", "Midway MCR-3", "mcrscroll:crater", 0, 0, mcr3_romr_crater, mcr3_roml_crater, mcr3_ipp_crater, mcr3_ipf_crater, mcr3_ips_crater },
-	{ "turbotag", NULL, "Turbo Tag (prototype)", "1985", "Bally Midway", "Midway MCR-3", "turbotag:turbotag", 90, 0, mcr3_romr_turbotag, mcr3_roml_turbotag, mcr3_ipp_turbotag, mcr3_ipf_turbotag, mcr3_ips_turbotag },
+	{ "spyhunt", NULL, "Spy Hunter", "1983", "Bally Midway", "Midway MCR-3", "spyhunt:spyhunt", 90, 0, mcr3_romr_spyhunt, mcr3_roml_spyhunt, mcr3_ipp_spyhunt, mcr3_ipf_spyhunt, mcr3_ips_spyhunt, mcr3_ipa_spyhunt },
+	{ "spyhuntp", "spyhunt", "Spy Hunter (Playtronic license)", "1983", "Bally Midway (Playtronic license)", "Midway MCR-3", "spyhunt:spyhunt", 90, 0, mcr3_romr_spyhuntp, mcr3_roml_spyhuntp, mcr3_ipp_spyhunt, mcr3_ipf_spyhunt, mcr3_ips_spyhunt, mcr3_ipa_spyhunt },
+	{ "crater", NULL, "Crater Raider", "1984", "Bally Midway", "Midway MCR-3", "mcrscroll:crater", 0, 0, mcr3_romr_crater, mcr3_roml_crater, mcr3_ipp_crater, mcr3_ipf_crater, mcr3_ips_crater, mcr3_ipa_crater },
+	{ "turbotag", NULL, "Turbo Tag (prototype)", "1985", "Bally Midway", "Midway MCR-3", "turbotag:turbotag", 90, 0, mcr3_romr_turbotag, mcr3_roml_turbotag, mcr3_ipp_turbotag, mcr3_ipf_turbotag, mcr3_ips_turbotag, mcr3_ipa_turbotag },
 };
 #define MCR3_GAME_COUNT 11

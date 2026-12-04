@@ -635,6 +635,11 @@ static const rbx_ipt_field alpha68k_ipf_btlfield[] = {
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 25, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 25, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog alpha68k_ipa_btlfield[] = {
+	{ 29, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 30, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port alpha68k_ipp_btlfield[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1326,6 +1331,11 @@ static const rbx_ipt_field alpha68k_ipf_timesold[] = {
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 25, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 25, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog alpha68k_ipa_timesold[] = {
+	{ 29, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 30, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port alpha68k_ipp_timesold[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1338,9 +1348,9 @@ static const rbx_ipt_port alpha68k_ipp_timesold[] = {
 };
 
 static const rbx_game alpha68k_games[] = {
-	{ "timesold", NULL, "Time Soldiers (US Rev 3)", "1987", "Alpha Denshi Co. (SNK/Romstar license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_timesold, alpha68k_roml_timesold, alpha68k_ipp_timesold, alpha68k_ipf_timesold, alpha68k_ips_timesold },
-	{ "timesold1", "timesold", "Time Soldiers (US Rev 1)", "1987", "Alpha Denshi Co. (SNK/Romstar license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_timesold1, alpha68k_roml_timesold1, alpha68k_ipp_timesold, alpha68k_ipf_timesold, alpha68k_ips_timesold },
-	{ "btlfield", "timesold", "Battle Field (Japan)", "1987", "Alpha Denshi Co. (SNK license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_btlfield, alpha68k_roml_btlfield, alpha68k_ipp_btlfield, alpha68k_ipf_btlfield, alpha68k_ips_btlfield },
+	{ "timesold", NULL, "Time Soldiers (US Rev 3)", "1987", "Alpha Denshi Co. (SNK/Romstar license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_timesold, alpha68k_roml_timesold, alpha68k_ipp_timesold, alpha68k_ipf_timesold, alpha68k_ips_timesold, alpha68k_ipa_timesold },
+	{ "timesold1", "timesold", "Time Soldiers (US Rev 1)", "1987", "Alpha Denshi Co. (SNK/Romstar license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_timesold1, alpha68k_roml_timesold1, alpha68k_ipp_timesold, alpha68k_ipf_timesold, alpha68k_ips_timesold, alpha68k_ipa_timesold },
+	{ "btlfield", "timesold", "Battle Field (Japan)", "1987", "Alpha Denshi Co. (SNK license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_btlfield, alpha68k_roml_btlfield, alpha68k_ipp_btlfield, alpha68k_ipf_btlfield, alpha68k_ips_btlfield, alpha68k_ipa_btlfield },
 	{ "btlfieldb", "timesold", "Battle Field (bootleg)", "1987", "bootleg", "SNK Alpha 68K", "btlfieldb", 90, 0, alpha68k_romr_btlfieldb, alpha68k_roml_btlfieldb, alpha68k_ipp_btlfieldb, alpha68k_ipf_btlfieldb, alpha68k_ips_btlfieldb },
 	{ "skysoldr", NULL, "Sky Soldiers (US)", "1988", "Alpha Denshi Co. (SNK of America/Romstar license)", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_skysoldr, alpha68k_roml_skysoldr, alpha68k_ipp_skysoldr, alpha68k_ipf_skysoldr, alpha68k_ips_skysoldr },
 	{ "skysoldrbl", "skysoldr", "Sky Soldiers (bootleg)", "1988", "bootleg", "SNK Alpha 68K", "alpha68k_II", 90, 0, alpha68k_romr_skysoldrbl, alpha68k_roml_skysoldrbl, alpha68k_ipp_skysoldr, alpha68k_ipf_skysoldr, alpha68k_ips_skysoldr },

@@ -249,6 +249,11 @@ static const rbx_ipt_field opwolf_ipf_opwolf[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog opwolf_ipa_opwolf[] = {
+	{ 32, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 33, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port opwolf_ipp_opwolf[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -331,6 +336,11 @@ static const rbx_ipt_field opwolf_ipf_opwolfb[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog opwolf_ipa_opwolfb[] = {
+	{ 32, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 33, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port opwolf_ipp_opwolfb[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -405,6 +415,11 @@ static const rbx_ipt_field opwolf_ipf_opwolfp[] = {
 	{ 0xf800, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog opwolf_ipa_opwolfp[] = {
+	{ 25, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 26, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port opwolf_ipp_opwolfp[] = {
 	{ "DSWA", 0, 6 },
@@ -488,6 +503,11 @@ static const rbx_ipt_field opwolf_ipf_opwolfu[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog opwolf_ipa_opwolfu[] = {
+	{ 32, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 33, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port opwolf_ipp_opwolfu[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -501,12 +521,12 @@ static const rbx_ipt_port opwolf_ipp_opwolfu[] = {
 };
 
 static const rbx_game opwolf_games[] = {
-	{ "opwolf", NULL, "Operation Wolf (World, rev 2, set 1)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolf, opwolf_roml_opwolf, opwolf_ipp_opwolf, opwolf_ipf_opwolf, opwolf_ips_opwolf },
-	{ "opwolfa", "opwolf", "Operation Wolf (World, rev 2, set 2)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfa, opwolf_roml_opwolfa, opwolf_ipp_opwolf, opwolf_ipf_opwolf, opwolf_ips_opwolf },
-	{ "opwolfj", "opwolf", "Operation Wolf (Japan, rev 2)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfj, opwolf_roml_opwolfj, opwolf_ipp_opwolfu, opwolf_ipf_opwolfu, opwolf_ips_opwolfu },
-	{ "opwolfjsc", "opwolf", "Operation Wolf (Japan, SC)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfjsc, opwolf_roml_opwolfjsc, opwolf_ipp_opwolfu, opwolf_ipf_opwolfu, opwolf_ips_opwolfu },
-	{ "opwolfu", "opwolf", "Operation Wolf (US, rev 2)", "1987", "Taito America", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfu, opwolf_roml_opwolfu, opwolf_ipp_opwolfu, opwolf_ipf_opwolfu, opwolf_ips_opwolfu },
-	{ "opwolfb", "opwolf", "Operation Bear (bootleg of Operation Wolf)", "1987", "bootleg (Bear)", "Operation Wolf", "opwolfb", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfb, opwolf_roml_opwolfb, opwolf_ipp_opwolfb, opwolf_ipf_opwolfb, opwolf_ips_opwolfb },
-	{ "opwolfp", "opwolf", "Operation Wolf (Japan, prototype)", "1987", "Taito", "Operation Wolf", "opwolfp", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfp, opwolf_roml_opwolfp, opwolf_ipp_opwolfp, opwolf_ipf_opwolfp, opwolf_ips_opwolfp },
+	{ "opwolf", NULL, "Operation Wolf (World, rev 2, set 1)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolf, opwolf_roml_opwolf, opwolf_ipp_opwolf, opwolf_ipf_opwolf, opwolf_ips_opwolf, opwolf_ipa_opwolf },
+	{ "opwolfa", "opwolf", "Operation Wolf (World, rev 2, set 2)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfa, opwolf_roml_opwolfa, opwolf_ipp_opwolf, opwolf_ipf_opwolf, opwolf_ips_opwolf, opwolf_ipa_opwolf },
+	{ "opwolfj", "opwolf", "Operation Wolf (Japan, rev 2)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfj, opwolf_roml_opwolfj, opwolf_ipp_opwolfu, opwolf_ipf_opwolfu, opwolf_ips_opwolfu, opwolf_ipa_opwolfu },
+	{ "opwolfjsc", "opwolf", "Operation Wolf (Japan, SC)", "1987", "Taito", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfjsc, opwolf_roml_opwolfjsc, opwolf_ipp_opwolfu, opwolf_ipf_opwolfu, opwolf_ips_opwolfu, opwolf_ipa_opwolfu },
+	{ "opwolfu", "opwolf", "Operation Wolf (US, rev 2)", "1987", "Taito America", "Operation Wolf", "opwolf", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfu, opwolf_roml_opwolfu, opwolf_ipp_opwolfu, opwolf_ipf_opwolfu, opwolf_ips_opwolfu, opwolf_ipa_opwolfu },
+	{ "opwolfb", "opwolf", "Operation Bear (bootleg of Operation Wolf)", "1987", "bootleg (Bear)", "Operation Wolf", "opwolfb", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfb, opwolf_roml_opwolfb, opwolf_ipp_opwolfb, opwolf_ipf_opwolfb, opwolf_ips_opwolfb, opwolf_ipa_opwolfb },
+	{ "opwolfp", "opwolf", "Operation Wolf (Japan, prototype)", "1987", "Taito", "Operation Wolf", "opwolfp", 0, RBX_GF_IMPERFECT_SND, opwolf_romr_opwolfp, opwolf_roml_opwolfp, opwolf_ipp_opwolfp, opwolf_ipf_opwolfp, opwolf_ips_opwolfp, opwolf_ipa_opwolfp },
 };
 #define OPWOLF_GAME_COUNT 7

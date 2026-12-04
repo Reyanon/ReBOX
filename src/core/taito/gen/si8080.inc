@@ -2142,6 +2142,11 @@ static const rbx_ipt_field si8080_ipf_claybust[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xa0, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog si8080_ipa_claybust[] = {
+	{ 8, 56, 5, 5, 0x0, 0xff, 0 },
+	{ 9, 64, 5, 5, 0x20, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port si8080_ipp_claybust[] = {
 	{ "IN1", 0, 8 },
 	{ "GUNX", 8, 1 },
@@ -2411,6 +2416,11 @@ static const rbx_ipt_field si8080_ipf_gunchamp[] = {
 	{ 0xe0, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coinage", 2, 8, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xa0, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog si8080_ipa_gunchamp[] = {
+	{ 6, 56, 5, 5, 0x0, 0xff, 0 },
+	{ 7, 64, 5, 5, 0x20, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port si8080_ipp_gunchamp[] = {
 	{ "IN1", 0, 6 },
@@ -3426,6 +3436,10 @@ static const rbx_ipt_field si8080_ipf_sflush[] = {
 	{ 0x80, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x6a, RBX_IPT_PADDLE, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog si8080_ipa_sflush[] = {
+	{ 9, 30, 30, 0, 0x16, 0xbf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port si8080_ipp_sflush[] = {
 	{ "IN0", 0, 5 },
 	{ "IN2", 5, 4 },
@@ -4276,7 +4290,7 @@ static const rbx_game si8080_games[] = {
 	{ "schasercv", "schaser", "Space Chaser (CV version - set 1)", "1979", "Taito", "Space Invaders (8080)", "schasercv", 270, RBX_GF_IMPERFECT_SND, si8080_romr_schasercv, si8080_roml_schasercv, si8080_ipp_schasercv, si8080_ipf_schasercv, si8080_ips_schasercv },
 	{ "schaserm", "schaser", "Space Chaser (Model Racing bootleg)", "1979", "bootleg (Model Racing)", "Space Invaders (8080)", "schaser", 270, 0, si8080_romr_schaserm, si8080_roml_schaserm, si8080_ipp_schaserm, si8080_ipf_schaserm, si8080_ips_schaserm },
 	{ "crashrd", "schaser", "Crash Road (bootleg of Space Chaser)", "1979", "bootleg (Centromatic)", "Space Invaders (8080)", "crashrd", 270, RBX_GF_IMPERFECT_SND, si8080_romr_crashrd, si8080_roml_crashrd, si8080_ipp_schaserm, si8080_ipf_schaserm, si8080_ips_schaserm },
-	{ "sflush", NULL, "Straight Flush", "1979", "Taito", "Space Invaders (8080)", "sflush", 270, 0, si8080_romr_sflush, si8080_roml_sflush, si8080_ipp_sflush, si8080_ipf_sflush, si8080_ips_sflush },
+	{ "sflush", NULL, "Straight Flush", "1979", "Taito", "Space Invaders (8080)", "sflush", 270, 0, si8080_romr_sflush, si8080_roml_sflush, si8080_ipp_sflush, si8080_ipf_sflush, si8080_ips_sflush, si8080_ipa_sflush },
 	{ "lupin3", NULL, "Lupin III (set 1)", "1980", "Taito", "Space Invaders (8080)", "lupin3", 270, RBX_GF_IMPERFECT_SND, si8080_romr_lupin3, si8080_roml_lupin3, si8080_ipp_lupin3, si8080_ipf_lupin3, si8080_ips_lupin3 },
 	{ "lupin3a", "lupin3", "Lupin III (set 2)", "1980", "Taito", "Space Invaders (8080)", "lupin3a", 270, RBX_GF_IMPERFECT_SND, si8080_romr_lupin3a, si8080_roml_lupin3a, si8080_ipp_lupin3a, si8080_ipf_lupin3a, si8080_ips_lupin3a },
 	{ "polaris", NULL, "Polaris (latest version)", "1980", "Taito", "Space Invaders (8080)", "polaris", 270, 0, si8080_romr_polaris, si8080_roml_polaris, si8080_ipp_polaris, si8080_ipf_polaris, si8080_ips_polaris },
@@ -4315,8 +4329,8 @@ static const rbx_game si8080_games[] = {
 	{ "yosakdona", "yosakdon", "Yosaku to Donbei (set 2)", "1979", "Wing", "Space Invaders (8080)", "yosakdon", 270, RBX_GF_IMPERFECT_SND, si8080_romr_yosakdona, si8080_roml_yosakdona, si8080_ipp_yosakdon, si8080_ipf_yosakdon, si8080_ips_yosakdon },
 	{ "shuttlei", NULL, "Shuttle Invader", "1979", "Omori Electric Co., Ltd.", "Space Invaders (8080)", "shuttlei", 270, RBX_GF_IMPERFECT_SND, si8080_romr_shuttlei, si8080_roml_shuttlei, si8080_ipp_shuttlei, si8080_ipf_shuttlei, si8080_ips_shuttlei },
 	{ "skylove", NULL, "Sky Love", "1979", "Omori Electric Co., Ltd.", "Space Invaders (8080)", "shuttlei", 270, RBX_GF_IMPERFECT_SND, si8080_romr_skylove, si8080_roml_skylove, si8080_ipp_skylove, si8080_ipf_skylove, si8080_ips_skylove },
-	{ "claybust", NULL, "Claybuster", "1978", "Model Racing", "Space Invaders (8080)", "claybust", 0, 0, si8080_romr_claybust, si8080_roml_claybust, si8080_ipp_claybust, si8080_ipf_claybust, si8080_ips_claybust },
-	{ "gunchamp", NULL, "Gun Champ", "1980", "Model Racing", "Space Invaders (8080)", "claybust", 0, 0, si8080_romr_gunchamp, si8080_roml_gunchamp, si8080_ipp_gunchamp, si8080_ipf_gunchamp, si8080_ips_gunchamp },
+	{ "claybust", NULL, "Claybuster", "1978", "Model Racing", "Space Invaders (8080)", "claybust", 0, 0, si8080_romr_claybust, si8080_roml_claybust, si8080_ipp_claybust, si8080_ipf_claybust, si8080_ips_claybust, si8080_ipa_claybust },
+	{ "gunchamp", NULL, "Gun Champ", "1980", "Model Racing", "Space Invaders (8080)", "claybust", 0, 0, si8080_romr_gunchamp, si8080_roml_gunchamp, si8080_ipp_gunchamp, si8080_ipf_gunchamp, si8080_ips_gunchamp, si8080_ipa_gunchamp },
 	{ "cane", NULL, "Cane (prototype)", "1979?", "Model Racing", "Space Invaders (8080)", "cane", 0, RBX_GF_IMPERFECT_SND, si8080_romr_cane, si8080_roml_cane, si8080_ipp_cane, si8080_ipf_cane, si8080_ips_cane },
 	{ "orbite", NULL, "Orbite (prototype)", "1979?", "Model Racing", "Space Invaders (8080)", "orbite", 270, 0, si8080_romr_orbite, si8080_roml_orbite, si8080_ipp_orbite, si8080_ipf_orbite, si8080_ips_orbite },
 	{ "astropal", NULL, "Astropal", "1980?", "Sidam?", "Space Invaders (8080)", "astropal", 0, RBX_GF_IMPERFECT_SND, si8080_romr_astropal, si8080_roml_astropal, si8080_ipp_astropal, si8080_ipf_astropal, si8080_ips_astropal },

@@ -279,6 +279,11 @@ static const rbx_ipt_field segae_ipf_hangonjr[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segae_ipa_hangonjr[] = {
+	{ 16, 100, 4, 4, 0x20, 0xe0, 0 },
+	{ 17, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segae_ipp_hangonjr[] = {
 	{ "f2", 0, 2 },
 	{ "f3", 2, 6 },
@@ -363,6 +368,11 @@ static const rbx_ipt_field segae_ipf_megrescu[] = {
 	{ 0x1, 0x1, RBX_IPT_BUTTON2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0x2, 0x2, RBX_IPT_UNKNOWN, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4, 0x4, RBX_IPT_BUTTON1, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segae_ipa_megrescu[] = {
+	{ 17, 60, 125, 125, 0x0, 0xfff, 0 },
+	{ 18, 60, 125, 125, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segae_ipp_megrescu[] = {
 	{ "f2", 0, 2 },
@@ -540,6 +550,11 @@ static const rbx_ipt_field segae_ipf_ridleofp[] = {
 	{ 0x1, 0x1, RBX_IPT_BUTTON2, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0x2, 0x2, RBX_IPT_UNKNOWN, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4, 0x4, RBX_IPT_BUTTON1, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segae_ipa_ridleofp[] = {
+	{ 16, 60, 125, 125, 0x0, 0xfff, 0 },
+	{ 17, 60, 125, 125, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segae_ipp_ridleofp[] = {
 	{ "f2", 0, 2 },
@@ -819,15 +834,15 @@ static const rbx_ipt_port segae_ipp_transfrm[] = {
 };
 
 static const rbx_game segae_games[] = {
-	{ "hangonjr", NULL, "Hang-On Jr. (Rev. B)", "1985", "Sega", "Sega System E", "hangonjr", 0, 0, segae_romr_hangonjr, segae_roml_hangonjr, segae_ipp_hangonjr, segae_ipf_hangonjr, segae_ips_hangonjr },
+	{ "hangonjr", NULL, "Hang-On Jr. (Rev. B)", "1985", "Sega", "Sega System E", "hangonjr", 0, 0, segae_romr_hangonjr, segae_roml_hangonjr, segae_ipp_hangonjr, segae_ipf_hangonjr, segae_ips_hangonjr, segae_ipa_hangonjr },
 	{ "slapshtr", NULL, "Slap Shooter", "1986", "Sega", "Sega System E", "systeme", 0, 0, segae_romr_slapshtr, segae_roml_slapshtr, segae_ipp_slapshtr, segae_ipf_slapshtr, segae_ips_slapshtr },
 	{ "transfrm", NULL, "Transformer", "1986", "Sega", "Sega System E", "systeme", 0, 0, segae_romr_transfrm, segae_roml_transfrm, segae_ipp_transfrm, segae_ipf_transfrm, segae_ips_transfrm },
 	{ "astrofl", "transfrm", "Astro Flash (Japan)", "1986", "Sega", "Sega System E", "systemex_315_5177", 0, 0, segae_romr_astrofl, segae_roml_astrofl, segae_ipp_transfrm, segae_ipf_transfrm, segae_ips_transfrm },
-	{ "ridleofp", NULL, "Riddle of Pythagoras (Japan)", "1986", "Sega / Nasco", "Sega System E", "ridleofp", 90, 0, segae_romr_ridleofp, segae_roml_ridleofp, segae_ipp_ridleofp, segae_ipf_ridleofp, segae_ips_ridleofp },
+	{ "ridleofp", NULL, "Riddle of Pythagoras (Japan)", "1986", "Sega / Nasco", "Sega System E", "ridleofp", 90, 0, segae_romr_ridleofp, segae_roml_ridleofp, segae_ipp_ridleofp, segae_ipf_ridleofp, segae_ips_ridleofp, segae_ipa_ridleofp },
 	{ "opaopa", NULL, "Opa Opa (MC-8123, 317-0042)", "1987", "Sega", "Sega System E", "systemeb:opaopa", 0, 0, segae_romr_opaopa, segae_roml_opaopa, segae_ipp_opaopa, segae_ipf_opaopa, segae_ips_opaopa },
 	{ "opaopan", "opaopa", "Opa Opa (Rev A, unprotected)", "1987", "Sega", "Sega System E", "systeme", 0, 0, segae_romr_opaopan, segae_roml_opaopan, segae_ipp_opaopa, segae_ipf_opaopa, segae_ips_opaopa },
 	{ "fantzn2", NULL, "Fantasy Zone II - The Tears of Opa-Opa (MC-8123, 317-0057)", "1988", "Sega", "Sega System E", "systemex:fantzn2", 0, 0, segae_romr_fantzn2, segae_roml_fantzn2, segae_ipp_fantzn2, segae_ipf_fantzn2, segae_ips_fantzn2 },
 	{ "tetrisse", NULL, "Tetris (Japan, System E)", "1988", "Sega", "Sega System E", "systeme", 0, 0, segae_romr_tetrisse, segae_roml_tetrisse, segae_ipp_tetrisse, segae_ipf_tetrisse, segae_ips_tetrisse },
-	{ "megrescu", NULL, "Megumi Rescue", "1987", "Sega / Exa", "Sega System E", "ridleofp", 90, 0, segae_romr_megrescu, segae_roml_megrescu, segae_ipp_megrescu, segae_ipf_megrescu, segae_ips_megrescu },
+	{ "megrescu", NULL, "Megumi Rescue", "1987", "Sega / Exa", "Sega System E", "ridleofp", 90, 0, segae_romr_megrescu, segae_roml_megrescu, segae_ipp_megrescu, segae_ipf_megrescu, segae_ips_megrescu, segae_ipa_megrescu },
 };
 #define SEGAE_GAME_COUNT 10

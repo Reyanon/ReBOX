@@ -280,6 +280,16 @@ static const rbx_ipt_field twinkle_ipf_twinklei[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 12, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 14, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog twinkle_ipa_twinklei[] = {
+	{ 7, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 8, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 9, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 10, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 11, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 12, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 13, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port twinkle_ipp_twinklei[] = {
 	{ "IN0", 0, 7 },
 	{ "IN1", 7, 1 },
@@ -356,6 +366,16 @@ static const rbx_ipt_field twinkle_ipf_twinklex[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 12, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 14, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog twinkle_ipa_twinklex[] = {
+	{ 7, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 8, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 9, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 10, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 11, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 12, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 13, 100, 10, 0, 0x0, 0xf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port twinkle_ipp_twinklex[] = {
 	{ "IN0", 0, 7 },
 	{ "IN1", 7, 1 },
@@ -371,23 +391,23 @@ static const rbx_ipt_port twinkle_ipp_twinklex[] = {
 };
 
 static const rbx_game twinkle_games[] = {
-	{ "bmiidx", "gq863", "beatmania IIDX (863 JAB)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx, twinkle_roml_bmiidx, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidxa", "bmiidx", "beatmania IIDX (863 JAA)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxa, twinkle_roml_bmiidxa, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidxc", "gq863", "beatmania IIDX with DDR 2nd Club Version (896 JAB)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxc, twinkle_roml_bmiidxc, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidxca", "bmiidxc", "beatmania IIDX with DDR 2nd Club Version (896 JAA)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxca, twinkle_roml_bmiidxca, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidxs", "gq863", "beatmania IIDX Substream (983 JAA)", "1999", "Konami", "Konami Twinkle", "twinklex2", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxs, twinkle_roml_bmiidxs, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidxsa", "bmiidxs", "beatmania IIDX Substream (983-AA JAA)", "1999", "Konami", "Konami Twinkle", "twinklex2", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxsa, twinkle_roml_bmiidxsa, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidxc2", "gq863", "beatmania IIDX Substream with DDR 2nd Club Version 2 (984 A01 BM)", "1999", "Konami", "Konami Twinkle", "twinklex2", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxc2, twinkle_roml_bmiidxc2, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex },
-	{ "bmiidx2", "gq863", "beatmania IIDX 2nd style (GC985 JAA)", "1999", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx2, twinkle_roml_bmiidx2, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx3", "gq863", "beatmania IIDX 3rd style (GC992 JAC)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx3, twinkle_roml_bmiidx3, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx3b", "bmiidx3", "beatmania IIDX 3rd style (GC992 JAB)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx3b, twinkle_roml_bmiidx3b, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx3a", "bmiidx3", "beatmania IIDX 3rd style (GC992 JAA)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx3a, twinkle_roml_bmiidx3a, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx4", "gq863", "beatmania IIDX 4th style (GCA03 JAA)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx4, twinkle_roml_bmiidx4, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx5", "gq863", "beatmania IIDX 5th style (GCA17 JAA)", "2001", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx5, twinkle_roml_bmiidx5, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx6", "gq863", "beatmania IIDX 6th style (GCB4U JAB)", "2001", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx6, twinkle_roml_bmiidx6, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx6a", "bmiidx6", "beatmania IIDX 6th style (GCB4U JAA)", "2001", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx6a, twinkle_roml_bmiidx6a, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx7", "gq863", "beatmania IIDX 7th style (GCB44 JAB)", "2002", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx7, twinkle_roml_bmiidx7, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx7a", "bmiidx7", "beatmania IIDX 7th style (GCB44 JAA)", "2002", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx7a, twinkle_roml_bmiidx7a, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
-	{ "bmiidx8", "gq863", "beatmania IIDX 8th style (GCC44 JAA)", "2002", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx8, twinkle_roml_bmiidx8, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei },
+	{ "bmiidx", "gq863", "beatmania IIDX (863 JAB)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx, twinkle_roml_bmiidx, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidxa", "bmiidx", "beatmania IIDX (863 JAA)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxa, twinkle_roml_bmiidxa, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidxc", "gq863", "beatmania IIDX with DDR 2nd Club Version (896 JAB)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxc, twinkle_roml_bmiidxc, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidxca", "bmiidxc", "beatmania IIDX with DDR 2nd Club Version (896 JAA)", "1999", "Konami", "Konami Twinkle", "twinklex", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxca, twinkle_roml_bmiidxca, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidxs", "gq863", "beatmania IIDX Substream (983 JAA)", "1999", "Konami", "Konami Twinkle", "twinklex2", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxs, twinkle_roml_bmiidxs, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidxsa", "bmiidxs", "beatmania IIDX Substream (983-AA JAA)", "1999", "Konami", "Konami Twinkle", "twinklex2", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxsa, twinkle_roml_bmiidxsa, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidxc2", "gq863", "beatmania IIDX Substream with DDR 2nd Club Version 2 (984 A01 BM)", "1999", "Konami", "Konami Twinkle", "twinklex2", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidxc2, twinkle_roml_bmiidxc2, twinkle_ipp_twinklex, twinkle_ipf_twinklex, twinkle_ips_twinklex, twinkle_ipa_twinklex },
+	{ "bmiidx2", "gq863", "beatmania IIDX 2nd style (GC985 JAA)", "1999", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx2, twinkle_roml_bmiidx2, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx3", "gq863", "beatmania IIDX 3rd style (GC992 JAC)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx3, twinkle_roml_bmiidx3, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx3b", "bmiidx3", "beatmania IIDX 3rd style (GC992 JAB)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx3b, twinkle_roml_bmiidx3b, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx3a", "bmiidx3", "beatmania IIDX 3rd style (GC992 JAA)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx3a, twinkle_roml_bmiidx3a, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx4", "gq863", "beatmania IIDX 4th style (GCA03 JAA)", "2000", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx4, twinkle_roml_bmiidx4, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx5", "gq863", "beatmania IIDX 5th style (GCA17 JAA)", "2001", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx5, twinkle_roml_bmiidx5, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx6", "gq863", "beatmania IIDX 6th style (GCB4U JAB)", "2001", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx6, twinkle_roml_bmiidx6, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx6a", "bmiidx6", "beatmania IIDX 6th style (GCB4U JAA)", "2001", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx6a, twinkle_roml_bmiidx6a, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx7", "gq863", "beatmania IIDX 7th style (GCB44 JAB)", "2002", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx7, twinkle_roml_bmiidx7, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx7a", "bmiidx7", "beatmania IIDX 7th style (GCB44 JAA)", "2002", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx7a, twinkle_roml_bmiidx7a, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
+	{ "bmiidx8", "gq863", "beatmania IIDX 8th style (GCC44 JAA)", "2002", "Konami", "Konami Twinkle", "twinklei", 0, RBX_GF_IMPERFECT_SND, twinkle_romr_bmiidx8, twinkle_roml_bmiidx8, twinkle_ipp_twinklei, twinkle_ipf_twinklei, twinkle_ips_twinklei, twinkle_ipa_twinklei },
 };
 #define TWINKLE_GAME_COUNT 18

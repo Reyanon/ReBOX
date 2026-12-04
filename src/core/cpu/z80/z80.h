@@ -45,6 +45,12 @@ void z80_run(z80* const z, unsigned long end, int* const line, int hold);
 int z80_halt_skip(z80* const z, unsigned long end, int int_line);
 extern int z80_break;   // ReBOX: z80_run ends after the instruction that sets it
 extern void (*z80_reti_hook)(z80* z);   // ReBOX: after a RETI (the daisy chain), NULL = none
+extern int z80_outi_mame;   // ReBOX: OUTI / OUTD decrement B before the port write (MAME); a board sets it at init, clears it at exit
+// ReBOX: 1 when the CPU's last instruction was an EI (MAME takes no interrupt before the instruction after it; a
+// board checking its INT line between z80_run calls asks first)
+extern const z80* z80_ei_cpu;
+extern unsigned long z80_ei_cyc;
+static inline int z80_after_ei(const z80* z) { return z80_ei_cpu == z && z80_ei_cyc == z->cyc; }
 void z80_debug_output(z80* const z);
 void z80_gen_nmi(z80* const z);
 void z80_check_interrupts(z80* const z, int int_line);   // ReBOX: take a pending NMI / INT before the next instruction (MAME's order)

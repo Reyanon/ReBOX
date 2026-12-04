@@ -4369,6 +4369,13 @@ static const rbx_ipt_field namcos2_ipf_bubbletr[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos2_ipa_bubbletr[] = {
+	{ 13, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 14, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 15, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 16, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos2_ipp_bubbletr[] = {
 	{ "MCUB", 0, 8 },
 	{ "MCUC", 8, 5 },
@@ -4436,6 +4443,12 @@ static const rbx_ipt_field namcos2_ipf_dirtfox[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog namcos2_ipa_dirtfox[] = {
+	{ 12, 50, 8, 8, 0x1, 0xff, 0 },
+	{ 13, 50, 8, 8, 0x0, 0x40, 0 },
+	{ 14, 50, 8, 8, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_dirtfox[] = {
 	{ "MCUB", 0, 2 },
@@ -4533,6 +4546,12 @@ static const rbx_ipt_field namcos2_ipf_finalap3[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos2_ipa_finalap3[] = {
+	{ 13, 50, 10, 10, 0x1, 0xff, 0 },
+	{ 14, 100, 15, 15, 0x0, 0x40, 0 },
+	{ 15, 100, 15, 15, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos2_ipp_finalap3[] = {
 	{ "MCUB", 0, 3 },
 	{ "MCUC", 3, 5 },
@@ -4628,6 +4647,12 @@ static const rbx_ipt_field namcos2_ipf_finallap[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog namcos2_ipa_finallap[] = {
+	{ 13, 50, 10, 10, 0x1, 0xff, 0 },
+	{ 14, 100, 15, 15, 0x0, 0x40, 0 },
+	{ 15, 100, 15, 15, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_finallap[] = {
 	{ "MCUB", 0, 3 },
@@ -4747,6 +4772,12 @@ static const rbx_ipt_field namcos2_ipf_fourtrax[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos2_ipa_fourtrax[] = {
+	{ 21, 75, 50, 50, 0x1, 0xff, 0 },
+	{ 22, 100, 15, 15, 0x0, 0x40, 0 },
+	{ 23, 100, 15, 15, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos2_ipp_fourtrax[] = {
 	{ "MCUB", 0, 8 },
 	{ "MCUC", 8, 8 },
@@ -4820,6 +4851,13 @@ static const rbx_ipt_field namcos2_ipf_gollygho[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog namcos2_ipa_gollygho[] = {
+	{ 13, 50, 8, 8, 0x0, 0xff, 1 },
+	{ 14, 50, 8, 8, 0x0, 0xff, 1 },
+	{ 15, 50, 8, 8, 0x0, 0xff, 1 },
+	{ 16, 50, 8, 8, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_gollygho[] = {
 	{ "MCUB", 0, 8 },
@@ -4974,6 +5012,16 @@ static const rbx_ipt_field namcos2_ipf_luckywld[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos2_ipa_luckywld[] = {
+	{ 9, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 10, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 11, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 12, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 13, 100, 20, 20, 0x1, 0xff, 0 },
+	{ 14, 100, 15, 15, 0x0, 0x40, 0 },
+	{ 15, 100, 15, 15, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos2_ipp_luckywld[] = {
 	{ "MCUB", 0, 3 },
 	{ "MCUC", 3, 5 },
@@ -5042,6 +5090,12 @@ static const rbx_ipt_field namcos2_ipf_metlhawk[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog namcos2_ipa_metlhawk[] = {
+	{ 12, 50, 8, 8, 0x20, 0xe0, 0 },
+	{ 13, 50, 8, 8, 0x20, 0xe0, 0 },
+	{ 14, 50, 8, 8, 0x20, 0xe0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_metlhawk[] = {
 	{ "MCUB", 0, 2 },
@@ -5117,6 +5171,13 @@ static const rbx_ipt_field namcos2_ipf_sgunner[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos2_ipa_sgunner[] = {
+	{ 12, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 13, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 14, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 15, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos2_ipp_sgunner[] = {
 	{ "MCUB", 0, 3 },
 	{ "MCUC", 3, 5 },
@@ -5185,6 +5246,12 @@ static const rbx_ipt_field namcos2_ipf_suzuka[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos2_ipa_suzuka[] = {
+	{ 12, 50, 100, 100, 0x1, 0xff, 0 },
+	{ 13, 100, 15, 15, 0x0, 0x40, 0 },
+	{ 14, 100, 15, 15, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos2_ipp_suzuka[] = {
 	{ "MCUB", 0, 2 },
 	{ "MCUC", 2, 5 },
@@ -5206,16 +5273,16 @@ static const rbx_ipt_port namcos2_ipp_suzuka[] = {
 };
 
 static const rbx_game namcos2_games[] = {
-	{ "finallap", NULL, "Final Lap (Rev E)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallap, namcos2_roml_finallap, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "finallapd", "finallap", "Final Lap (Rev D)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapd, namcos2_roml_finallapd, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "finallapc", "finallap", "Final Lap (Rev C)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapc, namcos2_roml_finallapc, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "finallapjc", "finallap", "Final Lap (Japan, Rev C)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapjc, namcos2_roml_finallapjc, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "finallapjb", "finallap", "Final Lap (Japan, Rev B)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapjb, namcos2_roml_finallapjb, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
+	{ "finallap", NULL, "Final Lap (Rev E)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallap, namcos2_roml_finallap, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "finallapd", "finallap", "Final Lap (Rev D)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapd, namcos2_roml_finallapd, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "finallapc", "finallap", "Final Lap (Rev C)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapc, namcos2_roml_finallapc, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "finallapjc", "finallap", "Final Lap (Japan, Rev C)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapjc, namcos2_roml_finallapjc, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "finallapjb", "finallap", "Final Lap (Japan, Rev B)", "1987", "Namco", "Namco System 2", "finallap:finallap", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finallapjb, namcos2_roml_finallapjb, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
 	{ "assault", NULL, "Assault (Rev B)", "1988", "Namco", "Namco System 2", "base2:assault", 90, 0, namcos2_romr_assault, namcos2_roml_assault, namcos2_ipp_assault, namcos2_ipf_assault, namcos2_ips_assault },
 	{ "assaultj", "assault", "Assault (Japan)", "1988", "Namco", "Namco System 2", "base2:assaultj", 90, 0, namcos2_romr_assaultj, namcos2_roml_assaultj, namcos2_ipp_assault, namcos2_ipf_assault, namcos2_ips_assault },
 	{ "assaultp", "assault", "Assault Plus (Japan)", "1988", "Namco", "Namco System 2", "assaultp:assaultp", 90, 0, namcos2_romr_assaultp, namcos2_roml_assaultp, namcos2_ipp_assault, namcos2_ipf_assault, namcos2_ips_assault },
-	{ "metlhawk", NULL, "Metal Hawk (Rev C)", "1988", "Namco", "Namco System 2", "metlhawk:metlhawk", 90, 0, namcos2_romr_metlhawk, namcos2_roml_metlhawk, namcos2_ipp_metlhawk, namcos2_ipf_metlhawk, namcos2_ips_metlhawk },
-	{ "metlhawkj", "metlhawk", "Metal Hawk (Japan, Rev F)", "1988", "Namco", "Namco System 2", "metlhawk:metlhawk", 90, 0, namcos2_romr_metlhawkj, namcos2_roml_metlhawkj, namcos2_ipp_metlhawk, namcos2_ipf_metlhawk, namcos2_ips_metlhawk },
+	{ "metlhawk", NULL, "Metal Hawk (Rev C)", "1988", "Namco", "Namco System 2", "metlhawk:metlhawk", 90, 0, namcos2_romr_metlhawk, namcos2_roml_metlhawk, namcos2_ipp_metlhawk, namcos2_ipf_metlhawk, namcos2_ips_metlhawk, namcos2_ipa_metlhawk },
+	{ "metlhawkj", "metlhawk", "Metal Hawk (Japan, Rev F)", "1988", "Namco", "Namco System 2", "metlhawk:metlhawk", 90, 0, namcos2_romr_metlhawkj, namcos2_roml_metlhawkj, namcos2_ipp_metlhawk, namcos2_ipf_metlhawk, namcos2_ips_metlhawk, namcos2_ipa_metlhawk },
 	{ "ordyne", NULL, "Ordyne (World)", "1988", "Namco", "Namco System 2", "base:ordyne", 180, 0, namcos2_romr_ordyne, namcos2_roml_ordyne, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "ordyneje", "ordyne", "Ordyne (Japan, English Version)", "1988", "Namco", "Namco System 2", "base:ordyne", 180, 0, namcos2_romr_ordyneje, namcos2_roml_ordyneje, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "ordynej", "ordyne", "Ordyne (Japan)", "1988", "Namco", "Namco System 2", "base:ordyne", 180, 0, namcos2_romr_ordynej, namcos2_roml_ordynej, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
@@ -5223,10 +5290,10 @@ static const rbx_game namcos2_games[] = {
 	{ "mirninjaa", "mirninja", "Mirai Ninja (Japan, set 2)", "1988", "Namco", "Namco System 2", "base:mirninja", 0, 0, namcos2_romr_mirninjaa, namcos2_roml_mirninjaa, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "phelios", NULL, "Phelios", "1988", "Namco", "Namco System 2", "base2:phelios", 90, 0, namcos2_romr_phelios, namcos2_roml_phelios, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "pheliosj", "phelios", "Phelios (Japan)", "1988", "Namco", "Namco System 2", "base2:phelios", 90, 0, namcos2_romr_pheliosj, namcos2_roml_pheliosj, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
-	{ "dirtfoxj", NULL, "Dirt Fox (Japan)", "1989", "Namco", "Namco System 2", "base2:dirtfoxj", 90, 0, namcos2_romr_dirtfoxj, namcos2_roml_dirtfoxj, namcos2_ipp_dirtfox, namcos2_ipf_dirtfox, namcos2_ips_dirtfox },
-	{ "fourtrax", NULL, "Four Trax (World)", "1989", "Namco", "Namco System 2", "base_fl:fourtrax", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_fourtrax, namcos2_roml_fourtrax, namcos2_ipp_fourtrax, namcos2_ipf_fourtrax, namcos2_ips_fourtrax },
-	{ "fourtraxj", "fourtrax", "Four Trax (Japan)", "1989", "Namco", "Namco System 2", "base_fl:fourtrax", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_fourtraxj, namcos2_roml_fourtraxj, namcos2_ipp_fourtrax, namcos2_ipf_fourtrax, namcos2_ips_fourtrax },
-	{ "fourtraxa", "fourtrax", "Four Trax (US?, censored banners)", "1989", "Namco (Atari license?)", "Namco System 2", "base_fl:fourtrax", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_fourtraxa, namcos2_roml_fourtraxa, namcos2_ipp_fourtrax, namcos2_ipf_fourtrax, namcos2_ips_fourtrax },
+	{ "dirtfoxj", NULL, "Dirt Fox (Japan)", "1989", "Namco", "Namco System 2", "base2:dirtfoxj", 90, 0, namcos2_romr_dirtfoxj, namcos2_roml_dirtfoxj, namcos2_ipp_dirtfox, namcos2_ipf_dirtfox, namcos2_ips_dirtfox, namcos2_ipa_dirtfox },
+	{ "fourtrax", NULL, "Four Trax (World)", "1989", "Namco", "Namco System 2", "base_fl:fourtrax", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_fourtrax, namcos2_roml_fourtrax, namcos2_ipp_fourtrax, namcos2_ipf_fourtrax, namcos2_ips_fourtrax, namcos2_ipa_fourtrax },
+	{ "fourtraxj", "fourtrax", "Four Trax (Japan)", "1989", "Namco", "Namco System 2", "base_fl:fourtrax", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_fourtraxj, namcos2_roml_fourtraxj, namcos2_ipp_fourtrax, namcos2_ipf_fourtrax, namcos2_ips_fourtrax, namcos2_ipa_fourtrax },
+	{ "fourtraxa", "fourtrax", "Four Trax (US?, censored banners)", "1989", "Namco (Atari license?)", "Namco System 2", "base_fl:fourtrax", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_fourtraxa, namcos2_roml_fourtraxa, namcos2_ipp_fourtrax, namcos2_ipf_fourtrax, namcos2_ips_fourtrax, namcos2_ipa_fourtrax },
 	{ "valkyrie", NULL, "Valkyrie no Densetsu (Japan)", "1989", "Namco", "Namco System 2", "base3:valkyrie", 90, 0, namcos2_romr_valkyrie, namcos2_roml_valkyrie, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "finehour", NULL, "Finest Hour (Japan)", "1989", "Namco", "Namco System 2", "base2:finehour", 0, 0, namcos2_romr_finehour, namcos2_roml_finehour, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "burnforc", NULL, "Burning Force (Japan, new version (Rev C))", "1989", "Namco", "Namco System 2", "base3:burnforc", 0, 0, namcos2_romr_burnforc, namcos2_roml_burnforc, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
@@ -5238,34 +5305,34 @@ static const rbx_game namcos2_games[] = {
 	{ "dsaber", NULL, "Dragon Saber (World, DO2)", "1990", "Namco", "Namco System 2", "base3:dsaber", 90, 0, namcos2_romr_dsaber, namcos2_roml_dsaber, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "dsabera", "dsaber", "Dragon Saber (World, older?)", "1990", "Namco", "Namco System 2", "base3:dsaber", 90, 0, namcos2_romr_dsabera, namcos2_roml_dsabera, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "dsaberj", "dsaber", "Dragon Saber (Japan, Rev B)", "1990", "Namco", "Namco System 2", "base3:dsaberj", 90, 0, namcos2_romr_dsaberj, namcos2_roml_dsaberj, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
-	{ "finalap2", NULL, "Final Lap 2 (World, Rev B)", "1990", "Namco", "Namco System 2", "finalap2:finalap2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap2, namcos2_roml_finalap2, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "finalap2j", "finalap2", "Final Lap 2 (Japan)", "1990", "Namco", "Namco System 2", "finalap2:finalap2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap2j, namcos2_roml_finalap2j, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "finalap2jb", "finalap2", "Final Lap 2 (Japan, Rev B)", "1990", "Namco", "Namco System 2", "finalap2:finalap2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap2jb, namcos2_roml_finalap2jb, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap },
-	{ "gollygho", NULL, "Golly! Ghost!", "1990", "Namco", "Namco System 2", "base:gollygho", 180, 0, namcos2_romr_gollygho, namcos2_roml_gollygho, namcos2_ipp_gollygho, namcos2_ipf_gollygho, namcos2_ips_gollygho },
+	{ "finalap2", NULL, "Final Lap 2 (World, Rev B)", "1990", "Namco", "Namco System 2", "finalap2:finalap2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap2, namcos2_roml_finalap2, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "finalap2j", "finalap2", "Final Lap 2 (Japan)", "1990", "Namco", "Namco System 2", "finalap2:finalap2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap2j, namcos2_roml_finalap2j, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "finalap2jb", "finalap2", "Final Lap 2 (Japan, Rev B)", "1990", "Namco", "Namco System 2", "finalap2:finalap2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap2jb, namcos2_roml_finalap2jb, namcos2_ipp_finallap, namcos2_ipf_finallap, namcos2_ips_finallap, namcos2_ipa_finallap },
+	{ "gollygho", NULL, "Golly! Ghost!", "1990", "Namco", "Namco System 2", "base:gollygho", 180, 0, namcos2_romr_gollygho, namcos2_roml_gollygho, namcos2_ipp_gollygho, namcos2_ipf_gollygho, namcos2_ips_gollygho, namcos2_ipa_gollygho },
 	{ "rthun2", NULL, "Rolling Thunder 2", "1990", "Namco", "Namco System 2", "base3:rthun2", 0, 0, namcos2_romr_rthun2, namcos2_roml_rthun2, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "rthun2j", "rthun2", "Rolling Thunder 2 (Japan)", "1990", "Namco", "Namco System 2", "base3:rthun2j", 0, 0, namcos2_romr_rthun2j, namcos2_roml_rthun2j, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
-	{ "sgunner", NULL, "Steel Gunner (Rev B)", "1990", "Namco", "Namco System 2", "sgunner:sgunner2", 0, 0, namcos2_romr_sgunner, namcos2_roml_sgunner, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner },
-	{ "sgunnerj", "sgunner", "Steel Gunner (Japan)", "1990", "Namco", "Namco System 2", "sgunner:sgunner2", 0, 0, namcos2_romr_sgunnerj, namcos2_roml_sgunnerj, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner },
-	{ "sgunner2", NULL, "Steel Gunner 2 (US)", "1991", "Namco", "Namco System 2", "sgunner2:sgunner2", 0, 0, namcos2_romr_sgunner2, namcos2_roml_sgunner2, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner },
-	{ "sgunner2j", "sgunner2", "Steel Gunner 2 (Japan, Rev A)", "1991", "Namco", "Namco System 2", "sgunner2:sgunner2", 0, 0, namcos2_romr_sgunner2j, namcos2_roml_sgunner2j, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner },
+	{ "sgunner", NULL, "Steel Gunner (Rev B)", "1990", "Namco", "Namco System 2", "sgunner:sgunner2", 0, 0, namcos2_romr_sgunner, namcos2_roml_sgunner, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner, namcos2_ipa_sgunner },
+	{ "sgunnerj", "sgunner", "Steel Gunner (Japan)", "1990", "Namco", "Namco System 2", "sgunner:sgunner2", 0, 0, namcos2_romr_sgunnerj, namcos2_roml_sgunnerj, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner, namcos2_ipa_sgunner },
+	{ "sgunner2", NULL, "Steel Gunner 2 (US)", "1991", "Namco", "Namco System 2", "sgunner2:sgunner2", 0, 0, namcos2_romr_sgunner2, namcos2_roml_sgunner2, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner, namcos2_ipa_sgunner },
+	{ "sgunner2j", "sgunner2", "Steel Gunner 2 (Japan, Rev A)", "1991", "Namco", "Namco System 2", "sgunner2:sgunner2", 0, 0, namcos2_romr_sgunner2j, namcos2_roml_sgunner2j, namcos2_ipp_sgunner, namcos2_ipf_sgunner, namcos2_ips_sgunner, namcos2_ipa_sgunner },
 	{ "cosmogng", NULL, "Cosmo Gang the Video (US)", "1991", "Namco", "Namco System 2", "base:cosmogng", 90, 0, namcos2_romr_cosmogng, namcos2_roml_cosmogng, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "cosmogngj", "cosmogng", "Cosmo Gang the Video (Japan)", "1991", "Namco", "Namco System 2", "base:cosmogng", 90, 0, namcos2_romr_cosmogngj, namcos2_roml_cosmogngj, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
-	{ "bubbletr", NULL, "Bubble Trouble - Golly! Ghost! 2 (World, Rev B)", "1992", "Namco", "Namco System 2", "base:bubbletr", 180, 0, namcos2_romr_bubbletr, namcos2_roml_bubbletr, namcos2_ipp_bubbletr, namcos2_ipf_bubbletr, namcos2_ips_bubbletr },
-	{ "bubbletrj", "bubbletr", "Bubble Trouble - Golly! Ghost! 2 (Japan, Rev C)", "1992", "Namco", "Namco System 2", "base:bubbletr", 180, 0, namcos2_romr_bubbletrj, namcos2_roml_bubbletrj, namcos2_ipp_bubbletr, namcos2_ipf_bubbletr, namcos2_ips_bubbletr },
-	{ "finalap3", NULL, "Final Lap 3 (World, Rev C)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3, namcos2_roml_finalap3, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3 },
-	{ "finalap3a", "finalap3", "Final Lap 3 (World)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3a, namcos2_roml_finalap3a, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3 },
-	{ "finalap3j", "finalap3", "Final Lap 3 (Japan)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3j, namcos2_roml_finalap3j, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3 },
-	{ "finalap3jc", "finalap3", "Final Lap 3 (Japan, Rev C)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3jc, namcos2_roml_finalap3jc, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3 },
-	{ "finalap3bl", "finalap3", "Final Lap 3 (bootleg)", "1992", "Namco", "Namco System 2", "finalap3:finalap3bl", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3bl, namcos2_roml_finalap3bl, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3 },
-	{ "luckywld", NULL, "Lucky & Wild", "1992", "Namco", "Namco System 2", "luckywld:luckywld", 0, 0, namcos2_romr_luckywld, namcos2_roml_luckywld, namcos2_ipp_luckywld, namcos2_ipf_luckywld, namcos2_ips_luckywld },
-	{ "luckywldj", "luckywld", "Lucky & Wild (Japan)", "1992", "Namco", "Namco System 2", "luckywld:luckywld", 0, 0, namcos2_romr_luckywldj, namcos2_roml_luckywldj, namcos2_ipp_luckywld, namcos2_ipf_luckywld, namcos2_ips_luckywld },
-	{ "suzuka8h", NULL, "Suzuka 8 Hours (World, Rev C)", "1992", "Namco", "Namco System 2", "suzuka8h:suzuka8h", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuka8h, namcos2_roml_suzuka8h, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka },
-	{ "suzuka8hj", "suzuka8h", "Suzuka 8 Hours (Japan, Rev B)", "1992", "Namco", "Namco System 2", "suzuka8h:suzuka8h", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuka8hj, namcos2_roml_suzuka8hj, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka },
+	{ "bubbletr", NULL, "Bubble Trouble - Golly! Ghost! 2 (World, Rev B)", "1992", "Namco", "Namco System 2", "base:bubbletr", 180, 0, namcos2_romr_bubbletr, namcos2_roml_bubbletr, namcos2_ipp_bubbletr, namcos2_ipf_bubbletr, namcos2_ips_bubbletr, namcos2_ipa_bubbletr },
+	{ "bubbletrj", "bubbletr", "Bubble Trouble - Golly! Ghost! 2 (Japan, Rev C)", "1992", "Namco", "Namco System 2", "base:bubbletr", 180, 0, namcos2_romr_bubbletrj, namcos2_roml_bubbletrj, namcos2_ipp_bubbletr, namcos2_ipf_bubbletr, namcos2_ips_bubbletr, namcos2_ipa_bubbletr },
+	{ "finalap3", NULL, "Final Lap 3 (World, Rev C)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3, namcos2_roml_finalap3, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3, namcos2_ipa_finalap3 },
+	{ "finalap3a", "finalap3", "Final Lap 3 (World)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3a, namcos2_roml_finalap3a, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3, namcos2_ipa_finalap3 },
+	{ "finalap3j", "finalap3", "Final Lap 3 (Japan)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3j, namcos2_roml_finalap3j, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3, namcos2_ipa_finalap3 },
+	{ "finalap3jc", "finalap3", "Final Lap 3 (Japan, Rev C)", "1992", "Namco", "Namco System 2", "finalap3:finalap3", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3jc, namcos2_roml_finalap3jc, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3, namcos2_ipa_finalap3 },
+	{ "finalap3bl", "finalap3", "Final Lap 3 (bootleg)", "1992", "Namco", "Namco System 2", "finalap3:finalap3bl", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_finalap3bl, namcos2_roml_finalap3bl, namcos2_ipp_finalap3, namcos2_ipf_finalap3, namcos2_ips_finalap3, namcos2_ipa_finalap3 },
+	{ "luckywld", NULL, "Lucky & Wild", "1992", "Namco", "Namco System 2", "luckywld:luckywld", 0, 0, namcos2_romr_luckywld, namcos2_roml_luckywld, namcos2_ipp_luckywld, namcos2_ipf_luckywld, namcos2_ips_luckywld, namcos2_ipa_luckywld },
+	{ "luckywldj", "luckywld", "Lucky & Wild (Japan)", "1992", "Namco", "Namco System 2", "luckywld:luckywld", 0, 0, namcos2_romr_luckywldj, namcos2_roml_luckywldj, namcos2_ipp_luckywld, namcos2_ipf_luckywld, namcos2_ips_luckywld, namcos2_ipa_luckywld },
+	{ "suzuka8h", NULL, "Suzuka 8 Hours (World, Rev C)", "1992", "Namco", "Namco System 2", "suzuka8h:suzuka8h", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuka8h, namcos2_roml_suzuka8h, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka, namcos2_ipa_suzuka },
+	{ "suzuka8hj", "suzuka8h", "Suzuka 8 Hours (Japan, Rev B)", "1992", "Namco", "Namco System 2", "suzuka8h:suzuka8h", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuka8hj, namcos2_roml_suzuka8hj, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka, namcos2_ipa_suzuka },
 	{ "sws", NULL, "Super World Stadium (Japan)", "1992", "Namco", "Namco System 2", "base_c68:sws", 0, 0, namcos2_romr_sws, namcos2_roml_sws, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "sws92", NULL, "Super World Stadium '92 (Japan)", "1992", "Namco", "Namco System 2", "base_c68:sws92", 0, 0, namcos2_romr_sws92, namcos2_roml_sws92, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 	{ "sws92g", "sws92", "Super World Stadium '92 Gekitouban (Japan)", "1992", "Namco", "Namco System 2", "base_c68:sws92g", 0, 0, namcos2_romr_sws92g, namcos2_roml_sws92g, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
-	{ "suzuk8h2", NULL, "Suzuka 8 Hours 2 (World, Rev B)", "1993", "Namco", "Namco System 2", "suzuka8h:suzuk8h2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuk8h2, namcos2_roml_suzuk8h2, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka },
-	{ "suzuk8h2j", "suzuk8h2", "Suzuka 8 Hours 2 (Japan, Rev B)", "1993", "Namco", "Namco System 2", "suzuka8h:suzuk8h2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuk8h2j, namcos2_roml_suzuk8h2j, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka },
+	{ "suzuk8h2", NULL, "Suzuka 8 Hours 2 (World, Rev B)", "1993", "Namco", "Namco System 2", "suzuka8h:suzuk8h2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuk8h2, namcos2_roml_suzuk8h2, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka, namcos2_ipa_suzuka },
+	{ "suzuk8h2j", "suzuk8h2", "Suzuka 8 Hours 2 (Japan, Rev B)", "1993", "Namco", "Namco System 2", "suzuka8h:suzuk8h2", 0, RBX_GF_IMPERFECT_GFX, namcos2_romr_suzuk8h2j, namcos2_roml_suzuk8h2j, namcos2_ipp_suzuka, namcos2_ipf_suzuka, namcos2_ips_suzuka, namcos2_ipa_suzuka },
 	{ "sws93", NULL, "Super World Stadium '93 (Japan)", "1993", "Namco", "Namco System 2", "base_c68:sws93", 0, 0, namcos2_romr_sws93, namcos2_roml_sws93, namcos2_ipp_base, namcos2_ipf_base, namcos2_ips_base },
 };
 #define NAMCOS2_GAME_COUNT 61

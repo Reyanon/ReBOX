@@ -664,6 +664,11 @@ static const rbx_ipt_field djmain_ipf_bm1stmix[] = {
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 62, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 64, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog djmain_ipa_bm1stmix[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port djmain_ipp_bm1stmix[] = {
 	{ "BTN1", 0, 8 },
 	{ "BTN2", 8, 8 },
@@ -798,6 +803,11 @@ static const rbx_ipt_field djmain_ipf_bm2ndmix[] = {
 	{ 0x18, 0x18, RBX_IPT_DIPSWITCH, 1, 0, 0, "Event Mode Stages", 72, 4, 7, 2, 0x20, 0x20 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Free Hidden Songs (step2of2)", 76, 2, 7, 1, 0x20, 0x20 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused (Used if not Event Mode)", 78, 2, 7, 2, 0x20, 0x20 },
+};
+static const rbx_ipt_analog djmain_ipa_bm2ndmix[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port djmain_ipp_bm2ndmix[] = {
 	{ "BTN1", 0, 8 },
@@ -935,6 +945,11 @@ static const rbx_ipt_field djmain_ipf_bm3rdmix[] = {
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 80, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 82, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog djmain_ipa_bm3rdmix[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port djmain_ipp_bm3rdmix[] = {
 	{ "BTN1", 0, 8 },
 	{ "BTN2", 8, 8 },
@@ -1063,6 +1078,11 @@ static const rbx_ipt_field djmain_ipf_bm4thmix[] = {
 	{ 0x1c, 0x1c, RBX_IPT_DIPSWITCH, 1, 0, 0, "Event Mode Stages", 64, 8, 7, 2, 0x20, 0x20 },
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Free Secret Expert Course (step4of4)", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Score Display (if Free Secret Expert Course)", 74, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog djmain_ipa_bm4thmix[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port djmain_ipp_bm4thmix[] = {
 	{ "BTN1", 0, 8 },
@@ -1193,6 +1213,11 @@ static const rbx_ipt_field djmain_ipf_bm5thmix[] = {
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 74, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog djmain_ipa_bm5thmix[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port djmain_ipp_bm5thmix[] = {
 	{ "BTN1", 0, 8 },
 	{ "BTN2", 8, 8 },
@@ -1322,6 +1347,11 @@ static const rbx_ipt_field djmain_ipf_bm6thmix[] = {
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 74, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog djmain_ipa_bm6thmix[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port djmain_ipp_bm6thmix[] = {
 	{ "BTN1", 0, 8 },
 	{ "BTN2", 8, 8 },
@@ -1450,6 +1480,11 @@ static const rbx_ipt_field djmain_ipf_bmclubmx[] = {
 	{ 0x1c, 0x1c, RBX_IPT_DIPSWITCH, 1, 0, 0, "Event Mode Stages", 64, 8, 7, 2, 0x20, 0x20 },
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 74, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog djmain_ipa_bmclubmx[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port djmain_ipp_bmclubmx[] = {
 	{ "BTN1", 0, 8 },
@@ -1587,6 +1622,11 @@ static const rbx_ipt_field djmain_ipf_bmcompmx[] = {
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Free Secret Expert Course (step4of5)", 80, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Free Secret Expert Course (step5of5)", 82, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog djmain_ipa_bmcompmx[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port djmain_ipp_bmcompmx[] = {
 	{ "BTN1", 0, 8 },
 	{ "BTN2", 8, 8 },
@@ -1715,6 +1755,11 @@ static const rbx_ipt_field djmain_ipf_bmcorerm[] = {
 	{ 0x1c, 0x1c, RBX_IPT_DIPSWITCH, 1, 0, 0, "Event Mode Stages", 64, 8, 7, 2, 0x20, 0x20 },
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 74, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog djmain_ipa_bmcorerm[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port djmain_ipp_bmcorerm[] = {
 	{ "BTN1", 0, 8 },
@@ -1845,6 +1890,11 @@ static const rbx_ipt_field djmain_ipf_bmdct[] = {
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 74, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog djmain_ipa_bmdct[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port djmain_ipp_bmdct[] = {
 	{ "BTN1", 0, 8 },
 	{ "BTN2", 8, 8 },
@@ -1973,6 +2023,11 @@ static const rbx_ipt_field djmain_ipf_hmcompm2[] = {
 	{ 0x1c, 0x1c, RBX_IPT_DIPSWITCH, 1, 0, 0, "Event Mode Stages", 64, 8, 7, 2, 0x20, 0x20 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 72, 2, 255, 0, 0x0, 0x0 },
 	{ 0x2, 0x2, RBX_IPT_DIPSWITCH, 1, 0, 0, "Game Over Mode", 74, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog djmain_ipa_hmcompm2[] = {
+	{ 20, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port djmain_ipp_hmcompm2[] = {
 	{ "BTN1", 0, 8 },
@@ -2307,28 +2362,28 @@ static const rbx_ipt_port djmain_ipp_popnstex[] = {
 };
 
 static const rbx_game djmain_games[] = {
-	{ "bm1stmix", NULL, "beatmania (ver JA-B)", "1997", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm1stmix, djmain_roml_bm1stmix, djmain_ipp_bm1stmix, djmain_ipf_bm1stmix, djmain_ips_bm1stmix },
-	{ "bm2ndmix", NULL, "beatmania 2nd MIX (ver JA-B)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm2ndmix, djmain_roml_bm2ndmix, djmain_ipp_bm2ndmix, djmain_ipf_bm2ndmix, djmain_ips_bm2ndmix },
-	{ "bm2ndmixa", "bm2ndmix", "beatmania 2nd MIX (ver JA-A)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm2ndmixa, djmain_roml_bm2ndmixa, djmain_ipp_bm2ndmix, djmain_ipf_bm2ndmix, djmain_ips_bm2ndmix },
-	{ "bm3rdmix", NULL, "beatmania 3rd MIX (ver JA-B)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm3rdmix, djmain_roml_bm3rdmix, djmain_ipp_bm3rdmix, djmain_ipf_bm3rdmix, djmain_ips_bm3rdmix },
-	{ "bm3rdmixa", "bm3rdmix", "beatmania 3rd MIX (ver JA-A)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm3rdmixa, djmain_roml_bm3rdmixa, djmain_ipp_bm3rdmix, djmain_ipf_bm3rdmix, djmain_ips_bm3rdmix },
-	{ "bm3rdmixe", "bm3rdmix", "beatmania 3rd MIX (ver EA-A)", "1998", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bm3rdmixe, djmain_roml_bm3rdmixe, djmain_ipp_bm3rdmix, djmain_ipf_bm3rdmix, djmain_ips_bm3rdmix },
-	{ "bmcompmx", NULL, "beatmania complete MIX (ver JA-C)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcompmx, djmain_roml_bmcompmx, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx },
-	{ "bmcompmxb", "bmcompmx", "beatmania complete MIX (ver JA-B)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcompmxb, djmain_roml_bmcompmxb, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx },
-	{ "bmcmxaac", "bmcompmx", "beatmania complete MIX (ver AA-C)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bmcmxaac, djmain_roml_bmcmxaac, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx },
-	{ "hmcompmx", "bmcompmx", "hiphopmania complete MIX (ver UA-B)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_hmcompmx, djmain_roml_hmcompmx, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx },
-	{ "bscompmx", "bmcompmx", "beatstage complete MIX (ver KA-B)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bscompmx, djmain_roml_bscompmx, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx },
-	{ "bm4thmix", NULL, "beatmania 4th MIX (ver JA-A)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm4thmix, djmain_roml_bm4thmix, djmain_ipp_bm4thmix, djmain_ipf_bm4thmix, djmain_ips_bm4thmix },
-	{ "bs4thmix", "bm4thmix", "beatstage 4th MIX (ver KA-A)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bs4thmix, djmain_roml_bs4thmix, djmain_ipp_bm4thmix, djmain_ipf_bm4thmix, djmain_ips_bm4thmix },
-	{ "bm5thmix", NULL, "beatmania 5th MIX (ver JA-A)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm5thmix, djmain_roml_bm5thmix, djmain_ipp_bm5thmix, djmain_ipf_bm5thmix, djmain_ips_bm5thmix },
-	{ "bmcompm2", NULL, "beatmania complete MIX 2 (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcompm2, djmain_roml_bmcompm2, djmain_ipp_bm5thmix, djmain_ipf_bm5thmix, djmain_ips_bm5thmix },
-	{ "hmcompm2", "bmcompm2", "hiphopmania complete MIX 2 (ver UA-A)", "2000", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_hmcompm2, djmain_roml_hmcompm2, djmain_ipp_hmcompm2, djmain_ipf_hmcompm2, djmain_ips_hmcompm2 },
-	{ "bmclubmx", NULL, "beatmania Club MIX (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmclubmx, djmain_roml_bmclubmx, djmain_ipp_bmclubmx, djmain_ipf_bmclubmx, djmain_ips_bmclubmx },
-	{ "bmdct", NULL, "beatmania featuring Dreams Come True (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmdct, djmain_roml_bmdct, djmain_ipp_bmdct, djmain_ipf_bmdct, djmain_ips_bmdct },
-	{ "bmcorerm", NULL, "beatmania CORE REMIX (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcorerm, djmain_roml_bmcorerm, djmain_ipp_bmcorerm, djmain_ipf_bmcorerm, djmain_ips_bmcorerm },
-	{ "bm6thmix", NULL, "beatmania 6th MIX (ver JA-A)", "2001", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm6thmix, djmain_roml_bm6thmix, djmain_ipp_bm6thmix, djmain_ipf_bm6thmix, djmain_ips_bm6thmix },
-	{ "bm7thmix", NULL, "beatmania 7th MIX (ver JA-B)", "2001", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm7thmix, djmain_roml_bm7thmix, djmain_ipp_bm6thmix, djmain_ipf_bm6thmix, djmain_ips_bm6thmix },
-	{ "bmfinal", NULL, "beatmania THE FINAL (ver JA-A)", "2002", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmfinal, djmain_roml_bmfinal, djmain_ipp_bm6thmix, djmain_ipf_bm6thmix, djmain_ips_bm6thmix },
+	{ "bm1stmix", NULL, "beatmania (ver JA-B)", "1997", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm1stmix, djmain_roml_bm1stmix, djmain_ipp_bm1stmix, djmain_ipf_bm1stmix, djmain_ips_bm1stmix, djmain_ipa_bm1stmix },
+	{ "bm2ndmix", NULL, "beatmania 2nd MIX (ver JA-B)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm2ndmix, djmain_roml_bm2ndmix, djmain_ipp_bm2ndmix, djmain_ipf_bm2ndmix, djmain_ips_bm2ndmix, djmain_ipa_bm2ndmix },
+	{ "bm2ndmixa", "bm2ndmix", "beatmania 2nd MIX (ver JA-A)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm2ndmixa, djmain_roml_bm2ndmixa, djmain_ipp_bm2ndmix, djmain_ipf_bm2ndmix, djmain_ips_bm2ndmix, djmain_ipa_bm2ndmix },
+	{ "bm3rdmix", NULL, "beatmania 3rd MIX (ver JA-B)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm3rdmix, djmain_roml_bm3rdmix, djmain_ipp_bm3rdmix, djmain_ipf_bm3rdmix, djmain_ips_bm3rdmix, djmain_ipa_bm3rdmix },
+	{ "bm3rdmixa", "bm3rdmix", "beatmania 3rd MIX (ver JA-A)", "1998", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm3rdmixa, djmain_roml_bm3rdmixa, djmain_ipp_bm3rdmix, djmain_ipf_bm3rdmix, djmain_ips_bm3rdmix, djmain_ipa_bm3rdmix },
+	{ "bm3rdmixe", "bm3rdmix", "beatmania 3rd MIX (ver EA-A)", "1998", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bm3rdmixe, djmain_roml_bm3rdmixe, djmain_ipp_bm3rdmix, djmain_ipf_bm3rdmix, djmain_ips_bm3rdmix, djmain_ipa_bm3rdmix },
+	{ "bmcompmx", NULL, "beatmania complete MIX (ver JA-C)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcompmx, djmain_roml_bmcompmx, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx, djmain_ipa_bmcompmx },
+	{ "bmcompmxb", "bmcompmx", "beatmania complete MIX (ver JA-B)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcompmxb, djmain_roml_bmcompmxb, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx, djmain_ipa_bmcompmx },
+	{ "bmcmxaac", "bmcompmx", "beatmania complete MIX (ver AA-C)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bmcmxaac, djmain_roml_bmcmxaac, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx, djmain_ipa_bmcompmx },
+	{ "hmcompmx", "bmcompmx", "hiphopmania complete MIX (ver UA-B)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_hmcompmx, djmain_roml_hmcompmx, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx, djmain_ipa_bmcompmx },
+	{ "bscompmx", "bmcompmx", "beatstage complete MIX (ver KA-B)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bscompmx, djmain_roml_bscompmx, djmain_ipp_bmcompmx, djmain_ipf_bmcompmx, djmain_ips_bmcompmx, djmain_ipa_bmcompmx },
+	{ "bm4thmix", NULL, "beatmania 4th MIX (ver JA-A)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm4thmix, djmain_roml_bm4thmix, djmain_ipp_bm4thmix, djmain_ipf_bm4thmix, djmain_ips_bm4thmix, djmain_ipa_bm4thmix },
+	{ "bs4thmix", "bm4thmix", "beatstage 4th MIX (ver KA-A)", "1999", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_bs4thmix, djmain_roml_bs4thmix, djmain_ipp_bm4thmix, djmain_ipf_bm4thmix, djmain_ips_bm4thmix, djmain_ipa_bm4thmix },
+	{ "bm5thmix", NULL, "beatmania 5th MIX (ver JA-A)", "1999", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm5thmix, djmain_roml_bm5thmix, djmain_ipp_bm5thmix, djmain_ipf_bm5thmix, djmain_ips_bm5thmix, djmain_ipa_bm5thmix },
+	{ "bmcompm2", NULL, "beatmania complete MIX 2 (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcompm2, djmain_roml_bmcompm2, djmain_ipp_bm5thmix, djmain_ipf_bm5thmix, djmain_ips_bm5thmix, djmain_ipa_bm5thmix },
+	{ "hmcompm2", "bmcompm2", "hiphopmania complete MIX 2 (ver UA-A)", "2000", "Konami", "Konami DJ Main", "djmainu", 0, 0, djmain_romr_hmcompm2, djmain_roml_hmcompm2, djmain_ipp_hmcompm2, djmain_ipf_hmcompm2, djmain_ips_hmcompm2, djmain_ipa_hmcompm2 },
+	{ "bmclubmx", NULL, "beatmania Club MIX (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmclubmx, djmain_roml_bmclubmx, djmain_ipp_bmclubmx, djmain_ipf_bmclubmx, djmain_ips_bmclubmx, djmain_ipa_bmclubmx },
+	{ "bmdct", NULL, "beatmania featuring Dreams Come True (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmdct, djmain_roml_bmdct, djmain_ipp_bmdct, djmain_ipf_bmdct, djmain_ips_bmdct, djmain_ipa_bmdct },
+	{ "bmcorerm", NULL, "beatmania CORE REMIX (ver JA-A)", "2000", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmcorerm, djmain_roml_bmcorerm, djmain_ipp_bmcorerm, djmain_ipf_bmcorerm, djmain_ips_bmcorerm, djmain_ipa_bmcorerm },
+	{ "bm6thmix", NULL, "beatmania 6th MIX (ver JA-A)", "2001", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm6thmix, djmain_roml_bm6thmix, djmain_ipp_bm6thmix, djmain_ipf_bm6thmix, djmain_ips_bm6thmix, djmain_ipa_bm6thmix },
+	{ "bm7thmix", NULL, "beatmania 7th MIX (ver JA-B)", "2001", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bm7thmix, djmain_roml_bm7thmix, djmain_ipp_bm6thmix, djmain_ipf_bm6thmix, djmain_ips_bm6thmix, djmain_ipa_bm6thmix },
+	{ "bmfinal", NULL, "beatmania THE FINAL (ver JA-A)", "2002", "Konami", "Konami DJ Main", "djmainj", 0, 0, djmain_romr_bmfinal, djmain_roml_bmfinal, djmain_ipp_bm6thmix, djmain_ipf_bm6thmix, djmain_ips_bm6thmix, djmain_ipa_bm6thmix },
 	{ "popn1", NULL, "Pop'n Music (ver TA-A, HDD 1.01)", "1998", "Konami", "Konami DJ Main", "djmaina", 0, 0, djmain_romr_popn1, djmain_roml_popn1, djmain_ipp_popn1, djmain_ipf_popn1, djmain_ips_popn1 },
 	{ "popn1a", "popn1", "Pop'n Music (ver AA-A, HDD 1.00)", "1998", "Konami", "Konami DJ Main", "djmaina", 0, 0, djmain_romr_popn1a, djmain_roml_popn1a, djmain_ipp_popn1, djmain_ipf_popn1, djmain_ips_popn1 },
 	{ "popn1k", "popn1", "Pop'n Music (ver KA-A, HDD 1.01)", "1998", "Konami", "Konami DJ Main", "djmaina", 0, 0, djmain_romr_popn1k, djmain_roml_popn1k, djmain_ipp_popn1, djmain_ipf_popn1, djmain_ips_popn1 },

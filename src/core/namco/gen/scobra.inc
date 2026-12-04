@@ -502,6 +502,10 @@ static const rbx_ipt_field scobra_ipf_darkplnt[] = {
 	{ 0x80, 0x80, RBX_IPT_UNKNOWN, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfc, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog scobra_ipa_darkplnt[] = {
+	{ 18, 25, 10, 10, 0x0, 0x3f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port scobra_ipp_darkplnt[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 3 },
@@ -999,7 +1003,7 @@ static const rbx_game scobra_games[] = {
 	{ "stratgyx", NULL, "Strategy X", "1981", "Konami", "Namco Galaxian", "stratgyx:stratgyx", 0, 0, scobra_romr_stratgyx, scobra_roml_stratgyx, scobra_ipp_stratgyx, scobra_ipf_stratgyx, scobra_ips_stratgyx },
 	{ "stratgys", "stratgyx", "Strategy X (Stern Electronics)", "1981", "Konami (Stern Electronics license)", "Namco Galaxian", "stratgyx:stratgyx", 0, 0, scobra_romr_stratgys, scobra_roml_stratgys, scobra_ipp_stratgyx, scobra_ipf_stratgyx, scobra_ips_stratgyx },
 	{ "strongx", "stratgyx", "Strong X", "1982", "bootleg", "Namco Galaxian", "stratgyx:stratgyx", 0, 0, scobra_romr_strongx, scobra_roml_strongx, scobra_ipp_stratgyx, scobra_ipf_stratgyx, scobra_ips_stratgyx },
-	{ "darkplnt", NULL, "Dark Planet", "1982", "Stern Electronics", "Namco Galaxian", "darkplnt:darkplnt", 180, 0, scobra_romr_darkplnt, scobra_roml_darkplnt, scobra_ipp_darkplnt, scobra_ipf_darkplnt, scobra_ips_darkplnt },
+	{ "darkplnt", NULL, "Dark Planet", "1982", "Stern Electronics", "Namco Galaxian", "darkplnt:darkplnt", 180, 0, scobra_romr_darkplnt, scobra_roml_darkplnt, scobra_ipp_darkplnt, scobra_ipf_darkplnt, scobra_ips_darkplnt, scobra_ipa_darkplnt },
 	{ "tazmani2", "tazmania", "Tazz-Mania (set 2, alt hardware)", "1982", "Stern Electronics", "Namco Galaxian", "type2:tazmani2", 90, 0, scobra_romr_tazmani2, scobra_roml_tazmani2, scobra_ipp_tazmani2, scobra_ipf_tazmani2, scobra_ips_tazmani2 },
 	{ "tazmani3", "tazmania", "Tazz-Mania (Arfyc / Rodmar bootleg)", "1982", "bootleg (Arfyc / Rodmar)", "Namco Galaxian", "tazmani3", 90, 0, scobra_romr_tazmani3, scobra_roml_tazmani3, scobra_ipp_tazmani3, scobra_ipf_tazmani3, scobra_ips_tazmani3 },
 	{ "tazmaniet", "tazmania", "Tazz-Mania - El Trompa (U.R.V. BBCPE bootleg)", "1982", "bootleg (U.R.V. BBCPE)", "Namco Galaxian", "tazmani3:tazmaniet", 90, 0, scobra_romr_tazmaniet, scobra_roml_tazmaniet, scobra_ipp_tazmani3, scobra_ipf_tazmani3, scobra_ips_tazmani3 },

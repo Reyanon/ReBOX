@@ -1,0 +1,162 @@
+{
+"name":"Midway",
+"order":21,
+"games":[
+{
+"rompath":"/roms/demndrgn.zip",
+"title":"Demons & Dragons (prototype)",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1982",
+"genre":"Shooter",
+"marquee":"/marquee/demndrgn.png",
+"snap":"/snap/demndrgn.png",
+"video":"/video/demndrgn.mp4",
+"description":null
+},
+{
+"rompath":"/roms/ebases.zip",
+"title":"Extra Bases",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1980",
+"genre":"Sports",
+"marquee":"/marquee/ebases.png",
+"snap":"/snap/ebases.png",
+"video":"/video/ebases.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gorf.zip",
+"title":"Gorf",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1981",
+"genre":"Shooter",
+"marquee":"/marquee/gorf.png",
+"snap":"/snap/gorf.png",
+"video":"/video/gorf.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gorfpgm1.zip",
+"title":"Gorf (program 1)",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1981",
+"genre":"Shooter",
+"marquee":"/marquee/gorfpgm1.png",
+"snap":"/snap/gorfpgm1.png",
+"video":"/video/gorfpgm1.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gorfpgm1f.zip",
+"title":"Gorf (program 1, with French language ROM)",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1981",
+"genre":"Shooter",
+"marquee":"/marquee/gorfpgm1f.png",
+"snap":"/snap/gorfpgm1f.png",
+"video":"/video/gorfpgm1f.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gorfpgm1g.zip",
+"title":"Gorf (program 1, with German language ROM)",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1981",
+"genre":"Shooter",
+"marquee":"/marquee/gorfpgm1g.png",
+"snap":"/snap/gorfpgm1g.png",
+"video":"/video/gorfpgm1g.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gorfirec.zip",
+"title":"Gorf (Spain, Irecsa license)",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1981",
+"genre":"Shooter",
+"marquee":"/marquee/gorfirec.png",
+"snap":"/snap/gorfirec.png",
+"video":"/video/gorfirec.mp4",
+"description":null
+},
+{
+"rompath":"/roms/profpac.zip",
+"title":"Professor Pac-Man",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1983",
+"genre":"Quiz",
+"marquee":"/marquee/profpac.png",
+"snap":"/snap/profpac.png",
+"video":"/video/profpac.mp4",
+"description":null
+},
+{
+"rompath":"/roms/seawolf2.zip",
+"title":"Sea Wolf II",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1978",
+"genre":"Shooter",
+"marquee":"/marquee/seawolf2.png",
+"snap":"/snap/seawolf2.png",
+"video":"/video/seawolf2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/spacezap.zip",
+"title":"Space Zap (Midway)",
+"board":"Astrocade",
+"publisher":"Midway",
+"year":"1980",
+"genre":"Shooter",
+"marquee":"/marquee/spacezap.png",
+"snap":"/snap/spacezap.png",
+"video":"/video/spacezap.mp4",
+"description":null
+},
+{
+"rompath":"/roms/robby.zip",
+"title":"The Adventures of Robby Roto!",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1981",
+"genre":"Maze",
+"marquee":"/marquee/robby.png",
+"snap":"/snap/robby.png",
+"video":"/video/robby.mp4",
+"description":null
+},
+{
+"rompath":"/roms/wow.zip",
+"title":"Wizard of Wor",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1980",
+"genre":"Maze",
+"marquee":"/marquee/wow.png",
+"snap":"/snap/wow.png",
+"video":"/video/wow.mp4",
+"description":null
+},
+{
+"rompath":"/roms/wowg.zip",
+"title":"Wizard of Wor (with German language ROM)",
+"board":"Astrocade",
+"publisher":"Dave Nutting Associates",
+"year":"1980",
+"genre":"Maze",
+"marquee":"/marquee/wowg.png",
+"snap":"/snap/wowg.png",
+"video":"/video/wowg.mp4",
+"description":null
+}
+]
+}

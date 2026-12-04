@@ -122,6 +122,15 @@ static const rbx_ipt_field rampart_ipf_rampart[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff00, 0xff00, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog rampart_ipa_rampart[] = {
+	{ 21, 100, 30, 30, 0x0, 0xff, 1 },
+	{ 22, 100, 30, 30, 0x0, 0xff, 1 },
+	{ 23, 100, 30, 30, 0x0, 0xff, 1 },
+	{ 24, 100, 30, 30, 0x0, 0xff, 1 },
+	{ 25, 100, 30, 30, 0x0, 0xff, 1 },
+	{ 27, 100, 30, 30, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port rampart_ipp_rampart[] = {
 	{ "IN0", 0, 10 },
 	{ "IN1", 10, 9 },
@@ -235,7 +244,7 @@ static const rbx_ipt_port rampart_ipp_rampartj[] = {
 };
 
 static const rbx_game rampart_games[] = {
-	{ "rampart", NULL, "Rampart (Trackball)", "1990", "Atari Games", "Atari Rampart", "rampart", 0, 0, rampart_romr_rampart, rampart_roml_rampart, rampart_ipp_rampart, rampart_ipf_rampart, rampart_ips_rampart },
+	{ "rampart", NULL, "Rampart (Trackball)", "1990", "Atari Games", "Atari Rampart", "rampart", 0, 0, rampart_romr_rampart, rampart_roml_rampart, rampart_ipp_rampart, rampart_ipf_rampart, rampart_ips_rampart, rampart_ipa_rampart },
 	{ "rampart2p", "rampart", "Rampart (Joystick, bigger ROMs)", "1990", "Atari Games", "Atari Rampart", "rampart", 0, 0, rampart_romr_rampart2p, rampart_roml_rampart2p, rampart_ipp_rampart2p, rampart_ipf_rampart2p, rampart_ips_rampart2p },
 	{ "rampart2pa", "rampart", "Rampart (Joystick, smaller ROMs)", "1990", "Atari Games", "Atari Rampart", "rampart", 0, 0, rampart_romr_rampart2pa, rampart_roml_rampart2pa, rampart_ipp_rampart2p, rampart_ipf_rampart2p, rampart_ips_rampart2p },
 	{ "rampartj", "rampart", "Rampart (Japan, Joystick)", "1990", "Atari Games", "Atari Rampart", "rampart", 0, 0, rampart_romr_rampartj, rampart_roml_rampartj, rampart_ipp_rampartj, rampart_ipf_rampartj, rampart_ips_rampartj },

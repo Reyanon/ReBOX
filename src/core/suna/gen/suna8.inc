@@ -727,6 +727,11 @@ static const rbx_ipt_field suna8_ipf_brickzn[] = {
 	{ 0x40, 0x40, RBX_IPT_CONFIG, 1, 0, 0, "6: Unused?", 56, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_BUTTON3, 1, 0, 0, "Finish Stage (Cheat)", 58, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog suna8_ipa_brickzn[] = {
+	{ 25, 30, 15, 15, 0x0, 0xff, 1 },
+	{ 26, 30, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port suna8_ipp_brickzn[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -833,6 +838,11 @@ static const rbx_ipt_field suna8_ipf_brickznv6[] = {
 	{ 0x20, 0x20, RBX_IPT_CONFIG, 1, 0, 0, "5: Unused?", 52, 2, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x40, RBX_IPT_CONFIG, 1, 0, 0, "6: Unused?", 54, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_BUTTON3, 1, 0, 0, "Finish Stage (Cheat)", 56, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog suna8_ipa_brickznv6[] = {
+	{ 26, 30, 15, 15, 0x0, 0xff, 1 },
+	{ 27, 30, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port suna8_ipp_brickznv6[] = {
 	{ "P1", 0, 8 },
@@ -1267,9 +1277,9 @@ static const rbx_game suna8_games[] = {
 	{ "hardhea2", NULL, "Hard Head 2 (v2.0, Music Program v2.4)", "1991", "SunA", "SunA 8 Bit", "hardhea2:hardhea2", 0, 0, suna8_romr_hardhea2, suna8_roml_hardhea2, suna8_ipp_hardhea2, suna8_ipf_hardhea2, suna8_ips_hardhea2 },
 	{ "hardhea2a", "hardhea2", "Hard Head 2 (v2.0, Music Program v2.0)", "1991", "SunA", "SunA 8 Bit", "hardhea2:hardhea2", 0, 0, suna8_romr_hardhea2a, suna8_roml_hardhea2a, suna8_ipp_hardhea2, suna8_ipf_hardhea2, suna8_ips_hardhea2 },
 	{ "hardhea2b", "hardhea2", "Hard Head 2 (v2.0, bootleg)", "1991", "bootleg", "SunA 8 Bit", "hardhea2b:hardhea2b", 0, RBX_GF_NOT_WORKING, suna8_romr_hardhea2b, suna8_roml_hardhea2b, suna8_ipp_hardhea2, suna8_ipf_hardhea2, suna8_ips_hardhea2 },
-	{ "brickzn", NULL, "Brick Zone (v6.0, Joystick)", "1992", "SunA", "SunA 8 Bit", "brickzn:brickzn", 90, 0, suna8_romr_brickzn, suna8_roml_brickzn, suna8_ipp_brickznv6, suna8_ipf_brickznv6, suna8_ips_brickznv6 },
-	{ "brickznv5", "brickzn", "Brick Zone (v5.0, Joystick)", "1992", "SunA", "SunA 8 Bit", "brickzn:brickznv5", 90, 0, suna8_romr_brickznv5, suna8_roml_brickznv5, suna8_ipp_brickzn, suna8_ipf_brickzn, suna8_ips_brickzn },
-	{ "brickznv4", "brickzn", "Brick Zone (v4.0, Spinner)", "1992", "SunA", "SunA 8 Bit", "brickzn:brickznv4", 90, 0, suna8_romr_brickznv4, suna8_roml_brickznv4, suna8_ipp_brickzn, suna8_ipf_brickzn, suna8_ips_brickzn },
-	{ "brickzn11", "brickzn", "Brick Zone (v1.1, Spinner)", "1992", "SunA", "SunA 8 Bit", "brickzn11:brickzn11", 90, 0, suna8_romr_brickzn11, suna8_roml_brickzn11, suna8_ipp_brickzn, suna8_ipf_brickzn, suna8_ips_brickzn },
+	{ "brickzn", NULL, "Brick Zone (v6.0, Joystick)", "1992", "SunA", "SunA 8 Bit", "brickzn:brickzn", 90, 0, suna8_romr_brickzn, suna8_roml_brickzn, suna8_ipp_brickznv6, suna8_ipf_brickznv6, suna8_ips_brickznv6, suna8_ipa_brickznv6 },
+	{ "brickznv5", "brickzn", "Brick Zone (v5.0, Joystick)", "1992", "SunA", "SunA 8 Bit", "brickzn:brickznv5", 90, 0, suna8_romr_brickznv5, suna8_roml_brickznv5, suna8_ipp_brickzn, suna8_ipf_brickzn, suna8_ips_brickzn, suna8_ipa_brickzn },
+	{ "brickznv4", "brickzn", "Brick Zone (v4.0, Spinner)", "1992", "SunA", "SunA 8 Bit", "brickzn:brickznv4", 90, 0, suna8_romr_brickznv4, suna8_roml_brickznv4, suna8_ipp_brickzn, suna8_ipf_brickzn, suna8_ips_brickzn, suna8_ipa_brickzn },
+	{ "brickzn11", "brickzn", "Brick Zone (v1.1, Spinner)", "1992", "SunA", "SunA 8 Bit", "brickzn11:brickzn11", 90, 0, suna8_romr_brickzn11, suna8_roml_brickzn11, suna8_ipp_brickzn, suna8_ipf_brickzn, suna8_ips_brickzn, suna8_ipa_brickzn },
 };
 #define SUNA8_GAME_COUNT 22

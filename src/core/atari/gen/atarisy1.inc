@@ -1570,6 +1570,13 @@ static const rbx_ipt_field atarisy1_ipf_marble[] = {
 	{ 0x60, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarisy1_ipa_marble[] = {
+	{ 0, 30, 30, 30, 0x0, 0xff, 1 },
+	{ 1, 30, 30, 30, 0x0, 0xff, 0 },
+	{ 2, 30, 30, 30, 0x0, 0xff, 1 },
+	{ 3, 30, 30, 30, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarisy1_ipp_marble[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -1646,6 +1653,13 @@ static const rbx_ipt_field atarisy1_ipf_reliefs1[] = {
 	{ 0x60, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarisy1_ipa_reliefs1[] = {
+	{ 0, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 1, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 2, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 3, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarisy1_ipp_reliefs1[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -1681,6 +1695,11 @@ static const rbx_ipt_field atarisy1_ipf_roadblst[] = {
 	{ 0x10, 0x0, RBX_IPT_CUSTOM, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x60, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog atarisy1_ipa_roadblst[] = {
+	{ 0, 50, 5, 5, 0x0, 0x7f, 1 },
+	{ 1, 100, 64, 64, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port atarisy1_ipp_roadblst[] = {
 	{ "IN0", 0, 1 },
@@ -1718,6 +1737,11 @@ static const rbx_ipt_field atarisy1_ipf_roadrunn[] = {
 	{ 0x60, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_CUSTOM, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarisy1_ipa_roadrunn[] = {
+	{ 0, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 1, 100, 10, 10, 0x10, 0xf0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarisy1_ipp_roadrunn[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -1729,11 +1753,11 @@ static const rbx_ipt_port atarisy1_ipp_roadrunn[] = {
 };
 
 static const rbx_game atarisy1_games[] = {
-	{ "marble", "atarisy1", "Marble Madness (set 1)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble, atarisy1_roml_marble, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble },
-	{ "marble2", "marble", "Marble Madness (set 2)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble2, atarisy1_roml_marble2, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble },
-	{ "marble3", "marble", "Marble Madness (set 3)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble3, atarisy1_roml_marble3, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble },
-	{ "marble4", "marble", "Marble Madness (set 4)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble4, atarisy1_roml_marble4, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble },
-	{ "marble5", "marble", "Marble Madness (set 5 - LSI Cartridge)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble5, atarisy1_roml_marble5, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble },
+	{ "marble", "atarisy1", "Marble Madness (set 1)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble, atarisy1_roml_marble, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble, atarisy1_ipa_marble },
+	{ "marble2", "marble", "Marble Madness (set 2)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble2, atarisy1_roml_marble2, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble, atarisy1_ipa_marble },
+	{ "marble3", "marble", "Marble Madness (set 3)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble3, atarisy1_roml_marble3, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble, atarisy1_ipa_marble },
+	{ "marble4", "marble", "Marble Madness (set 4)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble4, atarisy1_roml_marble4, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble, atarisy1_ipa_marble },
+	{ "marble5", "marble", "Marble Madness (set 5 - LSI Cartridge)", "1984", "Atari Games", "Atari System 1", "marble:marble", 0, 0, atarisy1_romr_marble5, atarisy1_roml_marble5, atarisy1_ipp_marble, atarisy1_ipf_marble, atarisy1_ips_marble, atarisy1_ipa_marble },
 	{ "peterpak", "atarisy1", "Peter Pack Rat", "1984", "Atari Games", "Atari System 1", "peterpak:peterpak", 0, 0, atarisy1_romr_peterpak, atarisy1_roml_peterpak, atarisy1_ipp_peterpak, atarisy1_ipf_peterpak, atarisy1_ips_peterpak },
 	{ "indytemp", "atarisy1", "Indiana Jones and the Temple of Doom (set 1)", "1985", "Atari Games", "Atari System 1", "indytemp:indytemp", 0, RBX_GF_IMPERFECT_SND, atarisy1_romr_indytemp, atarisy1_roml_indytemp, atarisy1_ipp_indytemp, atarisy1_ipf_indytemp, atarisy1_ips_indytemp },
 	{ "indytemp2", "indytemp", "Indiana Jones and the Temple of Doom (set 2)", "1985", "Atari Games", "Atari System 1", "indytemp:indytemp", 0, RBX_GF_IMPERFECT_SND, atarisy1_romr_indytemp2, atarisy1_roml_indytemp2, atarisy1_ipp_indytemp, atarisy1_ipf_indytemp, atarisy1_ips_indytemp },
@@ -1741,20 +1765,20 @@ static const rbx_game atarisy1_games[] = {
 	{ "indytemp4", "indytemp", "Indiana Jones and the Temple of Doom (set 4)", "1985", "Atari Games", "Atari System 1", "indytemp:indytemp", 0, RBX_GF_IMPERFECT_SND, atarisy1_romr_indytemp4, atarisy1_roml_indytemp4, atarisy1_ipp_indytemp, atarisy1_ipf_indytemp, atarisy1_ips_indytemp },
 	{ "indytempd", "indytemp", "Indiana Jones and the Temple of Doom (German)", "1985", "Atari Games", "Atari System 1", "indytemp:indytemp", 0, RBX_GF_IMPERFECT_SND, atarisy1_romr_indytempd, atarisy1_roml_indytempd, atarisy1_ipp_indytemp, atarisy1_ipf_indytemp, atarisy1_ips_indytemp },
 	{ "indytempc", "indytemp", "Indiana Jones and the Temple of Doom (cocktail)", "1985", "Atari Games", "Atari System 1", "indytemp:indytemp", 0, RBX_GF_IMPERFECT_SND, atarisy1_romr_indytempc, atarisy1_roml_indytempc, atarisy1_ipp_indytemc, atarisy1_ipf_indytemc, atarisy1_ips_indytemc },
-	{ "roadrunn", "atarisy1", "Road Runner (rev 2)", "1985", "Atari Games", "Atari System 1", "roadrunn:roadrunn", 0, 0, atarisy1_romr_roadrunn, atarisy1_roml_roadrunn, atarisy1_ipp_roadrunn, atarisy1_ipf_roadrunn, atarisy1_ips_roadrunn },
-	{ "roadrunn2", "roadrunn", "Road Runner (rev 1+)", "1985", "Atari Games", "Atari System 1", "roadrunn:roadrunn", 0, 0, atarisy1_romr_roadrunn2, atarisy1_roml_roadrunn2, atarisy1_ipp_roadrunn, atarisy1_ipf_roadrunn, atarisy1_ips_roadrunn },
-	{ "roadrunn1", "roadrunn", "Road Runner (rev 1)", "1985", "Atari Games", "Atari System 1", "roadrunn:roadrunn", 0, 0, atarisy1_romr_roadrunn1, atarisy1_roml_roadrunn1, atarisy1_ipp_roadrunn, atarisy1_ipf_roadrunn, atarisy1_ips_roadrunn },
-	{ "roadblst", "atarisy1", "Road Blasters (upright, rev 4)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblst, atarisy1_roml_roadblst, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstg", "roadblst", "Road Blasters (upright, German, rev 3)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstg, atarisy1_roml_roadblstg, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblst3", "roadblst", "Road Blasters (upright, rev 3)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblst3, atarisy1_roml_roadblst3, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstg2", "roadblst", "Road Blasters (upright, German, rev 2)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblstg2, atarisy1_roml_roadblstg2, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblst2", "roadblst", "Road Blasters (upright, rev 2)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblst2, atarisy1_roml_roadblst2, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstg1", "roadblst", "Road Blasters (upright, German, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstg1, atarisy1_roml_roadblstg1, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblst1", "roadblst", "Road Blasters (upright, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblst1, atarisy1_roml_roadblst1, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstc", "roadblst", "Road Blasters (cockpit, rev 2)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblstc, atarisy1_roml_roadblstc, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstcg", "roadblst", "Road Blasters (cockpit, German, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstcg, atarisy1_roml_roadblstcg, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstc1", "roadblst", "Road Blasters (cockpit, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstc1, atarisy1_roml_roadblstc1, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "roadblstgu", "roadblst", "Road Blasters (upright, German, rev ?)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstgu, atarisy1_roml_roadblstgu, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst },
-	{ "reliefs1", "atarisy1", "Relief Pitcher (System 1, prototype)", "1986", "Atari Games", "Atari System 1", "reliefs1:reliefs1", 0, 0, atarisy1_romr_reliefs1, atarisy1_roml_reliefs1, atarisy1_ipp_reliefs1, atarisy1_ipf_reliefs1, atarisy1_ips_reliefs1 },
+	{ "roadrunn", "atarisy1", "Road Runner (rev 2)", "1985", "Atari Games", "Atari System 1", "roadrunn:roadrunn", 0, 0, atarisy1_romr_roadrunn, atarisy1_roml_roadrunn, atarisy1_ipp_roadrunn, atarisy1_ipf_roadrunn, atarisy1_ips_roadrunn, atarisy1_ipa_roadrunn },
+	{ "roadrunn2", "roadrunn", "Road Runner (rev 1+)", "1985", "Atari Games", "Atari System 1", "roadrunn:roadrunn", 0, 0, atarisy1_romr_roadrunn2, atarisy1_roml_roadrunn2, atarisy1_ipp_roadrunn, atarisy1_ipf_roadrunn, atarisy1_ips_roadrunn, atarisy1_ipa_roadrunn },
+	{ "roadrunn1", "roadrunn", "Road Runner (rev 1)", "1985", "Atari Games", "Atari System 1", "roadrunn:roadrunn", 0, 0, atarisy1_romr_roadrunn1, atarisy1_roml_roadrunn1, atarisy1_ipp_roadrunn, atarisy1_ipf_roadrunn, atarisy1_ips_roadrunn, atarisy1_ipa_roadrunn },
+	{ "roadblst", "atarisy1", "Road Blasters (upright, rev 4)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblst, atarisy1_roml_roadblst, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstg", "roadblst", "Road Blasters (upright, German, rev 3)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstg, atarisy1_roml_roadblstg, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblst3", "roadblst", "Road Blasters (upright, rev 3)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblst3, atarisy1_roml_roadblst3, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstg2", "roadblst", "Road Blasters (upright, German, rev 2)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblstg2, atarisy1_roml_roadblstg2, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblst2", "roadblst", "Road Blasters (upright, rev 2)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblst2, atarisy1_roml_roadblst2, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstg1", "roadblst", "Road Blasters (upright, German, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstg1, atarisy1_roml_roadblstg1, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblst1", "roadblst", "Road Blasters (upright, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblst1, atarisy1_roml_roadblst1, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstc", "roadblst", "Road Blasters (cockpit, rev 2)", "1987", "Atari Games", "Atari System 1", "roadb110:roadblst", 0, 0, atarisy1_romr_roadblstc, atarisy1_roml_roadblstc, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstcg", "roadblst", "Road Blasters (cockpit, German, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstcg, atarisy1_roml_roadblstcg, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstc1", "roadblst", "Road Blasters (cockpit, rev 1)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstc1, atarisy1_roml_roadblstc1, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "roadblstgu", "roadblst", "Road Blasters (upright, German, rev ?)", "1987", "Atari Games", "Atari System 1", "roadb109:roadblst", 0, 0, atarisy1_romr_roadblstgu, atarisy1_roml_roadblstgu, atarisy1_ipp_roadblst, atarisy1_ipf_roadblst, atarisy1_ips_roadblst, atarisy1_ipa_roadblst },
+	{ "reliefs1", "atarisy1", "Relief Pitcher (System 1, prototype)", "1986", "Atari Games", "Atari System 1", "reliefs1:reliefs1", 0, 0, atarisy1_romr_reliefs1, atarisy1_roml_reliefs1, atarisy1_ipp_reliefs1, atarisy1_ipf_reliefs1, atarisy1_ips_reliefs1, atarisy1_ipa_reliefs1 },
 };
 #define ATARISY1_GAME_COUNT 27

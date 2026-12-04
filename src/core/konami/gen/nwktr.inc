@@ -910,6 +910,13 @@ static const rbx_ipt_field nwktr_ipf_nwktr_gm[] = {
 	{ 0xfff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0xfff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nwktr_ipa_nwktr_gm[] = {
+	{ 18, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 19, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 20, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 21, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nwktr_ipp_nwktr_gm[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 1 },
@@ -968,6 +975,14 @@ static const rbx_ipt_field nwktr_ipf_nwktr_gn[] = {
 	{ 0xfff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nwktr_ipa_nwktr_gn[] = {
+	{ 20, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 21, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 22, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 23, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 24, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nwktr_ipp_nwktr_gn[] = {
 	{ "IN0", 0, 6 },
 	{ "IN1", 6, 1 },
@@ -1023,6 +1038,12 @@ static const rbx_ipt_field nwktr_ipf_nwktr_gq[] = {
 	{ 0xfff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0xfff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0xfff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog nwktr_ipa_nwktr_gq[] = {
+	{ 18, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 19, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 20, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nwktr_ipp_nwktr_gq[] = {
 	{ "IN0", 0, 4 },
@@ -1082,6 +1103,14 @@ static const rbx_ipt_field nwktr_ipf_thrillde[] = {
 	{ 0xfff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nwktr_ipa_thrillde[] = {
+	{ 20, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 21, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 22, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 23, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 24, 100, 60, 60, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nwktr_ipp_thrillde[] = {
 	{ "IN0", 0, 6 },
 	{ "IN1", 6, 1 },
@@ -1096,41 +1125,41 @@ static const rbx_ipt_port nwktr_ipp_thrillde[] = {
 };
 
 static const rbx_game nwktr_games[] = {
-	{ "racingj", NULL, "Racing Jam (GQ676UAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj, nwktr_roml_racingj, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingje", "racingj", "Racing Jam (GQ676EAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingje, nwktr_roml_racingje, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingjj", "racingj", "Racing Jam (GQ676JAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjj, nwktr_roml_racingjj, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingja", "racingj", "Racing Jam (GQ676AAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingja, nwktr_roml_racingja, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingjm", "racingj", "Racing Jam (GM676UAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjm, nwktr_roml_racingjm, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingjme", "racingj", "Racing Jam (GM676EAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjme, nwktr_roml_racingjme, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingjmj", "racingj", "Racing Jam (GM676JAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjmj, nwktr_roml_racingjmj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingjma", "racingj", "Racing Jam (GM676AAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjma, nwktr_roml_racingjma, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingjn", "racingj", "Racing Jam (GN676UAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjn, nwktr_roml_racingjn, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingjne", "racingj", "Racing Jam (GN676EAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjne, nwktr_roml_racingjne, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingjnj", "racingj", "Racing Jam (GN676JAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjnj, nwktr_roml_racingjnj, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingjna", "racingj", "Racing Jam (GN676AAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjna, nwktr_roml_racingjna, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingj2", NULL, "Racing Jam: Chapter II (GQ888UAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2, nwktr_roml_racingj2, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingj2e", "racingj2", "Racing Jam: Chapter II (GQ888EAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2e, nwktr_roml_racingj2e, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingj2j", "racingj2", "Racing Jam: Chapter II (GQ888JAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2j, nwktr_roml_racingj2j, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingj2a", "racingj2", "Racing Jam: Chapter II (GQ888AAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2a, nwktr_roml_racingj2a, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq },
-	{ "racingj2m", "racingj2", "Racing Jam: Chapter II (GM888UAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2m, nwktr_roml_racingj2m, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingj2me", "racingj2", "Racing Jam: Chapter II (GM888EAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2me, nwktr_roml_racingj2me, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingj2mj", "racingj2", "Racing Jam: Chapter II (GM888JAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2mj, nwktr_roml_racingj2mj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingj2ma", "racingj2", "Racing Jam: Chapter II (GM888AAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2ma, nwktr_roml_racingj2ma, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "racingj2n", "racingj2", "Racing Jam: Chapter II (GN888UAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2n, nwktr_roml_racingj2n, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingj2ne", "racingj2", "Racing Jam: Chapter II (GN888EAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2ne, nwktr_roml_racingj2ne, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingj2nj", "racingj2", "Racing Jam: Chapter II (GN888JAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2nj, nwktr_roml_racingj2nj, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "racingj2na", "racingj2", "Racing Jam: Chapter II (GN888AAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2na, nwktr_roml_racingj2na, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "thrilld", NULL, "Thrill Drive (UDE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilld, nwktr_roml_thrilld, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "thrilldj", "thrilld", "Thrill Drive (JCE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldj, nwktr_roml_thrilldj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "thrilldja", "thrilld", "Thrill Drive (JAE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldja, nwktr_roml_thrilldja, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "thrillde", "thrilld", "Thrill Drive (EDE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrillde, nwktr_roml_thrillde, nwktr_ipp_thrillde, nwktr_ipf_thrillde, nwktr_ips_thrillde },
-	{ "thrillda", "thrilld", "Thrill Drive (ACE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrillda, nwktr_roml_thrillda, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "thrilldab", "thrilld", "Thrill Drive (ABE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldab, nwktr_roml_thrilldab, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "thrilldb", "thrilld", "Thrill Drive (UDB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldb, nwktr_roml_thrilldb, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "thrilldbj", "thrilld", "Thrill Drive (JCB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbj, nwktr_roml_thrilldbj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "thrilldbja", "thrilld", "Thrill Drive (JAB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbja, nwktr_roml_thrilldbja, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
-	{ "thrilldbe", "thrilld", "Thrill Drive (EDB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbe, nwktr_roml_thrilldbe, nwktr_ipp_thrillde, nwktr_ipf_thrillde, nwktr_ips_thrillde },
-	{ "thrilldba", "thrilld", "Thrill Drive (ACB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldba, nwktr_roml_thrilldba, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm },
-	{ "thrilldbab", "thrilld", "Thrill Drive (ABB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbab, nwktr_roml_thrilldbab, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn },
+	{ "racingj", NULL, "Racing Jam (GQ676UAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj, nwktr_roml_racingj, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingje", "racingj", "Racing Jam (GQ676EAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingje, nwktr_roml_racingje, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingjj", "racingj", "Racing Jam (GQ676JAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjj, nwktr_roml_racingjj, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingja", "racingj", "Racing Jam (GQ676AAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingja, nwktr_roml_racingja, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingjm", "racingj", "Racing Jam (GM676UAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjm, nwktr_roml_racingjm, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingjme", "racingj", "Racing Jam (GM676EAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjme, nwktr_roml_racingjme, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingjmj", "racingj", "Racing Jam (GM676JAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjmj, nwktr_roml_racingjmj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingjma", "racingj", "Racing Jam (GM676AAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjma, nwktr_roml_racingjma, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingjn", "racingj", "Racing Jam (GN676UAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjn, nwktr_roml_racingjn, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingjne", "racingj", "Racing Jam (GN676EAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjne, nwktr_roml_racingjne, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingjnj", "racingj", "Racing Jam (GN676JAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjnj, nwktr_roml_racingjnj, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingjna", "racingj", "Racing Jam (GN676AAC)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingjna, nwktr_roml_racingjna, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingj2", NULL, "Racing Jam: Chapter II (GQ888UAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2, nwktr_roml_racingj2, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingj2e", "racingj2", "Racing Jam: Chapter II (GQ888EAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2e, nwktr_roml_racingj2e, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingj2j", "racingj2", "Racing Jam: Chapter II (GQ888JAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2j, nwktr_roml_racingj2j, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingj2a", "racingj2", "Racing Jam: Chapter II (GQ888AAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2a, nwktr_roml_racingj2a, nwktr_ipp_nwktr_gq, nwktr_ipf_nwktr_gq, nwktr_ips_nwktr_gq, nwktr_ipa_nwktr_gq },
+	{ "racingj2m", "racingj2", "Racing Jam: Chapter II (GM888UAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2m, nwktr_roml_racingj2m, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingj2me", "racingj2", "Racing Jam: Chapter II (GM888EAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2me, nwktr_roml_racingj2me, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingj2mj", "racingj2", "Racing Jam: Chapter II (GM888JAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2mj, nwktr_roml_racingj2mj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingj2ma", "racingj2", "Racing Jam: Chapter II (GM888AAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2ma, nwktr_roml_racingj2ma, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "racingj2n", "racingj2", "Racing Jam: Chapter II (GN888UAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2n, nwktr_roml_racingj2n, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingj2ne", "racingj2", "Racing Jam: Chapter II (GN888EAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2ne, nwktr_roml_racingj2ne, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingj2nj", "racingj2", "Racing Jam: Chapter II (GN888JAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2nj, nwktr_roml_racingj2nj, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "racingj2na", "racingj2", "Racing Jam: Chapter II (GN888AAA)", "1998", "Konami", "Konami NWK-TR", "nwktr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_racingj2na, nwktr_roml_racingj2na, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "thrilld", NULL, "Thrill Drive (UDE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilld, nwktr_roml_thrilld, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "thrilldj", "thrilld", "Thrill Drive (JCE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldj, nwktr_roml_thrilldj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "thrilldja", "thrilld", "Thrill Drive (JAE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldja, nwktr_roml_thrilldja, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "thrillde", "thrilld", "Thrill Drive (EDE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrillde, nwktr_roml_thrillde, nwktr_ipp_thrillde, nwktr_ipf_thrillde, nwktr_ips_thrillde, nwktr_ipa_thrillde },
+	{ "thrillda", "thrilld", "Thrill Drive (ACE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrillda, nwktr_roml_thrillda, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "thrilldab", "thrilld", "Thrill Drive (ABE)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldab, nwktr_roml_thrilldab, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "thrilldb", "thrilld", "Thrill Drive (UDB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldb, nwktr_roml_thrilldb, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "thrilldbj", "thrilld", "Thrill Drive (JCB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbj, nwktr_roml_thrilldbj, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "thrilldbja", "thrilld", "Thrill Drive (JAB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbja, nwktr_roml_thrilldbja, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
+	{ "thrilldbe", "thrilld", "Thrill Drive (EDB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbe, nwktr_roml_thrilldbe, nwktr_ipp_thrillde, nwktr_ipf_thrillde, nwktr_ips_thrillde, nwktr_ipa_thrillde },
+	{ "thrilldba", "thrilld", "Thrill Drive (ACB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldba, nwktr_roml_thrilldba, nwktr_ipp_nwktr_gm, nwktr_ipf_nwktr_gm, nwktr_ips_nwktr_gm, nwktr_ipa_nwktr_gm },
+	{ "thrilldbab", "thrilld", "Thrill Drive (ABB)", "1998", "Konami", "Konami NWK-TR", "nwktr_lan_b", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nwktr_romr_thrilldbab, nwktr_roml_thrilldbab, nwktr_ipp_nwktr_gn, nwktr_ipf_nwktr_gn, nwktr_ips_nwktr_gn, nwktr_ipa_nwktr_gn },
 };
 #define NWKTR_GAME_COUNT 36

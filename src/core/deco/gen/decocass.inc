@@ -1313,6 +1313,13 @@ static const rbx_ipt_field decocass_ipf_castfant[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_castfant[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_castfant[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1396,6 +1403,13 @@ static const rbx_ipt_field decocass_ipf_cbdash[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 20, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x18, 0x18, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 26, 4, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cbdash[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cbdash[] = {
 	{ "IN0", 0, 8 },
@@ -1482,6 +1496,13 @@ static const rbx_ipt_field decocass_ipf_cbtime[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Enemies", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "End of Level Pepper", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cbtime[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cbtime[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1567,6 +1588,13 @@ static const rbx_ipt_field decocass_ipf_cburnrub[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Allow Continue", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cburnrub[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cburnrub[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1651,6 +1679,13 @@ static const rbx_ipt_field decocass_ipf_cdiscon1[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Music Weapons", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cdiscon1[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cdiscon1[] = {
 	{ "IN0", 0, 8 },
@@ -1788,6 +1823,13 @@ static const rbx_ipt_field decocass_ipf_cdsteljn[] = {
 	{ 0x40, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cdsteljn[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cdsteljn[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1881,6 +1923,13 @@ static const rbx_ipt_field decocass_ipf_cexplore[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Number of UFOs", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cexplore[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cexplore[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1965,6 +2014,13 @@ static const rbx_ipt_field decocass_ipf_cfboy0a1[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Points", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Number of Alien Missiles", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Alien Craft Movement", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cfboy0a1[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cfboy0a1[] = {
 	{ "IN0", 0, 8 },
@@ -2051,6 +2107,13 @@ static const rbx_ipt_field decocass_ipf_cfghtice[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Enemy's Speed", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cfghtice[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cfghtice[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2135,6 +2198,13 @@ static const rbx_ipt_field decocass_ipf_cfishing[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cfishing[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cfishing[] = {
 	{ "IN0", 0, 8 },
@@ -2221,6 +2291,13 @@ static const rbx_ipt_field decocass_ipf_cflyball[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Push Backs", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cflyball[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cflyball[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2305,6 +2382,13 @@ static const rbx_ipt_field decocass_ipf_cgraplop[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Number of Up Sign", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Falling Speed", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cgraplop[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cgraplop[] = {
 	{ "IN0", 0, 8 },
@@ -2392,6 +2476,13 @@ static const rbx_ipt_field decocass_ipf_chwy[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_chwy[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_chwy[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2478,6 +2569,13 @@ static const rbx_ipt_field decocass_ipf_clapapa[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_clapapa[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_clapapa[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2563,6 +2661,13 @@ static const rbx_ipt_field decocass_ipf_clocknch[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Game Speed", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_clocknch[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_clocknch[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2647,6 +2752,13 @@ static const rbx_ipt_field decocass_ipf_clocknchj[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 18, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 4, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_clocknchj[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_clocknchj[] = {
 	{ "IN0", 0, 8 },
@@ -2734,6 +2846,13 @@ static const rbx_ipt_field decocass_ipf_cluckypo[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Show Dealer Hand", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cluckypo[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cluckypo[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2820,6 +2939,13 @@ static const rbx_ipt_field decocass_ipf_cmanhat[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cmanhat[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cmanhat[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2903,6 +3029,13 @@ static const rbx_ipt_field decocass_ipf_cmissnx[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 20, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x18, 0x18, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 26, 4, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cmissnx[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cmissnx[] = {
 	{ "IN0", 0, 8 },
@@ -2989,6 +3122,13 @@ static const rbx_ipt_field decocass_ipf_cnebula[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 20, 6, 255, 0, 0x0, 0x0 },
 	{ 0x3, 0x3, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 26, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cnebula[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cnebula[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3073,6 +3213,13 @@ static const rbx_ipt_field decocass_ipf_cnightst[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Number of Missles", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Enemy's Speed", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cnightst[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cnightst[] = {
 	{ "IN0", 0, 8 },
@@ -3161,6 +3308,13 @@ static const rbx_ipt_field decocass_ipf_cocean1a[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Background Music", 28, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Pay Out %", 30, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cocean1a[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cocean1a[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3245,6 +3399,13 @@ static const rbx_ipt_field decocass_ipf_cppicf[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Infinite Lives", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cppicf[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cppicf[] = {
 	{ "IN0", 0, 8 },
@@ -3332,6 +3493,13 @@ static const rbx_ipt_field decocass_ipf_cprobowl[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Show Bonus Instructions", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cprobowl[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cprobowl[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3416,6 +3584,13 @@ static const rbx_ipt_field decocass_ipf_cprogolf[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Number of Strokes", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Show Stroke Power/Ball Direction", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cprogolf[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cprogolf[] = {
 	{ "IN0", 0, 8 },
@@ -3502,6 +3677,13 @@ static const rbx_ipt_field decocass_ipf_cpsoccer[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Demo Sounds", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cpsoccer[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cpsoccer[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3586,6 +3768,13 @@ static const rbx_ipt_field decocass_ipf_cptennis[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cptennis[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cptennis[] = {
 	{ "IN0", 0, 8 },
@@ -3672,6 +3861,13 @@ static const rbx_ipt_field decocass_ipf_cscrtry[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Timer(Don't Change)", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cscrtry[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cscrtry[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3756,6 +3952,13 @@ static const rbx_ipt_field decocass_ipf_csdtenis[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Speed Level", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Attack Level", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_csdtenis[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_csdtenis[] = {
 	{ "IN0", 0, 8 },
@@ -3842,6 +4045,13 @@ static const rbx_ipt_field decocass_ipf_cskater[] = {
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Enemy's Speed", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Number of Skates", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_cskater[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_cskater[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -3926,6 +4136,13 @@ static const rbx_ipt_field decocass_ipf_csuperas[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Alien Craft Movement", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_csuperas[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_csuperas[] = {
 	{ "IN0", 0, 8 },
@@ -4012,6 +4229,13 @@ static const rbx_ipt_field decocass_ipf_csweetht[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 24, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Music Weapons", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_csweetht[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_csweetht[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -4096,6 +4320,13 @@ static const rbx_ipt_field decocass_ipf_cterrani[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Player's Rocket Movement", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Alien Craft Movement", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_cterrani[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_cterrani[] = {
 	{ "IN0", 0, 8 },
@@ -4182,6 +4413,13 @@ static const rbx_ipt_field decocass_ipf_ctisland[] = {
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_ctisland[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_ctisland[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -4266,6 +4504,13 @@ static const rbx_ipt_field decocass_ipf_ctornado[] = {
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 22, 4, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_DIPSWITCH, 1, 0, 0, "Crash Bombs", 26, 2, 255, 0, 0x0, 0x0 },
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Alens' Speed", 28, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_ctornado[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_ctornado[] = {
 	{ "IN0", 0, 8 },
@@ -4353,6 +4598,13 @@ static const rbx_ipt_field decocass_ipf_ctower[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 22, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 28, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_ctower[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_ctower[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -4437,6 +4689,13 @@ static const rbx_ipt_field decocass_ipf_czeroize[] = {
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 18, 6, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 24, 2, 255, 0, 0x0, 0x0 },
 	{ 0x6, 0x6, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 26, 4, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog decocass_ipa_czeroize[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port decocass_ipp_czeroize[] = {
 	{ "IN0", 0, 8 },
@@ -4524,6 +4783,13 @@ static const rbx_ipt_field decocass_ipf_decocass[] = {
 	{ 0x10, 0x10, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 22, 2, 255, 0, 0x0, 0x0 },
 	{ 0xe0, 0xe0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Country Code", 24, 6, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog decocass_ipa_decocass[] = {
+	{ 24, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 25, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port decocass_ipp_decocass[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -4538,66 +4804,66 @@ static const rbx_ipt_port decocass_ipp_decocass[] = {
 };
 
 static const rbx_game decocass_games[] = {
-	{ "ctsttape", "decocass", "Test Tape (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "ctsttape", 270, 0, decocass_romr_ctsttape, decocass_roml_ctsttape, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass },
-	{ "chwy", "decocass", "Highway Chase (DECO Cassette) (US)", "1980", "Data East Corporation", "DECO Cassette System", "chwy", 270, 0, decocass_romr_chwy, decocass_roml_chwy, decocass_ipp_chwy, decocass_ipf_chwy, decocass_ips_chwy },
-	{ "cmanhat", "decocass", "Manhattan (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cmanhat", 270, RBX_GF_IMPERFECT_GFX, decocass_romr_cmanhat, decocass_roml_cmanhat, decocass_ipp_cmanhat, decocass_ipf_cmanhat, decocass_ips_cmanhat },
-	{ "cterrani", "decocass", "Terranean (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "cterrani", 270, 0, decocass_romr_cterrani, decocass_roml_cterrani, decocass_ipp_cterrani, decocass_ipf_cterrani, decocass_ips_cterrani },
-	{ "cnebula", "decocass", "Nebula (DECO Cassette) (UK)", "1981", "Data East Corporation", "DECO Cassette System", "cnebula", 270, 0, decocass_romr_cnebula, decocass_roml_cnebula, decocass_ipp_cnebula, decocass_ipf_cnebula, decocass_ips_cnebula },
-	{ "castfant", "decocass", "Astro Fantasia (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "castfant", 270, 0, decocass_romr_castfant, decocass_roml_castfant, decocass_ipp_castfant, decocass_ipf_castfant, decocass_ips_castfant },
-	{ "ctower", "decocass", "The Tower (DECO Cassette) (Europe)", "1981", "Data East Corporation", "DECO Cassette System", "cfboy0a1", 270, 0, decocass_romr_ctower, decocass_roml_ctower, decocass_ipp_ctower, decocass_ipf_ctower, decocass_ips_ctower },
-	{ "csuperas", "decocass", "Super Astro Fighter (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "csuperas", 270, 0, decocass_romr_csuperas, decocass_roml_csuperas, decocass_ipp_csuperas, decocass_ipf_csuperas, decocass_ips_csuperas },
-	{ "cocean1a", "decocass", "Ocean to Ocean (Medal) (DECO Cassette MD) (No.10/Ver.1,Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cocean1a", 270, 0, decocass_romr_cocean1a, decocass_roml_cocean1a, decocass_ipp_cocean1a, decocass_ipf_cocean1a, decocass_ips_cocean1a },
-	{ "cocean6b", "cocean1a", "Ocean to Ocean (Medal) (DECO Cassette MD) (No.10/Ver.6,US)", "1981", "Data East Corporation", "DECO Cassette System", "cocean1a", 270, 0, decocass_romr_cocean6b, decocass_roml_cocean6b, decocass_ipp_cocean1a, decocass_ipf_cocean1a, decocass_ips_cocean1a },
-	{ "clocknch", "decocass", "Lock'n'Chase (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "clocknch", 270, 0, decocass_romr_clocknch, decocass_roml_clocknch, decocass_ipp_clocknch, decocass_ipf_clocknch, decocass_ips_clocknch },
-	{ "clocknchj", "clocknch", "Lock'n'Chase (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "clocknchj", 270, 0, decocass_romr_clocknchj, decocass_roml_clocknchj, decocass_ipp_clocknchj, decocass_ipf_clocknchj, decocass_ips_clocknchj },
-	{ "cfboy0a1", "decocass", "Flash Boy (vertical) (DECO Cassette MD) (No.12/Ver.0/Set.1,Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cfboy0a1", 270, 0, decocass_romr_cfboy0a1, decocass_roml_cfboy0a1, decocass_ipp_cfboy0a1, decocass_ipf_cfboy0a1, decocass_ips_cfboy0a1 },
-	{ "cprogolf", "decocass", "Tournament Pro Golf (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "cprogolf", 270, 0, decocass_romr_cprogolf, decocass_roml_cprogolf, decocass_ipp_cprogolf, decocass_ipf_cprogolf, decocass_ips_cprogolf },
-	{ "cprogolfj", "cprogolf", "Tournament Pro Golf (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cprogolfj", 270, 0, decocass_romr_cprogolfj, decocass_roml_cprogolfj, decocass_ipp_cprogolf, decocass_ipf_cprogolf, decocass_ips_cprogolf },
-	{ "cdsteljn", "decocass", "DS Telejan (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cdsteljn", 270, 0, decocass_romr_cdsteljn, decocass_roml_cdsteljn, decocass_ipp_cdsteljn, decocass_ipf_cdsteljn, decocass_ips_cdsteljn },
-	{ "cluckypo", "decocass", "Lucky Poker (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "cluckypo", 270, 0, decocass_romr_cluckypo, decocass_roml_cluckypo, decocass_ipp_cluckypo, decocass_ipf_cluckypo, decocass_ips_cluckypo },
-	{ "ctisland", "decocass", "Treasure Island (DECO Cassette) (US) (set 1)", "1981", "Data East Corporation", "DECO Cassette System", "ctisland", 270, 0, decocass_romr_ctisland, decocass_roml_ctisland, decocass_ipp_ctisland, decocass_ipf_ctisland, decocass_ips_ctisland },
-	{ "ctisland2", "ctisland", "Treasure Island (DECO Cassette) (US) (set 2)", "1981", "Data East Corporation", "DECO Cassette System", "ctisland", 270, 0, decocass_romr_ctisland2, decocass_roml_ctisland2, decocass_ipp_ctisland, decocass_ipf_ctisland, decocass_ips_ctisland },
-	{ "ctisland3", "ctisland", "Treasure Island (DECO Cassette) (Europe?)", "1981", "Data East Corporation", "DECO Cassette System", "ctisland3", 270, 0, decocass_romr_ctisland3, decocass_roml_ctisland3, decocass_ipp_ctisland, decocass_ipf_ctisland, decocass_ips_ctisland },
-	{ "cexplore", "decocass", "Explorer (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "cexplore", 270, 0, decocass_romr_cexplore, decocass_roml_cexplore, decocass_ipp_cexplore, decocass_ipf_cexplore, decocass_ips_cexplore },
-	{ "cdiscon1", "decocass", "Disco No.1 (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cdiscon1, decocass_roml_cdiscon1, decocass_ipp_cdiscon1, decocass_ipf_cdiscon1, decocass_ips_cdiscon1 },
-	{ "csweetht", "cdiscon1", "Sweet Heart (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_csweetht, decocass_roml_csweetht, decocass_ipp_csweetht, decocass_ipf_csweetht, decocass_ips_csweetht },
-	{ "ctornado", "decocass", "Tornado (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_ctornado, decocass_roml_ctornado, decocass_ipp_ctornado, decocass_ipf_ctornado, decocass_ips_ctornado },
-	{ "cmissnx", "decocass", "Mission-X (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cmissnx, decocass_roml_cmissnx, decocass_ipp_cmissnx, decocass_ipf_cmissnx, decocass_ips_cmissnx },
-	{ "cptennis", "decocass", "Pro Tennis (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cptennis, decocass_roml_cptennis, decocass_ipp_cptennis, decocass_ipf_cptennis, decocass_ips_cptennis },
-	{ "cptennisj", "cptennis", "Pro Tennis (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cptennisj, decocass_roml_cptennisj, decocass_ipp_cptennis, decocass_ipf_cptennis, decocass_ips_cptennis },
-	{ "cprogolf18", "cprogolf", "18 Challenge Pro Golf (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cprogolfj", 270, 0, decocass_romr_cprogolf18, decocass_roml_cprogolf18, decocass_ipp_cprogolf, decocass_ipf_cprogolf, decocass_ips_cprogolf },
-	{ "cadanglr", "decocass", "Angler Dangler (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "cfishing", 270, 0, decocass_romr_cadanglr, decocass_roml_cadanglr, decocass_ipp_cfishing, decocass_ipf_cfishing, decocass_ips_cfishing },
-	{ "cfishing", "cadanglr", "Fishing (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cfishing", 270, 0, decocass_romr_cfishing, decocass_roml_cfishing, decocass_ipp_cfishing, decocass_ipf_cfishing, decocass_ips_cfishing },
-	{ "cbtime", "decocass", "Burger Time (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cbtime", 270, 0, decocass_romr_cbtime, decocass_roml_cbtime, decocass_ipp_cbtime, decocass_ipf_cbtime, decocass_ips_cbtime },
-	{ "chamburger", "cbtime", "Hamburger (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cbtime", 270, 0, decocass_romr_chamburger, decocass_roml_chamburger, decocass_ipp_cbtime, decocass_ipf_cbtime, decocass_ips_cbtime },
-	{ "cburnrub", "decocass", "Burnin' Rubber (DECO Cassette) (US) (set 1)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cburnrub, decocass_roml_cburnrub, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub },
-	{ "cburnrub2", "cburnrub", "Burnin' Rubber (DECO Cassette) (US) (set 2)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cburnrub2, decocass_roml_cburnrub2, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub },
-	{ "cburnrubj", "cburnrub", "Burnin' Rubber (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cburnrubj, decocass_roml_cburnrubj, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub },
-	{ "cbnj", "cburnrub", "Bump 'n' Jump (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cbnj, decocass_roml_cbnj, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub },
-	{ "cgraplop", "decocass", "Cluster Buster (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cgraplop", 270, 0, decocass_romr_cgraplop, decocass_roml_cgraplop, decocass_ipp_cgraplop, decocass_ipf_cgraplop, decocass_ips_cgraplop },
-	{ "cgraplopj", "cgraplop", "Graplop (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "cgraplop", 270, 0, decocass_romr_cgraplopj, decocass_roml_cgraplopj, decocass_ipp_cgraplop, decocass_ipf_cgraplop, decocass_ips_cgraplop },
-	{ "cgraplop2", "cgraplop", "Graplop (DECO Cassette) (US) (Prototype?)", "1983", "Data East Corporation", "DECO Cassette System", "cgraplop2", 270, 0, decocass_romr_cgraplop2, decocass_roml_cgraplop2, decocass_ipp_cgraplop, decocass_ipf_cgraplop, decocass_ips_cgraplop },
-	{ "clapapa", "decocass", "Rootin' Tootin' / La-Pa-Pa (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "clapapa", 270, 0, decocass_romr_clapapa, decocass_roml_clapapa, decocass_ipp_clapapa, decocass_ipf_clapapa, decocass_ips_clapapa },
-	{ "clapapa2", "clapapa", "Rootin' Tootin' (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "clapapa", 270, 0, decocass_romr_clapapa2, decocass_roml_clapapa2, decocass_ipp_clapapa, decocass_ipf_clapapa, decocass_ips_clapapa },
-	{ "cskater", "decocass", "Skater (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "cskater", 270, 0, decocass_romr_cskater, decocass_roml_cskater, decocass_ipp_cskater, decocass_ipf_cskater, decocass_ips_cskater },
-	{ "cprobowl", "decocass", "Pro Bowling (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cprobowl", 270, 0, decocass_romr_cprobowl, decocass_roml_cprobowl, decocass_ipp_cprobowl, decocass_ipf_cprobowl, decocass_ips_cprobowl },
-	{ "cnightst", "decocass", "Night Star (DECO Cassette) (US) (set 1)", "1983", "Data East Corporation", "DECO Cassette System", "cnightst", 270, 0, decocass_romr_cnightst, decocass_roml_cnightst, decocass_ipp_cnightst, decocass_ipf_cnightst, decocass_ips_cnightst },
-	{ "cnightst2", "cnightst", "Night Star (DECO Cassette) (US) (set 2)", "1983", "Data East Corporation", "DECO Cassette System", "cnightst", 270, 0, decocass_romr_cnightst2, decocass_roml_cnightst2, decocass_ipp_cnightst, decocass_ipf_cnightst, decocass_ips_cnightst },
-	{ "cpsoccer", "decocass", "Pro Soccer (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cpsoccer", 270, 0, decocass_romr_cpsoccer, decocass_roml_cpsoccer, decocass_ipp_cpsoccer, decocass_ipf_cpsoccer, decocass_ips_cpsoccer },
-	{ "cpsoccerj", "cpsoccer", "Pro Soccer (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "cpsoccer", 270, 0, decocass_romr_cpsoccerj, decocass_roml_cpsoccerj, decocass_ipp_cpsoccer, decocass_ipf_cpsoccer, decocass_ips_cpsoccer },
-	{ "csdtenis", "decocass", "Super Doubles Tennis (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "csdtenis", 270, 0, decocass_romr_csdtenis, decocass_roml_csdtenis, decocass_ipp_csdtenis, decocass_ipf_csdtenis, decocass_ips_csdtenis },
-	{ "czeroize", "decocass", "Zeroize (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "czeroize", 270, 0, decocass_romr_czeroize, decocass_roml_czeroize, decocass_ipp_czeroize, decocass_ipf_czeroize, decocass_ips_czeroize },
-	{ "cscrtry", "decocass", "Scrum Try (DECO Cassette) (US) (set 1)", "1984", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cscrtry, decocass_roml_cscrtry, decocass_ipp_cscrtry, decocass_ipf_cscrtry, decocass_ips_cscrtry },
-	{ "cscrtry2", "cscrtry", "Scrum Try (DECO Cassette) (US) (set 2)", "1984", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cscrtry2, decocass_roml_cscrtry2, decocass_ipp_cscrtry, decocass_ipf_cscrtry, decocass_ips_cscrtry },
-	{ "cppicf", "decocass", "Peter Pepper's Ice Cream Factory (DECO Cassette) (US) (set 1)", "1984", "Data East Corporation", "DECO Cassette System", "cppicf", 270, 0, decocass_romr_cppicf, decocass_roml_cppicf, decocass_ipp_cppicf, decocass_ipf_cppicf, decocass_ips_cppicf },
-	{ "cppicf2", "cppicf", "Peter Pepper's Ice Cream Factory (DECO Cassette) (US) (set 2)", "1984", "Data East Corporation", "DECO Cassette System", "cppicf", 270, 0, decocass_romr_cppicf2, decocass_roml_cppicf2, decocass_ipp_cppicf, decocass_ipf_cppicf, decocass_ips_cppicf },
-	{ "cfghtice", "decocass", "Fighting Ice Hockey (DECO Cassette) (US)", "1984", "Data East Corporation", "DECO Cassette System", "cfghtice", 270, 0, decocass_romr_cfghtice, decocass_roml_cfghtice, decocass_ipp_cfghtice, decocass_ipf_cfghtice, decocass_ips_cfghtice },
-	{ "coozumou", "decocass", "Oozumou - The Grand Sumo (DECO Cassette) (Japan)", "1984", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_coozumou, decocass_roml_coozumou, decocass_ipp_cscrtry, decocass_ipf_cscrtry, decocass_ips_cscrtry },
-	{ "cflyball", "decocass", "Flying Ball (DECO Cassette) (US)", "1985", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cflyball, decocass_roml_cflyball, decocass_ipp_cflyball, decocass_ipf_cflyball, decocass_ips_cflyball },
-	{ "cbdash", "decocass", "Boulder Dash (DECO Cassette) (US)", "1985", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cbdash, decocass_roml_cbdash, decocass_ipp_cbdash, decocass_ipf_cbdash, decocass_ips_cbdash },
-	{ "decomult", "decocass", "DECO Cassette System ROM Multigame (David Widel)", "2008", "bootleg (David Widel)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decomult, decocass_roml_decomult, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass },
-	{ "decodark", "decocass", "DECO Cassette System ROM Multigame (Darksoft, v17)", "2022", "bootleg (Darksoft)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decodark, decocass_roml_decodark, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass },
-	{ "decodark16", "decodark", "DECO Cassette System ROM Multigame (Darksoft, v16)", "2022", "bootleg (Darksoft)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decodark16, decocass_roml_decodark16, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass },
-	{ "decodark15", "decodark", "DECO Cassette System ROM Multigame (Darksoft, v15)", "2022", "bootleg (Darksoft)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decodark15, decocass_roml_decodark15, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass },
+	{ "ctsttape", "decocass", "Test Tape (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "ctsttape", 270, 0, decocass_romr_ctsttape, decocass_roml_ctsttape, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass, decocass_ipa_decocass },
+	{ "chwy", "decocass", "Highway Chase (DECO Cassette) (US)", "1980", "Data East Corporation", "DECO Cassette System", "chwy", 270, 0, decocass_romr_chwy, decocass_roml_chwy, decocass_ipp_chwy, decocass_ipf_chwy, decocass_ips_chwy, decocass_ipa_chwy },
+	{ "cmanhat", "decocass", "Manhattan (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cmanhat", 270, RBX_GF_IMPERFECT_GFX, decocass_romr_cmanhat, decocass_roml_cmanhat, decocass_ipp_cmanhat, decocass_ipf_cmanhat, decocass_ips_cmanhat, decocass_ipa_cmanhat },
+	{ "cterrani", "decocass", "Terranean (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "cterrani", 270, 0, decocass_romr_cterrani, decocass_roml_cterrani, decocass_ipp_cterrani, decocass_ipf_cterrani, decocass_ips_cterrani, decocass_ipa_cterrani },
+	{ "cnebula", "decocass", "Nebula (DECO Cassette) (UK)", "1981", "Data East Corporation", "DECO Cassette System", "cnebula", 270, 0, decocass_romr_cnebula, decocass_roml_cnebula, decocass_ipp_cnebula, decocass_ipf_cnebula, decocass_ips_cnebula, decocass_ipa_cnebula },
+	{ "castfant", "decocass", "Astro Fantasia (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "castfant", 270, 0, decocass_romr_castfant, decocass_roml_castfant, decocass_ipp_castfant, decocass_ipf_castfant, decocass_ips_castfant, decocass_ipa_castfant },
+	{ "ctower", "decocass", "The Tower (DECO Cassette) (Europe)", "1981", "Data East Corporation", "DECO Cassette System", "cfboy0a1", 270, 0, decocass_romr_ctower, decocass_roml_ctower, decocass_ipp_ctower, decocass_ipf_ctower, decocass_ips_ctower, decocass_ipa_ctower },
+	{ "csuperas", "decocass", "Super Astro Fighter (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "csuperas", 270, 0, decocass_romr_csuperas, decocass_roml_csuperas, decocass_ipp_csuperas, decocass_ipf_csuperas, decocass_ips_csuperas, decocass_ipa_csuperas },
+	{ "cocean1a", "decocass", "Ocean to Ocean (Medal) (DECO Cassette MD) (No.10/Ver.1,Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cocean1a", 270, 0, decocass_romr_cocean1a, decocass_roml_cocean1a, decocass_ipp_cocean1a, decocass_ipf_cocean1a, decocass_ips_cocean1a, decocass_ipa_cocean1a },
+	{ "cocean6b", "cocean1a", "Ocean to Ocean (Medal) (DECO Cassette MD) (No.10/Ver.6,US)", "1981", "Data East Corporation", "DECO Cassette System", "cocean1a", 270, 0, decocass_romr_cocean6b, decocass_roml_cocean6b, decocass_ipp_cocean1a, decocass_ipf_cocean1a, decocass_ips_cocean1a, decocass_ipa_cocean1a },
+	{ "clocknch", "decocass", "Lock'n'Chase (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "clocknch", 270, 0, decocass_romr_clocknch, decocass_roml_clocknch, decocass_ipp_clocknch, decocass_ipf_clocknch, decocass_ips_clocknch, decocass_ipa_clocknch },
+	{ "clocknchj", "clocknch", "Lock'n'Chase (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "clocknchj", 270, 0, decocass_romr_clocknchj, decocass_roml_clocknchj, decocass_ipp_clocknchj, decocass_ipf_clocknchj, decocass_ips_clocknchj, decocass_ipa_clocknchj },
+	{ "cfboy0a1", "decocass", "Flash Boy (vertical) (DECO Cassette MD) (No.12/Ver.0/Set.1,Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cfboy0a1", 270, 0, decocass_romr_cfboy0a1, decocass_roml_cfboy0a1, decocass_ipp_cfboy0a1, decocass_ipf_cfboy0a1, decocass_ips_cfboy0a1, decocass_ipa_cfboy0a1 },
+	{ "cprogolf", "decocass", "Tournament Pro Golf (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "cprogolf", 270, 0, decocass_romr_cprogolf, decocass_roml_cprogolf, decocass_ipp_cprogolf, decocass_ipf_cprogolf, decocass_ips_cprogolf, decocass_ipa_cprogolf },
+	{ "cprogolfj", "cprogolf", "Tournament Pro Golf (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cprogolfj", 270, 0, decocass_romr_cprogolfj, decocass_roml_cprogolfj, decocass_ipp_cprogolf, decocass_ipf_cprogolf, decocass_ips_cprogolf, decocass_ipa_cprogolf },
+	{ "cdsteljn", "decocass", "DS Telejan (DECO Cassette) (Japan)", "1981", "Data East Corporation", "DECO Cassette System", "cdsteljn", 270, 0, decocass_romr_cdsteljn, decocass_roml_cdsteljn, decocass_ipp_cdsteljn, decocass_ipf_cdsteljn, decocass_ips_cdsteljn, decocass_ipa_cdsteljn },
+	{ "cluckypo", "decocass", "Lucky Poker (DECO Cassette) (US)", "1981", "Data East Corporation", "DECO Cassette System", "cluckypo", 270, 0, decocass_romr_cluckypo, decocass_roml_cluckypo, decocass_ipp_cluckypo, decocass_ipf_cluckypo, decocass_ips_cluckypo, decocass_ipa_cluckypo },
+	{ "ctisland", "decocass", "Treasure Island (DECO Cassette) (US) (set 1)", "1981", "Data East Corporation", "DECO Cassette System", "ctisland", 270, 0, decocass_romr_ctisland, decocass_roml_ctisland, decocass_ipp_ctisland, decocass_ipf_ctisland, decocass_ips_ctisland, decocass_ipa_ctisland },
+	{ "ctisland2", "ctisland", "Treasure Island (DECO Cassette) (US) (set 2)", "1981", "Data East Corporation", "DECO Cassette System", "ctisland", 270, 0, decocass_romr_ctisland2, decocass_roml_ctisland2, decocass_ipp_ctisland, decocass_ipf_ctisland, decocass_ips_ctisland, decocass_ipa_ctisland },
+	{ "ctisland3", "ctisland", "Treasure Island (DECO Cassette) (Europe?)", "1981", "Data East Corporation", "DECO Cassette System", "ctisland3", 270, 0, decocass_romr_ctisland3, decocass_roml_ctisland3, decocass_ipp_ctisland, decocass_ipf_ctisland, decocass_ips_ctisland, decocass_ipa_ctisland },
+	{ "cexplore", "decocass", "Explorer (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "cexplore", 270, 0, decocass_romr_cexplore, decocass_roml_cexplore, decocass_ipp_cexplore, decocass_ipf_cexplore, decocass_ips_cexplore, decocass_ipa_cexplore },
+	{ "cdiscon1", "decocass", "Disco No.1 (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cdiscon1, decocass_roml_cdiscon1, decocass_ipp_cdiscon1, decocass_ipf_cdiscon1, decocass_ips_cdiscon1, decocass_ipa_cdiscon1 },
+	{ "csweetht", "cdiscon1", "Sweet Heart (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_csweetht, decocass_roml_csweetht, decocass_ipp_csweetht, decocass_ipf_csweetht, decocass_ips_csweetht, decocass_ipa_csweetht },
+	{ "ctornado", "decocass", "Tornado (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_ctornado, decocass_roml_ctornado, decocass_ipp_ctornado, decocass_ipf_ctornado, decocass_ips_ctornado, decocass_ipa_ctornado },
+	{ "cmissnx", "decocass", "Mission-X (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cmissnx, decocass_roml_cmissnx, decocass_ipp_cmissnx, decocass_ipf_cmissnx, decocass_ips_cmissnx, decocass_ipa_cmissnx },
+	{ "cptennis", "decocass", "Pro Tennis (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cptennis, decocass_roml_cptennis, decocass_ipp_cptennis, decocass_ipf_cptennis, decocass_ips_cptennis, decocass_ipa_cptennis },
+	{ "cptennisj", "cptennis", "Pro Tennis (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cptennisj, decocass_roml_cptennisj, decocass_ipp_cptennis, decocass_ipf_cptennis, decocass_ips_cptennis, decocass_ipa_cptennis },
+	{ "cprogolf18", "cprogolf", "18 Challenge Pro Golf (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cprogolfj", 270, 0, decocass_romr_cprogolf18, decocass_roml_cprogolf18, decocass_ipp_cprogolf, decocass_ipf_cprogolf, decocass_ips_cprogolf, decocass_ipa_cprogolf },
+	{ "cadanglr", "decocass", "Angler Dangler (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "cfishing", 270, 0, decocass_romr_cadanglr, decocass_roml_cadanglr, decocass_ipp_cfishing, decocass_ipf_cfishing, decocass_ips_cfishing, decocass_ipa_cfishing },
+	{ "cfishing", "cadanglr", "Fishing (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cfishing", 270, 0, decocass_romr_cfishing, decocass_roml_cfishing, decocass_ipp_cfishing, decocass_ipf_cfishing, decocass_ips_cfishing, decocass_ipa_cfishing },
+	{ "cbtime", "decocass", "Burger Time (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cbtime", 270, 0, decocass_romr_cbtime, decocass_roml_cbtime, decocass_ipp_cbtime, decocass_ipf_cbtime, decocass_ips_cbtime, decocass_ipa_cbtime },
+	{ "chamburger", "cbtime", "Hamburger (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cbtime", 270, 0, decocass_romr_chamburger, decocass_roml_chamburger, decocass_ipp_cbtime, decocass_ipf_cbtime, decocass_ips_cbtime, decocass_ipa_cbtime },
+	{ "cburnrub", "decocass", "Burnin' Rubber (DECO Cassette) (US) (set 1)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cburnrub, decocass_roml_cburnrub, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub, decocass_ipa_cburnrub },
+	{ "cburnrub2", "cburnrub", "Burnin' Rubber (DECO Cassette) (US) (set 2)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cburnrub2, decocass_roml_cburnrub2, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub, decocass_ipa_cburnrub },
+	{ "cburnrubj", "cburnrub", "Burnin' Rubber (DECO Cassette) (Japan)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cburnrubj, decocass_roml_cburnrubj, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub, decocass_ipa_cburnrub },
+	{ "cbnj", "cburnrub", "Bump 'n' Jump (DECO Cassette) (US)", "1982", "Data East Corporation", "DECO Cassette System", "cburnrub", 270, 0, decocass_romr_cbnj, decocass_roml_cbnj, decocass_ipp_cburnrub, decocass_ipf_cburnrub, decocass_ips_cburnrub, decocass_ipa_cburnrub },
+	{ "cgraplop", "decocass", "Cluster Buster (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cgraplop", 270, 0, decocass_romr_cgraplop, decocass_roml_cgraplop, decocass_ipp_cgraplop, decocass_ipf_cgraplop, decocass_ips_cgraplop, decocass_ipa_cgraplop },
+	{ "cgraplopj", "cgraplop", "Graplop (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "cgraplop", 270, 0, decocass_romr_cgraplopj, decocass_roml_cgraplopj, decocass_ipp_cgraplop, decocass_ipf_cgraplop, decocass_ips_cgraplop, decocass_ipa_cgraplop },
+	{ "cgraplop2", "cgraplop", "Graplop (DECO Cassette) (US) (Prototype?)", "1983", "Data East Corporation", "DECO Cassette System", "cgraplop2", 270, 0, decocass_romr_cgraplop2, decocass_roml_cgraplop2, decocass_ipp_cgraplop, decocass_ipf_cgraplop, decocass_ips_cgraplop, decocass_ipa_cgraplop },
+	{ "clapapa", "decocass", "Rootin' Tootin' / La-Pa-Pa (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "clapapa", 270, 0, decocass_romr_clapapa, decocass_roml_clapapa, decocass_ipp_clapapa, decocass_ipf_clapapa, decocass_ips_clapapa, decocass_ipa_clapapa },
+	{ "clapapa2", "clapapa", "Rootin' Tootin' (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "clapapa", 270, 0, decocass_romr_clapapa2, decocass_roml_clapapa2, decocass_ipp_clapapa, decocass_ipf_clapapa, decocass_ips_clapapa, decocass_ipa_clapapa },
+	{ "cskater", "decocass", "Skater (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "cskater", 270, 0, decocass_romr_cskater, decocass_roml_cskater, decocass_ipp_cskater, decocass_ipf_cskater, decocass_ips_cskater, decocass_ipa_cskater },
+	{ "cprobowl", "decocass", "Pro Bowling (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cprobowl", 270, 0, decocass_romr_cprobowl, decocass_roml_cprobowl, decocass_ipp_cprobowl, decocass_ipf_cprobowl, decocass_ips_cprobowl, decocass_ipa_cprobowl },
+	{ "cnightst", "decocass", "Night Star (DECO Cassette) (US) (set 1)", "1983", "Data East Corporation", "DECO Cassette System", "cnightst", 270, 0, decocass_romr_cnightst, decocass_roml_cnightst, decocass_ipp_cnightst, decocass_ipf_cnightst, decocass_ips_cnightst, decocass_ipa_cnightst },
+	{ "cnightst2", "cnightst", "Night Star (DECO Cassette) (US) (set 2)", "1983", "Data East Corporation", "DECO Cassette System", "cnightst", 270, 0, decocass_romr_cnightst2, decocass_roml_cnightst2, decocass_ipp_cnightst, decocass_ipf_cnightst, decocass_ips_cnightst, decocass_ipa_cnightst },
+	{ "cpsoccer", "decocass", "Pro Soccer (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "cpsoccer", 270, 0, decocass_romr_cpsoccer, decocass_roml_cpsoccer, decocass_ipp_cpsoccer, decocass_ipf_cpsoccer, decocass_ips_cpsoccer, decocass_ipa_cpsoccer },
+	{ "cpsoccerj", "cpsoccer", "Pro Soccer (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "cpsoccer", 270, 0, decocass_romr_cpsoccerj, decocass_roml_cpsoccerj, decocass_ipp_cpsoccer, decocass_ipf_cpsoccer, decocass_ips_cpsoccer, decocass_ipa_cpsoccer },
+	{ "csdtenis", "decocass", "Super Doubles Tennis (DECO Cassette) (Japan)", "1983", "Data East Corporation", "DECO Cassette System", "csdtenis", 270, 0, decocass_romr_csdtenis, decocass_roml_csdtenis, decocass_ipp_csdtenis, decocass_ipf_csdtenis, decocass_ips_csdtenis, decocass_ipa_csdtenis },
+	{ "czeroize", "decocass", "Zeroize (DECO Cassette) (US)", "1983", "Data East Corporation", "DECO Cassette System", "czeroize", 270, 0, decocass_romr_czeroize, decocass_roml_czeroize, decocass_ipp_czeroize, decocass_ipf_czeroize, decocass_ips_czeroize, decocass_ipa_czeroize },
+	{ "cscrtry", "decocass", "Scrum Try (DECO Cassette) (US) (set 1)", "1984", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cscrtry, decocass_roml_cscrtry, decocass_ipp_cscrtry, decocass_ipf_cscrtry, decocass_ips_cscrtry, decocass_ipa_cscrtry },
+	{ "cscrtry2", "cscrtry", "Scrum Try (DECO Cassette) (US) (set 2)", "1984", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cscrtry2, decocass_roml_cscrtry2, decocass_ipp_cscrtry, decocass_ipf_cscrtry, decocass_ips_cscrtry, decocass_ipa_cscrtry },
+	{ "cppicf", "decocass", "Peter Pepper's Ice Cream Factory (DECO Cassette) (US) (set 1)", "1984", "Data East Corporation", "DECO Cassette System", "cppicf", 270, 0, decocass_romr_cppicf, decocass_roml_cppicf, decocass_ipp_cppicf, decocass_ipf_cppicf, decocass_ips_cppicf, decocass_ipa_cppicf },
+	{ "cppicf2", "cppicf", "Peter Pepper's Ice Cream Factory (DECO Cassette) (US) (set 2)", "1984", "Data East Corporation", "DECO Cassette System", "cppicf", 270, 0, decocass_romr_cppicf2, decocass_roml_cppicf2, decocass_ipp_cppicf, decocass_ipf_cppicf, decocass_ips_cppicf, decocass_ipa_cppicf },
+	{ "cfghtice", "decocass", "Fighting Ice Hockey (DECO Cassette) (US)", "1984", "Data East Corporation", "DECO Cassette System", "cfghtice", 270, 0, decocass_romr_cfghtice, decocass_roml_cfghtice, decocass_ipp_cfghtice, decocass_ipf_cfghtice, decocass_ips_cfghtice, decocass_ipa_cfghtice },
+	{ "coozumou", "decocass", "Oozumou - The Grand Sumo (DECO Cassette) (Japan)", "1984", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_coozumou, decocass_roml_coozumou, decocass_ipp_cscrtry, decocass_ipf_cscrtry, decocass_ips_cscrtry, decocass_ipa_cscrtry },
+	{ "cflyball", "decocass", "Flying Ball (DECO Cassette) (US)", "1985", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cflyball, decocass_roml_cflyball, decocass_ipp_cflyball, decocass_ipf_cflyball, decocass_ips_cflyball, decocass_ipa_cflyball },
+	{ "cbdash", "decocass", "Boulder Dash (DECO Cassette) (US)", "1985", "Data East Corporation", "DECO Cassette System", "decocass", 270, 0, decocass_romr_cbdash, decocass_roml_cbdash, decocass_ipp_cbdash, decocass_ipf_cbdash, decocass_ips_cbdash, decocass_ipa_cbdash },
+	{ "decomult", "decocass", "DECO Cassette System ROM Multigame (David Widel)", "2008", "bootleg (David Widel)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decomult, decocass_roml_decomult, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass, decocass_ipa_decocass },
+	{ "decodark", "decocass", "DECO Cassette System ROM Multigame (Darksoft, v17)", "2022", "bootleg (Darksoft)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decodark, decocass_roml_decodark, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass, decocass_ipa_decocass },
+	{ "decodark16", "decodark", "DECO Cassette System ROM Multigame (Darksoft, v16)", "2022", "bootleg (Darksoft)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decodark16, decocass_roml_decodark16, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass, decocass_ipa_decocass },
+	{ "decodark15", "decodark", "DECO Cassette System ROM Multigame (Darksoft, v15)", "2022", "bootleg (Darksoft)", "DECO Cassette System", "decocass", 270, 0, decocass_romr_decodark15, decocass_roml_decodark15, decocass_ipp_decocass, decocass_ipf_decocass, decocass_ips_decocass, decocass_ipa_decocass },
 };
 #define DECOCASS_GAME_COUNT 61

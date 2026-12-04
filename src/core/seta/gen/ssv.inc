@@ -1169,6 +1169,11 @@ static const rbx_ipt_field ssv_ipf_eaglshot[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 39, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 39, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ssv_ipa_eaglshot[] = {
+	{ 33, 30, 30, 30, 0x0, 0xfff, 0 },
+	{ 34, 30, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ssv_ipp_eaglshot[] = {
 	{ "DSW1", 0, 5 },
 	{ "DSW2", 5, 6 },
@@ -1255,6 +1260,13 @@ static const rbx_ipt_field ssv_ipf_gdfs[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 31, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 31, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 31, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog ssv_ipa_gdfs[] = {
+	{ 37, 35, 10, 10, 0x0, 0xff, 0 },
+	{ 38, 35, 10, 10, 0x0, 0xff, 0 },
+	{ 39, 35, 10, 10, 0x0, 0xff, 0 },
+	{ 40, 35, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port ssv_ipp_gdfs[] = {
 	{ "DSW1", 0, 7 },
@@ -2756,6 +2768,10 @@ static const rbx_ipt_field ssv_ipf_sxyreact[] = {
 	{ 0x1, 0x0, RBX_IPT_SERVICE2, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PADDLE, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ssv_ipa_sxyreact[] = {
+	{ 36, 15, 15, 0, 0x0, 0xcf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ssv_ipp_sxyreact[] = {
 	{ "DSW1", 0, 6 },
 	{ "DSW2", 6, 7 },
@@ -3099,11 +3115,11 @@ static const rbx_game ssv_games[] = {
 	{ "survartsu", "survarts", "Survival Arts (USA)", "1993", "American Sammy", "Seta SSV", "survarts:ssv", 0, 0, ssv_romr_survartsu, ssv_roml_survartsu, ssv_ipp_survarts, ssv_ipf_survarts, ssv_ips_survarts },
 	{ "survartsj", "survarts", "Survival Arts (Japan)", "1993", "Sammy", "Seta SSV", "survarts:ssv", 0, 0, ssv_romr_survartsj, ssv_roml_survartsj, ssv_ipp_survarts, ssv_ipf_survarts, ssv_ips_survarts },
 	{ "drifto94", NULL, "Drift Out '94 - The Hard Order (Japan)", "1994", "Visco", "Seta SSV", "drifto94:ssv", 0, 0, ssv_romr_drifto94, ssv_roml_drifto94, ssv_ipp_drifto94, ssv_ipf_drifto94, ssv_ips_drifto94 },
-	{ "eaglshot", NULL, "Eagle Shot Golf (US)", "1994", "Sammy", "Seta SSV", "eaglshot:eaglshot", 0, RBX_GF_IMPERFECT_GFX, ssv_romr_eaglshot, ssv_roml_eaglshot, ssv_ipp_eaglshot, ssv_ipf_eaglshot, ssv_ips_eaglshot },
-	{ "eaglshotj", "eaglshot", "Eagle Shot Golf (Japan, bootleg?)", "1994", "Sammy", "Seta SSV", "eaglshot:eaglshot", 0, RBX_GF_IMPERFECT_GFX, ssv_romr_eaglshotj, ssv_roml_eaglshotj, ssv_ipp_eaglshot, ssv_ipf_eaglshot, ssv_ips_eaglshot },
+	{ "eaglshot", NULL, "Eagle Shot Golf (US)", "1994", "Sammy", "Seta SSV", "eaglshot:eaglshot", 0, RBX_GF_IMPERFECT_GFX, ssv_romr_eaglshot, ssv_roml_eaglshot, ssv_ipp_eaglshot, ssv_ipf_eaglshot, ssv_ips_eaglshot, ssv_ipa_eaglshot },
+	{ "eaglshotj", "eaglshot", "Eagle Shot Golf (Japan, bootleg?)", "1994", "Sammy", "Seta SSV", "eaglshot:eaglshot", 0, RBX_GF_IMPERFECT_GFX, ssv_romr_eaglshotj, ssv_roml_eaglshotj, ssv_ipp_eaglshot, ssv_ipf_eaglshot, ssv_ips_eaglshot, ssv_ipa_eaglshot },
 	{ "hypreact", NULL, "Mahjong Hyper Reaction (Japan)", "1995", "Sammy", "Seta SSV", "hypreact:ssv", 0, 0, ssv_romr_hypreact, ssv_roml_hypreact, ssv_ipp_hypreact, ssv_ipf_hypreact, ssv_ips_hypreact },
 	{ "twineag2", NULL, "Twin Eagle II - The Rescue Mission", "1994", "Seta", "Seta SSV", "twineag2:ssv_irq1", 270, 0, ssv_romr_twineag2, ssv_roml_twineag2, ssv_ipp_twineag2, ssv_ipf_twineag2, ssv_ips_twineag2 },
-	{ "gdfs", NULL, "Mobile Suit Gundam Final Shooting (Japan)", "1995", "Banpresto", "Seta SSV", "gdfs:ssv", 0, 0, ssv_romr_gdfs, ssv_roml_gdfs, ssv_ipp_gdfs, ssv_ipf_gdfs, ssv_ips_gdfs },
+	{ "gdfs", NULL, "Mobile Suit Gundam Final Shooting (Japan)", "1995", "Banpresto", "Seta SSV", "gdfs:ssv", 0, 0, ssv_romr_gdfs, ssv_roml_gdfs, ssv_ipp_gdfs, ssv_ipf_gdfs, ssv_ips_gdfs, ssv_ipa_gdfs },
 	{ "ultrax", NULL, "Ultra X Weapons / Ultra Keibitai", "1995", "Banpresto / Tsuburaya Productions / Seta", "Seta SSV", "ultrax:ssv_irq1", 270, RBX_GF_IMPERFECT_GFX, ssv_romr_ultrax, ssv_roml_ultrax, ssv_ipp_ultrax, ssv_ipf_ultrax, ssv_ips_ultrax },
 	{ "ultraxg", "ultrax", "Ultra X Weapons / Ultra Keibitai (Gamest review build)", "1995", "Banpresto / Tsuburaya Productions / Seta", "Seta SSV", "ultrax:ssv_irq1", 270, RBX_GF_IMPERFECT_GFX, ssv_romr_ultraxg, ssv_roml_ultraxg, ssv_ipp_ultrax, ssv_ipf_ultrax, ssv_ips_ultrax },
 	{ "janjans1", NULL, "Lovely Pop Mahjong JangJang Shimasho (Japan)", "1996", "Visco", "Seta SSV", "janjans1:ssv", 0, RBX_GF_IMPERFECT_GFX, ssv_romr_janjans1, ssv_roml_janjans1, ssv_ipp_janjans1, ssv_ipf_janjans1, ssv_ips_janjans1 },
@@ -3116,8 +3132,8 @@ static const rbx_game ssv_games[] = {
 	{ "mslider", NULL, "Monster Slider (Japan)", "1997", "Visco / Datt Japan", "Seta SSV", "mslider:ssv", 0, 0, ssv_romr_mslider, ssv_roml_mslider, ssv_ipp_mslider, ssv_ipf_mslider, ssv_ips_mslider },
 	{ "srmp7", NULL, "Super Real Mahjong P7 (Japan)", "1997", "Seta", "Seta SSV", "srmp7:srmp7", 0, RBX_GF_IMPERFECT_SND, ssv_romr_srmp7, ssv_roml_srmp7, ssv_ipp_srmp7, ssv_ipf_srmp7, ssv_ips_srmp7 },
 	{ "ryorioh", NULL, "Gourmet Battle Quiz Ryohrioh CooKing (Japan)", "1998", "Visco", "Seta SSV", "ryorioh:ssv", 0, 0, ssv_romr_ryorioh, ssv_roml_ryorioh, ssv_ipp_ryorioh, ssv_ipf_ryorioh, ssv_ips_ryorioh },
-	{ "sxyreact", NULL, "Pachinko Sexy Reaction (Japan)", "1998", "Sammy", "Seta SSV", "sxyreact:sexy", 0, 0, ssv_romr_sxyreact, ssv_roml_sxyreact, ssv_ipp_sxyreact, ssv_ipf_sxyreact, ssv_ips_sxyreact },
-	{ "sxyreac2", NULL, "Pachinko Sexy Reaction 2 (Japan)", "1999", "Sammy", "Seta SSV", "sxyreac2:sexy", 0, 0, ssv_romr_sxyreac2, ssv_roml_sxyreac2, ssv_ipp_sxyreact, ssv_ipf_sxyreact, ssv_ips_sxyreact },
+	{ "sxyreact", NULL, "Pachinko Sexy Reaction (Japan)", "1998", "Sammy", "Seta SSV", "sxyreact:sexy", 0, 0, ssv_romr_sxyreact, ssv_roml_sxyreact, ssv_ipp_sxyreact, ssv_ipf_sxyreact, ssv_ips_sxyreact, ssv_ipa_sxyreact },
+	{ "sxyreac2", NULL, "Pachinko Sexy Reaction 2 (Japan)", "1999", "Sammy", "Seta SSV", "sxyreac2:sexy", 0, 0, ssv_romr_sxyreac2, ssv_roml_sxyreac2, ssv_ipp_sxyreact, ssv_ipf_sxyreact, ssv_ips_sxyreact, ssv_ipa_sxyreact },
 	{ "cairblad", NULL, "Change Air Blade (Japan)", "1999", "Sammy", "Seta SSV", "cairblad:ssv_tilescram", 270, 0, ssv_romr_cairblad, ssv_roml_cairblad, ssv_ipp_cairblad, ssv_ipf_cairblad, ssv_ips_cairblad },
 	{ "janjans2", NULL, "Lovely Pop Mahjong JangJang Shimasho 2 (Japan)", "2000", "Visco", "Seta SSV", "janjans1:ssv", 0, RBX_GF_IMPERFECT_GFX, ssv_romr_janjans2, ssv_roml_janjans2, ssv_ipp_janjans2, ssv_ipf_janjans2, ssv_ips_janjans2 },
 	{ "vasara", NULL, "Vasara", "2000", "Visco", "Seta SSV", "vasara:ssv", 270, 0, ssv_romr_vasara, ssv_roml_vasara, ssv_ipp_vasara, ssv_ipf_vasara, ssv_ips_vasara },

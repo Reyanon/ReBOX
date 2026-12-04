@@ -266,6 +266,13 @@ static const rbx_ipt_field bladestl_ipf_bladestl_track[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog bladestl_ipa_bladestl_track[] = {
+	{ 33, 100, 63, 63, 0x0, 0xff, 1 },
+	{ 34, 100, 63, 63, 0x0, 0xff, 0 },
+	{ 35, 100, 63, 63, 0x0, 0xff, 0 },
+	{ 36, 100, 63, 63, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port bladestl_ipp_bladestl_track[] = {
 	{ "DSW1", 0, 2 },
 	{ "DSW2", 2, 7 },
@@ -281,7 +288,7 @@ static const rbx_ipt_port bladestl_ipp_bladestl_track[] = {
 
 static const rbx_game bladestl_games[] = {
 	{ "bladestl", NULL, "Blades of Steel (version T, Joystick)", "1987", "Konami", "Konami Blades of Steel", "bladestl", 90, 0, bladestl_romr_bladestl, bladestl_roml_bladestl, bladestl_ipp_bladestl_joy, bladestl_ipf_bladestl_joy, bladestl_ips_bladestl_joy },
-	{ "bladestll", "bladestl", "Blades of Steel (version L, Trackball)", "1987", "Konami", "Konami Blades of Steel", "bladestl", 90, 0, bladestl_romr_bladestll, bladestl_roml_bladestll, bladestl_ipp_bladestl_track, bladestl_ipf_bladestl_track, bladestl_ips_bladestl_track },
-	{ "bladestle", "bladestl", "Blades of Steel (version E, Trackball)", "1987", "Konami", "Konami Blades of Steel", "bladestl", 90, 0, bladestl_romr_bladestle, bladestl_roml_bladestle, bladestl_ipp_bladestl_track, bladestl_ipf_bladestl_track, bladestl_ips_bladestl_track },
+	{ "bladestll", "bladestl", "Blades of Steel (version L, Trackball)", "1987", "Konami", "Konami Blades of Steel", "bladestl", 90, 0, bladestl_romr_bladestll, bladestl_roml_bladestll, bladestl_ipp_bladestl_track, bladestl_ipf_bladestl_track, bladestl_ips_bladestl_track, bladestl_ipa_bladestl_track },
+	{ "bladestle", "bladestl", "Blades of Steel (version E, Trackball)", "1987", "Konami", "Konami Blades of Steel", "bladestl", 90, 0, bladestl_romr_bladestle, bladestl_roml_bladestle, bladestl_ipp_bladestl_track, bladestl_ipf_bladestl_track, bladestl_ips_bladestl_track, bladestl_ipa_bladestl_track },
 };
 #define BLADESTL_GAME_COUNT 3

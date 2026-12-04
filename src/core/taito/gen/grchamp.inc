@@ -198,6 +198,11 @@ static const rbx_ipt_field grchamp_ipf_grchamp[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Display Score", 44, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 46, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog grchamp_ipa_grchamp[] = {
+	{ 8, 100, 16, 16, 0x0, 0xff, 0 },
+	{ 9, 25, 5, 5, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port grchamp_ipp_grchamp[] = {
 	{ "TILT", 0, 8 },
 	{ "ACCEL", 8, 1 },
@@ -208,8 +213,8 @@ static const rbx_ipt_port grchamp_ipp_grchamp[] = {
 };
 
 static const rbx_game grchamp_games[] = {
-	{ "grchamp", NULL, "Grand Champion (set 1)", "1981", "Taito", "Grand Champion", "grchamp", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, grchamp_romr_grchamp, grchamp_roml_grchamp, grchamp_ipp_grchamp, grchamp_ipf_grchamp, grchamp_ips_grchamp },
-	{ "grchampa", "grchamp", "Grand Champion (set 2)", "1981", "Taito", "Grand Champion", "grchamp", 270, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, grchamp_romr_grchampa, grchamp_roml_grchampa, grchamp_ipp_grchamp, grchamp_ipf_grchamp, grchamp_ips_grchamp },
-	{ "grchampb", "grchamp", "Grand Champion (set 3)", "1981", "Taito", "Grand Champion", "grchamp", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, grchamp_romr_grchampb, grchamp_roml_grchampb, grchamp_ipp_grchamp, grchamp_ipf_grchamp, grchamp_ips_grchamp },
+	{ "grchamp", NULL, "Grand Champion (set 1)", "1981", "Taito", "Grand Champion", "grchamp", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, grchamp_romr_grchamp, grchamp_roml_grchamp, grchamp_ipp_grchamp, grchamp_ipf_grchamp, grchamp_ips_grchamp, grchamp_ipa_grchamp },
+	{ "grchampa", "grchamp", "Grand Champion (set 2)", "1981", "Taito", "Grand Champion", "grchamp", 270, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, grchamp_romr_grchampa, grchamp_roml_grchampa, grchamp_ipp_grchamp, grchamp_ipf_grchamp, grchamp_ips_grchamp, grchamp_ipa_grchamp },
+	{ "grchampb", "grchamp", "Grand Champion (set 3)", "1981", "Taito", "Grand Champion", "grchamp", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, grchamp_romr_grchampb, grchamp_roml_grchampb, grchamp_ipp_grchamp, grchamp_ipf_grchamp, grchamp_ips_grchamp, grchamp_ipa_grchamp },
 };
 #define GRCHAMP_GAME_COUNT 3

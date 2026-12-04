@@ -4447,6 +4447,19 @@ static const rbx_ipt_field segas16b_ipf_aceattac[] = {
 	{ 0x7, 0x4, RBX_IPT_PEDAL2, 4, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas16b_ipa_aceattac[] = {
+	{ 17, 100, 30, 30, 0x0, 0xff, 0 },
+	{ 18, 100, 30, 30, 0x0, 0xfff, 1 },
+	{ 19, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 20, 100, 1, 2, 0x0, 0x7, 0 },
+	{ 21, 10, 1, 1, 0x0, 0xf, 0 },
+	{ 22, 100, 30, 30, 0x0, 0xff, 0 },
+	{ 23, 100, 30, 30, 0x0, 0xfff, 1 },
+	{ 24, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 25, 100, 1, 2, 0x0, 0x7, 0 },
+	{ 26, 10, 1, 1, 0x0, 0xf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas16b_ipp_aceattac[] = {
 	{ "SERVICE", 0, 8 },
 	{ "P1", 8, 1 },
@@ -4639,6 +4652,11 @@ static const rbx_ipt_field segas16b_ipf_afighter_analog[] = {
 	{ 0xf0, 0xf0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coin B", 32, 16, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PADDLE, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas16b_ipa_afighter_analog[] = {
+	{ 24, 100, 4, 4, 0x0, 0xff, 0 },
+	{ 25, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas16b_ipp_afighter_analog[] = {
 	{ "SERVICE", 0, 8 },
@@ -5878,6 +5896,17 @@ static const rbx_ipt_field segas16b_ipf_dunkshot[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 4, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 4, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas16b_ipa_dunkshot[] = {
+	{ 26, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 27, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 28, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 29, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 30, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 31, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 32, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 33, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas16b_ipp_dunkshot[] = {
 	{ "SERVICE", 0, 8 },
 	{ "P1", 8, 8 },
@@ -5981,6 +6010,17 @@ static const rbx_ipt_field segas16b_ipf_dunkshoto[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 3, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 4, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 4, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas16b_ipa_dunkshoto[] = {
+	{ 26, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 27, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 28, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 29, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 30, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 31, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 32, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 33, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas16b_ipp_dunkshoto[] = {
 	{ "SERVICE", 0, 8 },
@@ -6180,6 +6220,19 @@ static const rbx_ipt_field segas16b_ipf_exctleag[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas16b_ipa_exctleag[] = {
+	{ 8, 5, 10, 0, 0x0, 0x7, 0 },
+	{ 9, 5, 5, 5, 0x0, 0x3, 0 },
+	{ 10, 5, 10, 0, 0x0, 0x7, 0 },
+	{ 19, 5, 10, 0, 0x0, 0x7, 0 },
+	{ 20, 5, 5, 5, 0x0, 0x3, 0 },
+	{ 21, 5, 10, 0, 0x0, 0x7, 0 },
+	{ 28, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 29, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 30, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 31, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas16b_ipp_exctleag[] = {
 	{ "SERVICE", 0, 8 },
@@ -6733,6 +6786,14 @@ static const rbx_ipt_field segas16b_ipf_hwchamp[] = {
 	{ 0xff, 0x20, RBX_IPT_AD_STICK_Z, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas16b_ipa_hwchamp[] = {
+	{ 19, 70, 32, 32, 0x0, 0xff, 0 },
+	{ 20, 70, 32, 32, 0x0, 0xff, 1 },
+	{ 21, 70, 32, 32, 0x0, 0xff, 1 },
+	{ 22, 70, 32, 32, 0x0, 0xff, 0 },
+	{ 23, 70, 32, 32, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas16b_ipp_hwchamp[] = {
 	{ "SERVICE", 0, 8 },
@@ -7401,6 +7462,13 @@ static const rbx_ipt_field segas16b_ipf_sdi[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas16b_ipa_sdi[] = {
+	{ 25, 75, 5, 5, 0x0, 0xff, 1 },
+	{ 26, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 27, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 28, 75, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas16b_ipp_sdi[] = {
 	{ "SERVICE", 0, 8 },
@@ -8658,13 +8726,13 @@ static const rbx_ipt_port segas16b_ipp_wwthomas[] = {
 };
 
 static const rbx_game segas16b_games[] = {
-	{ "aceattac", NULL, "Ace Attacker (FD1094 317-0059)", "1988", "Sega", "Sega System 16B", "aceattacb_fd1094:aceattac_5358", 270, 0, segas16b_romr_aceattac, segas16b_roml_aceattac, segas16b_ipp_aceattac, segas16b_ipf_aceattac, segas16b_ips_aceattac },
+	{ "aceattac", NULL, "Ace Attacker (FD1094 317-0059)", "1988", "Sega", "Sega System 16B", "aceattacb_fd1094:aceattac_5358", 270, 0, segas16b_romr_aceattac, segas16b_roml_aceattac, segas16b_ipp_aceattac, segas16b_ipf_aceattac, segas16b_ips_aceattac, segas16b_ipa_aceattac },
 	{ "aliensyn", NULL, "Alien Syndrome (set 4, System 16B, unprotected)", "1987", "Sega", "Sega System 16B", "system16b:generic_5358_small", 0, 0, segas16b_romr_aliensyn, segas16b_roml_aliensyn, segas16b_ipp_aliensyn, segas16b_ipf_aliensyn, segas16b_ips_aliensyn },
 	{ "aliensyn7", "aliensyn", "Alien Syndrome (set 7, System 16B, MC-8123B 317-00xx)", "1987", "Sega", "Sega System 16B", "system16b_mc8123:aliensyn7_5358_small", 0, 0, segas16b_romr_aliensyn7, segas16b_roml_aliensyn7, segas16b_ipp_aliensyn, segas16b_ipf_aliensyn, segas16b_ips_aliensyn },
 	{ "aliensyn3", "aliensyn", "Alien Syndrome (set 3, System 16B, FD1089A 317-0033)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:generic_5358_small", 0, 0, segas16b_romr_aliensyn3, segas16b_roml_aliensyn3, segas16b_ipp_aliensyn, segas16b_ipf_aliensyn, segas16b_ips_aliensyn },
 	{ "aliensynj", "aliensyn", "Alien Syndrome (set 6, Japan, new, System 16B, FD1089A 317-0033)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:generic_5358_small", 0, 0, segas16b_romr_aliensynj, segas16b_roml_aliensynj, segas16b_ipp_aliensynj, segas16b_ipf_aliensynj, segas16b_ips_aliensynj },
-	{ "afightere", "afighter", "Action Fighter (System 16B, unprotected, analog controls)", "1986", "Sega", "Sega System 16B", "system16b:generic_5358_small", 270, 0, segas16b_romr_afightere, segas16b_roml_afightere, segas16b_ipp_afighter_analog, segas16b_ipf_afighter_analog, segas16b_ips_afighter_analog },
-	{ "afighterf", "afighter", "Action Fighter (System 16B, FD1089B 317-unknown, analog controls)", "1986", "Sega", "Sega System 16B", "system16b_fd1089b:generic_5358_small", 270, 0, segas16b_romr_afighterf, segas16b_roml_afighterf, segas16b_ipp_afighter_analog, segas16b_ipf_afighter_analog, segas16b_ips_afighter_analog },
+	{ "afightere", "afighter", "Action Fighter (System 16B, unprotected, analog controls)", "1986", "Sega", "Sega System 16B", "system16b:generic_5358_small", 270, 0, segas16b_romr_afightere, segas16b_roml_afightere, segas16b_ipp_afighter_analog, segas16b_ipf_afighter_analog, segas16b_ips_afighter_analog, segas16b_ipa_afighter_analog },
+	{ "afighterf", "afighter", "Action Fighter (System 16B, FD1089B 317-unknown, analog controls)", "1986", "Sega", "Sega System 16B", "system16b_fd1089b:generic_5358_small", 270, 0, segas16b_romr_afighterf, segas16b_roml_afighterf, segas16b_ipp_afighter_analog, segas16b_ipf_afighter_analog, segas16b_ips_afighter_analog, segas16b_ipa_afighter_analog },
 	{ "afighterg", "afighter", "Action Fighter (System 16B, FD1089B 317-unknown)", "1986", "Sega", "Sega System 16B", "system16b_fd1089b:generic_5358_small", 270, 0, segas16b_romr_afighterg, segas16b_roml_afighterg, segas16b_ipp_afighter, segas16b_ipf_afighter, segas16b_ips_afighter },
 	{ "afighterh", "afighter", "Action Fighter (System 16B, FD1089A 317-0018)", "1986", "Sega", "Sega System 16B", "system16b_fd1089a:generic_5358_small", 270, 0, segas16b_romr_afighterh, segas16b_roml_afighterh, segas16b_ipp_afighter, segas16b_ipf_afighter, segas16b_ips_afighter },
 	{ "altbeast", NULL, "Altered Beast (set 8) (8751 317-0078)", "1988", "Sega", "Sega System 16B", "system16b_i8751:generic_5521", 0, 0, segas16b_romr_altbeast, segas16b_roml_altbeast, segas16b_ipp_altbeast, segas16b_ipf_altbeast, segas16b_ips_altbeast },
@@ -8690,14 +8758,14 @@ static const rbx_game segas16b_games[] = {
 	{ "ddux", NULL, "Dynamite Dux (set 3, World) (FD1094 317-0096)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:generic_5521", 0, 0, segas16b_romr_ddux, segas16b_roml_ddux, segas16b_ipp_ddux, segas16b_ipf_ddux, segas16b_ips_ddux },
 	{ "dduxj", "ddux", "Dynamite Dux (set 2, Japan) (FD1094 317-0094)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:generic_5521", 0, 0, segas16b_romr_dduxj, segas16b_roml_dduxj, segas16b_ipp_ddux, segas16b_ipf_ddux, segas16b_ips_ddux },
 	{ "ddux1", "ddux", "Dynamite Dux (set 1, World) (8751 317-0095)", "1988", "Sega", "Sega System 16B", "system16b_i8751:generic_5704", 0, 0, segas16b_romr_ddux1, segas16b_roml_ddux1, segas16b_ipp_ddux, segas16b_ipf_ddux, segas16b_ips_ddux },
-	{ "dunkshot", NULL, "Dunk Shot (Rev C, FD1089A 317-0022)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:dunkshot_5358_small", 0, 0, segas16b_romr_dunkshot, segas16b_roml_dunkshot, segas16b_ipp_dunkshot, segas16b_ipf_dunkshot, segas16b_ips_dunkshot },
-	{ "dunkshota", "dunkshot", "Dunk Shot (Rev A, FD1089A 317-0022)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:dunkshot_5358_small", 0, 0, segas16b_romr_dunkshota, segas16b_roml_dunkshota, segas16b_ipp_dunkshot, segas16b_ipf_dunkshot, segas16b_ips_dunkshot },
-	{ "dunkshoto", "dunkshot", "Dunk Shot (FD1089A 317-0022)", "1986", "Sega", "Sega System 16B", "system16b_fd1089a:dunkshot_5358_small", 0, 0, segas16b_romr_dunkshoto, segas16b_roml_dunkshoto, segas16b_ipp_dunkshoto, segas16b_ipf_dunkshoto, segas16b_ips_dunkshoto },
+	{ "dunkshot", NULL, "Dunk Shot (Rev C, FD1089A 317-0022)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:dunkshot_5358_small", 0, 0, segas16b_romr_dunkshot, segas16b_roml_dunkshot, segas16b_ipp_dunkshot, segas16b_ipf_dunkshot, segas16b_ips_dunkshot, segas16b_ipa_dunkshot },
+	{ "dunkshota", "dunkshot", "Dunk Shot (Rev A, FD1089A 317-0022)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:dunkshot_5358_small", 0, 0, segas16b_romr_dunkshota, segas16b_roml_dunkshota, segas16b_ipp_dunkshot, segas16b_ipf_dunkshot, segas16b_ips_dunkshot, segas16b_ipa_dunkshot },
+	{ "dunkshoto", "dunkshot", "Dunk Shot (FD1089A 317-0022)", "1986", "Sega", "Sega System 16B", "system16b_fd1089a:dunkshot_5358_small", 0, 0, segas16b_romr_dunkshoto, segas16b_roml_dunkshoto, segas16b_ipp_dunkshoto, segas16b_ipf_dunkshoto, segas16b_ips_dunkshoto, segas16b_ipa_dunkshoto },
 	{ "eswat", NULL, "Cyber Police ESWAT (set 4, World) (FD1094 317-0130)", "1989", "Sega", "Sega System 16B", "system16b_fd1094_5797:generic_5797", 0, 0, segas16b_romr_eswat, segas16b_roml_eswat, segas16b_ipp_eswat, segas16b_ipf_eswat, segas16b_ips_eswat },
 	{ "eswatu", "eswat", "Cyber Police ESWAT (set 3, US) (FD1094 317-0129)", "1989", "Sega", "Sega System 16B", "system16b_fd1094_5797:generic_5797", 0, 0, segas16b_romr_eswatu, segas16b_roml_eswatu, segas16b_ipp_eswat, segas16b_ipf_eswat, segas16b_ips_eswat },
 	{ "eswatj", "eswat", "Cyber Police ESWAT (set 2, Japan) (FD1094 317-0128)", "1989", "Sega", "Sega System 16B", "system16b_fd1094_5797:generic_5797", 0, 0, segas16b_romr_eswatj, segas16b_roml_eswatj, segas16b_ipp_eswat, segas16b_ipf_eswat, segas16b_ips_eswat },
 	{ "eswatj1", "eswat", "Cyber Police ESWAT (set 1, Japan) (FD1094 317-0131)", "1989", "Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_eswatj1, segas16b_roml_eswatj1, segas16b_ipp_eswat, segas16b_ipf_eswat, segas16b_ips_eswat },
-	{ "exctleag", NULL, "Excite League (FD1094 317-0079)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:exctleag_5358", 0, 0, segas16b_romr_exctleag, segas16b_roml_exctleag, segas16b_ipp_exctleag, segas16b_ipf_exctleag, segas16b_ips_exctleag },
+	{ "exctleag", NULL, "Excite League (FD1094 317-0079)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:exctleag_5358", 0, 0, segas16b_romr_exctleag, segas16b_roml_exctleag, segas16b_ipp_exctleag, segas16b_ipf_exctleag, segas16b_ips_exctleag, segas16b_ipa_exctleag },
 	{ "fpoint", NULL, "Flash Point (set 2, Japan) (FD1094 317-0127A)", "1989", "Sega", "Sega System 16B", "system16b_fd1094:generic_5358", 0, 0, segas16b_romr_fpoint, segas16b_roml_fpoint, segas16b_ipp_fpoint, segas16b_ipf_fpoint, segas16b_ips_fpoint },
 	{ "fpoint1", "fpoint", "Flash Point (set 1, Japan) (FD1094 317-0127A)", "1989", "Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_fpoint1, segas16b_roml_fpoint1, segas16b_ipp_fpoint, segas16b_ipf_fpoint, segas16b_ips_fpoint },
 	{ "goldnaxe", NULL, "Golden Axe (set 6, US) (8751 317-123A)", "1989", "Sega", "Sega System 16B", "system16b_i8751_5797:generic_5797", 0, 0, segas16b_romr_goldnaxe, segas16b_roml_goldnaxe, segas16b_ipp_goldnaxe, segas16b_ipf_goldnaxe, segas16b_ips_goldnaxe },
@@ -8706,9 +8774,9 @@ static const rbx_game segas16b_games[] = {
 	{ "goldnaxe3", "goldnaxe", "Golden Axe (set 3, World) (FD1094 317-0120)", "1989", "Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_goldnaxe3, segas16b_roml_goldnaxe3, segas16b_ipp_goldnaxe, segas16b_ipf_goldnaxe, segas16b_ips_goldnaxe },
 	{ "goldnaxe2", "goldnaxe", "Golden Axe (set 2, US) (8751 317-0112)", "1989", "Sega", "Sega System 16B", "system16b_i8751:generic_5704", 0, 0, segas16b_romr_goldnaxe2, segas16b_roml_goldnaxe2, segas16b_ipp_goldnaxe, segas16b_ipf_goldnaxe, segas16b_ips_goldnaxe },
 	{ "goldnaxe1", "goldnaxe", "Golden Axe (set 1, World) (FD1094 317-0110)", "1989", "Sega", "Sega System 16B", "system16b_fd1094_5797:generic_5797", 0, 0, segas16b_romr_goldnaxe1, segas16b_roml_goldnaxe1, segas16b_ipp_goldnaxe, segas16b_ipf_goldnaxe, segas16b_ips_goldnaxe },
-	{ "hwchamp", NULL, "Heavyweight Champ (set 1)", "1987", "Sega", "Sega System 16B", "hwchamp:hwchamp_5521", 0, 0, segas16b_romr_hwchamp, segas16b_roml_hwchamp, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp },
-	{ "hwchampa", "hwchamp", "Heavyweight Champ (set 2)", "1987", "Sega", "Sega System 16B", "hwchamp:hwchamp_5521", 0, 0, segas16b_romr_hwchampa, segas16b_roml_hwchampa, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp },
-	{ "hwchampj", "hwchamp", "Heavyweight Champ (Japan) (FD1094 317-0046)", "1987", "Sega", "Sega System 16B", "hwchamp_fd1094:hwchamp_5521", 0, 0, segas16b_romr_hwchampj, segas16b_roml_hwchampj, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp },
+	{ "hwchamp", NULL, "Heavyweight Champ (set 1)", "1987", "Sega", "Sega System 16B", "hwchamp:hwchamp_5521", 0, 0, segas16b_romr_hwchamp, segas16b_roml_hwchamp, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp, segas16b_ipa_hwchamp },
+	{ "hwchampa", "hwchamp", "Heavyweight Champ (set 2)", "1987", "Sega", "Sega System 16B", "hwchamp:hwchamp_5521", 0, 0, segas16b_romr_hwchampa, segas16b_roml_hwchampa, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp, segas16b_ipa_hwchamp },
+	{ "hwchampj", "hwchamp", "Heavyweight Champ (Japan) (FD1094 317-0046)", "1987", "Sega", "Sega System 16B", "hwchamp_fd1094:hwchamp_5521", 0, 0, segas16b_romr_hwchampj, segas16b_roml_hwchampj, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp, segas16b_ipa_hwchamp },
 	{ "mvp", NULL, "MVP (set 2, US) (FD1094 317-0143)", "1989", "Sega", "Sega System 16B", "system16b_fd1094_5797:generic_5797", 0, 0, segas16b_romr_mvp, segas16b_roml_mvp, segas16b_ipp_mvp, segas16b_ipf_mvp, segas16b_ips_mvp },
 	{ "mvpj", "mvp", "MVP (set 1, Japan) (FD1094 317-0142)", "1989", "Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_mvpj, segas16b_roml_mvpj, segas16b_ipp_mvp, segas16b_ipf_mvp, segas16b_ips_mvp },
 	{ "passsht", NULL, "Passing Shot (World, 2 Players) (FD1094 317-0080)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:generic_5358", 270, 0, segas16b_romr_passsht, segas16b_roml_passsht, segas16b_ipp_passsht, segas16b_ipf_passsht, segas16b_ips_passsht },
@@ -8718,9 +8786,9 @@ static const rbx_game segas16b_games[] = {
 	{ "riotcity", NULL, "Riot City (Japan)", "1991", "Sega / Westone", "Sega System 16B", "system16b:generic_5704", 0, 0, segas16b_romr_riotcity, segas16b_roml_riotcity, segas16b_ipp_riotcity, segas16b_ipf_riotcity, segas16b_ips_riotcity },
 	{ "ryukyu", NULL, "RyuKyu (Rev A, Japan) (FD1094 317-5023A)", "1990", "Success / Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_ryukyu, segas16b_roml_ryukyu, segas16b_ipp_ryukyu, segas16b_ipf_ryukyu, segas16b_ips_ryukyu },
 	{ "ryukyua", "ryukyu", "RyuKyu (Japan) (FD1094 317-5023)", "1990", "Success / Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_ryukyua, segas16b_roml_ryukyua, segas16b_ipp_ryukyu, segas16b_ipf_ryukyu, segas16b_ips_ryukyu },
-	{ "defense", "sdi", "Defense (System 16B, FD1089A 317-0028)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:defense_5358_small", 0, 0, segas16b_romr_defense, segas16b_roml_defense, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
-	{ "sdib", "sdi", "SDI - Strategic Defense Initiative (System 16B, FD1089A 317-0028)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:defense_5358_small", 0, 0, segas16b_romr_sdib, segas16b_roml_sdib, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
-	{ "sdibl", "sdi", "SDI - Strategic Defense Initiative (bootleg, original hardware)", "1987", "bootleg", "Sega System 16B", "system16b:sdi_5358_small", 0, 0, segas16b_romr_sdibl, segas16b_roml_sdibl, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
+	{ "defense", "sdi", "Defense (System 16B, FD1089A 317-0028)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:defense_5358_small", 0, 0, segas16b_romr_defense, segas16b_roml_defense, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
+	{ "sdib", "sdi", "SDI - Strategic Defense Initiative (System 16B, FD1089A 317-0028)", "1987", "Sega", "Sega System 16B", "system16b_fd1089a:defense_5358_small", 0, 0, segas16b_romr_sdib, segas16b_roml_sdib, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
+	{ "sdibl", "sdi", "SDI - Strategic Defense Initiative (bootleg, original hardware)", "1987", "bootleg", "Sega System 16B", "system16b:sdi_5358_small", 0, 0, segas16b_romr_sdibl, segas16b_roml_sdibl, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
 	{ "shinobi6", "shinobi", "Shinobi (set 6, System 16B) (unprotected)", "1987", "Sega", "Sega System 16B", "system16b:generic_5521", 0, 0, segas16b_romr_shinobi6, segas16b_roml_shinobi6, segas16b_ipp_shinobi, segas16b_ipf_shinobi, segas16b_ips_shinobi },
 	{ "shinobi5", "shinobi", "Shinobi (set 5, System 16B) (unprotected)", "1987", "Sega", "Sega System 16B", "system16b:generic_5358", 0, 0, segas16b_romr_shinobi5, segas16b_roml_shinobi5, segas16b_ipp_shinobi, segas16b_ipf_shinobi, segas16b_ips_shinobi },
 	{ "shinobi4", "shinobi", "Shinobi (set 4, System 16B) (MC-8123B 317-0054)", "1987", "Sega", "Sega System 16B", "system16b_mc8123:shinobi4_5521", 0, 0, segas16b_romr_shinobi4, segas16b_roml_shinobi4, segas16b_ipp_shinobi, segas16b_ipf_shinobi, segas16b_ips_shinobi },
@@ -8728,7 +8796,7 @@ static const rbx_game segas16b_games[] = {
 	{ "shinobi2", "shinobi", "Shinobi (set 2, System 16B) (FD1094 317-0049)", "1987", "Sega", "Sega System 16B", "system16b_fd1094:generic_5358", 0, 0, segas16b_romr_shinobi2, segas16b_roml_shinobi2, segas16b_ipp_shinobi, segas16b_ipf_shinobi, segas16b_ips_shinobi },
 	{ "sonicbom", NULL, "Sonic Boom (FD1094 317-0053)", "1987", "Sega", "Sega System 16B", "system16b_fd1094:generic_5358", 270, 0, segas16b_romr_sonicbom, segas16b_roml_sonicbom, segas16b_ipp_sonicbom, segas16b_ipf_sonicbom, segas16b_ips_sonicbom },
 	{ "sjryuko", NULL, "Sukeban Jansi Ryuko (set 2, System 16B, FD1089B 317-5021)", "1988", "White Board", "Sega System 16B", "system16b_fd1089b:sjryuko_5358_small", 0, 0, segas16b_romr_sjryuko, segas16b_roml_sjryuko, segas16b_ipp_sjryuko, segas16b_ipf_sjryuko, segas16b_ips_sjryuko },
-	{ "suprleag", NULL, "Super League (FD1094 317-0045)", "1987", "Sega", "Sega System 16B", "system16b_fd1094:exctleag_5358", 0, 0, segas16b_romr_suprleag, segas16b_roml_suprleag, segas16b_ipp_exctleag, segas16b_ipf_exctleag, segas16b_ips_exctleag },
+	{ "suprleag", NULL, "Super League (FD1094 317-0045)", "1987", "Sega", "Sega System 16B", "system16b_fd1094:exctleag_5358", 0, 0, segas16b_romr_suprleag, segas16b_roml_suprleag, segas16b_ipp_exctleag, segas16b_ipf_exctleag, segas16b_ips_exctleag, segas16b_ipa_exctleag },
 	{ "tetris2", "tetris", "Tetris (set 2, Japan, System 16B) (FD1094 317-0092)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:generic_5704", 0, 0, segas16b_romr_tetris2, segas16b_roml_tetris2, segas16b_ipp_tetris, segas16b_ipf_tetris, segas16b_ips_tetris },
 	{ "tetris1", "tetris", "Tetris (set 1, Japan, System 16B) (FD1094 317-0091)", "1988", "Sega", "Sega System 16B", "system16b_fd1094:generic_5358_small", 0, 0, segas16b_romr_tetris1, segas16b_roml_tetris1, segas16b_ipp_tetris, segas16b_ipf_tetris, segas16b_ips_tetris },
 	{ "timescan", NULL, "Time Scanner (set 2, System 16B)", "1987", "Sega", "Sega System 16B", "system16b:timescan_5358_small", 270, 0, segas16b_romr_timescan, segas16b_roml_timescan, segas16b_ipp_timescan, segas16b_ipf_timescan, segas16b_ips_timescan },
@@ -8772,10 +8840,10 @@ static const rbx_game segas16b_games[] = {
 	{ "cottonjd", "cotton", "Cotton (set 2, Japan, Rev B) (bootleg of FD1094 317-0179b set)", "1991", "bootleg", "Sega System 16B", "system16b:generic_5704", 0, 0, segas16b_romr_cottonjd, segas16b_roml_cottonjd, segas16b_ipp_cotton, segas16b_ipf_cotton, segas16b_ips_cotton },
 	{ "bayrouted", "bayroute", "Bay Route (set 3, World) (bootleg of FD1094 317-0116 set)", "1989", "bootleg", "Sega System 16B", "system16b:generic_5704", 0, 0, segas16b_romr_bayrouted, segas16b_roml_bayrouted, segas16b_ipp_bayroute, segas16b_ipf_bayroute, segas16b_ips_bayroute },
 	{ "bayroutejd", "bayroute", "Bay Route (set 2, Japan) (bootleg of FD1094 317-0115 set)", "1989", "bootleg", "Sega System 16B", "system16b:generic_5704", 0, 0, segas16b_romr_bayroutejd, segas16b_roml_bayroutejd, segas16b_ipp_bayroute, segas16b_ipf_bayroute, segas16b_ips_bayroute },
-	{ "exctleagd", "exctleag", "Excite League (bootleg of FD1094 317-0079 set)", "1988", "bootleg", "Sega System 16B", "system16b:exctleag_5358", 0, 0, segas16b_romr_exctleagd, segas16b_roml_exctleagd, segas16b_ipp_exctleag, segas16b_ipf_exctleag, segas16b_ips_exctleag },
+	{ "exctleagd", "exctleag", "Excite League (bootleg of FD1094 317-0079 set)", "1988", "bootleg", "Sega System 16B", "system16b:exctleag_5358", 0, 0, segas16b_romr_exctleagd, segas16b_roml_exctleagd, segas16b_ipp_exctleag, segas16b_ipf_exctleag, segas16b_ips_exctleag, segas16b_ipa_exctleag },
 	{ "sonicbomd", "sonicbom", "Sonic Boom (bootleg of FD1094 317-0053 set)", "1987", "bootleg", "Sega System 16B", "system16b:generic_5358", 270, 0, segas16b_romr_sonicbomd, segas16b_roml_sonicbomd, segas16b_ipp_sonicbom, segas16b_ipf_sonicbom, segas16b_ips_sonicbom },
 	{ "ryukyud", "ryukyu", "RyuKyu (Japan) (bootleg of FD1094 317-5023 set)", "1990", "bootleg", "Sega System 16B", "system16b:generic_5704", 0, 0, segas16b_romr_ryukyud, segas16b_roml_ryukyud, segas16b_ipp_ryukyu, segas16b_ipf_ryukyu, segas16b_ips_ryukyu },
-	{ "hwchampjd", "hwchamp", "Heavyweight Champ (Japan) (bootleg of FD1094 317-0046 set)", "1987", "bootleg", "Sega System 16B", "hwchamp:hwchamp_5521", 0, 0, segas16b_romr_hwchampjd, segas16b_roml_hwchampjd, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp },
+	{ "hwchampjd", "hwchamp", "Heavyweight Champ (Japan) (bootleg of FD1094 317-0046 set)", "1987", "bootleg", "Sega System 16B", "hwchamp:hwchamp_5521", 0, 0, segas16b_romr_hwchampjd, segas16b_roml_hwchampjd, segas16b_ipp_hwchamp, segas16b_ipf_hwchamp, segas16b_ips_hwchamp, segas16b_ipa_hwchamp },
 	{ "bulletd", "bullet", "Bullet (bootleg of FD1094 317-0041 set)", "1987", "bootleg", "Sega System 16B", "system16b:generic_5358_small", 0, 0, segas16b_romr_bulletd, segas16b_roml_bulletd, segas16b_ipp_bullet, segas16b_ipf_bullet, segas16b_ips_bullet },
 	{ "eswatd", "eswat", "Cyber Police ESWAT (set 4, World) (bootleg of FD1094 317-0130 set)", "1989", "bootleg", "Sega System 16B", "system16b_5797:generic_5797", 0, 0, segas16b_romr_eswatd, segas16b_roml_eswatd, segas16b_ipp_eswat, segas16b_ipf_eswat, segas16b_ips_eswat },
 	{ "eswatud", "eswat", "Cyber Police ESWAT (set 3, US) (bootleg of FD1094 317-0129 set)", "1989", "bootleg", "Sega System 16B", "system16b_5797:generic_5797", 0, 0, segas16b_romr_eswatud, segas16b_roml_eswatud, segas16b_ipp_eswat, segas16b_ipf_eswat, segas16b_ips_eswat },
@@ -8793,11 +8861,11 @@ static const rbx_game segas16b_games[] = {
 	{ "wb32d", "wb3", "Wonder Boy III - Monster Lair (set 2, Japan, System 16B) (bootleg of FD1094 317-0085 set)", "1988", "bootleg", "Sega System 16B", "system16b:generic_5358", 0, 0, segas16b_romr_wb32d, segas16b_roml_wb32d, segas16b_ipp_wb3, segas16b_ipf_wb3, segas16b_ips_wb3 },
 	{ "wrestwar2d", "wrestwar", "Wrestle War (set 2, World) (bootleg of FD1094 317-0102 set)", "1989", "bootleg", "Sega System 16B", "system16b:generic_5704", 270, 0, segas16b_romr_wrestwar2d, segas16b_roml_wrestwar2d, segas16b_ipp_wrestwar, segas16b_ipf_wrestwar, segas16b_ips_wrestwar },
 	{ "wrestwar1d", "wrestwar", "Wrestle War (set 1, Japan) (bootleg of FD1094 317-0090 set)", "1989", "bootleg", "Sega System 16B", "system16b:generic_5704", 270, 0, segas16b_romr_wrestwar1d, segas16b_roml_wrestwar1d, segas16b_ipp_wrestwar, segas16b_ipf_wrestwar, segas16b_ips_wrestwar },
-	{ "sdibl2", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 1)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl2, segas16b_roml_sdibl2, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
-	{ "sdibl3", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 2)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl3, segas16b_roml_sdibl3, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
-	{ "sdibl4", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 3)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl4, segas16b_roml_sdibl4, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
-	{ "sdibl5", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 4)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl5, segas16b_roml_sdibl5, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
-	{ "sdibl6", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 5)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl6, segas16b_roml_sdibl6, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi },
+	{ "sdibl2", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 1)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl2, segas16b_roml_sdibl2, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
+	{ "sdibl3", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 2)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl3, segas16b_roml_sdibl3, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
+	{ "sdibl4", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 3)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl4, segas16b_roml_sdibl4, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
+	{ "sdibl5", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 4)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl5, segas16b_roml_sdibl5, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
+	{ "sdibl6", "sdi", "SDI - Strategic Defense Initiative (bootleg, set 5)", "1987", "bootleg", "Sega System 16B", "system16b_split:sdi_5358_small", 0, 0, segas16b_romr_sdibl6, segas16b_roml_sdibl6, segas16b_ipp_sdi, segas16b_ipf_sdi, segas16b_ips_sdi, segas16b_ipa_sdi },
 	{ "fpointbl", "fpoint", "Flash Point (World, bootleg)", "1989", "bootleg (Datsu)", "Sega System 16B", "fpointbl:generic_bootleg", 0, 0, segas16b_romr_fpointbl, segas16b_roml_fpointbl, segas16b_ipp_fpointbl, segas16b_ipf_fpointbl, segas16b_ips_fpointbl },
 	{ "fpointbj", "fpoint", "Flash Point (Japan, bootleg set 1)", "1989", "bootleg (Datsu)", "Sega System 16B", "fpointbl:generic_bootleg", 0, 0, segas16b_romr_fpointbj, segas16b_roml_fpointbj, segas16b_ipp_fpointbl, segas16b_ipf_fpointbl, segas16b_ips_fpointbl },
 	{ "fpointbla", "fpoint", "Flash Point (Japan, bootleg set 2)", "1989", "bootleg", "Sega System 16B", "fpointbla:fpointbla", 0, RBX_GF_NOT_WORKING, segas16b_romr_fpointbla, segas16b_roml_fpointbla, segas16b_ipp_fpointbl, segas16b_ipf_fpointbl, segas16b_ips_fpointbl },

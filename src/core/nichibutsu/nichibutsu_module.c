@@ -3,22 +3,33 @@
 */
 #include "../rbx_module.h"
 
+#include <string.h>
+
 #include "gen/armedf.inc"
 #include "gen/cclimber.inc"
+#include "gen/terracre.inc"
+#include "gen/galivan.inc"
 
 extern const rbx_driver rbx_drv_armedf;
 extern const rbx_driver rbx_drv_cclimber;
+extern const rbx_driver rbx_drv_terracre;
+extern const rbx_driver rbx_drv_galivan;
 
 static const rbx_board_tab s_boards[] = {
 	{ armedf_games, ARMEDF_GAME_COUNT, &rbx_drv_armedf },
 	{ cclimber_games, CCLIMBER_GAME_COUNT, &rbx_drv_cclimber },
+	{ terracre_games, TERRACRE_GAME_COUNT, &rbx_drv_terracre },
+	{ galivan_games, GALIVAN_GAME_COUNT, &rbx_drv_galivan },
 };
 
-static const char *const s_groups[] = { "Nichibutsu" };
+static const char *const s_groups[] = { "Nichibutsu", "Terra Cresta", "Galivan" };
 
 static int group(const rbx_game *g)
 {
-	(void)g;
+	if (!strcmp(g->board, "Nichibutsu Terra Cresta"))
+		return 1;
+	if (!strcmp(g->board, "Nichibutsu Galivan"))
+		return 2;
 	return 0;
 }
 

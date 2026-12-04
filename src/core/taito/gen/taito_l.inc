@@ -1222,6 +1222,11 @@ static const rbx_ipt_field taito_l_ipf_horshoes[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_l_ipa_horshoes[] = {
+	{ 28, 50, 30, 30, 0x0, 0xfff, 1 },
+	{ 29, 50, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_l_ipp_horshoes[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 6 },
@@ -2303,7 +2308,7 @@ static const rbx_game taito_l_games[] = {
 	{ "puzznici", "puzznic", "Puzznic (Italian bootleg)", "1989", "bootleg", "Taito L System", "puzznici", 0, 0, taito_l_romr_puzznici, taito_l_roml_puzznici, taito_l_ipp_puzznic, taito_l_ipf_puzznic, taito_l_ips_puzznic },
 	{ "puzznicb", "puzznic", "Puzznic (bootleg, set 1)", "1989", "bootleg", "Taito L System", "puzznici", 0, 0, taito_l_romr_puzznicb, taito_l_roml_puzznicb, taito_l_ipp_puzznic, taito_l_ipf_puzznic, taito_l_ips_puzznic },
 	{ "puzznicba", "puzznic", "Puzznic (bootleg, set 2)", "1989", "bootleg", "Taito L System", "puzznici", 0, 0, taito_l_romr_puzznicba, taito_l_roml_puzznicba, taito_l_ipp_puzznic, taito_l_ipf_puzznic, taito_l_ips_puzznic },
-	{ "horshoes", NULL, "American Horseshoes (US)", "1990", "Taito America", "Taito L System", "horshoes", 270, 0, taito_l_romr_horshoes, taito_l_roml_horshoes, taito_l_ipp_horshoes, taito_l_ipf_horshoes, taito_l_ips_horshoes },
+	{ "horshoes", NULL, "American Horseshoes (US)", "1990", "Taito America", "Taito L System", "horshoes", 270, 0, taito_l_romr_horshoes, taito_l_roml_horshoes, taito_l_ipp_horshoes, taito_l_ipf_horshoes, taito_l_ips_horshoes, taito_l_ipa_horshoes },
 	{ "palamed", NULL, "Palamedes (US)", "1990", "Hot-B", "Taito L System", "palamed", 0, 0, taito_l_romr_palamed, taito_l_roml_palamed, taito_l_ipp_palamed, taito_l_ipf_palamed, taito_l_ips_palamed },
 	{ "palamedj", "palamed", "Palamedes (Japan)", "1990", "Taito", "Taito L System", "palamed", 0, 0, taito_l_romr_palamedj, taito_l_roml_palamedj, taito_l_ipp_palamed, taito_l_ipf_palamed, taito_l_ips_palamed },
 	{ "cachat", NULL, "Cachat (Japan)", "1993", "Taito", "Taito L System", "cachat", 0, 0, taito_l_romr_cachat, taito_l_roml_cachat, taito_l_ipp_cachat, taito_l_ipf_cachat, taito_l_ips_cachat },

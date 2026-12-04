@@ -245,6 +245,13 @@ static const rbx_ipt_field lethal_ipf_lethalen[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog lethal_ipa_lethalen[] = {
+	{ 19, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 20, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 22, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port lethal_ipp_lethalen[] = {
 	{ "INPUTS", 0, 8 },
 	{ "DSW", 8, 8 },
@@ -290,6 +297,13 @@ static const rbx_ipt_field lethal_ipf_lethalene[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog lethal_ipa_lethalene[] = {
+	{ 19, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 20, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 21, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 22, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port lethal_ipp_lethalene[] = {
 	{ "INPUTS", 0, 8 },
@@ -337,6 +351,13 @@ static const rbx_ipt_field lethal_ipf_lethalenj[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog lethal_ipa_lethalenj[] = {
+	{ 19, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 20, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 21, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 22, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port lethal_ipp_lethalenj[] = {
 	{ "INPUTS", 0, 8 },
 	{ "DSW", 8, 8 },
@@ -349,14 +370,14 @@ static const rbx_ipt_port lethal_ipp_lethalenj[] = {
 };
 
 static const rbx_game lethal_games[] = {
-	{ "lethalen", NULL, "Lethal Enforcers (ver UAE, 11/19/92 15:04)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalen, lethal_roml_lethalen, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen },
-	{ "lethalenub", "lethalen", "Lethal Enforcers (ver UAB, 09/01/92 11:12)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenub, lethal_roml_lethalenub, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen },
-	{ "lethalenua", "lethalen", "Lethal Enforcers (ver UAA, 08/17/92 21:38)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenua, lethal_roml_lethalenua, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen },
-	{ "lethalenux", "lethalen", "Lethal Enforcers (ver unknown, US, 08/06/92 15:11, hacked/proto?)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenux, lethal_roml_lethalenux, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen },
-	{ "lethaleneae", "lethalen", "Lethal Enforcers (ver EAE, 11/19/92 16:24)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethaleneae, lethal_roml_lethaleneae, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene },
-	{ "lethalenead", "lethalen", "Lethal Enforcers (ver EAD, 11/11/92 10:52)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenead, lethal_roml_lethalenead, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene },
-	{ "lethaleneab", "lethalen", "Lethal Enforcers (ver EAB, 10/14/92 19:53)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethaleneab, lethal_roml_lethaleneab, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene },
-	{ "lethaleneaa", "lethalen", "Lethal Enforcers (ver EAA, 09/09/92 09:44)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethaleneaa, lethal_roml_lethaleneaa, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene },
-	{ "lethalenj", "lethalen", "Lethal Enforcers (ver JAD, 12/04/92 17:16)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenj, lethal_roml_lethalenj, lethal_ipp_lethalenj, lethal_ipf_lethalenj, lethal_ips_lethalenj },
+	{ "lethalen", NULL, "Lethal Enforcers (ver UAE, 11/19/92 15:04)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalen, lethal_roml_lethalen, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen, lethal_ipa_lethalen },
+	{ "lethalenub", "lethalen", "Lethal Enforcers (ver UAB, 09/01/92 11:12)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenub, lethal_roml_lethalenub, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen, lethal_ipa_lethalen },
+	{ "lethalenua", "lethalen", "Lethal Enforcers (ver UAA, 08/17/92 21:38)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenua, lethal_roml_lethalenua, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen, lethal_ipa_lethalen },
+	{ "lethalenux", "lethalen", "Lethal Enforcers (ver unknown, US, 08/06/92 15:11, hacked/proto?)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenux, lethal_roml_lethalenux, lethal_ipp_lethalen, lethal_ipf_lethalen, lethal_ips_lethalen, lethal_ipa_lethalen },
+	{ "lethaleneae", "lethalen", "Lethal Enforcers (ver EAE, 11/19/92 16:24)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethaleneae, lethal_roml_lethaleneae, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene, lethal_ipa_lethalene },
+	{ "lethalenead", "lethalen", "Lethal Enforcers (ver EAD, 11/11/92 10:52)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenead, lethal_roml_lethalenead, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene, lethal_ipa_lethalene },
+	{ "lethaleneab", "lethalen", "Lethal Enforcers (ver EAB, 10/14/92 19:53)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethaleneab, lethal_roml_lethaleneab, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene, lethal_ipa_lethalene },
+	{ "lethaleneaa", "lethalen", "Lethal Enforcers (ver EAA, 09/09/92 09:44)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethaleneaa, lethal_roml_lethaleneaa, lethal_ipp_lethalene, lethal_ipf_lethalene, lethal_ips_lethalene, lethal_ipa_lethalene },
+	{ "lethalenj", "lethalen", "Lethal Enforcers (ver JAD, 12/04/92 17:16)", "1992", "Konami", "Konami Lethal Enforcers", "lethalen", 0, RBX_GF_IMPERFECT_GFX, lethal_romr_lethalenj, lethal_roml_lethalenj, lethal_ipp_lethalenj, lethal_ipf_lethalenj, lethal_ips_lethalenj, lethal_ipa_lethalenj },
 };
 #define LETHAL_GAME_COUNT 9

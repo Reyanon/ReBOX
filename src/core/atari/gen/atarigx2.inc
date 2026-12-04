@@ -532,6 +532,11 @@ static const rbx_ipt_field atarigx2_ipf_motofren[] = {
 	{ 0x8, 0x0, RBX_IPT_SERVICE1, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarigx2_ipa_motofren[] = {
+	{ 22, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 23, 100, 16, 16, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarigx2_ipp_motofren[] = {
 	{ "P1_P2", 0, 7 },
 	{ "SERVICE", 7, 7 },
@@ -591,6 +596,11 @@ static const rbx_ipt_field atarigx2_ipf_rrreveng[] = {
 	{ 0x4, 0x0, RBX_IPT_TILT, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x0, RBX_IPT_SERVICE1, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog atarigx2_ipa_rrreveng[] = {
+	{ 26, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 27, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port atarigx2_ipp_rrreveng[] = {
 	{ "P1_P2", 0, 11 },
@@ -659,6 +669,13 @@ static const rbx_ipt_field atarigx2_ipf_spclords[] = {
 	{ 0x8, 0x0, RBX_IPT_SERVICE1, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarigx2_ipa_spclords[] = {
+	{ 33, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 34, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 35, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 36, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarigx2_ipp_spclords[] = {
 	{ "P1_P2", 0, 18 },
 	{ "SERVICE", 18, 7 },
@@ -676,17 +693,17 @@ static const rbx_ipt_port atarigx2_ipp_spclords[] = {
 };
 
 static const rbx_game atarigx2_games[] = {
-	{ "spclords", NULL, "Space Lords (rev C)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclords, atarigx2_roml_spclords, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords },
-	{ "spclordsb", "spclords", "Space Lords (rev B)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclordsb, atarigx2_roml_spclordsb, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords },
-	{ "spclordsg", "spclords", "Space Lords (rev A, German)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclordsg, atarigx2_roml_spclordsg, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords },
-	{ "spclordsa", "spclords", "Space Lords (rev A)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclordsa, atarigx2_roml_spclordsa, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords },
-	{ "motofren", NULL, "Moto Frenzy", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofren, atarigx2_roml_motofren, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren },
-	{ "motofrenmd", "motofren", "Moto Frenzy (Mini Deluxe)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenmd, atarigx2_roml_motofrenmd, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren },
-	{ "motofrenft", "motofren", "Moto Frenzy (Field Test Version, Jul 17, 1992)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenft, atarigx2_roml_motofrenft, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren },
-	{ "motofrenfta", "motofren", "Moto Frenzy (Field Test Version, Jul 22, 1992)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenfta, atarigx2_roml_motofrenfta, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren },
-	{ "motofrenmf", "motofren", "Moto Frenzy (Mini Deluxe Field Test Version)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenmf, atarigx2_roml_motofrenmf, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren },
-	{ "rrreveng", NULL, "Road Riot's Revenge (prototype, Sep 06, 1994)", "1993", "Atari Games", "Atari GX2", "atarigx2_0x400:rrreveng", 0, RBX_GF_NOT_WORKING, atarigx2_romr_rrreveng, atarigx2_roml_rrreveng, atarigx2_ipp_rrreveng, atarigx2_ipf_rrreveng, atarigx2_ips_rrreveng },
-	{ "rrrevenga", "rrreveng", "Road Riot's Revenge (prototype, Jan 27, 1994, set 1)", "1993", "Atari Games", "Atari GX2", "atarigx2_0x400:rrreveng", 0, RBX_GF_NOT_WORKING, atarigx2_romr_rrrevenga, atarigx2_roml_rrrevenga, atarigx2_ipp_rrreveng, atarigx2_ipf_rrreveng, atarigx2_ips_rrreveng },
-	{ "rrrevengb", "rrreveng", "Road Riot's Revenge (prototype, Jan 27, 1994, set 2)", "1993", "Atari Games", "Atari GX2", "atarigx2_0x400:rrreveng", 0, RBX_GF_NOT_WORKING, atarigx2_romr_rrrevengb, atarigx2_roml_rrrevengb, atarigx2_ipp_rrreveng, atarigx2_ipf_rrreveng, atarigx2_ips_rrreveng },
+	{ "spclords", NULL, "Space Lords (rev C)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclords, atarigx2_roml_spclords, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords, atarigx2_ipa_spclords },
+	{ "spclordsb", "spclords", "Space Lords (rev B)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclordsb, atarigx2_roml_spclordsb, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords, atarigx2_ipa_spclords },
+	{ "spclordsg", "spclords", "Space Lords (rev A, German)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclordsg, atarigx2_roml_spclordsg, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords, atarigx2_ipa_spclords },
+	{ "spclordsa", "spclords", "Space Lords (rev A)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x400:spclords", 0, 0, atarigx2_romr_spclordsa, atarigx2_roml_spclordsa, atarigx2_ipp_spclords, atarigx2_ipf_spclords, atarigx2_ips_spclords, atarigx2_ipa_spclords },
+	{ "motofren", NULL, "Moto Frenzy", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofren, atarigx2_roml_motofren, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren, atarigx2_ipa_motofren },
+	{ "motofrenmd", "motofren", "Moto Frenzy (Mini Deluxe)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenmd, atarigx2_roml_motofrenmd, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren, atarigx2_ipa_motofren },
+	{ "motofrenft", "motofren", "Moto Frenzy (Field Test Version, Jul 17, 1992)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenft, atarigx2_roml_motofrenft, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren, atarigx2_ipa_motofren },
+	{ "motofrenfta", "motofren", "Moto Frenzy (Field Test Version, Jul 22, 1992)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenfta, atarigx2_roml_motofrenfta, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren, atarigx2_ipa_motofren },
+	{ "motofrenmf", "motofren", "Moto Frenzy (Mini Deluxe Field Test Version)", "1992", "Atari Games", "Atari GX2", "atarigx2_0x200:motofren", 0, 0, atarigx2_romr_motofrenmf, atarigx2_roml_motofrenmf, atarigx2_ipp_motofren, atarigx2_ipf_motofren, atarigx2_ips_motofren, atarigx2_ipa_motofren },
+	{ "rrreveng", NULL, "Road Riot's Revenge (prototype, Sep 06, 1994)", "1993", "Atari Games", "Atari GX2", "atarigx2_0x400:rrreveng", 0, RBX_GF_NOT_WORKING, atarigx2_romr_rrreveng, atarigx2_roml_rrreveng, atarigx2_ipp_rrreveng, atarigx2_ipf_rrreveng, atarigx2_ips_rrreveng, atarigx2_ipa_rrreveng },
+	{ "rrrevenga", "rrreveng", "Road Riot's Revenge (prototype, Jan 27, 1994, set 1)", "1993", "Atari Games", "Atari GX2", "atarigx2_0x400:rrreveng", 0, RBX_GF_NOT_WORKING, atarigx2_romr_rrrevenga, atarigx2_roml_rrrevenga, atarigx2_ipp_rrreveng, atarigx2_ipf_rrreveng, atarigx2_ips_rrreveng, atarigx2_ipa_rrreveng },
+	{ "rrrevengb", "rrreveng", "Road Riot's Revenge (prototype, Jan 27, 1994, set 2)", "1993", "Atari Games", "Atari GX2", "atarigx2_0x400:rrreveng", 0, RBX_GF_NOT_WORKING, atarigx2_romr_rrrevengb, atarigx2_roml_rrrevengb, atarigx2_ipp_rrreveng, atarigx2_ipf_rrreveng, atarigx2_ips_rrreveng, atarigx2_ipa_rrreveng },
 };
 #define ATARIGX2_GAME_COUNT 12

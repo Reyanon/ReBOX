@@ -401,6 +401,13 @@ static const rbx_ipt_field dragngun_ipf_dragngun[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dragngun_ipa_dragngun[] = {
+	{ 37, 20, 25, 25, 0x0, 0xff, 0 },
+	{ 38, 20, 25, 25, 0x0, 0xff, 0 },
+	{ 39, 20, 25, 25, 0x0, 0xff, 0 },
+	{ 40, 20, 25, 25, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dragngun_ipp_dragngun[] = {
 	{ "INPUTS", 0, 16 },
 	{ "SYSTEM", 16, 4 },
@@ -472,6 +479,13 @@ static const rbx_ipt_field dragngun_ipf_lockload[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x31, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dragngun_ipa_lockload[] = {
+	{ 33, 20, 25, 25, 0x0, 0xff, 0 },
+	{ 34, 20, 25, 25, 0x10, 0x52, 0 },
+	{ 35, 20, 25, 25, 0x0, 0xff, 0 },
+	{ 36, 20, 25, 25, 0x10, 0x52, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dragngun_ipp_lockload[] = {
 	{ "INPUTS", 0, 16 },
 	{ "SYSTEM", 16, 4 },
@@ -485,10 +499,10 @@ static const rbx_ipt_port dragngun_ipp_lockload[] = {
 };
 
 static const rbx_game dragngun_games[] = {
-	{ "dragngun", NULL, "Dragon Gun (US, LTEST-02 Version 0.00, 1992-12-08)", "1992", "Data East Corporation", "DECO 32 Dragon Gun", "dragngun", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_dragngun, dragngun_roml_dragngun, dragngun_ipp_dragngun, dragngun_ipf_dragngun, dragngun_ips_dragngun },
-	{ "dragngunj", "dragngun", "Dragon Gun (Japan, Master Version 0.00, 1992-11-24)", "1992", "Data East Corporation", "DECO 32 Dragon Gun", "dragngun", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_dragngunj, dragngun_roml_dragngunj, dragngun_ipp_dragngun, dragngun_ipf_dragngun, dragngun_ips_dragngun },
-	{ "lockload", NULL, "Locked 'n Loaded (World, Master-1 Version 0.0, 1994-11-17)", "1994", "Data East Corporation", "DECO 32 Dragon Gun", "lockload", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_lockload, dragngun_roml_lockload, dragngun_ipp_lockload, dragngun_ipf_lockload, dragngun_ips_lockload },
-	{ "gunhard", "lockload", "Gun Hard (Japan, Master-1 Version 0.0, 1994-11-17)", "1994", "Data East Corporation", "DECO 32 Dragon Gun", "lockload", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_gunhard, dragngun_roml_gunhard, dragngun_ipp_lockload, dragngun_ipf_lockload, dragngun_ips_lockload },
-	{ "lockloadu", "lockload", "Locked 'n Loaded (US Master-0 Version 0.0, 1994-11-09, Dragon Gun conversion)", "1994", "Data East Corporation", "DECO 32 Dragon Gun", "lockloadu", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_lockloadu, dragngun_roml_lockloadu, dragngun_ipp_lockload, dragngun_ipf_lockload, dragngun_ips_lockload },
+	{ "dragngun", NULL, "Dragon Gun (US, LTEST-02 Version 0.00, 1992-12-08)", "1992", "Data East Corporation", "DECO 32 Dragon Gun", "dragngun", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_dragngun, dragngun_roml_dragngun, dragngun_ipp_dragngun, dragngun_ipf_dragngun, dragngun_ips_dragngun, dragngun_ipa_dragngun },
+	{ "dragngunj", "dragngun", "Dragon Gun (Japan, Master Version 0.00, 1992-11-24)", "1992", "Data East Corporation", "DECO 32 Dragon Gun", "dragngun", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_dragngunj, dragngun_roml_dragngunj, dragngun_ipp_dragngun, dragngun_ipf_dragngun, dragngun_ips_dragngun, dragngun_ipa_dragngun },
+	{ "lockload", NULL, "Locked 'n Loaded (World, Master-1 Version 0.0, 1994-11-17)", "1994", "Data East Corporation", "DECO 32 Dragon Gun", "lockload", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_lockload, dragngun_roml_lockload, dragngun_ipp_lockload, dragngun_ipf_lockload, dragngun_ips_lockload, dragngun_ipa_lockload },
+	{ "gunhard", "lockload", "Gun Hard (Japan, Master-1 Version 0.0, 1994-11-17)", "1994", "Data East Corporation", "DECO 32 Dragon Gun", "lockload", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_gunhard, dragngun_roml_gunhard, dragngun_ipp_lockload, dragngun_ipf_lockload, dragngun_ips_lockload, dragngun_ipa_lockload },
+	{ "lockloadu", "lockload", "Locked 'n Loaded (US Master-0 Version 0.0, 1994-11-09, Dragon Gun conversion)", "1994", "Data East Corporation", "DECO 32 Dragon Gun", "lockloadu", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, dragngun_romr_lockloadu, dragngun_roml_lockloadu, dragngun_ipp_lockload, dragngun_ipf_lockload, dragngun_ips_lockload, dragngun_ipa_lockload },
 };
 #define DRAGNGUN_GAME_COUNT 5

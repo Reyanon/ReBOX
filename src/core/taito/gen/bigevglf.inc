@@ -120,6 +120,13 @@ static const rbx_ipt_field bigevglf_ipf_bigevglf[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog bigevglf_ipa_bigevglf[] = {
+	{ 19, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 20, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 21, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 22, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port bigevglf_ipp_bigevglf[] = {
 	{ "PORT00", 0, 8 },
 	{ "PORT04", 8, 2 },
@@ -189,6 +196,13 @@ static const rbx_ipt_field bigevglf_ipf_bigevglfj[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 30, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog bigevglf_ipa_bigevglfj[] = {
+	{ 19, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 20, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 21, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 22, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port bigevglf_ipp_bigevglfj[] = {
 	{ "PORT00", 0, 8 },
 	{ "PORT04", 8, 2 },
@@ -202,7 +216,7 @@ static const rbx_ipt_port bigevglf_ipp_bigevglfj[] = {
 };
 
 static const rbx_game bigevglf_games[] = {
-	{ "bigevglf", NULL, "Big Event Golf (US)", "1986", "Taito America", "Big Event Golf", "bigevglf", 270, 0, bigevglf_romr_bigevglf, bigevglf_roml_bigevglf, bigevglf_ipp_bigevglf, bigevglf_ipf_bigevglf, bigevglf_ips_bigevglf },
-	{ "bigevglfj", "bigevglf", "Big Event Golf (Japan)", "1986", "Taito", "Big Event Golf", "bigevglf", 270, 0, bigevglf_romr_bigevglfj, bigevglf_roml_bigevglfj, bigevglf_ipp_bigevglfj, bigevglf_ipf_bigevglfj, bigevglf_ips_bigevglfj },
+	{ "bigevglf", NULL, "Big Event Golf (US)", "1986", "Taito America", "Big Event Golf", "bigevglf", 270, 0, bigevglf_romr_bigevglf, bigevglf_roml_bigevglf, bigevglf_ipp_bigevglf, bigevglf_ipf_bigevglf, bigevglf_ips_bigevglf, bigevglf_ipa_bigevglf },
+	{ "bigevglfj", "bigevglf", "Big Event Golf (Japan)", "1986", "Taito", "Big Event Golf", "bigevglf", 270, 0, bigevglf_romr_bigevglfj, bigevglf_roml_bigevglfj, bigevglf_ipp_bigevglfj, bigevglf_ipf_bigevglfj, bigevglf_ips_bigevglfj, bigevglf_ipa_bigevglfj },
 };
 #define BIGEVGLF_GAME_COUNT 2

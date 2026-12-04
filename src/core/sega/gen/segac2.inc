@@ -2871,6 +2871,11 @@ static const rbx_ipt_field segac2_ipf_twinsqua[] = {
 	{ 0x18, 0x18, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 42, 4, 255, 0, 0x0, 0x0 },
 	{ 0x20, 0x20, RBX_IPT_DIPSWITCH, 1, 0, 0, "Seat Type", 46, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segac2_ipa_twinsqua[] = {
+	{ 0, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 1, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segac2_ipp_twinsqua[] = {
 	{ "P1", 0, 1 },
 	{ "P2", 1, 1 },
@@ -3256,7 +3261,7 @@ static const rbx_game segac2_games[] = {
 	{ "borenchj", "borench", "Borench (Japan)", "1990", "Sega", "Sega System C2", "segac2:borench", 0, 0, segac2_romr_borenchj, segac2_roml_borenchj, segac2_ipp_borench, segac2_ipf_borench, segac2_ips_borench },
 	{ "ribbit", NULL, "Ribbit!", "1991", "Sega", "Sega System C2", "ribbit:ribbit", 0, 0, segac2_romr_ribbit, segac2_roml_ribbit, segac2_ipp_ribbit, segac2_ipf_ribbit, segac2_ips_ribbit },
 	{ "ribbitj", "ribbit", "Ribbit! (Japan)", "1991", "Sega", "Sega System C2", "ribbit:ribbit", 0, 0, segac2_romr_ribbitj, segac2_roml_ribbitj, segac2_ipp_ribbitj, segac2_ipf_ribbitj, segac2_ips_ribbitj },
-	{ "twinsqua", NULL, "Twin Squash", "1991", "Sega", "Sega System C2", "c2m50dass:twinsqua", 0, 0, segac2_romr_twinsqua, segac2_roml_twinsqua, segac2_ipp_twinsqua, segac2_ipf_twinsqua, segac2_ips_twinsqua },
+	{ "twinsqua", NULL, "Twin Squash", "1991", "Sega", "Sega System C2", "c2m50dass:twinsqua", 0, 0, segac2_romr_twinsqua, segac2_roml_twinsqua, segac2_ipp_twinsqua, segac2_ipf_twinsqua, segac2_ips_twinsqua, segac2_ipa_twinsqua },
 	{ "soniccar", NULL, "Waku Waku Sonic Patrol Car", "1991", "Sega", "Sega System C2", "segac2:noprot", 0, 0, segac2_romr_soniccar, segac2_roml_soniccar, segac2_ipp_soniccar, segac2_ipf_soniccar, segac2_ips_soniccar },
 	{ "ssonicbr", NULL, "SegaSonic Bros. (prototype, hack)", "1992", "hack", "Sega System C2", "segac2:noprot", 0, 0, segac2_romr_ssonicbr, segac2_roml_ssonicbr, segac2_ipp_ssonicbr, segac2_ipf_ssonicbr, segac2_ips_ssonicbr },
 	{ "ooparts", NULL, "OOPArts (prototype, joystick hack)", "1992", "hack", "Sega System C2", "segac2:noprot", 270, 0, segac2_romr_ooparts, segac2_roml_ooparts, segac2_ipp_ooparts, segac2_ipf_ooparts, segac2_ips_ooparts },

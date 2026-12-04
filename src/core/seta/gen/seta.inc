@@ -3405,6 +3405,13 @@ static const rbx_ipt_field seta_ipf_krzybowl[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta_ipa_krzybowl[] = {
+	{ 35, 70, 30, 30, 0x0, 0xfff, 1 },
+	{ 36, 70, 30, 30, 0x0, 0xfff, 1 },
+	{ 37, 70, 30, 30, 0x0, 0xfff, 1 },
+	{ 38, 70, 30, 30, 0x0, 0xfff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta_ipp_krzybowl[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -5930,6 +5937,13 @@ static const rbx_ipt_field seta_ipf_zombraid[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog seta_ipa_zombraid[] = {
+	{ 35, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 36, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 37, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 38, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port seta_ipp_zombraid[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -5997,7 +6011,7 @@ static const rbx_game seta_games[] = {
 	{ "utoukond", NULL, "Ultra Toukon Densetsu (Japan)", "1993", "Banpresto", "Seta Hardware", "utoukond", 0, 0, seta_romr_utoukond, seta_roml_utoukond, seta_ipp_utoukond, seta_ipf_utoukond, seta_ips_utoukond },
 	{ "wrofaero", NULL, "War of Aero - Project MEIOU", "1993", "Yang Cheng", "Seta Hardware", "wrofaero", 270, 0, seta_romr_wrofaero, seta_roml_wrofaero, seta_ipp_wrofaero, seta_ipf_wrofaero, seta_ips_wrofaero },
 	{ "eightfrc", NULL, "Eight Forces", "1994", "Tecmo", "Seta Hardware", "eightfrc", 90, 0, seta_romr_eightfrc, seta_roml_eightfrc, seta_ipp_eightfrc, seta_ipf_eightfrc, seta_ips_eightfrc },
-	{ "krzybowl", NULL, "Krazy Bowl", "1994", "American Sammy", "Seta Hardware", "krzybowl", 270, 0, seta_romr_krzybowl, seta_roml_krzybowl, seta_ipp_krzybowl, seta_ipf_krzybowl, seta_ips_krzybowl },
+	{ "krzybowl", NULL, "Krazy Bowl", "1994", "American Sammy", "Seta Hardware", "krzybowl", 270, 0, seta_romr_krzybowl, seta_roml_krzybowl, seta_ipp_krzybowl, seta_ipf_krzybowl, seta_ips_krzybowl, seta_ipa_krzybowl },
 	{ "magspeed", NULL, "Magical Speed", "1994", "Allumer", "Seta Hardware", "magspeed", 0, 0, seta_romr_magspeed, seta_roml_magspeed, seta_ipp_magspeed, seta_ipf_magspeed, seta_ips_magspeed },
 	{ "orbs", NULL, "Orbs (10/7/94 prototype?)", "1994", "American Sammy", "Seta Hardware", "orbs", 0, 0, seta_romr_orbs, seta_roml_orbs, seta_ipp_orbs, seta_ipf_orbs, seta_ips_orbs },
 	{ "keroppi", NULL, "Kero Kero Keroppi's Let's Play Together (USA, Version 2.0)", "1995", "American Sammy", "Seta Hardware", "keroppi", 0, 0, seta_romr_keroppi, seta_roml_keroppi, seta_ipp_keroppi, seta_ipf_keroppi, seta_ips_keroppi },
@@ -6006,9 +6020,9 @@ static const rbx_game seta_games[] = {
 	{ "gundhara", NULL, "Gundhara", "1995", "Banpresto", "Seta Hardware", "gundhara", 270, 0, seta_romr_gundhara, seta_roml_gundhara, seta_ipp_gundhara, seta_ipf_gundhara, seta_ips_gundhara },
 	{ "gundharac", "gundhara", "Gundhara (Chinese, bootleg?)", "1995", "Banpresto", "Seta Hardware", "gundhara", 270, 0, seta_romr_gundharac, seta_roml_gundharac, seta_ipp_gundhara, seta_ipf_gundhara, seta_ips_gundhara },
 	{ "sokonuke", NULL, "Sokonuke Taisen Game (Japan)", "1995", "Sammy Industries", "Seta Hardware", "extdwnhl", 0, RBX_GF_IMPERFECT_SND, seta_romr_sokonuke, seta_roml_sokonuke, seta_ipp_sokonuke, seta_ipf_sokonuke, seta_ips_sokonuke },
-	{ "zombraid", NULL, "Zombie Raid (9/28/95, US)", "1995", "American Sammy", "Seta Hardware", "zombraid", 0, 0, seta_romr_zombraid, seta_roml_zombraid, seta_ipp_zombraid, seta_ipf_zombraid, seta_ips_zombraid },
-	{ "zombraidp", "zombraid", "Zombie Raid (9/28/95, US, prototype PCB)", "1995", "American Sammy", "Seta Hardware", "zombraid", 0, 0, seta_romr_zombraidp, seta_roml_zombraidp, seta_ipp_zombraid, seta_ipf_zombraid, seta_ips_zombraid },
-	{ "zombraidpj", "zombraid", "Zombie Raid (9/28/95, Japan, prototype PCB)", "1995", "Sammy Industries", "Seta Hardware", "zombraid", 0, 0, seta_romr_zombraidpj, seta_roml_zombraidpj, seta_ipp_zombraid, seta_ipf_zombraid, seta_ips_zombraid },
+	{ "zombraid", NULL, "Zombie Raid (9/28/95, US)", "1995", "American Sammy", "Seta Hardware", "zombraid", 0, 0, seta_romr_zombraid, seta_roml_zombraid, seta_ipp_zombraid, seta_ipf_zombraid, seta_ips_zombraid, seta_ipa_zombraid },
+	{ "zombraidp", "zombraid", "Zombie Raid (9/28/95, US, prototype PCB)", "1995", "American Sammy", "Seta Hardware", "zombraid", 0, 0, seta_romr_zombraidp, seta_roml_zombraidp, seta_ipp_zombraid, seta_ipf_zombraid, seta_ips_zombraid, seta_ipa_zombraid },
+	{ "zombraidpj", "zombraid", "Zombie Raid (9/28/95, Japan, prototype PCB)", "1995", "Sammy Industries", "Seta Hardware", "zombraid", 0, 0, seta_romr_zombraidpj, seta_roml_zombraidpj, seta_ipp_zombraid, seta_ipf_zombraid, seta_ips_zombraid, seta_ipa_zombraid },
 	{ "crazyfgt", NULL, "Crazy Fight", "1996", "Subsino", "Seta Hardware", "crazyfgt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, seta_romr_crazyfgt, seta_roml_crazyfgt, seta_ipp_crazyfgt, seta_ipf_crazyfgt, seta_ips_crazyfgt },
 };
 #define SETA_GAME_COUNT 67

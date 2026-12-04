@@ -6,6 +6,11 @@
 #ifndef RBX_H
 #define RBX_H
 
+// static data a new game must not put back (tools/rbx_state.ld, core.c fresh_core): the game list's, kept across games
+// and used by the frontend's threads meanwhile (the ROM folders' check, the merged sets' zips). A section of its own,
+// outside the ranges fresh_core copies (12-04: a game picked while one ran crashed)
+#define RBX_KEEP __attribute__((section(".rbx_keep")))
+
 #include <stdint.h>
 #include <stddef.h>
 #include "rbx_prof.h"   // (the sampled activity marks, ADR-155)
@@ -60,6 +65,12 @@ typedef struct {
 	uint32_t cond_mask, cond_value;
 } rbx_ipt_field;
 typedef struct { const char *tag; uint16_t first, count; } rbx_ipt_port;
+// an analog field's MAME settings (PORT_SENSITIVITY, PORT_KEYDELTA, PORT_CENTERDELTA, PORT_MINMAX shifted down to the
+// field's bit 0, PORT_REVERSE / PORT_RESET as RBX_AN_*): the core moves the fields no driver reads itself as MAME's
+// keys and sticks would (update_ports). A game's list ends with field 0xffff
+typedef struct { uint16_t field, sens, delta, cdelta; uint32_t min, max; uint8_t flags; } rbx_ipt_analog;
+#define RBX_AN_REVERSE 1
+#define RBX_AN_RESET   2
 
 #define RBX_GF_NOT_WORKING   1
 #define RBX_GF_MECHANICAL    2
@@ -76,6 +87,7 @@ typedef struct {
 	const rbx_ipt_port *ports;
 	const rbx_ipt_field *fields;
 	const rbx_ipt_setting *settings;
+	const rbx_ipt_analog *analog;   // (NULL: tables generated without "analog_params", MAME-like defaults)
 } rbx_game;
 
 // ---- board driver ----

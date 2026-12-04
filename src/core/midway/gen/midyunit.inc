@@ -3007,6 +3007,13 @@ static const rbx_ipt_field midyunit_ipf_term2[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog midyunit_ipa_term2[] = {
+	{ 36, 20, 10, 0, 0x0, 0xff, 1 },
+	{ 37, 20, 10, 0, 0x0, 0xff, 0 },
+	{ 38, 20, 10, 0, 0x0, 0xff, 1 },
+	{ 39, 20, 10, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port midyunit_ipp_term2[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 15 },
@@ -3453,12 +3460,12 @@ static const rbx_game midyunit_games[] = {
 	{ "shimpactp4", "shimpact", "Super High Impact (prototype, proto 4.0 09/10/91)", "1991", "Midway", "Midway Y-Unit", "yunit_cvsd_6bit_slow:shimpact", 0, 0, midyunit_romr_shimpactp4, midyunit_roml_shimpactp4, midyunit_ipp_shimpact, midyunit_ipf_shimpact, midyunit_ips_shimpact },
 	{ "strkforc", NULL, "Strike Force (rev 1 02/25/91)", "1991", "Midway", "Midway Y-Unit", "yunit_cvsd_4bit_fast:strkforc", 0, 0, midyunit_romr_strkforc, midyunit_roml_strkforc, midyunit_ipp_strkforc, midyunit_ipf_strkforc, midyunit_ips_strkforc },
 	{ "saurnfrnt", "strkforc", "Saurian Front (proto v5.0 8/07/90)", "1991", "Williams", "Midway Y-Unit", "yunit_cvsd_4bit_fast:strkforc", 0, 0, midyunit_romr_saurnfrnt, midyunit_roml_saurnfrnt, midyunit_ipp_saurnfrnt, midyunit_ipf_saurnfrnt, midyunit_ips_saurnfrnt },
-	{ "term2", NULL, "Terminator 2 - Judgment Day (rev LA4 08/03/92)", "1991", "Midway", "Midway Y-Unit", "term2:term2", 0, 0, midyunit_romr_term2, midyunit_roml_term2, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2 },
-	{ "term2la3", "term2", "Terminator 2 - Judgment Day (rev LA3 03/27/92)", "1991", "Midway", "Midway Y-Unit", "term2:term2la3", 0, 0, midyunit_romr_term2la3, midyunit_roml_term2la3, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2 },
-	{ "term2la2", "term2", "Terminator 2 - Judgment Day (rev LA2 12/09/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la2", 0, 0, midyunit_romr_term2la2, midyunit_roml_term2la2, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2 },
-	{ "term2la1", "term2", "Terminator 2 - Judgment Day (rev LA1 11/01/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la1", 0, 0, midyunit_romr_term2la1, midyunit_roml_term2la1, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2 },
-	{ "term2pa2", "term2", "Terminator 2 - Judgment Day (prototype, rev PA2 10/18/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la1", 0, 0, midyunit_romr_term2pa2, midyunit_roml_term2pa2, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2 },
-	{ "term2lg1", "term2", "Terminator 2 - Judgment Day (German, rev LG1 11/04/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la1", 0, 0, midyunit_romr_term2lg1, midyunit_roml_term2lg1, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2 },
+	{ "term2", NULL, "Terminator 2 - Judgment Day (rev LA4 08/03/92)", "1991", "Midway", "Midway Y-Unit", "term2:term2", 0, 0, midyunit_romr_term2, midyunit_roml_term2, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2, midyunit_ipa_term2 },
+	{ "term2la3", "term2", "Terminator 2 - Judgment Day (rev LA3 03/27/92)", "1991", "Midway", "Midway Y-Unit", "term2:term2la3", 0, 0, midyunit_romr_term2la3, midyunit_roml_term2la3, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2, midyunit_ipa_term2 },
+	{ "term2la2", "term2", "Terminator 2 - Judgment Day (rev LA2 12/09/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la2", 0, 0, midyunit_romr_term2la2, midyunit_roml_term2la2, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2, midyunit_ipa_term2 },
+	{ "term2la1", "term2", "Terminator 2 - Judgment Day (rev LA1 11/01/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la1", 0, 0, midyunit_romr_term2la1, midyunit_roml_term2la1, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2, midyunit_ipa_term2 },
+	{ "term2pa2", "term2", "Terminator 2 - Judgment Day (prototype, rev PA2 10/18/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la1", 0, 0, midyunit_romr_term2pa2, midyunit_roml_term2pa2, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2, midyunit_ipa_term2 },
+	{ "term2lg1", "term2", "Terminator 2 - Judgment Day (German, rev LG1 11/04/91)", "1991", "Midway", "Midway Y-Unit", "term2:term2la1", 0, 0, midyunit_romr_term2lg1, midyunit_roml_term2lg1, midyunit_ipp_term2, midyunit_ipf_term2, midyunit_ips_term2, midyunit_ipa_term2 },
 	{ "mkla4", "mk", "Mortal Kombat (rev 4.0 09/28/92)", "1992", "Midway", "Midway Y-Unit", "yunit_adpcm_6bit_fast:mkyunit", 0, 0, midyunit_romr_mkla4, midyunit_roml_mkla4, midyunit_ipp_mkla4, midyunit_ipf_mkla4, midyunit_ips_mkla4 },
 	{ "mkla3", "mk", "Mortal Kombat (rev 3.0 08/31/92)", "1992", "Midway", "Midway Y-Unit", "yunit_adpcm_6bit_fast:mkyunit", 0, 0, midyunit_romr_mkla3, midyunit_roml_mkla3, midyunit_ipp_mkla4, midyunit_ipf_mkla4, midyunit_ips_mkla4 },
 	{ "mkla2", "mk", "Mortal Kombat (rev 2.0 08/18/92)", "1992", "Midway", "Midway Y-Unit", "yunit_adpcm_6bit_fast:mkyunit", 0, 0, midyunit_romr_mkla2, midyunit_roml_mkla2, midyunit_ipp_mkla2, midyunit_ipf_mkla2, midyunit_ips_mkla2 },

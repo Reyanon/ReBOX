@@ -1862,6 +1862,11 @@ static const rbx_ipt_field dec8_ipf_gondo[] = {
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 28, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 30, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dec8_ipa_gondo[] = {
+	{ 29, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 30, 15, 1, 1, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dec8_ipp_gondo[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 4 },
@@ -2540,9 +2545,9 @@ static const rbx_game dec8_games[] = {
 	{ "lastmisnj", "lastmisn", "Last Mission (Japan)", "1986", "Data East Corporation", "DECO dec8", "lastmisn", 270, 0, dec8_romr_lastmisnj, dec8_roml_lastmisnj, dec8_ipp_lastmisnj, dec8_ipf_lastmisnj, dec8_ips_lastmisnj },
 	{ "shackled", NULL, "Shackled (US)", "1986", "Data East USA", "DECO dec8", "shackled", 0, 0, dec8_romr_shackled, dec8_roml_shackled, dec8_ipp_shackled, dec8_ipf_shackled, dec8_ips_shackled },
 	{ "breywood", "shackled", "Breywood (Japan revision 2)", "1986", "Data East Corporation", "DECO dec8", "shackled", 0, 0, dec8_romr_breywood, dec8_roml_breywood, dec8_ipp_breywood, dec8_ipf_breywood, dec8_ips_breywood },
-	{ "gondo", NULL, "Gondomania (World)", "1987", "Data East Corporation", "DECO dec8", "gondo", 270, 0, dec8_romr_gondo, dec8_roml_gondo, dec8_ipp_gondo, dec8_ipf_gondo, dec8_ips_gondo },
-	{ "gondou", "gondo", "Gondomania (US)", "1987", "Data East USA", "DECO dec8", "gondo", 270, 0, dec8_romr_gondou, dec8_roml_gondou, dec8_ipp_gondo, dec8_ipf_gondo, dec8_ips_gondo },
-	{ "makyosen", "gondo", "Makyou Senshi (Japan)", "1987", "Data East Corporation", "DECO dec8", "gondo", 270, 0, dec8_romr_makyosen, dec8_roml_makyosen, dec8_ipp_gondo, dec8_ipf_gondo, dec8_ips_gondo },
+	{ "gondo", NULL, "Gondomania (World)", "1987", "Data East Corporation", "DECO dec8", "gondo", 270, 0, dec8_romr_gondo, dec8_roml_gondo, dec8_ipp_gondo, dec8_ipf_gondo, dec8_ips_gondo, dec8_ipa_gondo },
+	{ "gondou", "gondo", "Gondomania (US)", "1987", "Data East USA", "DECO dec8", "gondo", 270, 0, dec8_romr_gondou, dec8_roml_gondou, dec8_ipp_gondo, dec8_ipf_gondo, dec8_ips_gondo, dec8_ipa_gondo },
+	{ "makyosen", "gondo", "Makyou Senshi (Japan)", "1987", "Data East Corporation", "DECO dec8", "gondo", 270, 0, dec8_romr_makyosen, dec8_roml_makyosen, dec8_ipp_gondo, dec8_ipf_gondo, dec8_ips_gondo, dec8_ipa_gondo },
 	{ "garyoret", NULL, "Garyo Retsuden (Japan)", "1987", "Data East Corporation", "DECO dec8", "garyoret", 0, 0, dec8_romr_garyoret, dec8_roml_garyoret, dec8_ipp_garyoret, dec8_ipf_garyoret, dec8_ips_garyoret },
 	{ "ghostb", NULL, "The Real Ghostbusters (US 2 Players, revision 2)", "1987", "Data East USA", "DECO dec8", "ghostb", 0, 0, dec8_romr_ghostb, dec8_roml_ghostb, dec8_ipp_ghostb, dec8_ipf_ghostb, dec8_ips_ghostb },
 	{ "ghostb2a", "ghostb", "The Real Ghostbusters (US 2 Players)", "1987", "Data East USA", "DECO dec8", "ghostb", 0, 0, dec8_romr_ghostb2a, dec8_roml_ghostb2a, dec8_ipp_ghostb2a, dec8_ipf_ghostb2a, dec8_ips_ghostb2a },

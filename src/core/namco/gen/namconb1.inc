@@ -721,6 +721,13 @@ static const rbx_ipt_field namconb1_ipf_gunbulet[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namconb1_ipa_gunbulet[] = {
+	{ 12, 50, 4, 4, 0x0, 0xff, 0 },
+	{ 13, 50, 4, 4, 0x0, 0xff, 0 },
+	{ 14, 50, 4, 4, 0x0, 0xff, 0 },
+	{ 15, 50, 4, 4, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namconb1_ipp_gunbulet[] = {
 	{ "MISC", 0, 8 },
 	{ "P1", 8, 2 },
@@ -795,10 +802,10 @@ static const rbx_game namconb1_games[] = {
 	{ "nebulray", NULL, "Nebulas Ray (World, NR2)", "1994", "Namco", "Namco NB-1/NB-2", "namconb1:nebulray", 90, 0, namconb1_romr_nebulray, namconb1_roml_nebulray, namconb1_ipp_namconb1, namconb1_ipf_namconb1, namconb1_ips_namconb1 },
 	{ "nebulrayj", "nebulray", "Nebulas Ray (Japan, NR1)", "1994", "Namco", "Namco NB-1/NB-2", "namconb1:nebulray", 90, 0, namconb1_romr_nebulrayj, namconb1_roml_nebulrayj, namconb1_ipp_namconb1, namconb1_ipf_namconb1, namconb1_ips_namconb1 },
 	{ "nebulrayp", "nebulray", "Nebulas Ray (prototype)", "1994", "Namco", "Namco NB-1/NB-2", "namconb1:nebulray", 90, 0, namconb1_romr_nebulrayp, namconb1_roml_nebulrayp, namconb1_ipp_namconb1, namconb1_ipf_namconb1, namconb1_ips_namconb1 },
-	{ "ptblank", NULL, "Point Blank (World, GN2 Rev B, set 1)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_ptblank, namconb1_roml_ptblank, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet },
-	{ "ptblanka", "ptblank", "Point Blank (World, GN2 Rev B, set 2)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_ptblanka, namconb1_roml_ptblanka, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet },
-	{ "gunbuletj", "ptblank", "Gun Bullet (Japan, GN1)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_gunbuletj, namconb1_roml_gunbuletj, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet },
-	{ "gunbuletw", "ptblank", "Gun Bullet (World, GN3 Rev B)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_gunbuletw, namconb1_roml_gunbuletw, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet },
+	{ "ptblank", NULL, "Point Blank (World, GN2 Rev B, set 1)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_ptblank, namconb1_roml_ptblank, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet, namconb1_ipa_gunbulet },
+	{ "ptblanka", "ptblank", "Point Blank (World, GN2 Rev B, set 2)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_ptblanka, namconb1_roml_ptblanka, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet, namconb1_ipa_gunbulet },
+	{ "gunbuletj", "ptblank", "Gun Bullet (Japan, GN1)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_gunbuletj, namconb1_roml_gunbuletj, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet, namconb1_ipa_gunbulet },
+	{ "gunbuletw", "ptblank", "Gun Bullet (World, GN3 Rev B)", "1994", "Namco", "Namco NB-1/NB-2", "gunbulet:gunbulet", 0, 0, namconb1_romr_gunbuletw, namconb1_roml_gunbuletw, namconb1_ipp_gunbulet, namconb1_ipf_gunbulet, namconb1_ips_gunbulet, namconb1_ipa_gunbulet },
 	{ "gslugrsj", NULL, "Great Sluggers (Japan)", "1993", "Namco", "Namco NB-1/NB-2", "namconb1:gslgr94u", 0, 0, namconb1_romr_gslugrsj, namconb1_roml_gslugrsj, namconb1_ipp_namconb1, namconb1_ipf_namconb1, namconb1_ips_namconb1 },
 	{ "gslgr94u", NULL, "Great Sluggers '94", "1994", "Namco", "Namco NB-1/NB-2", "namconb1:gslgr94u", 0, 0, namconb1_romr_gslgr94u, namconb1_roml_gslgr94u, namconb1_ipp_namconb1, namconb1_ipf_namconb1, namconb1_ips_namconb1 },
 	{ "gslgr94ua", "gslgr94u", "Great Sluggers '94 (prototype?)", "1994", "Namco", "Namco NB-1/NB-2", "namconb1:gslgr94j", 0, 0, namconb1_romr_gslgr94ua, namconb1_roml_gslgr94ua, namconb1_ipp_namconb1, namconb1_ipf_namconb1, namconb1_ips_namconb1 },

@@ -854,6 +854,13 @@ static const rbx_ipt_field eolith_ipf_hidctch3[] = {
 	{ 0xffff, 0x0, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog eolith_ipa_hidctch3[] = {
+	{ 24, 25, 1, 1, 0x0, 0x9f, 0 },
+	{ 25, 25, 1, 1, 0x0, 0x77, 0 },
+	{ 26, 25, 1, 1, 0x0, 0x9f, 0 },
+	{ 27, 25, 1, 1, 0x0, 0x77, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port eolith_ipp_hidctch3[] = {
 	{ "IN0", 0, 12 },
 	{ "DSW1", 12, 9 },
@@ -1445,7 +1452,7 @@ static const rbx_game eolith_games[] = {
 	{ "penfan", NULL, "Penfan Girls - Step1. Mild Mind (set 1)", "1999", "Eolith", "Eolith Gradation 2D", "eolith45:eolith", 0, 0, eolith_romr_penfan, eolith_roml_penfan, eolith_ipp_penfan, eolith_ipf_penfan, eolith_ips_penfan },
 	{ "penfana", "penfan", "Penfan Girls - Step1. Mild Mind (set 2)", "1999", "Eolith", "Eolith Gradation 2D", "eolith45:eolith", 0, 0, eolith_romr_penfana, eolith_roml_penfana, eolith_ipp_penfan, eolith_ipf_penfan, eolith_ips_penfan },
 	{ "stealsee", NULL, "Steal See", "2000", "Moov Generation / Eolith", "Eolith Gradation 2D", "eolith45:eolith", 0, 0, eolith_romr_stealsee, eolith_roml_stealsee, eolith_ipp_stealsee, eolith_ipf_stealsee, eolith_ips_stealsee },
-	{ "hidctch3", NULL, "Hidden Catch 3 (ver 1.00 / pcb ver 3.05)", "2000", "Eolith", "Eolith Gradation 2D", "hidctch3:eolith", 0, 0, eolith_romr_hidctch3, eolith_roml_hidctch3, eolith_ipp_hidctch3, eolith_ipf_hidctch3, eolith_ips_hidctch3 },
+	{ "hidctch3", NULL, "Hidden Catch 3 (ver 1.00 / pcb ver 3.05)", "2000", "Eolith", "Eolith Gradation 2D", "hidctch3:eolith", 0, 0, eolith_romr_hidctch3, eolith_roml_hidctch3, eolith_ipp_hidctch3, eolith_ipf_hidctch3, eolith_ips_hidctch3, eolith_ipa_hidctch3 },
 	{ "fort2b", NULL, "Fortress 2 Blue Arcade (World) (ver 1.01 / pcb ver 3.05)", "2001", "Eolith", "Eolith Gradation 2D", "eolith50:eolith", 0, 0, eolith_romr_fort2b, eolith_roml_fort2b, eolith_ipp_common, eolith_ipf_common, eolith_ips_common },
 	{ "fort2ba", "fort2b", "Fortress 2 Blue Arcade (Korea) (ver 1.00 / pcb ver 3.05)", "2001", "Eolith", "Eolith Gradation 2D", "eolith50:eolith", 0, 0, eolith_romr_fort2ba, eolith_roml_fort2ba, eolith_ipp_common, eolith_ipf_common, eolith_ips_common },
 };

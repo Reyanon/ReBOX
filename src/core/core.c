@@ -277,8 +277,8 @@ static const rbx_module *const s_modules[] = {
 
 // the users' sets (rbx_user_game_add): after the built-in games, each the game of its base (a built-in index)
 #define MAX_USER_GAMES 512
-static struct { char set[32], parent[32], title[192]; int base; } s_user[MAX_USER_GAMES];
-static int s_nuser;
+static RBX_KEEP struct { char set[32], parent[32], title[192]; int base; } s_user[MAX_USER_GAMES];
+static RBX_KEEP int s_nuser;
 static int s_builtin = -1;   // (the built-in games' count, counted once)
 static const char *s_user_zip;   // (the running user's set: its zip read first, load_roms)
 
@@ -458,9 +458,9 @@ int rbx_game_in_merged_zip(int i, const char *parent_zip)
 		return 0;
 	// (the parent's zips one at a time: the clones of a parent come together in the tables, so keep the last one;
 	// the list's refresh and the check behind it may both scan: a lock)
-	static rbx_zip *z;
-	static char zpath[256];
-	static int lock;
+	static RBX_KEEP rbx_zip *z;   // (RBX_KEEP: kept across games, the list's threads use it)
+	static RBX_KEEP char zpath[256];
+	static RBX_KEEP int lock;
 	while (__atomic_exchange_n(&lock, 1, __ATOMIC_ACQUIRE))
 		;
 	if (strcmp(zpath, parent_zip)) {
@@ -2049,6 +2049,13 @@ static int s_gen_z;            // (the throttle lever, rbx_throttle)
 #define THROTTLE_STEP 4        // (a frame while Throttle Up / Down is held: the whole travel in about a second)
 static int s_analog[4][2];
 static int s_rstick[4][2];   // (the right stick, rbx_set_rstick)
+// the analog fields the core moves (update_ports, issue #35): the driver's own analog types (it asked rbx_analog,
+// rbx_analog_dpad or rbx_dial for them) are left alone; each field's position in 1/100 of its units
+static uint8_t s_an_own[4][RBX_IPT_COUNT];
+static int32_t s_an_pos[MAX_FIELDS];
+static uint8_t s_an_last[MAX_FIELDS];   // (1: the last move was a key, 2: the stick; a key with no delta: 3 = held)
+static uint8_t s_an_idx[MAX_FIELDS];    // (the field's rbx_ipt_analog in the game's list + 1, 0 none)
+static uint8_t s_an_init[MAX_FIELDS];   // (its position set: at its default, the middle of a light gun's range)
 
 int rbx_port_find(const char *tag)
 {
@@ -2088,6 +2095,8 @@ int rbx_analog(int player, int type)
 {
 	if (player < 1 || player > 4)
 		return 0;
+	if (type >= 0 && type < RBX_IPT_COUNT)
+		s_an_own[player - 1][type] = 1;
 	int y = type == RBX_IPT_TRACKBALL_Y || type == RBX_IPT_AD_STICK_Y || type == RBX_IPT_LIGHTGUN_Y;
 	int v = s_analog[player - 1][y];
 	if (type == RBX_IPT_PEDAL)   // pedals: stick up = pressed further
@@ -2163,7 +2172,7 @@ int rbx_throttle(void)
 static const struct { const char *set; uint8_t button, force; } s_start_by[] = {
 	{ "gauntlet", 2, 0 }, { "gaunt2", 2, 0 }, { "eprom", 2, 0 }, { "guts", 2, 0 }, { "dangerex", 2, 0 }, { "joust2", 2, 0 },
 	{ "mainevt", 2, 0 }, { "bwcasino", 2, 0 }, { "sltpcycl", 2, 0 }, { "pitfight", 3, 0 }, { "suhosong", 3, 0 },
-	{ "guardian", 3, 0 }, { "devilw", 1, 1 }, { "bshark", 1, 1 }, { "contcirc", 1, 1 },
+	{ "guardian", 3, 0 }, { "sbagman", 2, 0 }, { "badlands", 2, 0 }, { "ccastles", 1, 1 }, { "devilw", 1, 1 }, { "bshark", 1, 1 }, { "contcirc", 1, 1 },
 	{ "hotrod", START_PEDAL, 1 }, { "finalap2", START_PEDAL, 1 }, { "finalap3", START_PEDAL, 1 },
 	{ "fourtrax", START_PEDAL, 1 }, { "suzuka8h", START_PEDAL, 1 }, { "suzuk8h2", START_PEDAL, 1 },
 };
@@ -2266,6 +2275,7 @@ int rbx_dial(int player, int step, int dpad)
 {
 	if (player < 1 || player > 4)
 		return 0;
+	s_an_own[player - 1][RBX_IPT_DIAL] = 1;
 	const int x = s_rstick[player - 1][0];
 	if (x > RSTICK_DEAD || x < -RSTICK_DEAD) {   // (by how far: 1 .. step)
 		const int m = (x < 0 ? -x : x) - RSTICK_DEAD, span = 127 - RSTICK_DEAD;
@@ -2317,6 +2327,129 @@ static int field_pressed(const rbx_ipt_field *f)
 	case RBX_IPT_GAMBLE_KEYOUT: return gen_on(RBX_GEN_GAMBLE_KEYOUT);
 	default: return 0;
 	}
+}
+
+// an analog field read from its port (issue #35: Hydra's wheel, the trackballs of Crystal Castles, Missile Command,
+// Centipede, Rampart, Bad Lands' wheels ...): drivers that do not work its type themselves read the field's default.
+// Moved here as MAME's analog_field does: the d-pad as its decrement / increment keys (PORT_KEYDELTA x PORT_SENSITIVITY
+// / 100 a frame; sticks and paddles go back by PORT_CENTERDELTA once released), the left stick as its analog device
+// (absolute types: the position, relative types: a speed). The field's value at bit 0, or -1: not one of these
+static int analog_type(int t)
+{
+	switch (t) {
+	case RBX_IPT_TRACKBALL_X: case RBX_IPT_TRACKBALL_Y: case RBX_IPT_DIAL: case RBX_IPT_MOUSE_X: case RBX_IPT_MOUSE_Y:
+		return 2;   // relative
+	case RBX_IPT_AD_STICK_X: case RBX_IPT_AD_STICK_Y: case RBX_IPT_PADDLE: case RBX_IPT_PADDLE_V:
+		return 1;   // absolute, centring
+	case RBX_IPT_LIGHTGUN_X: case RBX_IPT_LIGHTGUN_Y:
+		return 3;   // absolute, staying
+	default:
+		return 0;
+	}
+}
+static void analog_init(const rbx_game *g)
+{
+	memset(s_an_own, 0, sizeof(s_an_own));
+	memset(s_an_last, 0, sizeof(s_an_last));
+	memset(s_an_idx, 0, sizeof(s_an_idx));
+	memset(s_an_init, 0, sizeof(s_an_init));
+	for (int k = 0; g->analog && g->analog[k].field != 0xffff && k < 255; k++)
+		if (g->analog[k].field < MAX_FIELDS)
+			s_an_idx[g->analog[k].field] = (uint8_t)(k + 1);
+	for (int i = 0; i < MAX_FIELDS; i++)
+		s_an_pos[i] = 0;
+}
+static int analog_field(int i, const rbx_ipt_field *f)
+{
+	const int kind = analog_type(f->type);
+	const int pl = f->player >= 1 && f->player <= 4 ? f->player : 1;
+	if (!kind || !f->mask || i >= MAX_FIELDS || s_an_own[pl - 1][f->type])
+		return -1;
+	const unsigned sh = (unsigned)__builtin_ctz(f->mask);
+	const int32_t range = (int32_t)(f->mask >> sh), def = (int32_t)((f->def & f->mask) >> sh);
+	// MAME's settings (tables without them: sensitivity 100, a key moving a sixteenth of the range a frame)
+	int32_t sens = 100, delta = range / 16 > 1 ? range / 16 : 1, cdelta = delta, mn = 0, mx = range;
+	int rev = 0, reset = 0;
+	if (s_an_idx[i]) {
+		const rbx_ipt_analog *a = &s_game->analog[s_an_idx[i] - 1];
+		sens = a->sens ? a->sens : 100;
+		delta = a->delta;
+		cdelta = a->cdelta;
+		mn = (int32_t)a->min;
+		mx = (int32_t)a->max;
+		rev = a->flags & RBX_AN_REVERSE;
+		reset = (a->flags & RBX_AN_RESET) != 0;
+	}
+	const int y = f->type == RBX_IPT_TRACKBALL_Y || f->type == RBX_IPT_AD_STICK_Y || f->type == RBX_IPT_LIGHTGUN_Y ||
+	              f->type == RBX_IPT_PADDLE_V || f->type == RBX_IPT_MOUSE_Y;
+	const uint32_t in = s_in_player[pl - 1];
+	const int dec = !!(in & (y ? RBX_IN_UP : RBX_IN_LEFT)), inc = !!(in & (y ? RBX_IN_DOWN : RBX_IN_RIGHT));
+	int a = s_analog[pl - 1][y];
+	a = a > 8 ? 8 : a < -8 ? -8 : a;
+	// a key's move this frame (1/100 units): its delta, or one unit a press when it has none
+	int32_t key = 0;
+	if (dec != inc) {
+		if (delta)
+			key = (inc ? 1 : -1) * delta * sens;
+		else if (s_an_last[i] != 3)
+			key = (inc ? 1 : -1) * sens;
+	}
+	if (!s_an_init[i]) {
+		s_an_init[i] = 1;
+		s_an_pos[i] = kind == 2 ? 0 : ((def == mn || def == mx) ? (mn + mx + 1) / 2 : def) * 100;
+	}
+	int32_t p = s_an_pos[i];
+	if (kind == 2) {   // relative: wraps around its range
+		const int32_t d = a ? a * 2 * sens : key;   // (the stick full over: 16 units a frame, as MAME's 1/8 a frame)
+		p = reset ? d : p + d;
+		s_an_last[i] = dec != inc ? 3 : 0;
+		s_an_pos[i] = p;
+		const int32_t span = mx - mn + 1, u = p >= 0 ? p / 100 : -((-p + 99) / 100);
+		int32_t v = rev ? mx + mn - def - u : def + u;
+		v = (v - mn) % span;
+		return (int)((v < 0 ? v + span : v) + mn);
+	}
+	// absolute: the position in [mn, mx] (1/100 units) from its centre, MAME's middle when the default is an end
+	const int single = def == mn || def == mx;
+	const int32_t c = (single ? (mn + mx + 1) / 2 : def) * 100;
+	if (a && kind == 1) {   // the stick's position
+		if (single)
+			p = mn * 100 + (mx - mn) * 100 * (a + 8) / 16;
+		else
+			p = c + (a > 0 ? (mx - def) : (def - mn)) * 100 * a / 8;
+		s_an_last[i] = 2;
+	} else if (a) {   // (a light gun: the stick moves its crosshair)
+		p += a * 2 * sens;
+		s_an_last[i] = 2;
+	} else if (dec != inc) {
+		p += key;
+		s_an_last[i] = 3;
+	} else if (kind == 1 && s_an_last[i] == 2) {   // (the stick let go: back at the centre)
+		p = c;
+		s_an_last[i] = 0;
+	} else if (kind == 1 && s_an_last[i]) {   // (a key let go: back by the centring delta a frame)
+		const int32_t cd = cdelta * sens;
+		if (p > c)
+			p = p - cd > c ? p - cd : c;
+		else if (p < c)
+			p = p + cd < c ? p + cd : c;
+		s_an_last[i] = p != c;
+	}
+	if (!s_an_last[i] && kind == 1)
+		p = c;
+	p = p < mn * 100 ? mn * 100 : p > mx * 100 ? mx * 100 : p;
+	s_an_pos[i] = p;
+	int32_t v = (p + 50) / 100;
+	if (rev) {   // (mirrored about the centre, each side by its share of the range)
+		const int32_t cc = c / 100;
+		if (single)
+			v = mn + mx - v;
+		else if (v > cc)
+			v = cc - (cc - mn) * (v - cc) / (mx - cc > 0 ? mx - cc : 1);
+		else if (v < cc)
+			v = cc + (mx - cc) * (cc - v) / (cc - mn > 0 ? cc - mn : 1);
+	}
+	return (int)(v < mn ? mn : v > mx ? mx : v);
 }
 
 // PORT_CONDITION: a field counts while its port's DIP settings say so (the condition's port as the DIP switches set it;
@@ -2376,7 +2509,9 @@ static void update_ports(void)
 				// Pedal general input floors it, the left stick pushed up presses it that far (pedal 1)
 				const int k = f->type - RBX_IPT_PEDAL, pl = f->player >= 1 && f->player <= 4 ? f->player : 1;
 				const unsigned sh = (unsigned)__builtin_ctz(f->mask);
-				const uint32_t mx = f->mask >> sh, d = (f->def & f->mask) >> sh;
+				const rbx_ipt_analog *an = i < MAX_FIELDS && s_an_idx[i] ? &s_game->analog[s_an_idx[i] - 1] : NULL;
+				// (PORT_MINMAX's top as floored, PORT_REVERSE: released at the top, Moto Frenzy's throttle)
+				const uint32_t mx = an ? an->max : f->mask >> sh, d = (f->def & f->mask) >> sh;
 				if (d < mx) {
 					uint32_t v = d;
 					if (((s_gen_pedal & (RBX_IN_B1 << k)) && (s_in_player[pl - 1] & (RBX_IN_B1 << k))) ||
@@ -2387,8 +2522,14 @@ static void update_ports(void)
 						if (a > 0)
 							v = d + (mx - d) * (uint32_t)(a > 8 ? 8 : a) / 8;
 					}
+					if (an && (an->flags & RBX_AN_REVERSE))
+						v = an->min + an->max - v;
 					fv = v << sh;
 				}
+			} else if (f->type >= RBX_IPT_TRACKBALL_X) {
+				const int av = analog_field(i, f);
+				if (av >= 0)
+					fv = (uint32_t)av << __builtin_ctz(f->mask);
 			}
 			v |= fv & f->mask;
 		}
@@ -3158,6 +3299,7 @@ int rbx_init(const rbx_config *cfg)
 	memset(s_in_set, 0, sizeof(s_in_set));
 	s_in_sys = 0;
 	gen_init(g);
+	analog_init(g);
 	start_init(idx, g);
 	dips_init();
 	update_ports();

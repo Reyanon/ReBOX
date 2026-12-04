@@ -336,6 +336,11 @@ static const rbx_ipt_field jackal_ipf_jackalr[] = {
 	{ 0xff, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 52, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 52, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog jackal_ipa_jackalr[] = {
+	{ 30, 15, 1, 1, 0x0, 0xff, 0 },
+	{ 31, 15, 1, 1, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port jackal_ipp_jackalr[] = {
 	{ "DSW1", 0, 2 },
 	{ "DSW2", 2, 5 },
@@ -349,10 +354,10 @@ static const rbx_ipt_port jackal_ipp_jackalr[] = {
 
 static const rbx_game jackal_games[] = {
 	{ "jackal", NULL, "Jackal (World, 8-way Joystick)", "1986", "Konami", "Konami Jackal", "jackal", 90, 0, jackal_romr_jackal, jackal_roml_jackal, jackal_ipp_jackal, jackal_ipf_jackal, jackal_ips_jackal },
-	{ "jackalr", "jackal", "Jackal (World, Rotary Joystick)", "1986", "Konami", "Konami Jackal", "jackal", 90, 0, jackal_romr_jackalr, jackal_roml_jackalr, jackal_ipp_jackalr, jackal_ipf_jackalr, jackal_ips_jackalr },
+	{ "jackalr", "jackal", "Jackal (World, Rotary Joystick)", "1986", "Konami", "Konami Jackal", "jackal", 90, 0, jackal_romr_jackalr, jackal_roml_jackalr, jackal_ipp_jackalr, jackal_ipf_jackalr, jackal_ips_jackalr, jackal_ipa_jackalr },
 	{ "topgunr", "jackal", "Top Gunner (US, 8-way Joystick)", "1986", "Konami", "Konami Jackal", "jackal", 90, 0, jackal_romr_topgunr, jackal_roml_topgunr, jackal_ipp_jackal, jackal_ipf_jackal, jackal_ips_jackal },
 	{ "jackalj", "jackal", "Tokushu Butai Jackal (Japan, 8-way Joystick)", "1986", "Konami", "Konami Jackal", "jackal", 90, 0, jackal_romr_jackalj, jackal_roml_jackalj, jackal_ipp_jackal, jackal_ipf_jackal, jackal_ips_jackal },
-	{ "jackalbl", "jackal", "Jackal (bootleg, Rotary Joystick)", "1986", "bootleg", "Konami Jackal", "jackal", 90, 0, jackal_romr_jackalbl, jackal_roml_jackalbl, jackal_ipp_jackalr, jackal_ipf_jackalr, jackal_ips_jackalr },
-	{ "topgunbl", "jackal", "Top Gunner (bootleg, Rotary Joystick)", "1986", "bootleg", "Konami Jackal", "jackal", 90, 0, jackal_romr_topgunbl, jackal_roml_topgunbl, jackal_ipp_jackalr, jackal_ipf_jackalr, jackal_ips_jackalr },
+	{ "jackalbl", "jackal", "Jackal (bootleg, Rotary Joystick)", "1986", "bootleg", "Konami Jackal", "jackal", 90, 0, jackal_romr_jackalbl, jackal_roml_jackalbl, jackal_ipp_jackalr, jackal_ipf_jackalr, jackal_ips_jackalr, jackal_ipa_jackalr },
+	{ "topgunbl", "jackal", "Top Gunner (bootleg, Rotary Joystick)", "1986", "bootleg", "Konami Jackal", "jackal", 90, 0, jackal_romr_topgunbl, jackal_roml_topgunbl, jackal_ipp_jackalr, jackal_ipf_jackalr, jackal_ips_jackalr, jackal_ipa_jackalr },
 };
 #define JACKAL_GAME_COUNT 6

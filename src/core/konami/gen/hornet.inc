@@ -1918,6 +1918,11 @@ static const rbx_ipt_field hornet_ipf_sscope[] = {
 	{ 0x7ff, 0x400, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x3ff, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog hornet_ipa_sscope[] = {
+	{ 25, 35, 20, 0, 0x0, 0x7ff, 0 },
+	{ 26, 35, 20, 0, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port hornet_ipp_sscope[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 1 },
@@ -1977,6 +1982,11 @@ static const rbx_ipt_field hornet_ipf_sscope2[] = {
 	{ 0x80, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x20, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog hornet_ipa_sscope2[] = {
+	{ 25, 35, 20, 0, 0x0, 0x7ff, 0 },
+	{ 26, 35, 20, 0, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port hornet_ipp_sscope2[] = {
 	{ "IN0", 0, 8 },
@@ -2045,6 +2055,13 @@ static const rbx_ipt_field hornet_ipf_terabrst[] = {
 	{ 0x7ff, 0x118, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0xdc, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog hornet_ipa_terabrst[] = {
+	{ 32, 35, 1, 1, 0x0, 0x230, 0 },
+	{ 33, 35, 1, 1, 0x0, 0x1b8, 0 },
+	{ 34, 35, 1, 1, 0x0, 0x230, 0 },
+	{ 35, 35, 1, 1, 0x0, 0x1b8, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port hornet_ipp_terabrst[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -2102,6 +2119,12 @@ static const rbx_ipt_field hornet_ipf_thrilld[] = {
 	{ 0x7ff, 0x3ff, RBX_IPT_PADDLE, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog hornet_ipa_thrilld[] = {
+	{ 23, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 24, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 25, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port hornet_ipp_thrilld[] = {
 	{ "IN0", 0, 6 },
@@ -2161,6 +2184,14 @@ static const rbx_ipt_field hornet_ipf_thrilld_ge[] = {
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog hornet_ipa_thrilld_ge[] = {
+	{ 23, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 24, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 25, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 26, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 27, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port hornet_ipp_thrilld_ge[] = {
 	{ "IN0", 0, 6 },
@@ -2222,6 +2253,13 @@ static const rbx_ipt_field hornet_ipf_thrilld_gk[] = {
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog hornet_ipa_thrilld_gk[] = {
+	{ 23, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 24, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 25, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 26, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port hornet_ipp_thrilld_gk[] = {
 	{ "IN0", 0, 6 },
 	{ "IN1", 6, 1 },
@@ -2278,6 +2316,13 @@ static const rbx_ipt_field hornet_ipf_thrilld_gm[] = {
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog hornet_ipa_thrilld_gm[] = {
+	{ 21, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 22, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 23, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 24, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port hornet_ipp_thrilld_gm[] = {
 	{ "IN0", 0, 4 },
@@ -2338,6 +2383,13 @@ static const rbx_ipt_field hornet_ipf_thrilld_gn[] = {
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog hornet_ipa_thrilld_gn[] = {
+	{ 23, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 24, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 25, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 26, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port hornet_ipp_thrilld_gn[] = {
 	{ "IN0", 0, 6 },
 	{ "IN1", 6, 1 },
@@ -2394,6 +2446,12 @@ static const rbx_ipt_field hornet_ipf_thrilld_gp[] = {
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0x7ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog hornet_ipa_thrilld_gp[] = {
+	{ 21, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 22, 80, 50, 50, 0x0, 0x7ff, 0 },
+	{ 23, 100, 60, 60, 0x0, 0x7ff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port hornet_ipp_thrilld_gp[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 1 },
@@ -2420,63 +2478,63 @@ static const rbx_game hornet_games[] = {
 	{ "nbapbpja", "nbapbp", "NBA Play By Play (ver JAA)", "1998", "Konami", "Konami Hornet", "nbapbp", 0, RBX_GF_IMPERFECT_SND, hornet_romr_nbapbpja, hornet_roml_nbapbpja, hornet_ipp_nbapbp, hornet_ipf_nbapbp, hornet_ips_nbapbp },
 	{ "nbaatw", "nbapbp", "NBA All The Way (ver EAB)", "1998", "Konami", "Konami Hornet", "nbapbp", 0, RBX_GF_IMPERFECT_SND, hornet_romr_nbaatw, hornet_roml_nbaatw, hornet_ipp_nbapbp, hornet_ipf_nbapbp, hornet_ips_nbapbp },
 	{ "nbaatwa", "nbapbp", "NBA All The Way (ver EAA)", "1998", "Konami", "Konami Hornet", "nbapbp", 0, RBX_GF_IMPERFECT_SND, hornet_romr_nbaatwa, hornet_roml_nbaatwa, hornet_ipp_nbapbp, hornet_ipf_nbapbp, hornet_ips_nbapbp },
-	{ "terabrst", NULL, "Teraburst (1998/07/17 ver UEL)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrst, hornet_roml_terabrst, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst },
-	{ "terabrstj", "terabrst", "Teraburst (1998/07/17 ver JEL)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstj, hornet_roml_terabrstj, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst },
-	{ "terabrsta", "terabrst", "Teraburst (1998/07/17 ver HEL)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrsta, hornet_roml_terabrsta, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst },
-	{ "terabrstua", "terabrst", "Teraburst (1998/02/25 ver UAA)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstua, hornet_roml_terabrstua, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst },
-	{ "terabrstja", "terabrst", "Teraburst (1998/02/25 ver JAA)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstja, hornet_roml_terabrstja, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst },
-	{ "terabrstaa", "terabrst", "Teraburst (1998/02/25 ver HAA)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstaa, hornet_roml_terabrstaa, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst },
-	{ "thrilldgeu", "thrilld", "Thrill Drive (ver GE713UFB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgeu, hornet_roml_thrilldgeu, hornet_ipp_thrilld, hornet_ipf_thrilld, hornet_ips_thrilld },
-	{ "thrilldgnj", "thrilld", "Thrill Drive (ver GN713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgnj, hornet_roml_thrilldgnj, hornet_ipp_thrilld_gn, hornet_ipf_thrilld_gn, hornet_ips_thrilld_gn },
-	{ "thrilldgmj", "thrilld", "Thrill Drive (ver GM713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgmj, hornet_roml_thrilldgmj, hornet_ipp_thrilld_gm, hornet_ipf_thrilld_gm, hornet_ips_thrilld_gm },
-	{ "thrilldgpj", "thrilld", "Thrill Drive (ver GP713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgpj, hornet_roml_thrilldgpj, hornet_ipp_thrilld_gp, hornet_ipf_thrilld_gp, hornet_ips_thrilld_gp },
-	{ "thrilldgej", "thrilld", "Thrill Drive (ver GE713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgej, hornet_roml_thrilldgej, hornet_ipp_thrilld_ge, hornet_ipf_thrilld_ge, hornet_ips_thrilld_ge },
-	{ "thrilldgke", "thrilld", "Thrill Drive (ver GK713EAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgke, hornet_roml_thrilldgke, hornet_ipp_thrilld_gk, hornet_ipf_thrilld_gk, hornet_ips_thrilld_gk },
-	{ "thrilldgkee", "thrilld", "Thrill Drive (ver GK713EEB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgkee, hornet_roml_thrilldgkee, hornet_ipp_thrilld_gk, hornet_ipf_thrilld_gk, hornet_ips_thrilld_gk },
-	{ "thrilldgkk", "thrilld", "Thrill Drive (ver GK713K*B)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgkk, hornet_roml_thrilldgkk, hornet_ipp_thrilld_gp, hornet_ipf_thrilld_gp, hornet_ips_thrilld_gp },
-	{ "sscope", NULL, "Silent Scope (ver UAD, Ver 1.33)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope, hornet_roml_sscope, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopee", "sscope", "Silent Scope (ver EAD, Ver 1.33)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopee, hornet_roml_sscopee, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopea", "sscope", "Silent Scope (ver AAD, Ver 1.33)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopea, hornet_roml_sscopea, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeuc", "sscope", "Silent Scope (ver UAC, Ver 1.30)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeuc, hornet_roml_sscopeuc, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeec", "sscope", "Silent Scope (ver EAC, Ver 1.30)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeec, hornet_roml_sscopeec, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeac", "sscope", "Silent Scope (ver AAC, Ver 1.30)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeac, hornet_roml_sscopeac, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeub", "sscope", "Silent Scope (ver UAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeub, hornet_roml_sscopeub, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeeb", "sscope", "Silent Scope (ver EAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeeb, hornet_roml_sscopeeb, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeab", "sscope", "Silent Scope (ver AAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeab, hornet_roml_sscopeab, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopejb", "sscope", "Silent Scope (ver JAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopejb, hornet_roml_sscopejb, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeua", "sscope", "Silent Scope (ver UAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeua, hornet_roml_sscopeua, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeea", "sscope", "Silent Scope (ver EAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeea, hornet_roml_sscopeea, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeaa", "sscope", "Silent Scope (ver AAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeaa, hornet_roml_sscopeaa, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeja", "sscope", "Silent Scope (ver JAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeja, hornet_roml_sscopeja, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopevd2", "sscope", "Silent Scope (ver UAD, Ver 1.33, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopevd2, hornet_roml_sscopevd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeevd2", "sscope", "Silent Scope (ver EAD, Ver 1.33, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeevd2, hornet_roml_sscopeevd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeavd2", "sscope", "Silent Scope (ver AAD, Ver 1.33, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeavd2, hornet_roml_sscopeavd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeucvd2", "sscope", "Silent Scope (ver UAC, Ver 1.30, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeucvd2, hornet_roml_sscopeucvd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeecvd2", "sscope", "Silent Scope (ver EAC, Ver 1.30, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeecvd2, hornet_roml_sscopeecvd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscopeacvd2", "sscope", "Silent Scope (ver AAC, Ver 1.30, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeacvd2, hornet_roml_sscopeacvd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope },
-	{ "sscope2", NULL, "Silent Scope 2 : Dark Silhouette (ver UAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2, hornet_roml_sscope2, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2e", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2e, hornet_roml_sscope2e, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2j", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2j, hornet_roml_sscope2j, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2a", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2a, hornet_roml_sscope2a, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2uc", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2uc, hornet_roml_sscope2uc, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ec", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ec, hornet_roml_sscope2ec, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2jc", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jc, hornet_roml_sscope2jc, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ac", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ac, hornet_roml_sscope2ac, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ub", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ub, hornet_roml_sscope2ub, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2eb", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2eb, hornet_roml_sscope2eb, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2jb", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jb, hornet_roml_sscope2jb, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ab", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ab, hornet_roml_sscope2ab, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2vd1", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2vd1, hornet_roml_sscope2vd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2evd1", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2evd1, hornet_roml_sscope2evd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2jvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jvd1, hornet_roml_sscope2jvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2avd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2avd1, hornet_roml_sscope2avd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ucvd1", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ucvd1, hornet_roml_sscope2ucvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ecvd1", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ecvd1, hornet_roml_sscope2ecvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2jcvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jcvd1, hornet_roml_sscope2jcvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2acvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2acvd1, hornet_roml_sscope2acvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ubvd1", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ubvd1, hornet_roml_sscope2ubvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2ebvd1", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ebvd1, hornet_roml_sscope2ebvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2jbvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jbvd1, hornet_roml_sscope2jbvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
-	{ "sscope2abvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2abvd1, hornet_roml_sscope2abvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2 },
+	{ "terabrst", NULL, "Teraburst (1998/07/17 ver UEL)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrst, hornet_roml_terabrst, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst, hornet_ipa_terabrst },
+	{ "terabrstj", "terabrst", "Teraburst (1998/07/17 ver JEL)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstj, hornet_roml_terabrstj, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst, hornet_ipa_terabrst },
+	{ "terabrsta", "terabrst", "Teraburst (1998/07/17 ver HEL)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrsta, hornet_roml_terabrsta, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst, hornet_ipa_terabrst },
+	{ "terabrstua", "terabrst", "Teraburst (1998/02/25 ver UAA)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstua, hornet_roml_terabrstua, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst, hornet_ipa_terabrst },
+	{ "terabrstja", "terabrst", "Teraburst (1998/02/25 ver JAA)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstja, hornet_roml_terabrstja, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst, hornet_ipa_terabrst },
+	{ "terabrstaa", "terabrst", "Teraburst (1998/02/25 ver HAA)", "1998", "Konami", "Konami Hornet", "terabrst", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_terabrstaa, hornet_roml_terabrstaa, hornet_ipp_terabrst, hornet_ipf_terabrst, hornet_ips_terabrst, hornet_ipa_terabrst },
+	{ "thrilldgeu", "thrilld", "Thrill Drive (ver GE713UFB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgeu, hornet_roml_thrilldgeu, hornet_ipp_thrilld, hornet_ipf_thrilld, hornet_ips_thrilld, hornet_ipa_thrilld },
+	{ "thrilldgnj", "thrilld", "Thrill Drive (ver GN713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgnj, hornet_roml_thrilldgnj, hornet_ipp_thrilld_gn, hornet_ipf_thrilld_gn, hornet_ips_thrilld_gn, hornet_ipa_thrilld_gn },
+	{ "thrilldgmj", "thrilld", "Thrill Drive (ver GM713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgmj, hornet_roml_thrilldgmj, hornet_ipp_thrilld_gm, hornet_ipf_thrilld_gm, hornet_ips_thrilld_gm, hornet_ipa_thrilld_gm },
+	{ "thrilldgpj", "thrilld", "Thrill Drive (ver GP713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgpj, hornet_roml_thrilldgpj, hornet_ipp_thrilld_gp, hornet_ipf_thrilld_gp, hornet_ips_thrilld_gp, hornet_ipa_thrilld_gp },
+	{ "thrilldgej", "thrilld", "Thrill Drive (ver GE713JAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgej, hornet_roml_thrilldgej, hornet_ipp_thrilld_ge, hornet_ipf_thrilld_ge, hornet_ips_thrilld_ge, hornet_ipa_thrilld_ge },
+	{ "thrilldgke", "thrilld", "Thrill Drive (ver GK713EAB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgke, hornet_roml_thrilldgke, hornet_ipp_thrilld_gk, hornet_ipf_thrilld_gk, hornet_ips_thrilld_gk, hornet_ipa_thrilld_gk },
+	{ "thrilldgkee", "thrilld", "Thrill Drive (ver GK713EEB)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgkee, hornet_roml_thrilldgkee, hornet_ipp_thrilld_gk, hornet_ipf_thrilld_gk, hornet_ips_thrilld_gk, hornet_ipa_thrilld_gk },
+	{ "thrilldgkk", "thrilld", "Thrill Drive (ver GK713K*B)", "1998", "Konami", "Konami Hornet", "hornet_lan", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_thrilldgkk, hornet_roml_thrilldgkk, hornet_ipp_thrilld_gp, hornet_ipf_thrilld_gp, hornet_ips_thrilld_gp, hornet_ipa_thrilld_gp },
+	{ "sscope", NULL, "Silent Scope (ver UAD, Ver 1.33)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope, hornet_roml_sscope, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopee", "sscope", "Silent Scope (ver EAD, Ver 1.33)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopee, hornet_roml_sscopee, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopea", "sscope", "Silent Scope (ver AAD, Ver 1.33)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopea, hornet_roml_sscopea, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeuc", "sscope", "Silent Scope (ver UAC, Ver 1.30)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeuc, hornet_roml_sscopeuc, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeec", "sscope", "Silent Scope (ver EAC, Ver 1.30)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeec, hornet_roml_sscopeec, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeac", "sscope", "Silent Scope (ver AAC, Ver 1.30)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeac, hornet_roml_sscopeac, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeub", "sscope", "Silent Scope (ver UAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeub, hornet_roml_sscopeub, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeeb", "sscope", "Silent Scope (ver EAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeeb, hornet_roml_sscopeeb, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeab", "sscope", "Silent Scope (ver AAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeab, hornet_roml_sscopeab, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopejb", "sscope", "Silent Scope (ver JAB, Ver 1.20)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopejb, hornet_roml_sscopejb, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeua", "sscope", "Silent Scope (ver UAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeua, hornet_roml_sscopeua, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeea", "sscope", "Silent Scope (ver EAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeea, hornet_roml_sscopeea, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeaa", "sscope", "Silent Scope (ver AAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeaa, hornet_roml_sscopeaa, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeja", "sscope", "Silent Scope (ver JAA, Ver 1.00)", "1999", "Konami", "Konami Hornet", "sscope", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeja, hornet_roml_sscopeja, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopevd2", "sscope", "Silent Scope (ver UAD, Ver 1.33, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopevd2, hornet_roml_sscopevd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeevd2", "sscope", "Silent Scope (ver EAD, Ver 1.33, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeevd2, hornet_roml_sscopeevd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeavd2", "sscope", "Silent Scope (ver AAD, Ver 1.33, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeavd2, hornet_roml_sscopeavd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeucvd2", "sscope", "Silent Scope (ver UAC, Ver 1.30, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeucvd2, hornet_roml_sscopeucvd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeecvd2", "sscope", "Silent Scope (ver EAC, Ver 1.30, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeecvd2, hornet_roml_sscopeecvd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscopeacvd2", "sscope", "Silent Scope (ver AAC, Ver 1.30, GQ871 Voodoo 2 video board)", "1999", "Konami", "Konami Hornet", "sscope_voodoo2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscopeacvd2, hornet_roml_sscopeacvd2, hornet_ipp_sscope, hornet_ipf_sscope, hornet_ips_sscope, hornet_ipa_sscope },
+	{ "sscope2", NULL, "Silent Scope 2 : Dark Silhouette (ver UAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2, hornet_roml_sscope2, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2e", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2e, hornet_roml_sscope2e, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2j", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2j, hornet_roml_sscope2j, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2a", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAD, Ver 1.03)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2a, hornet_roml_sscope2a, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2uc", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2uc, hornet_roml_sscope2uc, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ec", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ec, hornet_roml_sscope2ec, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2jc", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jc, hornet_roml_sscope2jc, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ac", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAC, Ver 1.02)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ac, hornet_roml_sscope2ac, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ub", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ub, hornet_roml_sscope2ub, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2eb", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2eb, hornet_roml_sscope2eb, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2jb", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jb, hornet_roml_sscope2jb, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ab", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAB, Ver 1.01)", "2000", "Konami", "Konami Hornet", "sscope2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ab, hornet_roml_sscope2ab, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2vd1", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2vd1, hornet_roml_sscope2vd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2evd1", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2evd1, hornet_roml_sscope2evd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2jvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jvd1, hornet_roml_sscope2jvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2avd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAD, Ver 1.03, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2avd1, hornet_roml_sscope2avd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ucvd1", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ucvd1, hornet_roml_sscope2ucvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ecvd1", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ecvd1, hornet_roml_sscope2ecvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2jcvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jcvd1, hornet_roml_sscope2jcvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2acvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAC, Ver 1.02, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2acvd1, hornet_roml_sscope2acvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ubvd1", "sscope2", "Silent Scope 2 : Dark Silhouette (ver UAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ubvd1, hornet_roml_sscope2ubvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2ebvd1", "sscope2", "Silent Scope 2 : Fatal Judgement (ver EAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2ebvd1, hornet_roml_sscope2ebvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2jbvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver JAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2jbvd1, hornet_roml_sscope2jbvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
+	{ "sscope2abvd1", "sscope2", "Silent Scope 2 : Innocent Sweeper (ver AAB, Ver 1.01, GN715 Voodoo 1 video board)", "2000", "Konami", "Konami Hornet", "sscope2_voodoo1", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, hornet_romr_sscope2abvd1, hornet_roml_sscope2abvd1, hornet_ipp_sscope2, hornet_ipf_sscope2, hornet_ips_sscope2, hornet_ipa_sscope2 },
 };
 #define HORNET_GAME_COUNT 72

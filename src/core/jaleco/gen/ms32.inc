@@ -1017,6 +1017,11 @@ static const rbx_ipt_field ms32_ipf_f1superb[] = {
 	{ 0xe, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Car ID", 54, 8, 255, 0, 0x0, 0x0 },
 	{ 0xffffff00, 0xffffff00, RBX_IPT_UNUSED, 1, 0, 0, "", 62, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ms32_ipa_f1superb[] = {
+	{ 30, 50, 15, 15, 0x0, 0xff, 0 },
+	{ 31, 50, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ms32_ipp_f1superb[] = {
 	{ "INPUTS", 0, 19 },
 	{ "DSW", 19, 11 },
@@ -2175,6 +2180,10 @@ static const rbx_ipt_field ms32_ipf_wpksocv2[] = {
 	{ 0x200000, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Tickets", 44, 2, 255, 0, 0x0, 0x0 },
 	{ 0xc00000, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Region", 46, 3, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ms32_ipa_wpksocv2[] = {
+	{ 14, 50, 7, 7, 0x0, 0xf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ms32_ipp_wpksocv2[] = {
 	{ "INPUTS", 0, 29 },
 	{ "DSW", 29, 22 },
@@ -2201,7 +2210,7 @@ static const rbx_game ms32_games[] = {
 	{ "kirarasta", "kirarast", "Ryuusei Janshi Kirara Star (ver 1.0, 91022-10 version)", "1996", "Jaleco", "Jaleco Mega System 32", "ms32:ss91022_10", 0, RBX_GF_IMPERFECT_GFX, ms32_romr_kirarasta, ms32_roml_kirarasta, ms32_ipp_kirarast, ms32_ipf_kirarast, ms32_ips_kirarast },
 	{ "tp2m32", "tetrisp2", "Tetris Plus 2 (ver 1.0, MegaSystem 32 Version)", "1997", "Jaleco", "Jaleco Mega System 32", "ms32_invert_lines:ss91022_10", 0, RBX_GF_IMPERFECT_GFX, ms32_romr_tp2m32, ms32_roml_tp2m32, ms32_ipp_tp2m32, ms32_ipf_tp2m32, ms32_ips_tp2m32 },
 	{ "bnstars", "bnstars1", "Vs. Janshi Brandnew Stars (Ver 1.1, MegaSystem 32 Version)", "1997", "Jaleco", "Jaleco Mega System 32", "ms32:ss92046_01", 0, RBX_GF_IMPERFECT_GFX, ms32_romr_bnstars, ms32_roml_bnstars, ms32_ipp_suchie2, ms32_ipf_suchie2, ms32_ips_suchie2 },
-	{ "wpksocv2", NULL, "World PK Soccer V2 (ver 1.1)", "1996", "Jaleco", "Jaleco Mega System 32", "ms32_invert_lines:ss92046_01", 0, RBX_GF_IMPERFECT_GFX, ms32_romr_wpksocv2, ms32_roml_wpksocv2, ms32_ipp_wpksocv2, ms32_ipf_wpksocv2, ms32_ips_wpksocv2 },
-	{ "f1superb", NULL, "F-1 Super Battle", "1994", "Jaleco", "Jaleco Mega System 32", "f1superb:f1superb", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, ms32_romr_f1superb, ms32_roml_f1superb, ms32_ipp_f1superb, ms32_ipf_f1superb, ms32_ips_f1superb },
+	{ "wpksocv2", NULL, "World PK Soccer V2 (ver 1.1)", "1996", "Jaleco", "Jaleco Mega System 32", "ms32_invert_lines:ss92046_01", 0, RBX_GF_IMPERFECT_GFX, ms32_romr_wpksocv2, ms32_roml_wpksocv2, ms32_ipp_wpksocv2, ms32_ipf_wpksocv2, ms32_ips_wpksocv2, ms32_ipa_wpksocv2 },
+	{ "f1superb", NULL, "F-1 Super Battle", "1994", "Jaleco", "Jaleco Mega System 32", "f1superb:f1superb", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, ms32_romr_f1superb, ms32_roml_f1superb, ms32_ipp_f1superb, ms32_ipf_f1superb, ms32_ips_f1superb, ms32_ipa_f1superb },
 };
 #define MS32_GAME_COUNT 21

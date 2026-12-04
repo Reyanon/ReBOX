@@ -1140,6 +1140,13 @@ static const rbx_ipt_field tmnt2_ipf_glfgreat[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 3, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 4, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog tmnt2_ipa_glfgreat[] = {
+	{ 55, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 56, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 57, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 58, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port tmnt2_ipp_glfgreat[] = {
 	{ "DSW1_DSW2", 0, 7 },
 	{ "COINS_DSW3", 7, 16 },
@@ -1273,6 +1280,13 @@ static const rbx_ipt_field tmnt2_ipf_glfgreatj[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 3, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 4, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog tmnt2_ipa_glfgreatj[] = {
+	{ 55, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 56, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 57, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 58, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port tmnt2_ipp_glfgreatj[] = {
 	{ "DSW1_DSW2", 0, 7 },
 	{ "COINS_DSW3", 7, 16 },
@@ -1405,6 +1419,13 @@ static const rbx_ipt_field tmnt2_ipf_glfgreatu[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 3, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 4, 0, 0, "", 58, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog tmnt2_ipa_glfgreatu[] = {
+	{ 55, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 56, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 57, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 58, 35, 35, 35, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port tmnt2_ipp_glfgreatu[] = {
 	{ "DSW1_DSW2", 0, 7 },
@@ -2368,9 +2389,9 @@ static const rbx_game tmnt2_games[] = {
 	{ "blswhstl", NULL, "Bells & Whistles (World, version L)", "1991", "Konami", "Konami TMNT 2", "blswhstl", 90, 0, tmnt2_romr_blswhstl, tmnt2_roml_blswhstl, tmnt2_ipp_blswhstl, tmnt2_ipf_blswhstl, tmnt2_ips_blswhstl },
 	{ "blswhstla", "blswhstl", "Bells & Whistles (Asia, version M)", "1991", "Konami", "Konami TMNT 2", "blswhstl", 90, 0, tmnt2_romr_blswhstla, tmnt2_roml_blswhstla, tmnt2_ipp_blswhstl, tmnt2_ipf_blswhstl, tmnt2_ips_blswhstl },
 	{ "detatwin", "blswhstl", "Detana!! Twin Bee (Japan, version J)", "1991", "Konami", "Konami TMNT 2", "blswhstl", 90, 0, tmnt2_romr_detatwin, tmnt2_roml_detatwin, tmnt2_ipp_blswhstl, tmnt2_ipf_blswhstl, tmnt2_ips_blswhstl },
-	{ "glfgreat", NULL, "Golfing Greats (World, version L)", "1991", "Konami", "Konami TMNT 2", "glfgreat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, tmnt2_romr_glfgreat, tmnt2_roml_glfgreat, tmnt2_ipp_glfgreat, tmnt2_ipf_glfgreat, tmnt2_ips_glfgreat },
-	{ "glfgreatu", "glfgreat", "Golfing Greats (US, version K)", "1991", "Konami", "Konami TMNT 2", "glfgreat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, tmnt2_romr_glfgreatu, tmnt2_roml_glfgreatu, tmnt2_ipp_glfgreatu, tmnt2_ipf_glfgreatu, tmnt2_ips_glfgreatu },
-	{ "glfgreatj", "glfgreat", "Golfing Greats (Japan, version J)", "1991", "Konami", "Konami TMNT 2", "glfgreat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, tmnt2_romr_glfgreatj, tmnt2_roml_glfgreatj, tmnt2_ipp_glfgreatj, tmnt2_ipf_glfgreatj, tmnt2_ips_glfgreatj },
+	{ "glfgreat", NULL, "Golfing Greats (World, version L)", "1991", "Konami", "Konami TMNT 2", "glfgreat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, tmnt2_romr_glfgreat, tmnt2_roml_glfgreat, tmnt2_ipp_glfgreat, tmnt2_ipf_glfgreat, tmnt2_ips_glfgreat, tmnt2_ipa_glfgreat },
+	{ "glfgreatu", "glfgreat", "Golfing Greats (US, version K)", "1991", "Konami", "Konami TMNT 2", "glfgreat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, tmnt2_romr_glfgreatu, tmnt2_roml_glfgreatu, tmnt2_ipp_glfgreatu, tmnt2_ipf_glfgreatu, tmnt2_ips_glfgreatu, tmnt2_ipa_glfgreatu },
+	{ "glfgreatj", "glfgreat", "Golfing Greats (Japan, version J)", "1991", "Konami", "Konami TMNT 2", "glfgreat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, tmnt2_romr_glfgreatj, tmnt2_roml_glfgreatj, tmnt2_ipp_glfgreatj, tmnt2_ipf_glfgreatj, tmnt2_ips_glfgreatj, tmnt2_ipa_glfgreatj },
 	{ "tmnt2", NULL, "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver UAA)", "1991", "Konami", "Konami TMNT 2", "tmnt2", 0, 0, tmnt2_romr_tmnt2, tmnt2_roml_tmnt2, tmnt2_ipp_ssridr4p, tmnt2_ipf_ssridr4p, tmnt2_ips_ssridr4p },
 	{ "tmnt2a", "tmnt2", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver ADA)", "1991", "Konami", "Konami TMNT 2", "tmnt2", 0, 0, tmnt2_romr_tmnt2a, tmnt2_roml_tmnt2a, tmnt2_ipp_ssrid4ps, tmnt2_ipf_ssrid4ps, tmnt2_ips_ssrid4ps },
 	{ "tmnt2o", "tmnt2", "Teenage Mutant Ninja Turtles: Turtles in Time (4 Players ver OAA)", "1991", "Konami", "Konami TMNT 2", "tmnt2", 0, 0, tmnt2_romr_tmnt2o, tmnt2_roml_tmnt2o, tmnt2_ipp_ssrid4ps, tmnt2_ipf_ssrid4ps, tmnt2_ips_ssrid4ps },

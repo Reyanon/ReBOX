@@ -103,6 +103,13 @@ static const rbx_ipt_field marinedt_ipf_marinedt[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog marinedt_ipa_marinedt[] = {
+	{ 17, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 18, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 19, 25, 10, 10, 0x0, 0xff, 1 },
+	{ 20, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port marinedt_ipp_marinedt[] = {
 	{ "SYSTEM", 0, 8 },
 	{ "DSW1", 8, 2 },
@@ -115,6 +122,6 @@ static const rbx_ipt_port marinedt_ipp_marinedt[] = {
 };
 
 static const rbx_game marinedt_games[] = {
-	{ "marinedt", NULL, "Marine Date", "1981", "Taito", "Marine Date", "marinedt", 90, RBX_GF_NOT_WORKING, marinedt_romr_marinedt, marinedt_roml_marinedt, marinedt_ipp_marinedt, marinedt_ipf_marinedt, marinedt_ips_marinedt },
+	{ "marinedt", NULL, "Marine Date", "1981", "Taito", "Marine Date", "marinedt", 90, RBX_GF_NOT_WORKING, marinedt_romr_marinedt, marinedt_roml_marinedt, marinedt_ipp_marinedt, marinedt_ipf_marinedt, marinedt_ips_marinedt, marinedt_ipa_marinedt },
 };
 #define MARINEDT_GAME_COUNT 1

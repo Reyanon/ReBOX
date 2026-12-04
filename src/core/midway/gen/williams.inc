@@ -1515,6 +1515,11 @@ static const rbx_ipt_field williams_ipf_blaster[] = {
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog williams_ipa_blaster[] = {
+	{ 17, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 18, 100, 10, 10, 0x0, 0x6f, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port williams_ipp_blaster[] = {
 	{ "IN0", 0, 0 },
 	{ "IN1", 0, 3 },
@@ -1547,6 +1552,11 @@ static const rbx_ipt_field williams_ipf_blastkit[] = {
 	{ 0x4, 0x0, RBX_IPT_START1, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x0, RBX_IPT_START2, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x0, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog williams_ipa_blastkit[] = {
+	{ 10, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 11, 100, 10, 10, 0x0, 0x6f, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port williams_ipp_blastkit[] = {
 	{ "IN0", 0, 0 },
@@ -1638,6 +1648,10 @@ static const rbx_ipt_field williams_ipf_conquest[] = {
 	{ 0xfc, 0x0, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog williams_ipa_conquest[] = {
+	{ 10, 10, 16, 16, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port williams_ipp_conquest[] = {
 	{ "IN0", 0, 7 },
@@ -2024,6 +2038,11 @@ static const rbx_ipt_field williams_ipf_sinistar[] = {
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog williams_ipa_sinistar[] = {
+	{ 13, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 14, 100, 10, 10, 0x0, 0x6f, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port williams_ipp_sinistar[] = {
 	{ "IN0", 0, 0 },
 	{ "IN1", 0, 5 },
@@ -2066,6 +2085,13 @@ static const rbx_ipt_field williams_ipf_spdball[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog williams_ipa_spdball[] = {
+	{ 26, 25, 32, 32, 0x0, 0xff, 1 },
+	{ 27, 25, 32, 32, 0x0, 0xff, 0 },
+	{ 28, 25, 32, 32, 0x0, 0xff, 1 },
+	{ 29, 25, 32, 32, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port williams_ipp_spdball[] = {
 	{ "IN0", 0, 1 },
@@ -2175,6 +2201,11 @@ static const rbx_ipt_field williams_ipf_tshoot[] = {
 	{ 0x3f, 0x20, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0x3f, 0x20, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog williams_ipa_tshoot[] = {
+	{ 18, 25, 10, 10, 0x0, 0x3f, 0 },
+	{ 19, 25, 10, 10, 0x0, 0x3f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port williams_ipp_tshoot[] = {
 	{ "IN1", 0, 5 },
 	{ "IN2", 5, 8 },
@@ -2218,7 +2249,7 @@ static const rbx_game williams_games[] = {
 	{ "colony7a", "colony7", "Colony 7 (set 2)", "1981", "Taito", "Williams 6809", "defender", 270, 0, williams_romr_colony7a, williams_roml_colony7a, williams_ipp_colony7, williams_ipf_colony7, williams_ips_colony7 },
 	{ "jin", NULL, "Jin", "1982", "Falcon", "Williams 6809", "jin", 90, 0, williams_romr_jin, williams_roml_jin, williams_ipp_jin, williams_ipf_jin, williams_ips_jin },
 	{ "stargate", NULL, "Stargate", "1981", "Williams / Vid Kidz", "Williams 6809", "williams_base", 0, 0, williams_romr_stargate, williams_roml_stargate, williams_ipp_stargate, williams_ipf_stargate, williams_ips_stargate },
-	{ "conquest", NULL, "Conquest (prototype)", "1982", "Williams / Vid Kidz", "Williams 6809", "williams_b1", 270, 0, williams_romr_conquest, williams_roml_conquest, williams_ipp_conquest, williams_ipf_conquest, williams_ips_conquest },
+	{ "conquest", NULL, "Conquest (prototype)", "1982", "Williams / Vid Kidz", "Williams 6809", "williams_b1", 270, 0, williams_romr_conquest, williams_roml_conquest, williams_ipp_conquest, williams_ipf_conquest, williams_ips_conquest, williams_ipa_conquest },
 	{ "robotron", NULL, "Robotron: 2084 (Release 5, solid blue label)", "1982", "Williams / Vid Kidz", "Williams 6809", "williams_b1", 0, 0, williams_romr_robotron, williams_roml_robotron, williams_ipp_robotron, williams_ipf_robotron, williams_ips_robotron },
 	{ "robotronyo", "robotron", "Robotron: 2084 (Release 4, yellow/orange label)", "1982", "Williams / Vid Kidz", "Williams 6809", "williams_b1", 0, 0, williams_romr_robotronyo, williams_roml_robotronyo, williams_ipp_robotron, williams_ipf_robotron, williams_ips_robotron },
 	{ "robotronr3", "robotron", "Robotron: 2084 (Release 3, prototype)", "1982", "Williams / Vid Kidz", "Williams 6809", "williams_b1", 0, 0, williams_romr_robotronr3, williams_roml_robotronr3, williams_ipp_robotron, williams_ipf_robotron, williams_ips_robotron },
@@ -2233,22 +2264,22 @@ static const rbx_game williams_games[] = {
 	{ "bubblesr", "bubbles", "Bubbles (Solid Red label)", "1982", "Williams", "Williams 6809", "bubbles", 0, 0, williams_romr_bubblesr, williams_roml_bubblesr, williams_ipp_bubbles, williams_ipf_bubbles, williams_ips_bubbles },
 	{ "bubblesp", "bubbles", "Bubbles (prototype)", "1982", "Williams", "Williams 6809", "bubbles", 0, 0, williams_romr_bubblesp, williams_roml_bubblesp, williams_ipp_bubbles, williams_ipf_bubbles, williams_ips_bubbles },
 	{ "splat", NULL, "Splat!", "1982", "Williams", "Williams 6809", "splat", 0, 0, williams_romr_splat, williams_roml_splat, williams_ipp_splat, williams_ipf_splat, williams_ips_splat },
-	{ "sinistar", NULL, "Sinistar (revision 3, upright)", "1982", "Williams", "Williams 6809", "sinistar_upright", 270, 0, williams_romr_sinistar, williams_roml_sinistar, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar },
-	{ "sinistarc", "sinistar", "Sinistar (revision 3, cockpit)", "1982", "Williams", "Williams 6809", "sinistar_cockpit", 270, 0, williams_romr_sinistarc, williams_roml_sinistarc, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar },
-	{ "sinistar2", "sinistar", "Sinistar (revision 2, upright)", "1982", "Williams", "Williams 6809", "sinistar_upright", 270, 0, williams_romr_sinistar2, williams_roml_sinistar2, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar },
-	{ "sinistarc2", "sinistar", "Sinistar (revision 2, cockpit)", "1982", "Williams", "Williams 6809", "sinistar_cockpit", 270, 0, williams_romr_sinistarc2, williams_roml_sinistarc2, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar },
-	{ "sinistarp", "sinistar", "Sinistar (AMOA-82 prototype)", "1982", "Williams", "Williams 6809", "sinistar_upright", 270, 0, williams_romr_sinistarp, williams_roml_sinistarp, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar },
+	{ "sinistar", NULL, "Sinistar (revision 3, upright)", "1982", "Williams", "Williams 6809", "sinistar_upright", 270, 0, williams_romr_sinistar, williams_roml_sinistar, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar, williams_ipa_sinistar },
+	{ "sinistarc", "sinistar", "Sinistar (revision 3, cockpit)", "1982", "Williams", "Williams 6809", "sinistar_cockpit", 270, 0, williams_romr_sinistarc, williams_roml_sinistarc, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar, williams_ipa_sinistar },
+	{ "sinistar2", "sinistar", "Sinistar (revision 2, upright)", "1982", "Williams", "Williams 6809", "sinistar_upright", 270, 0, williams_romr_sinistar2, williams_roml_sinistar2, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar, williams_ipa_sinistar },
+	{ "sinistarc2", "sinistar", "Sinistar (revision 2, cockpit)", "1982", "Williams", "Williams 6809", "sinistar_cockpit", 270, 0, williams_romr_sinistarc2, williams_roml_sinistarc2, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar, williams_ipa_sinistar },
+	{ "sinistarp", "sinistar", "Sinistar (AMOA-82 prototype)", "1982", "Williams", "Williams 6809", "sinistar_upright", 270, 0, williams_romr_sinistarp, williams_roml_sinistarp, williams_ipp_sinistar, williams_ipf_sinistar, williams_ips_sinistar, williams_ipa_sinistar },
 	{ "playball", NULL, "PlayBall! (prototype)", "1983", "Williams", "Williams 6809", "playball", 270, 0, williams_romr_playball, williams_roml_playball, williams_ipp_playball, williams_ipf_playball, williams_ips_playball },
-	{ "blaster", NULL, "Blaster", "1983", "Williams / Vid Kidz", "Williams 6809", "blaster", 0, 0, williams_romr_blaster, williams_roml_blaster, williams_ipp_blaster, williams_ipf_blaster, williams_ips_blaster },
-	{ "blastero", "blaster", "Blaster (location test)", "1983", "Williams / Vid Kidz", "Williams 6809", "blaster", 0, 0, williams_romr_blastero, williams_roml_blastero, williams_ipp_blaster, williams_ipf_blaster, williams_ips_blaster },
-	{ "blasterkit", "blaster", "Blaster (conversion kit)", "1983", "Williams / Vid Kidz", "Williams 6809", "blastkit", 0, 0, williams_romr_blasterkit, williams_roml_blasterkit, williams_ipp_blastkit, williams_ipf_blastkit, williams_ips_blastkit },
-	{ "spdball", NULL, "Speed Ball - Contest at Neonworld (prototype)", "1985", "Williams", "Williams 6809", "spdball", 0, 0, williams_romr_spdball, williams_roml_spdball, williams_ipp_spdball, williams_ipf_spdball, williams_ips_spdball },
+	{ "blaster", NULL, "Blaster", "1983", "Williams / Vid Kidz", "Williams 6809", "blaster", 0, 0, williams_romr_blaster, williams_roml_blaster, williams_ipp_blaster, williams_ipf_blaster, williams_ips_blaster, williams_ipa_blaster },
+	{ "blastero", "blaster", "Blaster (location test)", "1983", "Williams / Vid Kidz", "Williams 6809", "blaster", 0, 0, williams_romr_blastero, williams_roml_blastero, williams_ipp_blaster, williams_ipf_blaster, williams_ips_blaster, williams_ipa_blaster },
+	{ "blasterkit", "blaster", "Blaster (conversion kit)", "1983", "Williams / Vid Kidz", "Williams 6809", "blastkit", 0, 0, williams_romr_blasterkit, williams_roml_blasterkit, williams_ipp_blastkit, williams_ipf_blastkit, williams_ips_blastkit, williams_ipa_blastkit },
+	{ "spdball", NULL, "Speed Ball - Contest at Neonworld (prototype)", "1985", "Williams", "Williams 6809", "spdball", 0, 0, williams_romr_spdball, williams_roml_spdball, williams_ipp_spdball, williams_ipf_spdball, williams_ips_spdball, williams_ipa_spdball },
 	{ "alienar", NULL, "Alien Arena", "1985", "Duncan Brown", "Williams 6809", "alienar", 0, 0, williams_romr_alienar, williams_roml_alienar, williams_ipp_alienar, williams_ipf_alienar, williams_ips_alienar },
 	{ "alienaru", "alienar", "Alien Arena (with Stargate sound)", "1985", "Duncan Brown", "Williams 6809", "alienar", 0, 0, williams_romr_alienaru, williams_roml_alienaru, williams_ipp_alienar, williams_ipf_alienar, williams_ips_alienar },
 	{ "lottofun", NULL, "Lotto Fun", "1987", "HAR Management", "Williams 6809", "lottofun", 0, 0, williams_romr_lottofun, williams_roml_lottofun, williams_ipp_lottofun, williams_ipf_lottofun, williams_ips_lottofun },
 	{ "mysticm", NULL, "Mystic Marathon", "1983", "Williams", "Williams 6809", "mysticm", 0, 0, williams_romr_mysticm, williams_roml_mysticm, williams_ipp_mysticm, williams_ipf_mysticm, williams_ips_mysticm },
 	{ "mysticmp", "mysticm", "Mystic Marathon (prototype)", "1983", "Williams", "Williams 6809", "mysticm", 0, 0, williams_romr_mysticmp, williams_roml_mysticmp, williams_ipp_mysticm, williams_ipf_mysticm, williams_ips_mysticm },
-	{ "tshoot", NULL, "Turkey Shoot (prototype)", "1984", "Williams", "Williams 6809", "tshoot", 0, 0, williams_romr_tshoot, williams_roml_tshoot, williams_ipp_tshoot, williams_ipf_tshoot, williams_ips_tshoot },
+	{ "tshoot", NULL, "Turkey Shoot (prototype)", "1984", "Williams", "Williams 6809", "tshoot", 0, 0, williams_romr_tshoot, williams_roml_tshoot, williams_ipp_tshoot, williams_ipf_tshoot, williams_ips_tshoot, williams_ipa_tshoot },
 	{ "inferno", NULL, "Inferno (Williams)", "1984", "Williams", "Williams 6809", "inferno", 0, 0, williams_romr_inferno, williams_roml_inferno, williams_ipp_inferno, williams_ipf_inferno, williams_ips_inferno },
 	{ "joust2", NULL, "Joust 2 - Survival of the Fittest (revision 2)", "1986", "Williams", "Williams 6809", "joust2", 270, 0, williams_romr_joust2, williams_roml_joust2, williams_ipp_joust2, williams_ipf_joust2, williams_ips_joust2 },
 	{ "joust2r1", "joust2", "Joust 2 - Survival of the Fittest (revision 1)", "1986", "Williams", "Williams 6809", "joust2", 270, 0, williams_romr_joust2r1, williams_roml_joust2r1, williams_ipp_joust2, williams_ipf_joust2, williams_ips_joust2 },

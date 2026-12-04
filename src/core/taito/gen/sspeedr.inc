@@ -45,6 +45,11 @@ static const rbx_ipt_field sspeedr_ipf_sspeedr[] = {
 	{ 0x4, 0x4, RBX_IPT_BUTTON1, 1, 0, 1, "Shifter", 13, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8, 0x8, RBX_IPT_COIN1, 1, 0, 0, "", 13, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog sspeedr_ipa_sspeedr[] = {
+	{ 0, 25, 10, 10, 0x0, 0x3f, 0 },
+	{ 1, 25, 20, 20, 0x0, 0x1f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port sspeedr_ipp_sspeedr[] = {
 	{ "IN0", 0, 1 },
 	{ "IN1", 1, 1 },
@@ -55,6 +60,6 @@ static const rbx_ipt_port sspeedr_ipp_sspeedr[] = {
 };
 
 static const rbx_game sspeedr_games[] = {
-	{ "sspeedr", NULL, "Super Speed Race", "1979", "Taito (Midway license)", "Super Speed Race", "sspeedr", 270, 0, sspeedr_romr_sspeedr, sspeedr_roml_sspeedr, sspeedr_ipp_sspeedr, sspeedr_ipf_sspeedr, sspeedr_ips_sspeedr },
+	{ "sspeedr", NULL, "Super Speed Race", "1979", "Taito (Midway license)", "Super Speed Race", "sspeedr", 270, 0, sspeedr_romr_sspeedr, sspeedr_roml_sspeedr, sspeedr_ipp_sspeedr, sspeedr_ipf_sspeedr, sspeedr_ips_sspeedr, sspeedr_ipa_sspeedr },
 };
 #define SSPEEDR_GAME_COUNT 1

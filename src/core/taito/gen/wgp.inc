@@ -304,6 +304,11 @@ static const rbx_ipt_field wgp_ipf_wgp[] = {
 	{ 0x40, 0x0, RBX_IPT_BUTTON1, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_BUTTON2, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog wgp_ipa_wgp[] = {
+	{ 35, 20, 25, 25, 0x0, 0xff, 1 },
+	{ 36, 20, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port wgp_ipp_wgp[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -400,6 +405,11 @@ static const rbx_ipt_field wgp_ipf_wgp2[] = {
 	{ 0x40, 0x0, RBX_IPT_BUTTON1, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_BUTTON2, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog wgp_ipa_wgp2[] = {
+	{ 35, 20, 25, 25, 0x0, 0xff, 1 },
+	{ 36, 20, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port wgp_ipp_wgp2[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -495,6 +505,11 @@ static const rbx_ipt_field wgp_ipf_wgpj[] = {
 	{ 0x10, 0x10, RBX_IPT_CONFIG, 1, 0, 0, "Steering type", 34, 2, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x0, RBX_IPT_BUTTON1, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_BUTTON2, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog wgp_ipa_wgpj[] = {
+	{ 35, 20, 25, 25, 0x0, 0xff, 1 },
+	{ 36, 20, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port wgp_ipp_wgpj[] = {
 	{ "DSWA", 0, 6 },
@@ -674,6 +689,11 @@ static const rbx_ipt_field wgp_ipf_wgpu[] = {
 	{ 0x40, 0x0, RBX_IPT_BUTTON1, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_BUTTON2, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog wgp_ipa_wgpu[] = {
+	{ 35, 20, 25, 25, 0x0, 0xff, 1 },
+	{ 36, 20, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port wgp_ipp_wgpu[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -687,12 +707,12 @@ static const rbx_ipt_port wgp_ipp_wgpu[] = {
 };
 
 static const rbx_game wgp_games[] = {
-	{ "wgp", NULL, "WGP: Real Race Feeling (World)", "1989", "Taito", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgp, wgp_roml_wgp, wgp_ipp_wgp, wgp_ipf_wgp, wgp_ips_wgp },
-	{ "wgpu", "wgp", "WGP: Real Race Feeling (US)", "1989", "Taito America", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgpu, wgp_roml_wgpu, wgp_ipp_wgpu, wgp_ipf_wgpu, wgp_ips_wgpu },
-	{ "wgpj", "wgp", "WGP: Real Race Feeling (Japan)", "1989", "Taito", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgpj, wgp_roml_wgpj, wgp_ipp_wgpj, wgp_ipf_wgpj, wgp_ips_wgpj },
+	{ "wgp", NULL, "WGP: Real Race Feeling (World)", "1989", "Taito", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgp, wgp_roml_wgp, wgp_ipp_wgp, wgp_ipf_wgp, wgp_ips_wgp, wgp_ipa_wgp },
+	{ "wgpu", "wgp", "WGP: Real Race Feeling (US)", "1989", "Taito America", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgpu, wgp_roml_wgpu, wgp_ipp_wgpu, wgp_ipf_wgpu, wgp_ips_wgpu, wgp_ipa_wgpu },
+	{ "wgpj", "wgp", "WGP: Real Race Feeling (Japan)", "1989", "Taito", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgpj, wgp_roml_wgpj, wgp_ipp_wgpj, wgp_ipf_wgpj, wgp_ips_wgpj, wgp_ipa_wgpj },
 	{ "wgpjoy", "wgp", "WGP: Real Race Feeling (joystick version) (Japan, set 1)", "1989", "Taito", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgpjoy, wgp_roml_wgpjoy, wgp_ipp_wgpjoy, wgp_ipf_wgpjoy, wgp_ips_wgpjoy },
 	{ "wgpjoya", "wgp", "WGP: Real Race Feeling (joystick version) (Japan, set 2)", "1989", "Taito", "World Grand Prix", "wgp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgpjoya, wgp_roml_wgpjoya, wgp_ipp_wgpjoy, wgp_ipf_wgpjoy, wgp_ips_wgpjoy },
-	{ "wgp2", NULL, "WGP 2: Real Race Feeling (World)", "1990", "Taito", "World Grand Prix", "wgp2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgp2, wgp_roml_wgp2, wgp_ipp_wgp, wgp_ipf_wgp, wgp_ips_wgp },
-	{ "wgp2j", "wgp2", "WGP 2: Real Race Feeling (Japan)", "1990", "Taito", "World Grand Prix", "wgp2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgp2j, wgp_roml_wgp2j, wgp_ipp_wgp2, wgp_ipf_wgp2, wgp_ips_wgp2 },
+	{ "wgp2", NULL, "WGP 2: Real Race Feeling (World)", "1990", "Taito", "World Grand Prix", "wgp2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgp2, wgp_roml_wgp2, wgp_ipp_wgp, wgp_ipf_wgp, wgp_ips_wgp, wgp_ipa_wgp },
+	{ "wgp2j", "wgp2", "WGP 2: Real Race Feeling (Japan)", "1990", "Taito", "World Grand Prix", "wgp2", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, wgp_romr_wgp2j, wgp_roml_wgp2j, wgp_ipp_wgp2, wgp_ipf_wgp2, wgp_ips_wgp2, wgp_ipa_wgp2 },
 };
 #define WGP_GAME_COUNT 7

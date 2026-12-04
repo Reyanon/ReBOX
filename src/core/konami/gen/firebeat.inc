@@ -418,6 +418,18 @@ static const rbx_ipt_field firebeat_ipf_bm3[] = {
 	{ 0x1f, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0x1f, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog firebeat_ipa_bm3[] = {
+	{ 38, 100, 15, 15, 0x0, 0x3ff, 0 },
+	{ 39, 100, 15, 15, 0x0, 0x3ff, 0 },
+	{ 40, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 41, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 42, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 43, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 44, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 45, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 46, 10, 1, 1, 0x0, 0x1f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port firebeat_ipp_bm3[] = {
 	{ "IN3", 0, 8 },
 	{ "IN1", 8, 1 },
@@ -479,6 +491,11 @@ static const rbx_ipt_field firebeat_ipf_kbm[] = {
 	{ 0xde, 0xde, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE_V, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog firebeat_ipa_kbm[] = {
+	{ 18, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 19, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port firebeat_ipp_kbm[] = {
 	{ "IN3", 0, 8 },
@@ -635,10 +652,10 @@ static const rbx_game firebeat_games[] = {
 	{ "ppd", NULL, "ParaParaDancing", "2000", "Konami", "Konami Firebeat", "firebeat_ppp", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_ppd, firebeat_roml_ppd, firebeat_ipp_ppp, firebeat_ipf_ppp, firebeat_ips_ppp },
 	{ "ppp11", NULL, "ParaParaParadise v1.1", "2000", "Konami", "Konami Firebeat", "firebeat_ppp", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_ppp11, firebeat_roml_ppp11, firebeat_ipp_ppp, firebeat_ipf_ppp, firebeat_ips_ppp },
 	{ "ppp1mp", "ppp", "ParaParaParadise 1st Mix Plus", "2000", "Konami", "Konami Firebeat", "firebeat_ppp", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_ppp1mp, firebeat_roml_ppp1mp, firebeat_ipp_ppp, firebeat_ipf_ppp, firebeat_ips_ppp },
-	{ "kbm", NULL, "Keyboardmania", "2000", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbm, firebeat_roml_kbm, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm },
-	{ "kbh", "kbm", "Keyboardheaven (Korea)", "2000", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbh, firebeat_roml_kbh, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm },
-	{ "kbm2nd", NULL, "Keyboardmania 2nd Mix", "2000", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbm2nd, firebeat_roml_kbm2nd, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm },
-	{ "kbm3rd", NULL, "Keyboardmania 3rd Mix", "2001", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbm3rd, firebeat_roml_kbm3rd, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm },
+	{ "kbm", NULL, "Keyboardmania", "2000", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbm, firebeat_roml_kbm, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm, firebeat_ipa_kbm },
+	{ "kbh", "kbm", "Keyboardheaven (Korea)", "2000", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbh, firebeat_roml_kbh, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm, firebeat_ipa_kbm },
+	{ "kbm2nd", NULL, "Keyboardmania 2nd Mix", "2000", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbm2nd, firebeat_roml_kbm2nd, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm, firebeat_ipa_kbm },
+	{ "kbm3rd", NULL, "Keyboardmania 3rd Mix", "2001", "Konami", "Konami Firebeat", "firebeat_kbm", 270, RBX_GF_IMPERFECT_SND, firebeat_romr_kbm3rd, firebeat_roml_kbm3rd, firebeat_ipp_kbm, firebeat_ipf_kbm, firebeat_ips_kbm, firebeat_ipa_kbm },
 	{ "popn4", NULL, "Pop'n Music 4", "2000", "Konami", "Konami Firebeat", "firebeat_popn", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_popn4, firebeat_roml_popn4, firebeat_ipp_popn, firebeat_ipf_popn, firebeat_ips_popn },
 	{ "popn5", NULL, "Pop'n Music 5", "2000", "Konami", "Konami Firebeat", "firebeat_popn", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_popn5, firebeat_roml_popn5, firebeat_ipp_popn, firebeat_ipf_popn, firebeat_ips_popn },
 	{ "popn6", NULL, "Pop'n Music 6", "2001", "Konami", "Konami Firebeat", "firebeat_popn", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_popn6, firebeat_roml_popn6, firebeat_ipp_popn, firebeat_ipf_popn, firebeat_ips_popn },
@@ -652,10 +669,10 @@ static const rbx_game firebeat_games[] = {
 	{ "popnanm2a", "popnanm2", "Pop'n Music Animelo 2 (JAC, license expired)", "2001", "Konami", "Konami Firebeat", "firebeat_popn", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_popnanm2a, firebeat_roml_popnanm2a, firebeat_ipp_popn, firebeat_ipf_popn, firebeat_ips_popn },
 	{ "popnanm2ja", "popnanm2", "Pop'n Music Animelo 2 (JAA)", "2001", "Konami", "Konami Firebeat", "firebeat_popn", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_popnanm2ja, firebeat_roml_popnanm2ja, firebeat_ipp_popn, firebeat_ipf_popn, firebeat_ips_popn },
 	{ "popnanm2jaa", "popnanm2", "Pop'n Music Animelo 2 (JAA, license expired)", "2001", "Konami", "Konami Firebeat", "firebeat_popn", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_popnanm2jaa, firebeat_roml_popnanm2jaa, firebeat_ipp_popn, firebeat_ipf_popn, firebeat_ips_popn },
-	{ "bm3", NULL, "Beatmania III", "2000", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm3, firebeat_roml_bm3, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3 },
-	{ "bm3core", NULL, "Beatmania III Append Core Remix", "2000", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm3core, firebeat_roml_bm3core, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3 },
-	{ "bm36th", NULL, "Beatmania III Append 6th Mix", "2001", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm36th, firebeat_roml_bm36th, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3 },
-	{ "bm37th", NULL, "Beatmania III Append 7th Mix", "2002", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm37th, firebeat_roml_bm37th, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3 },
-	{ "bm3final", NULL, "Beatmania III The Final", "2002", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm3final, firebeat_roml_bm3final, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3 },
+	{ "bm3", NULL, "Beatmania III", "2000", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm3, firebeat_roml_bm3, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3, firebeat_ipa_bm3 },
+	{ "bm3core", NULL, "Beatmania III Append Core Remix", "2000", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm3core, firebeat_roml_bm3core, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3, firebeat_ipa_bm3 },
+	{ "bm36th", NULL, "Beatmania III Append 6th Mix", "2001", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm36th, firebeat_roml_bm36th, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3, firebeat_ipa_bm3 },
+	{ "bm37th", NULL, "Beatmania III Append 7th Mix", "2002", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm37th, firebeat_roml_bm37th, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3, firebeat_ipa_bm3 },
+	{ "bm3final", NULL, "Beatmania III The Final", "2002", "Konami", "Konami Firebeat", "firebeat_bm3", 0, RBX_GF_IMPERFECT_SND, firebeat_romr_bm3final, firebeat_roml_bm3final, firebeat_ipp_bm3, firebeat_ipf_bm3, firebeat_ips_bm3, firebeat_ipa_bm3 },
 };
 #define FIREBEAT_GAME_COUNT 26

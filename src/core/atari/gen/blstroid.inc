@@ -210,6 +210,11 @@ static const rbx_ipt_field blstroid_ipf_blstroid[] = {
 	{ 0x4, 0x0, RBX_IPT_COIN3, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf8, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog blstroid_ipa_blstroid[] = {
+	{ 0, 60, 10, 10, 0x0, 0xff, 0 },
+	{ 2, 60, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port blstroid_ipp_blstroid[] = {
 	{ "DIAL0", 0, 2 },
 	{ "DIAL1", 2, 2 },
@@ -220,10 +225,10 @@ static const rbx_ipt_port blstroid_ipp_blstroid[] = {
 };
 
 static const rbx_game blstroid_games[] = {
-	{ "blstroid", NULL, "Blasteroids (rev 4)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroid, blstroid_roml_blstroid, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid },
-	{ "blstroid3", "blstroid", "Blasteroids (rev 3)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroid3, blstroid_roml_blstroid3, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid },
-	{ "blstroid2", "blstroid", "Blasteroids (rev 2)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroid2, blstroid_roml_blstroid2, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid },
-	{ "blstroidg", "blstroid", "Blasteroids (German, rev 2)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroidg, blstroid_roml_blstroidg, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid },
-	{ "blstroidh", "blstroid", "Blasteroids (with heads)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroidh, blstroid_roml_blstroidh, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid },
+	{ "blstroid", NULL, "Blasteroids (rev 4)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroid, blstroid_roml_blstroid, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid, blstroid_ipa_blstroid },
+	{ "blstroid3", "blstroid", "Blasteroids (rev 3)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroid3, blstroid_roml_blstroid3, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid, blstroid_ipa_blstroid },
+	{ "blstroid2", "blstroid", "Blasteroids (rev 2)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroid2, blstroid_roml_blstroid2, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid, blstroid_ipa_blstroid },
+	{ "blstroidg", "blstroid", "Blasteroids (German, rev 2)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroidg, blstroid_roml_blstroidg, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid, blstroid_ipa_blstroid },
+	{ "blstroidh", "blstroid", "Blasteroids (with heads)", "1987", "Atari Games", "Atari Blasteroids", "blstroid", 0, 0, blstroid_romr_blstroidh, blstroid_roml_blstroidh, blstroid_ipp_blstroid, blstroid_ipf_blstroid, blstroid_ips_blstroid, blstroid_ipa_blstroid },
 };
 #define BLSTROID_GAME_COUNT 5

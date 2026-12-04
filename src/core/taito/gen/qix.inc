@@ -672,6 +672,13 @@ static const rbx_ipt_field qix_ipf_slither[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog qix_ipa_slither[] = {
+	{ 16, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 17, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 18, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 19, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port qix_ipp_slither[] = {
 	{ "P1", 0, 5 },
 	{ "COIN", 5, 6 },
@@ -738,8 +745,8 @@ static const rbx_game qix_games[] = {
 	{ "zookeep2", "zookeep", "Zoo Keeper (set 2)", "1982", "Taito America", "Qix", "zookeep", 0, 0, qix_romr_zookeep2, qix_roml_zookeep2, qix_ipp_zookeep, qix_ipf_zookeep, qix_ips_zookeep },
 	{ "zookeep3", "zookeep", "Zoo Keeper (set 3)", "1982", "Taito America", "Qix", "zookeep", 0, 0, qix_romr_zookeep3, qix_roml_zookeep3, qix_ipp_zookeep, qix_ipf_zookeep, qix_ips_zookeep },
 	{ "zookeepbl", "zookeep", "Zoo Keeper (bootleg)", "1982", "bootleg", "Qix", "zookeepbl", 0, 0, qix_romr_zookeepbl, qix_roml_zookeepbl, qix_ipp_zookeep, qix_ipf_zookeep, qix_ips_zookeep },
-	{ "slither", NULL, "Slither (set 1)", "1982", "Century II (GDI license)", "Qix", "slither", 270, 0, qix_romr_slither, qix_roml_slither, qix_ipp_slither, qix_ipf_slither, qix_ips_slither },
-	{ "slithera", "slither", "Slither (set 2)", "1982", "Century II (GDI license)", "Qix", "slither", 270, 0, qix_romr_slithera, qix_roml_slithera, qix_ipp_slither, qix_ipf_slither, qix_ips_slither },
+	{ "slither", NULL, "Slither (set 1)", "1982", "Century II (GDI license)", "Qix", "slither", 270, 0, qix_romr_slither, qix_roml_slither, qix_ipp_slither, qix_ipf_slither, qix_ips_slither, qix_ipa_slither },
+	{ "slithera", "slither", "Slither (set 2)", "1982", "Century II (GDI license)", "Qix", "slither", 270, 0, qix_romr_slithera, qix_roml_slithera, qix_ipp_slither, qix_ipf_slither, qix_ips_slither, qix_ipa_slither },
 	{ "complexx", NULL, "Complex X", "1984", "Taito America", "Qix", "qix", 270, 0, qix_romr_complexx, qix_roml_complexx, qix_ipp_complexx, qix_ipf_complexx, qix_ips_complexx },
 };
 #define QIX_GAME_COUNT 19

@@ -684,6 +684,13 @@ static const rbx_ipt_field taito_h_ipf_syvalion[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_h_ipa_syvalion[] = {
+	{ 28, 30, 30, 30, 0x0, 0xff, 2 },
+	{ 29, 30, 30, 30, 0x0, 0xff, 3 },
+	{ 30, 30, 30, 30, 0x0, 0xff, 2 },
+	{ 31, 30, 30, 30, 0x0, 0xff, 3 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_h_ipp_syvalion[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -764,6 +771,13 @@ static const rbx_ipt_field taito_h_ipf_syvalionp[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_h_ipa_syvalionp[] = {
+	{ 28, 30, 30, 30, 0x0, 0xff, 2 },
+	{ 29, 30, 30, 30, 0x0, 0xff, 2 },
+	{ 30, 30, 30, 30, 0x0, 0xff, 2 },
+	{ 31, 30, 30, 30, 0x0, 0xff, 2 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_h_ipp_syvalionp[] = {
 	{ "DSWA", 0, 6 },
@@ -861,10 +875,10 @@ static const rbx_ipt_port taito_h_ipp_tetristh[] = {
 };
 
 static const rbx_game taito_h_games[] = {
-	{ "syvalion", NULL, "Syvalion (Japan)", "1988", "Taito", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalion, taito_h_roml_syvalion, taito_h_ipp_syvalion, taito_h_ipf_syvalion, taito_h_ips_syvalion },
-	{ "syvalionp", "syvalion", "Syvalion (World, prototype)", "1988", "Taito", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalionp, taito_h_roml_syvalionp, taito_h_ipp_syvalionp, taito_h_ipf_syvalionp, taito_h_ips_syvalionp },
-	{ "syvalionu", "syvalion", "Syvalion (US, PS2 Taito Legends 2)", "1988", "Taito America", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalionu, taito_h_roml_syvalionu, taito_h_ipp_syvalion, taito_h_ipf_syvalion, taito_h_ips_syvalion },
-	{ "syvalionw", "syvalion", "Syvalion (World, PS2 Taito Legends 2)", "1988", "Taito", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalionw, taito_h_roml_syvalionw, taito_h_ipp_syvalion, taito_h_ipf_syvalion, taito_h_ips_syvalion },
+	{ "syvalion", NULL, "Syvalion (Japan)", "1988", "Taito", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalion, taito_h_roml_syvalion, taito_h_ipp_syvalion, taito_h_ipf_syvalion, taito_h_ips_syvalion, taito_h_ipa_syvalion },
+	{ "syvalionp", "syvalion", "Syvalion (World, prototype)", "1988", "Taito", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalionp, taito_h_roml_syvalionp, taito_h_ipp_syvalionp, taito_h_ipf_syvalionp, taito_h_ips_syvalionp, taito_h_ipa_syvalionp },
+	{ "syvalionu", "syvalion", "Syvalion (US, PS2 Taito Legends 2)", "1988", "Taito America", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalionu, taito_h_roml_syvalionu, taito_h_ipp_syvalion, taito_h_ipf_syvalion, taito_h_ips_syvalion, taito_h_ipa_syvalion },
+	{ "syvalionw", "syvalion", "Syvalion (World, PS2 Taito Legends 2)", "1988", "Taito", "Taito H System", "syvalion", 0, 0, taito_h_romr_syvalionw, taito_h_roml_syvalionw, taito_h_ipp_syvalion, taito_h_ipf_syvalion, taito_h_ips_syvalion, taito_h_ipa_syvalion },
 	{ "recordbr", NULL, "Recordbreaker (World)", "1988", "Taito", "Taito H System", "recordbr", 0, 0, taito_h_romr_recordbr, taito_h_roml_recordbr, taito_h_ipp_recordbr, taito_h_ipf_recordbr, taito_h_ips_recordbr },
 	{ "gogold", "recordbr", "Go For The Gold (Japan)", "1988", "Taito", "Taito H System", "recordbr", 0, 0, taito_h_romr_gogold, taito_h_roml_gogold, taito_h_ipp_gogold, taito_h_ipf_gogold, taito_h_ips_gogold },
 	{ "tetristh", "tetris", "Tetris (Japan, rev 1, Taito H-System)", "1988", "Sega", "Taito H System", "tetristh", 0, 0, taito_h_romr_tetristh, taito_h_roml_tetristh, taito_h_ipp_tetristh, taito_h_ipf_tetristh, taito_h_ips_tetristh },

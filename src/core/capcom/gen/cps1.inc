@@ -9202,6 +9202,11 @@ static const rbx_ipt_field cps1_ipf_forgottn[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 54, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 54, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog cps1_ipa_forgottn[] = {
+	{ 42, 100, 20, 20, 0x0, 0xfff, 0 },
+	{ 43, 100, 20, 20, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port cps1_ipp_forgottn[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 16 },
@@ -9313,6 +9318,11 @@ static const rbx_ipt_field cps1_ipf_forgottnj[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Flip Screen", 52, 2, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 54, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 54, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog cps1_ipa_forgottnj[] = {
+	{ 41, 100, 20, 20, 0x0, 0xfff, 0 },
+	{ 42, 100, 20, 20, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port cps1_ipp_forgottnj[] = {
 	{ "IN0", 0, 8 },
@@ -10457,6 +10467,10 @@ static const rbx_ipt_field cps1_ipf_mpumpkin[] = {
 	{ 0x20, 0x20, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 44, 2, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unknown", 46, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 48, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog cps1_ipa_mpumpkin[] = {
+	{ 9, 100, 1, 0, 0x0, 0x3, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port cps1_ipp_mpumpkin[] = {
 	{ "IN0", 0, 8 },
@@ -14260,16 +14274,16 @@ static const rbx_ipt_port cps1_ipp_wofhfh[] = {
 };
 
 static const rbx_game cps1_games[] = {
-	{ "forgottn", NULL, "Forgotten Worlds (World, newer)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottn, cps1_roml_forgottn, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottna", "forgottn", "Forgotten Worlds (World)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottna, cps1_roml_forgottna, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottnu", "forgottn", "Forgotten Worlds (USA, B-Board 88621B-2, Rev. C)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnu, cps1_roml_forgottnu, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottnue", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. E)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnue, cps1_roml_forgottnue, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottnuc", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. C)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnuc, cps1_roml_forgottnuc, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottnua", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. A)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnua, cps1_roml_forgottnua, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottnuaa", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. AA)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnuaa, cps1_roml_forgottnuaa, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "forgottnj", "forgottn", "Forgotten Worlds (Japan) (English prototype)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnj, cps1_roml_forgottnj, cps1_ipp_forgottnj, cps1_ipf_forgottnj, cps1_ips_forgottnj },
-	{ "lostwrld", "forgottn", "Lost Worlds (Japan)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_lostwrld, cps1_roml_lostwrld, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
-	{ "lostwrldo", "forgottn", "Lost Worlds (Japan Old Ver.)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_lostwrldo, cps1_roml_lostwrldo, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn },
+	{ "forgottn", NULL, "Forgotten Worlds (World, newer)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottn, cps1_roml_forgottn, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottna", "forgottn", "Forgotten Worlds (World)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottna, cps1_roml_forgottna, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottnu", "forgottn", "Forgotten Worlds (USA, B-Board 88621B-2, Rev. C)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnu, cps1_roml_forgottnu, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottnue", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. E)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnue, cps1_roml_forgottnue, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottnuc", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. C)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnuc, cps1_roml_forgottnuc, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottnua", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. A)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnua, cps1_roml_forgottnua, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottnuaa", "forgottn", "Forgotten Worlds (USA, B-Board 88618B-2, Rev. AA)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnuaa, cps1_roml_forgottnuaa, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "forgottnj", "forgottn", "Forgotten Worlds (Japan) (English prototype)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_forgottnj, cps1_roml_forgottnj, cps1_ipp_forgottnj, cps1_ipf_forgottnj, cps1_ips_forgottnj, cps1_ipa_forgottnj },
+	{ "lostwrld", "forgottn", "Lost Worlds (Japan)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_lostwrld, cps1_roml_lostwrld, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
+	{ "lostwrldo", "forgottn", "Lost Worlds (Japan Old Ver.)", "1988", "Capcom", "Capcom CPS1", "forgottn", 0, 0, cps1_romr_lostwrldo, cps1_roml_lostwrldo, cps1_ipp_forgottn, cps1_ipf_forgottn, cps1_ips_forgottn, cps1_ipa_forgottn },
 	{ "ghouls", NULL, "Ghouls'n Ghosts (World)", "1988", "Capcom", "Capcom CPS1", "cps1_10MHz", 0, 0, cps1_romr_ghouls, cps1_roml_ghouls, cps1_ipp_ghouls, cps1_ipf_ghouls, cps1_ips_ghouls },
 	{ "ghoulsu", "ghouls", "Ghouls'n Ghosts (USA)", "1988", "Capcom", "Capcom CPS1", "cps1_10MHz", 0, 0, cps1_romr_ghoulsu, cps1_roml_ghoulsu, cps1_ipp_ghoulsu, cps1_ipf_ghoulsu, cps1_ips_ghoulsu },
 	{ "daimakai", "ghouls", "Daimakaimura (Japan)", "1988", "Capcom", "Capcom CPS1", "cps1_10MHz", 0, 0, cps1_romr_daimakai, cps1_roml_daimakai, cps1_ipp_daimakai, cps1_ipf_daimakai, cps1_ips_daimakai },
@@ -14479,7 +14493,7 @@ static const rbx_game cps1_games[] = {
 	{ "pmonster", NULL, "Gamushara Battle! Puchi Monster (Japan 990519)", "1999", "Capcom", "Capcom CPS1", "ganbare", 0, RBX_GF_NOT_WORKING, cps1_romr_pmonster, cps1_roml_pmonster, cps1_ipp_pmonster, cps1_ipf_pmonster, cps1_ips_pmonster },
 	{ "ganbare", NULL, "Ganbare! Marine Kun (Japan 2K0411)", "2000", "Capcom", "Capcom CPS1", "ganbare", 0, 0, cps1_romr_ganbare, cps1_roml_ganbare, cps1_ipp_ganbare, cps1_ipf_ganbare, cps1_ips_ganbare },
 	{ "pokonyan", NULL, "Pokonyan! Balloon (Japan 940322)", "1994", "Capcom", "Capcom CPS1", "cps1_10MHz", 0, 0, cps1_romr_pokonyan, cps1_roml_pokonyan, cps1_ipp_pokonyan, cps1_ipf_pokonyan, cps1_ips_pokonyan },
-	{ "mpumpkin", NULL, "Magical Pumpkin: Puroland de Daibouken (Japan 960712)", "1996", "Capcom", "Capcom CPS1", "cps1_10MHz", 0, 0, cps1_romr_mpumpkin, cps1_roml_mpumpkin, cps1_ipp_mpumpkin, cps1_ipf_mpumpkin, cps1_ips_mpumpkin },
+	{ "mpumpkin", NULL, "Magical Pumpkin: Puroland de Daibouken (Japan 960712)", "1996", "Capcom", "Capcom CPS1", "cps1_10MHz", 0, 0, cps1_romr_mpumpkin, cps1_roml_mpumpkin, cps1_ipp_mpumpkin, cps1_ipf_mpumpkin, cps1_ips_mpumpkin, cps1_ipa_mpumpkin },
 	{ "pang3", NULL, "Pang! 3 (Europe 950601)", "1995", "Mitchell", "Capcom CPS1", "pang3", 0, 0, cps1_romr_pang3, cps1_roml_pang3, cps1_ipp_pang3, cps1_ipf_pang3, cps1_ips_pang3 },
 	{ "pang3r1", "pang3", "Pang! 3 (Europe 950511)", "1995", "Mitchell", "Capcom CPS1", "pang3", 0, 0, cps1_romr_pang3r1, cps1_roml_pang3r1, cps1_ipp_pang3, cps1_ipf_pang3, cps1_ips_pang3 },
 	{ "pang3j", "pang3", "Pang! 3: Kaitou Tachi no Karei na Gogo (Japan 950511)", "1995", "Mitchell", "Capcom CPS1", "pang3", 0, 0, cps1_romr_pang3j, cps1_roml_pang3j, cps1_ipp_pang3, cps1_ipf_pang3, cps1_ips_pang3 },

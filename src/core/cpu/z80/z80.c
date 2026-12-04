@@ -610,10 +610,23 @@ static void out_c(z80* const z, uint8_t v) {
   z->mem_ptr = wz;
 }
 
+// ReBOX: set, OUTI / OUTD (OTIR / OTDR) put out B already decremented on the port address's upper byte (MAME, the
+// real chip); clear, the old order (B before the decrement) the boards ported before were checked with
+int z80_outi_mame;
+// ReBOX: the last EI (its CPU and end time): z80_after_ei
+const z80* z80_ei_cpu;
+unsigned long z80_ei_cyc;
+
 static void outi(z80* const z) {
-  out_c(z, rb(z, get_hl(z)));
+  if (z80_outi_mame) {
+    const uint8_t v = rb(z, get_hl(z));
+    z->b -= 1;
+    out_c(z, v);
+  } else {
+    out_c(z, rb(z, get_hl(z)));
+    z->b -= 1;
+  }
   set_hl(z, get_hl(z) + 1);
-  z->b -= 1;
   z->zf = z->b == 0;
   z->nf = 1;
   z->mem_ptr = get_bc(z) + 1;
@@ -1036,7 +1049,7 @@ static inline __attribute__((always_inline)) void exec_opcode_body(z80* const z,
     z->iff1 = 0;
     z->iff2 = 0;
     break; // di
-  case 0xFB: z->iff_delay = 1; break; // ei
+  case 0xFB: z->iff_delay = 1; z80_ei_cpu = z; z80_ei_cyc = z->cyc; break; // ei (ReBOX: z80_after_ei)
   case 0x00: break; // nop
   case 0x76: z->halted = 1; break; // halt
 

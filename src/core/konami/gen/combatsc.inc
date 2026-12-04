@@ -433,6 +433,13 @@ static const rbx_ipt_field combatsc_ipf_combatsct[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog combatsc_ipa_combatsct[] = {
+	{ 25, 10, 10, 10, 0x0, 0xff, 1 },
+	{ 26, 10, 10, 10, 0x0, 0xff, 0 },
+	{ 27, 10, 10, 10, 0x0, 0xff, 1 },
+	{ 28, 10, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port combatsc_ipp_combatsct[] = {
 	{ "DSW1", 0, 2 },
 	{ "DSW2", 2, 7 },
@@ -447,10 +454,10 @@ static const rbx_ipt_port combatsc_ipp_combatsct[] = {
 
 static const rbx_game combatsc_games[] = {
 	{ "combatsc", NULL, "Combat School (joystick)", "1988", "Konami", "Konami Combat School", "combatsc", 0, 0, combatsc_romr_combatsc, combatsc_roml_combatsc, combatsc_ipp_combatsc, combatsc_ipf_combatsc, combatsc_ips_combatsc },
-	{ "combatsct", "combatsc", "Combat School (trackball)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_combatsct, combatsc_roml_combatsct, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct },
-	{ "combatscj", "combatsc", "Combat School (Japan trackball)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_combatscj, combatsc_roml_combatscj, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct },
-	{ "bootcamp", "combatsc", "Boot Camp (set 1)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_bootcamp, combatsc_roml_bootcamp, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct },
-	{ "bootcampa", "combatsc", "Boot Camp (set 2)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_bootcampa, combatsc_roml_bootcampa, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct },
+	{ "combatsct", "combatsc", "Combat School (trackball)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_combatsct, combatsc_roml_combatsct, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct, combatsc_ipa_combatsct },
+	{ "combatscj", "combatsc", "Combat School (Japan trackball)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_combatscj, combatsc_roml_combatscj, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct, combatsc_ipa_combatsct },
+	{ "bootcamp", "combatsc", "Boot Camp (set 1)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_bootcamp, combatsc_roml_bootcamp, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct, combatsc_ipa_combatsct },
+	{ "bootcampa", "combatsc", "Boot Camp (set 2)", "1987", "Konami", "Konami Combat School", "combatsc", 0, RBX_GF_NOT_WORKING, combatsc_romr_bootcampa, combatsc_roml_bootcampa, combatsc_ipp_combatsct, combatsc_ipf_combatsct, combatsc_ips_combatsct, combatsc_ipa_combatsct },
 	{ "combatscb", "combatsc", "Combat School (bootleg)", "1988", "bootleg (Datsu)", "Konami Combat School", "combatscb", 0, RBX_GF_IMPERFECT_SND, combatsc_romr_combatscb, combatsc_roml_combatscb, combatsc_ipp_combatscb, combatsc_ipf_combatscb, combatsc_ips_combatscb },
 };
 #define COMBATSC_GAME_COUNT 6

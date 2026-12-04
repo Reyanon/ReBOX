@@ -393,6 +393,11 @@ static const rbx_ipt_field wecleman_ipf_hotchase[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 47, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog wecleman_ipa_hotchase[] = {
+	{ 23, 30, 10, 10, 0x0, 0x80, 0 },
+	{ 24, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port wecleman_ipp_hotchase[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 6 },
@@ -479,6 +484,11 @@ static const rbx_ipt_field wecleman_ipf_wecleman[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog wecleman_ipa_wecleman[] = {
+	{ 22, 30, 10, 10, 0x0, 0x80, 0 },
+	{ 23, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port wecleman_ipp_wecleman[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 5 },
@@ -490,11 +500,11 @@ static const rbx_ipt_port wecleman_ipp_wecleman[] = {
 };
 
 static const rbx_game wecleman_games[] = {
-	{ "wecleman", NULL, "WEC Le Mans 24 (v2.01)", "1986", "Konami", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_wecleman, wecleman_roml_wecleman, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman },
-	{ "weclemana", "wecleman", "WEC Le Mans 24 (v2.00)", "1986", "Konami", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_weclemana, wecleman_roml_weclemana, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman },
-	{ "weclemanb", "wecleman", "WEC Le Mans 24 (v2.00, hack)", "1988", "hack", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_weclemanb, wecleman_roml_weclemanb, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman },
-	{ "weclemanc", "wecleman", "WEC Le Mans 24 (v1.26)", "1986", "Konami", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_weclemanc, wecleman_roml_weclemanc, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman },
-	{ "hotchase", NULL, "Hot Chase (set 1)", "1988", "Konami", "Konami WEC Le Mans 24", "hotchase", 0, 0, wecleman_romr_hotchase, wecleman_roml_hotchase, wecleman_ipp_hotchase, wecleman_ipf_hotchase, wecleman_ips_hotchase },
-	{ "hotchasea", "hotchase", "Hot Chase (set 2)", "1988", "Konami", "Konami WEC Le Mans 24", "hotchase", 0, 0, wecleman_romr_hotchasea, wecleman_roml_hotchasea, wecleman_ipp_hotchase, wecleman_ipf_hotchase, wecleman_ips_hotchase },
+	{ "wecleman", NULL, "WEC Le Mans 24 (v2.01)", "1986", "Konami", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_wecleman, wecleman_roml_wecleman, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman, wecleman_ipa_wecleman },
+	{ "weclemana", "wecleman", "WEC Le Mans 24 (v2.00)", "1986", "Konami", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_weclemana, wecleman_roml_weclemana, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman, wecleman_ipa_wecleman },
+	{ "weclemanb", "wecleman", "WEC Le Mans 24 (v2.00, hack)", "1988", "hack", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_weclemanb, wecleman_roml_weclemanb, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman, wecleman_ipa_wecleman },
+	{ "weclemanc", "wecleman", "WEC Le Mans 24 (v1.26)", "1986", "Konami", "Konami WEC Le Mans 24", "wecleman", 0, 0, wecleman_romr_weclemanc, wecleman_roml_weclemanc, wecleman_ipp_wecleman, wecleman_ipf_wecleman, wecleman_ips_wecleman, wecleman_ipa_wecleman },
+	{ "hotchase", NULL, "Hot Chase (set 1)", "1988", "Konami", "Konami WEC Le Mans 24", "hotchase", 0, 0, wecleman_romr_hotchase, wecleman_roml_hotchase, wecleman_ipp_hotchase, wecleman_ipf_hotchase, wecleman_ips_hotchase, wecleman_ipa_hotchase },
+	{ "hotchasea", "hotchase", "Hot Chase (set 2)", "1988", "Konami", "Konami WEC Le Mans 24", "hotchase", 0, 0, wecleman_romr_hotchasea, wecleman_roml_hotchasea, wecleman_ipp_hotchase, wecleman_ipf_hotchase, wecleman_ips_hotchase, wecleman_ipa_hotchase },
 };
 #define WECLEMAN_GAME_COUNT 6

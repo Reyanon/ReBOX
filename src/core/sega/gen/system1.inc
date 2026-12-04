@@ -2637,6 +2637,11 @@ static const rbx_ipt_field system1_ipf_blockgal[] = {
 	{ 0x20, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Allow Continue", 42, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 44, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog system1_ipa_blockgal[] = {
+	{ 0, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 1, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port system1_ipp_blockgal[] = {
 	{ "P1", 0, 1 },
 	{ "P2", 1, 1 },
@@ -2717,6 +2722,11 @@ static const rbx_ipt_field system1_ipf_blockgalb[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 16, 2, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0xf, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coin A", 18, 15, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0xf0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coin B", 33, 15, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog system1_ipa_blockgalb[] = {
+	{ 0, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 1, 60, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port system1_ipp_blockgalb[] = {
 	{ "P1", 0, 1 },
@@ -4753,6 +4763,11 @@ static const rbx_ipt_field system1_ipf_shtngmst[] = {
 	{ 0xf, 0x8, RBX_IPT_CONFIG, 1, 0, 0, "Gun Y Offset", 46, 16, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x60, RBX_IPT_CONFIG, 1, 0, 0, "Gun X Offset", 62, 16, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog system1_ipa_shtngmst[] = {
+	{ 18, 48, 8, 8, 0x0, 0xfe, 0 },
+	{ 19, 64, 8, 8, 0x10, 0xf0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port system1_ipp_shtngmst[] = {
 	{ "P1", 0, 1 },
 	{ "P2", 1, 1 },
@@ -6284,14 +6299,14 @@ static const rbx_game system1_games[] = {
 	{ "wboy5", "wboy", "Wonder Boy (set 5, bootleg)", "1986", "bootleg", "Sega System 1", "wboyo", 0, 0, system1_romr_wboy5, system1_roml_wboy5, system1_ipp_wboy3, system1_ipf_wboy3, system1_ips_wboy3 },
 	{ "wboyub", "wboy", "Wonder Boy (US bootleg)", "1986", "bootleg", "Sega System 1", "wboy", 0, 0, system1_romr_wboyub, system1_roml_wboyub, system1_ipp_wboy, system1_ipf_wboy, system1_ips_wboy },
 	{ "wboyblt", "wboy", "Wonder Boy (Tecfri bootleg)", "1986", "bootleg (Tecfri)", "Sega System 1", "wboyo", 0, 0, system1_romr_wboyblt, system1_roml_wboyblt, system1_ipp_wboy3, system1_ipf_wboy3, system1_ips_wboy3 },
-	{ "blockgal", NULL, "Block Gal (MC-8123B, 317-0029)", "1987", "Sega / Vic Tokai", "Sega System 1", "blockgal:blockgal", 90, 0, system1_romr_blockgal, system1_roml_blockgal, system1_ipp_blockgal, system1_ipf_blockgal, system1_ips_blockgal },
+	{ "blockgal", NULL, "Block Gal (MC-8123B, 317-0029)", "1987", "Sega / Vic Tokai", "Sega System 1", "blockgal:blockgal", 90, 0, system1_romr_blockgal, system1_roml_blockgal, system1_ipp_blockgal, system1_ipf_blockgal, system1_ips_blockgal, system1_ipa_blockgal },
 	{ "hvymetal", NULL, "Heavy Metal (315-5135)", "1985", "Sega", "Sega System 1", "wboyo:bank44", 0, 0, system1_romr_hvymetal, system1_roml_hvymetal, system1_ipp_hvymetal, system1_ipf_hvymetal, system1_ips_hvymetal },
 	{ "gardia", NULL, "Gardia (317-0006)", "1986", "Coreland / Sega", "Sega System 1", "gardia:bank44", 270, 0, system1_romr_gardia, system1_roml_gardia, system1_ipp_gardia, system1_ipf_gardia, system1_ips_gardia },
 	{ "brain", NULL, "Brain", "1986", "Coreland / Sega", "Sega System 1", "sys1pio:bank44", 0, 0, system1_romr_brain, system1_roml_brain, system1_ipp_brain, system1_ipf_brain, system1_ips_brain },
 	{ "choplift", NULL, "Choplifter (8751 315-5151)", "1985", "Sega", "Sega System 1", "choplift:bank0c", 0, 0, system1_romr_choplift, system1_roml_choplift, system1_ipp_choplift, system1_ipf_choplift, system1_ips_choplift },
 	{ "chopliftu", "choplift", "Choplifter (unprotected)", "1985", "Sega", "Sega System 1", "sys2row:bank0c", 0, 0, system1_romr_chopliftu, system1_roml_chopliftu, system1_ipp_choplift, system1_ipf_choplift, system1_ips_choplift },
 	{ "chopliftbl", "choplift", "Choplifter (bootleg)", "1985", "bootleg", "Sega System 1", "sys2row:bank0c", 0, 0, system1_romr_chopliftbl, system1_roml_chopliftbl, system1_ipp_choplift, system1_ipf_choplift, system1_ips_choplift },
-	{ "shtngmst", NULL, "Shooting Master (8751 315-5159a)", "1985", "Sega", "Sega System 1", "shtngmst:bank0c", 0, 0, system1_romr_shtngmst, system1_roml_shtngmst, system1_ipp_shtngmst, system1_ipf_shtngmst, system1_ips_shtngmst },
+	{ "shtngmst", NULL, "Shooting Master (8751 315-5159a)", "1985", "Sega", "Sega System 1", "shtngmst:bank0c", 0, 0, system1_romr_shtngmst, system1_roml_shtngmst, system1_ipp_shtngmst, system1_ipf_shtngmst, system1_ips_shtngmst, system1_ipa_shtngmst },
 	{ "gardiab", "gardia", "Gardia (317-0007?, bootleg)", "1986", "bootleg", "Sega System 1", "gardiab:bank44", 270, RBX_GF_IMPERFECT_GFX, system1_romr_gardiab, system1_roml_gardiab, system1_ipp_gardia, system1_ipf_gardia, system1_ips_gardia },
 	{ "gardiaj", "gardia", "Gardia (Japan, 317-0006)", "1986", "Coreland / Sega", "Sega System 1", "gardiaj:bank44", 270, RBX_GF_IMPERFECT_GFX, system1_romr_gardiaj, system1_roml_gardiaj, system1_ipp_gardia, system1_ipf_gardia, system1_ips_gardia },
 	{ "wboysys2", "wboy", "Wonder Boy (system 2, set 1, 315-5177)", "1986", "Escape (Sega license)", "Sega System 1", "wboysys2:bank0c", 0, 0, system1_romr_wboysys2, system1_roml_wboysys2, system1_ipp_wboysys2, system1_ipf_wboysys2, system1_ips_wboysys2 },
@@ -6311,7 +6326,7 @@ static const rbx_game system1_games[] = {
 	{ "wbmljod", "wbml", "Wonder Boy: Monster Land (decrypted bootleg of Japan Old Ver., MC-8123, 317-0043)", "1987", "bootleg (mpatou)", "Sega System 1", "wbmlb:bootsys2d", 0, 0, system1_romr_wbmljod, system1_roml_wbmljod, system1_ipp_wbml, system1_ipf_wbml, system1_ips_wbml },
 	{ "wbmlh", "wbml", "Wonder Boy: Monster Land (English, difficulty hack)", "1987", "bootleg", "Sega System 1", "wbmlb:bootsys2", 0, 0, system1_romr_wbmlh, system1_roml_wbmlh, system1_ipp_wbml, system1_ipf_wbml, system1_ips_wbml },
 	{ "dakkochn", NULL, "DakkoChan House (MC-8123B, 317-5014)", "1987", "White Board", "Sega System 1", "sys2x:wbml", 0, 0, system1_romr_dakkochn, system1_roml_dakkochn, system1_ipp_dakkochn, system1_ipf_dakkochn, system1_ips_dakkochn },
-	{ "blockgalb", "blockgal", "Block Gal (bootleg)", "1987", "bootleg", "Sega System 1", "blockgalb:bootleg", 90, 0, system1_romr_blockgalb, system1_roml_blockgalb, system1_ipp_blockgalb, system1_ipf_blockgalb, system1_ips_blockgalb },
+	{ "blockgalb", "blockgal", "Block Gal (bootleg)", "1987", "bootleg", "Sega System 1", "blockgalb:bootleg", 90, 0, system1_romr_blockgalb, system1_roml_blockgalb, system1_ipp_blockgalb, system1_ipf_blockgalb, system1_ips_blockgalb, system1_ipa_blockgalb },
 	{ "ufosensi", NULL, "Ufo Senshi Yohko Chan (MC-8123, 317-0064)", "1988", "Sega", "Sega System 1", "ufosensi:wbml", 0, 0, system1_romr_ufosensi, system1_roml_ufosensi, system1_ipp_ufosensi, system1_ipf_ufosensi, system1_ips_ufosensi },
 	{ "ufosensib", "ufosensi", "Ufo Senshi Yohko Chan (bootleg, not encrypted)", "1988", "bootleg", "Sega System 1", "ufosensib:bootsys2", 0, 0, system1_romr_ufosensib, system1_roml_ufosensib, system1_ipp_ufosensi, system1_ipf_ufosensi, system1_ips_ufosensi },
 };

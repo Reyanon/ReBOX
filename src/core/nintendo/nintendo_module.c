@@ -7,20 +7,25 @@
 
 #include "gen/vsnes.inc"
 #include "gen/punchout.inc"
+#include "gen/dkong.inc"
 
 extern const rbx_driver rbx_drv_vsnes;
 extern const rbx_driver rbx_drv_punchout;
+extern const rbx_driver rbx_drv_dkong;
 
 static const rbx_board_tab s_boards[] = {
 	{ vsnes_games, VSNES_GAME_COUNT, &rbx_drv_vsnes },
 	{ punchout_games, PUNCHOUT_GAME_COUNT, &rbx_drv_punchout },
+	{ dkong_games, DKONG_GAME_COUNT, &rbx_drv_dkong },
 };
 
-static const char *const s_groups[] = { "VS. System", "Classic" };
+static const char *const s_groups[] = { "VS. System", "Classic", "Donkey Kong" };
 
 static int group(const rbx_game *g)
 {
-	return strcmp(g->board, "Nintendo VS. System") ? 1 : 0;
+	if (!strcmp(g->board, "Nintendo VS. System"))
+		return 0;
+	return strcmp(g->board, "Nintendo Donkey Kong") ? 1 : 2;
 }
 
 static int board_order(const char *board)

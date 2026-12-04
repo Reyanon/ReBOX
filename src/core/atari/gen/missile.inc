@@ -305,6 +305,13 @@ static const rbx_ipt_field missile_ipf_missile[] = {
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog missile_ipa_missile[] = {
+	{ 25, 20, 10, 10, 0x0, 0xf, 0 },
+	{ 26, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 27, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 28, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port missile_ipp_missile[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 7 },
@@ -383,6 +390,13 @@ static const rbx_ipt_field missile_ipf_missileb[] = {
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog missile_ipa_missileb[] = {
+	{ 25, 20, 10, 10, 0x0, 0xf, 0 },
+	{ 26, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 27, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 28, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port missile_ipp_missileb[] = {
 	{ "IN0", 0, 8 },
@@ -463,6 +477,13 @@ static const rbx_ipt_field missile_ipf_suprmatk[] = {
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog missile_ipa_suprmatk[] = {
+	{ 25, 20, 10, 10, 0x0, 0xf, 0 },
+	{ 26, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 27, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 28, 20, 10, 10, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port missile_ipp_suprmatk[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 7 },
@@ -476,19 +497,19 @@ static const rbx_ipt_port missile_ipp_suprmatk[] = {
 };
 
 static const rbx_game missile_games[] = {
-	{ "missile", NULL, "Missile Command (rev 3, A035467-02/04 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile, missile_roml_missile, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "missilea", "missile", "Missile Command (rev 3, A035467-01/03 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missilea, missile_roml_missilea, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "missile2", "missile", "Missile Command (rev 2, A035467-02/04 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile2, missile_roml_missile2, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "missile2a", "missile", "Missile Command (rev 2, A035467-01/03 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile2a, missile_roml_missile2a, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "missile1", "missile", "Missile Command (rev 1, A035467-02 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile1, missile_roml_missile1, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "missile1a", "missile", "Missile Command (rev 1, A035467-01 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile1a, missile_roml_missile1a, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "suprmatk", "missile", "Super Missile Attack (for rev 1)", "1981", "Atari / General Computer Corporation", "Atari Missile Command", "missile", 0, 0, missile_romr_suprmatk, missile_roml_suprmatk, missile_ipp_suprmatk, missile_ipf_suprmatk, missile_ips_suprmatk },
-	{ "suprmatkd", "missile", "Super Missile Attack (not encrypted)", "1981", "Atari / General Computer Corporation", "Atari Missile Command", "missile", 0, 0, missile_romr_suprmatkd, missile_roml_suprmatkd, missile_ipp_suprmatk, missile_ipf_suprmatk, missile_ips_suprmatk },
-	{ "missilebl", "missile", "Missile Attack (U.Games bootleg of Missile Command)", "1981", "bootleg (U.Games)", "Atari Missile Command", "missilea", 0, 0, missile_romr_missilebl, missile_roml_missilebl, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "x80wc", "missile", "X80 - War Command (ManilaMatic bootleg of Missile Command)", "1981", "bootleg (ManilaMatic)", "Atari Missile Command", "missilea", 0, 0, missile_romr_x80wc, missile_roml_x80wc, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
-	{ "mcombat", "missile", "Missile Combat (Videotron bootleg, set 1)", "1980", "bootleg (Videotron)", "Atari Missile Command", "missileb", 0, RBX_GF_NOT_WORKING, missile_romr_mcombat, missile_roml_mcombat, missile_ipp_missileb, missile_ipf_missileb, missile_ips_missileb },
-	{ "mcombata", "missile", "Missile Combat (Videotron bootleg, set 2)", "1980", "bootleg (Videotron)", "Atari Missile Command", "missileb", 0, RBX_GF_NOT_WORKING, missile_romr_mcombata, missile_roml_mcombata, missile_ipp_missileb, missile_ipf_missileb, missile_ips_missileb },
-	{ "mcombats", "missile", "Missile Combat (Sidam bootleg)", "1980", "bootleg (Sidam)", "Atari Missile Command", "missileb", 0, RBX_GF_NOT_WORKING, missile_romr_mcombats, missile_roml_mcombats, missile_ipp_missileb, missile_ipf_missileb, missile_ips_missileb },
-	{ "missilem", "missile", "Missile Command Multigame", "2005", "hack (Braze Technologies)", "Atari Missile Command", "missile", 0, RBX_GF_NOT_WORKING, missile_romr_missilem, missile_roml_missilem, missile_ipp_missile, missile_ipf_missile, missile_ips_missile },
+	{ "missile", NULL, "Missile Command (rev 3, A035467-02/04 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile, missile_roml_missile, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "missilea", "missile", "Missile Command (rev 3, A035467-01/03 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missilea, missile_roml_missilea, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "missile2", "missile", "Missile Command (rev 2, A035467-02/04 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile2, missile_roml_missile2, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "missile2a", "missile", "Missile Command (rev 2, A035467-01/03 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile2a, missile_roml_missile2a, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "missile1", "missile", "Missile Command (rev 1, A035467-02 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile1, missile_roml_missile1, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "missile1a", "missile", "Missile Command (rev 1, A035467-01 PCBs)", "1980", "Atari", "Atari Missile Command", "missile", 0, 0, missile_romr_missile1a, missile_roml_missile1a, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "suprmatk", "missile", "Super Missile Attack (for rev 1)", "1981", "Atari / General Computer Corporation", "Atari Missile Command", "missile", 0, 0, missile_romr_suprmatk, missile_roml_suprmatk, missile_ipp_suprmatk, missile_ipf_suprmatk, missile_ips_suprmatk, missile_ipa_suprmatk },
+	{ "suprmatkd", "missile", "Super Missile Attack (not encrypted)", "1981", "Atari / General Computer Corporation", "Atari Missile Command", "missile", 0, 0, missile_romr_suprmatkd, missile_roml_suprmatkd, missile_ipp_suprmatk, missile_ipf_suprmatk, missile_ips_suprmatk, missile_ipa_suprmatk },
+	{ "missilebl", "missile", "Missile Attack (U.Games bootleg of Missile Command)", "1981", "bootleg (U.Games)", "Atari Missile Command", "missilea", 0, 0, missile_romr_missilebl, missile_roml_missilebl, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "x80wc", "missile", "X80 - War Command (ManilaMatic bootleg of Missile Command)", "1981", "bootleg (ManilaMatic)", "Atari Missile Command", "missilea", 0, 0, missile_romr_x80wc, missile_roml_x80wc, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
+	{ "mcombat", "missile", "Missile Combat (Videotron bootleg, set 1)", "1980", "bootleg (Videotron)", "Atari Missile Command", "missileb", 0, RBX_GF_NOT_WORKING, missile_romr_mcombat, missile_roml_mcombat, missile_ipp_missileb, missile_ipf_missileb, missile_ips_missileb, missile_ipa_missileb },
+	{ "mcombata", "missile", "Missile Combat (Videotron bootleg, set 2)", "1980", "bootleg (Videotron)", "Atari Missile Command", "missileb", 0, RBX_GF_NOT_WORKING, missile_romr_mcombata, missile_roml_mcombata, missile_ipp_missileb, missile_ipf_missileb, missile_ips_missileb, missile_ipa_missileb },
+	{ "mcombats", "missile", "Missile Combat (Sidam bootleg)", "1980", "bootleg (Sidam)", "Atari Missile Command", "missileb", 0, RBX_GF_NOT_WORKING, missile_romr_mcombats, missile_roml_mcombats, missile_ipp_missileb, missile_ipf_missileb, missile_ips_missileb, missile_ipa_missileb },
+	{ "missilem", "missile", "Missile Command Multigame", "2005", "hack (Braze Technologies)", "Atari Missile Command", "missile", 0, RBX_GF_NOT_WORKING, missile_romr_missilem, missile_roml_missilem, missile_ipp_missile, missile_ipf_missile, missile_ips_missile, missile_ipa_missile },
 };
 #define MISSILE_GAME_COUNT 14

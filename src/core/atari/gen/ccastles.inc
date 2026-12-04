@@ -222,6 +222,13 @@ static const rbx_ipt_field ccastles_ipf_ccastles[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog ccastles_ipa_ccastles[] = {
+	{ 17, 10, 30, 30, 0x0, 0xff, 1 },
+	{ 18, 10, 30, 30, 0x0, 0xff, 0 },
+	{ 19, 10, 30, 30, 0x0, 0xff, 1 },
+	{ 20, 10, 30, 30, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port ccastles_ipp_ccastles[] = {
 	{ "IN0", 0, 10 },
 	{ "IN1", 10, 7 },
@@ -282,13 +289,13 @@ static const rbx_ipt_port ccastles_ipp_ccastlesj[] = {
 };
 
 static const rbx_game ccastles_games[] = {
-	{ "ccastles", NULL, "Crystal Castles (version 4)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles, ccastles_roml_ccastles, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
-	{ "ccastlesg", "ccastles", "Crystal Castles (version 3, German)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesg, ccastles_roml_ccastlesg, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
-	{ "ccastlesp", "ccastles", "Crystal Castles (version 3, Spanish)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesp, ccastles_roml_ccastlesp, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
-	{ "ccastlesf", "ccastles", "Crystal Castles (version 3, French)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesf, ccastles_roml_ccastlesf, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
-	{ "ccastles3", "ccastles", "Crystal Castles (version 3)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles3, ccastles_roml_ccastles3, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
-	{ "ccastles2", "ccastles", "Crystal Castles (version 2)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles2, ccastles_roml_ccastles2, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
-	{ "ccastles1", "ccastles", "Crystal Castles (version 1)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles1, ccastles_roml_ccastles1, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles },
+	{ "ccastles", NULL, "Crystal Castles (version 4)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles, ccastles_roml_ccastles, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
+	{ "ccastlesg", "ccastles", "Crystal Castles (version 3, German)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesg, ccastles_roml_ccastlesg, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
+	{ "ccastlesp", "ccastles", "Crystal Castles (version 3, Spanish)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesp, ccastles_roml_ccastlesp, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
+	{ "ccastlesf", "ccastles", "Crystal Castles (version 3, French)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesf, ccastles_roml_ccastlesf, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
+	{ "ccastles3", "ccastles", "Crystal Castles (version 3)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles3, ccastles_roml_ccastles3, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
+	{ "ccastles2", "ccastles", "Crystal Castles (version 2)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles2, ccastles_roml_ccastles2, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
+	{ "ccastles1", "ccastles", "Crystal Castles (version 1)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastles1, ccastles_roml_ccastles1, ccastles_ipp_ccastles, ccastles_ipf_ccastles, ccastles_ips_ccastles, ccastles_ipa_ccastles },
 	{ "ccastlesj", "ccastles", "Crystal Castles (joystick version)", "1983", "Atari", "Atari Crystal Castles", "ccastles", 0, 0, ccastles_romr_ccastlesj, ccastles_roml_ccastlesj, ccastles_ipp_ccastlesj, ccastles_ipf_ccastlesj, ccastles_ips_ccastlesj },
 };
 #define CCASTLES_GAME_COUNT 8

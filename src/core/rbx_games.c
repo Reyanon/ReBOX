@@ -30,8 +30,8 @@ static int cmp_name(const void *a, const void *b) { return strcmp((const char *)
 /*  The folders' zip names kept in a file (rbx_games_set_cache): the Vita reads a folder of 40,848 zips in ~135 s
     (sceIoDread and newlib's readdir alike), so the list starts from the names read last time and the frontend reads
     the folders again behind it (rbx_games_check_dirs) */
-static char s_cache_dir[160];
-static int s_cache_on, s_cache_hit;
+static RBX_KEEP char s_cache_dir[160];
+static RBX_KEEP int s_cache_on, s_cache_hit;
 void rbx_games_set_cache(const char *dir, int use)
 {
 	snprintf(s_cache_dir, sizeof(s_cache_dir), "%s", dir ? dir : "");
@@ -78,7 +78,7 @@ static void cache_save(const char *dir, const dir_list *l)
 		return;
 	char cp[200], tmp[210];
 	cache_path(dir, cp, sizeof(cp));
-	static unsigned seq;   // (two threads may write it: the list's Refresh and the check behind the list)
+	static RBX_KEEP unsigned seq;   // (two threads may write it: the list's Refresh and the check behind the list)
 	snprintf(tmp, sizeof(tmp), "%s.%u.tmp", cp, __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
 	FILE *f = fopen(tmp, "wb");
 	if (!f)
@@ -97,7 +97,7 @@ static void cache_save(const char *dir, const dir_list *l)
     (rbx_games_merged_verify) opens each parent's zip once and keeps the clones not in it in merged_<folder>.bin, which
     the next lists use. The file is made again when a ROM folder's zips change. Without a cache folder (the PC harness)
     the zips are looked in during the scan as before */
-static volatile int s_merged_pending;   // (the last scan took merged clones unchecked: the check behind the list does it)
+static RBX_KEEP volatile int s_merged_pending;   // (the last scan took merged clones unchecked: the check behind the list does it)
 static void merged_path(const char *dir, char *out, size_t n)
 {
 	uint32_t h = 2166136261u;
@@ -149,8 +149,8 @@ static void merged_save(const char *dir, const dir_list *l)
 }
 int rbx_games_merged_pending(void) { return s_merged_pending; }
 
-static int (*s_prog)(int stage, int done, int total);
-static int s_cancel;   // (the callback asked to stop)
+static RBX_KEEP int (*s_prog)(int stage, int done, int total);
+static RBX_KEEP int s_cancel;   // (the callback asked to stop)
 void rbx_games_set_progress(int (*cb)(int stage, int done, int total)) { s_prog = cb; }
 static void prog(int stage, int done, int total)
 {
@@ -172,7 +172,7 @@ static int cache_count(const char *dir)
 	return ok ? n : 0;
 }
 
-static volatile int s_check_pause;   // (rbx_games_check_pause: others reading the card)
+static RBX_KEEP volatile int s_check_pause;   // (rbx_games_check_pause: others reading the card)
 void rbx_games_check_pause(int on) { __atomic_add_fetch(&s_check_pause, on ? 1 : -1, __ATOMIC_ACQ_REL); }
 
 // the folder's zip names, read now, sorted. gentle: a short rest every 64 names (the check behind the list: reading a
@@ -189,7 +189,7 @@ static void list_dir(const char *path, dir_list *out, int gentle)
 	const int expect = !gentle && s_prog ? cache_count(path) : 0;
 	unsigned entries = 0;
 #ifdef __vita__
-	static SceIoDirent de;   // (the Vita's own calls: no faster than newlib's readdir, but no stat of each name)
+	static RBX_KEEP SceIoDirent de;   // (the Vita's own calls: no faster than newlib's readdir, but no stat of each name)
 	const SceUID d = sceIoDopen(path);
 	if (d < 0)
 		return;
@@ -301,8 +301,8 @@ static int tab_group(int g) { return rbx_game_group_order(g); }
 
 // the sort's keys of each game, found once before the sort (each lookup walks the boards' tables: the comparisons
 // took 84% of the scan, 1.2 s of the Vita's start)
-static int *s_key_group;
-static const char **s_key_title;
+static RBX_KEEP int *s_key_group;
+static RBX_KEEP const char **s_key_title;
 static int cmp_found(const void *a, const void *b)
 {
 	const rbx_game_found *x = (const rbx_game_found *)a, *y = (const rbx_game_found *)b;

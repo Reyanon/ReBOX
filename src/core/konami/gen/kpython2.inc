@@ -828,6 +828,12 @@ static const rbx_ipt_field kpython2_ipf_thrild3[] = {
 	{ 0xffff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffffffff, 0xffffffff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog kpython2_ipa_thrild3[] = {
+	{ 13, 100, 2, 2, 0x0, 0xffff, 0 },
+	{ 15, 100, 10, 10, 0x0, 0xffff, 0 },
+	{ 17, 100, 10, 10, 0x0, 0xffff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port kpython2_ipp_thrild3[] = {
 	{ "DIPSW", 0, 4 },
 	{ "IN", 4, 8 },
@@ -915,7 +921,7 @@ static const rbx_game kpython2_games[] = {
 	{ "gtrfrkv2ab", "gtrfrkv2a", "Guitar Freaks V2 (F03:A:A:A:2005101600)", "2005", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_gtrfrkv2ab, kpython2_roml_gtrfrkv2ab, kpython2_ipp_gtrfrks, kpython2_ipf_gtrfrks, kpython2_ips_gtrfrks },
 	{ "gtrfrkv3a", "kpython2", "Guitar Freaks V3 (F33:A:A:A:2006101800)", "2006", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_gtrfrkv3a, kpython2_roml_gtrfrkv3a, kpython2_ipp_gtrfrks, kpython2_ipf_gtrfrks, kpython2_ips_gtrfrks },
 	{ "gtrfrkv3aa", "gtrfrkv3a", "Guitar Freaks V3 (F33:A:A:A:2006072600)", "2006", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_gtrfrkv3aa, kpython2_roml_gtrfrkv3aa, kpython2_ipp_gtrfrks, kpython2_ipf_gtrfrks, kpython2_ips_gtrfrks },
-	{ "thrild3j", "kpython2", "Thrill Drive 3 (D44:J:A:A:20050316)", "2005", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_thrild3j, kpython2_roml_thrild3j, kpython2_ipp_thrild3, kpython2_ipf_thrild3, kpython2_ips_thrild3 },
+	{ "thrild3j", "kpython2", "Thrill Drive 3 (D44:J:A:A:20050316)", "2005", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_thrild3j, kpython2_roml_thrild3j, kpython2_ipp_thrild3, kpython2_ipf_thrild3, kpython2_ips_thrild3, kpython2_ipa_thrild3 },
 	{ "toysmarch", "kpython2", "Toy's March (E00:J:A:A:2005011602)", "2005", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_toysmarch, kpython2_roml_toysmarch, kpython2_ipp_toysmarch, kpython2_ipf_toysmarch, kpython2_ips_toysmarch },
 	{ "toysmarch2", "kpython2", "Toy's March 2 (F00:J:A:A:2005110400)", "2005", "Konami", "Konami Python 2", "kpython2", 0, RBX_GF_NOT_WORKING, kpython2_romr_toysmarch2, kpython2_roml_toysmarch2, kpython2_ipp_toysmarch, kpython2_ipf_toysmarch, kpython2_ips_toysmarch },
 };

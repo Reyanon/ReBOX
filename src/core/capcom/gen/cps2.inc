@@ -12343,6 +12343,11 @@ static const rbx_ipt_field cps2_ipf_ecofghtr[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 52, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 52, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog cps2_ipa_ecofghtr[] = {
+	{ 64, 100, 20, 20, 0x0, 0xfff, 0 },
+	{ 65, 100, 20, 20, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port cps2_ipp_ecofghtr[] = {
 	{ "IN0", 0, 16 },
 	{ "IN1", 16, 3 },
@@ -12476,6 +12481,11 @@ static const rbx_ipt_field cps2_ipf_pzloop2[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 50, 0, 5, 1, 0x1, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 50, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog cps2_ipa_pzloop2[] = {
+	{ 63, 100, 15, 15, 0x0, 0xff, 0 },
+	{ 64, 100, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port cps2_ipp_pzloop2[] = {
 	{ "IN0", 0, 16 },
@@ -12634,12 +12644,12 @@ static const rbx_game cps2_games[] = {
 	{ "ssf2tbj1", "ssf2", "Super Street Fighter II: The Tournament Battle (Japan 930911)", "1993", "Capcom", "Capcom CPS2", "cps2comm", 0, 0, cps2_romr_ssf2tbj1, cps2_roml_ssf2tbj1, cps2_ipp_cps2_2p6b, cps2_ipf_cps2_2p6b, cps2_ips_cps2_2p6b },
 	{ "ssf2tba", "ssf2", "Super Street Fighter II: The Tournament Battle (Asia 931005)", "1993", "Capcom", "Capcom CPS2", "cps2comm", 0, 0, cps2_romr_ssf2tba, cps2_roml_ssf2tba, cps2_ipp_cps2_2p6b, cps2_ipf_cps2_2p6b, cps2_ips_cps2_2p6b },
 	{ "ssf2tbh", "ssf2", "Super Street Fighter II: The Tournament Battle (Hispanic 931005)", "1993", "Capcom", "Capcom CPS2", "cps2comm", 0, 0, cps2_romr_ssf2tbh, cps2_roml_ssf2tbh, cps2_ipp_cps2_2p6b, cps2_ipf_cps2_2p6b, cps2_ips_cps2_2p6b },
-	{ "ecofghtr", NULL, "Eco Fighters (World 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtr, cps2_roml_ecofghtr, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
-	{ "ecofghtru", "ecofghtr", "Eco Fighters (USA 940215)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtru, cps2_roml_ecofghtru, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
-	{ "ecofghtru1", "ecofghtr", "Eco Fighters (USA 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtru1, cps2_roml_ecofghtru1, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
-	{ "uecology", "ecofghtr", "Ultimate Ecology (Japan 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_uecology, cps2_roml_uecology, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
-	{ "ecofghtra", "ecofghtr", "Eco Fighters (Asia 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtra, cps2_roml_ecofghtra, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
-	{ "ecofghtrh", "ecofghtr", "Eco Fighters (Hispanic 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtrh, cps2_roml_ecofghtrh, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
+	{ "ecofghtr", NULL, "Eco Fighters (World 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtr, cps2_roml_ecofghtr, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
+	{ "ecofghtru", "ecofghtr", "Eco Fighters (USA 940215)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtru, cps2_roml_ecofghtru, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
+	{ "ecofghtru1", "ecofghtr", "Eco Fighters (USA 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtru1, cps2_roml_ecofghtru1, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
+	{ "uecology", "ecofghtr", "Ultimate Ecology (Japan 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_uecology, cps2_roml_uecology, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
+	{ "ecofghtra", "ecofghtr", "Eco Fighters (Asia 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtra, cps2_roml_ecofghtra, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
+	{ "ecofghtrh", "ecofghtr", "Eco Fighters (Hispanic 931203)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ecofghtrh, cps2_roml_ecofghtrh, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
 	{ "ddtod", NULL, "Dungeons & Dragons: Tower of Doom (Europe 940412)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ddtod, cps2_roml_ddtod, cps2_ipp_cps2_4p4b, cps2_ipf_cps2_4p4b, cps2_ips_cps2_4p4b },
 	{ "ddtodr1", "ddtod", "Dungeons & Dragons: Tower of Doom (Europe 940113)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ddtodr1, cps2_roml_ddtodr1, cps2_ipp_cps2_4p4b, cps2_ipf_cps2_4p4b, cps2_ips_cps2_4p4b },
 	{ "ddtodu", "ddtod", "Dungeons & Dragons: Tower of Doom (USA 940125)", "1993", "Capcom", "Capcom CPS2", "cps2", 0, 0, cps2_romr_ddtodu, cps2_roml_ddtodu, cps2_ipp_cps2_4p4b, cps2_ipf_cps2_4p4b, cps2_ips_cps2_4p4b },
@@ -12879,10 +12889,10 @@ static const rbx_game cps2_games[] = {
 	{ "mpangu", "mpang", "Mighty! Pang (USA 001010)", "2000", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_mpangu, cps2_roml_mpangu, cps2_ipp_cps2_2p1b, cps2_ipf_cps2_2p1b, cps2_ips_cps2_2p1b },
 	{ "mpangj", "mpang", "Mighty! Pang (Japan 001011)", "2000", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_mpangj, cps2_roml_mpangj, cps2_ipp_cps2_2p1b, cps2_ipf_cps2_2p1b, cps2_ips_cps2_2p1b },
 	{ "mpanga", "mpang", "Mighty! Pang (Asia 001010)", "2000", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_mpanga, cps2_roml_mpanga, cps2_ipp_cps2_2p1b, cps2_ipf_cps2_2p1b, cps2_ips_cps2_2p1b },
-	{ "pzloop2", NULL, "Puzz Loop 2 (Europe 010302)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_pzloop2, cps2_roml_pzloop2, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2 },
-	{ "pzloop2j", "pzloop2", "Puzz Loop 2 (Japan 010226)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_pzloop2j, cps2_roml_pzloop2j, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2 },
-	{ "pzloop2jr1", "pzloop2", "Puzz Loop 2 (Japan 010205)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_pzloop2jr1, cps2_roml_pzloop2jr1, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2 },
-	{ "pzloop2jp", "pzloop2", "Puzz Loop 2 (Japan 010201 Publicity)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_pzloop2jp, cps2_roml_pzloop2jp, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2 },
+	{ "pzloop2", NULL, "Puzz Loop 2 (Europe 010302)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_pzloop2, cps2_roml_pzloop2, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2, cps2_ipa_pzloop2 },
+	{ "pzloop2j", "pzloop2", "Puzz Loop 2 (Japan 010226)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_pzloop2j, cps2_roml_pzloop2j, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2, cps2_ipa_pzloop2 },
+	{ "pzloop2jr1", "pzloop2", "Puzz Loop 2 (Japan 010205)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_pzloop2jr1, cps2_roml_pzloop2jr1, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2, cps2_ipa_pzloop2 },
+	{ "pzloop2jp", "pzloop2", "Puzz Loop 2 (Japan 010201 Publicity)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_pzloop2jp, cps2_roml_pzloop2jp, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2, cps2_ipa_pzloop2 },
 	{ "choko", NULL, "Janpai Puzzle Choukou (Japan 010820)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_choko, cps2_roml_choko, cps2_ipp_choko, cps2_ipf_choko, cps2_ips_choko },
 	{ "chokop", "choko", "Janpai Puzzle Choukou (Japan 010820 Publicity)", "2001", "Mitchell (Capcom license)", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_chokop, cps2_roml_chokop, cps2_ipp_choko, cps2_ipf_choko, cps2_ips_choko },
 	{ "dimahoo", NULL, "Dimahoo (Europe 000121)", "2000", "Eighting / Raizing (Capcom license)", "Capcom CPS2", "cps2", 270, 0, cps2_romr_dimahoo, cps2_roml_dimahoo, cps2_ipp_cps2_2p3b, cps2_ipf_cps2_2p3b, cps2_ips_cps2_2p3b },
@@ -12896,7 +12906,7 @@ static const rbx_game cps2_games[] = {
 	{ "progearj", "progear", "Progear no Arashi (Japan 010117)", "2001", "Cave (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_progearj, cps2_roml_progearj, cps2_ipp_cps2_2p3b, cps2_ipf_cps2_2p3b, cps2_ips_cps2_2p3b },
 	{ "progeara", "progear", "Progear (Asia 010117)", "2001", "Cave (Capcom license)", "Capcom CPS2", "cps2", 0, 0, cps2_romr_progeara, cps2_roml_progeara, cps2_ipp_cps2_2p3b, cps2_ipf_cps2_2p3b, cps2_ips_cps2_2p3b },
 	{ "ddtodd", "ddtod", "Dungeons & Dragons: Tower of Doom (Europe 940412 Phoenix Edition) (bootleg)", "1993", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_ddtodd, cps2_roml_ddtodd, cps2_ipp_cps2_4p4b, cps2_ipf_cps2_4p4b, cps2_ips_cps2_4p4b },
-	{ "ecofghtrd", "ecofghtr", "Eco Fighters (World 931203 Phoenix Edition) (bootleg)", "1993", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_ecofghtrd, cps2_roml_ecofghtrd, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr },
+	{ "ecofghtrd", "ecofghtr", "Eco Fighters (World 931203 Phoenix Edition) (bootleg)", "1993", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_ecofghtrd, cps2_roml_ecofghtrd, cps2_ipp_ecofghtr, cps2_ipf_ecofghtr, cps2_ips_ecofghtr, cps2_ipa_ecofghtr },
 	{ "ssf2ud", "ssf2", "Super Street Fighter II: The New Challengers (USA 930911 Phoenix Edition) (bootleg)", "1993", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_ssf2ud, cps2_roml_ssf2ud, cps2_ipp_cps2_2p6b, cps2_ipf_cps2_2p6b, cps2_ips_cps2_2p6b },
 	{ "ssf2tbd", "ssf2", "Super Street Fighter II: The Tournament Battle (World 931119 Phoenix Edition) (bootleg)", "1993", "bootleg", "Capcom CPS2", "dead_cps2comm", 0, 0, cps2_romr_ssf2tbd, cps2_roml_ssf2tbd, cps2_ipp_cps2_2p6b, cps2_ipf_cps2_2p6b, cps2_ips_cps2_2p6b },
 	{ "armwar1d", "armwar", "Armored Warriors (Europe 941011 Phoenix Edition) (bootleg)", "1994", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_armwar1d, cps2_roml_armwar1d, cps2_ipp_cps2_3p3b, cps2_ipf_cps2_3p3b, cps2_ips_cps2_3p3b },
@@ -12939,7 +12949,7 @@ static const rbx_game cps2_games[] = {
 	{ "progearud", "progear", "Progear (USA 010117 Phoenix Edition) (bootleg)", "2001", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_progearud, cps2_roml_progearud, cps2_ipp_cps2_2p3b, cps2_ipf_cps2_2p3b, cps2_ips_cps2_2p3b },
 	{ "progearjd", "progear", "Progear no Arashi (Japan 010117 Phoenix Edition) (bootleg)", "2001", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_progearjd, cps2_roml_progearjd, cps2_ipp_cps2_2p3b, cps2_ipf_cps2_2p3b, cps2_ips_cps2_2p3b },
 	{ "progearjbl", "progear", "Progear no Arashi (Japan 010117) (decrypted bootleg)", "2001", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_progearjbl, cps2_roml_progearjbl, cps2_ipp_cps2_2p3b, cps2_ipf_cps2_2p3b, cps2_ips_cps2_2p3b },
-	{ "pzloop2jd", "pzloop2", "Puzz Loop 2 (Japan 010226 Phoenix Edition) (bootleg)", "2001", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_pzloop2jd, cps2_roml_pzloop2jd, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2 },
+	{ "pzloop2jd", "pzloop2", "Puzz Loop 2 (Japan 010226 Phoenix Edition) (bootleg)", "2001", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_pzloop2jd, cps2_roml_pzloop2jd, cps2_ipp_pzloop2, cps2_ipf_pzloop2, cps2_ips_pzloop2, cps2_ipa_pzloop2 },
 	{ "hsf2d", "hsf2", "Hyper Street Fighter II: The Anniversary Edition (Asia 040202 Phoenix Edition) (bootleg)", "2004", "bootleg", "Capcom CPS2", "dead_cps2", 0, 0, cps2_romr_hsf2d, cps2_roml_hsf2d, cps2_ipp_cps2_2p6b, cps2_ipf_cps2_2p6b, cps2_ips_cps2_2p6b },
 };
 #define CPS2_GAME_COUNT 324

@@ -1528,6 +1528,11 @@ static const rbx_ipt_field konamigx_ipf_ggreats2[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigx_ipa_ggreats2[] = {
+	{ 56, 35, 35, 35, 0x0, 0xff, 1 },
+	{ 57, 35, 35, 35, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigx_ipp_ggreats2[] = {
 	{ "SERVICE", 0, 8 },
 	{ "INPUTS", 8, 17 },
@@ -1747,6 +1752,13 @@ static const rbx_ipt_field konamigx_ipf_le2[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigx_ipa_le2[] = {
+	{ 70, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 71, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 72, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 73, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigx_ipp_le2[] = {
 	{ "SERVICE", 0, 16 },
 	{ "INPUTS", 16, 32 },
@@ -1853,6 +1865,13 @@ static const rbx_ipt_field konamigx_ipf_le2j[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigx_ipa_le2j[] = {
+	{ 70, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 71, 35, 15, 15, 0x0, 0xff, 1 },
+	{ 72, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 73, 35, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigx_ipp_le2j[] = {
 	{ "SERVICE", 0, 16 },
 	{ "INPUTS", 16, 32 },
@@ -1958,6 +1977,13 @@ static const rbx_ipt_field konamigx_ipf_le2u[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog konamigx_ipa_le2u[] = {
+	{ 70, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 71, 35, 15, 15, 0x0, 0xff, 1 },
+	{ 72, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 73, 35, 15, 15, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigx_ipp_le2u[] = {
 	{ "SERVICE", 0, 16 },
@@ -2287,6 +2313,11 @@ static const rbx_ipt_field konamigx_ipf_racinfrc[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xf0, RBX_IPT_PEDAL, 1, 0, 0, "", 34, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigx_ipa_racinfrc[] = {
+	{ 44, 35, 35, 35, 0x38, 0xc8, 1 },
+	{ 45, 35, 35, 35, 0x90, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigx_ipp_racinfrc[] = {
 	{ "SERVICE", 0, 8 },
 	{ "INPUTS", 8, 6 },
@@ -2526,14 +2557,14 @@ static const rbx_ipt_port konamigx_ipp_type3[] = {
 };
 
 static const rbx_game konamigx_games[] = {
-	{ "racinfrc", "konamigx", "Racin' Force (ver EAC)", "1994", "Konami", "Konami GX", "racinfrc", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_racinfrc, konamigx_roml_racinfrc, konamigx_ipp_racinfrc, konamigx_ipf_racinfrc, konamigx_ips_racinfrc },
-	{ "racinfrcu", "racinfrc", "Racin' Force (ver UAB)", "1994", "Konami", "Konami GX", "racinfrc", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_racinfrcu, konamigx_roml_racinfrcu, konamigx_ipp_racinfrc, konamigx_ipf_racinfrc, konamigx_ips_racinfrc },
+	{ "racinfrc", "konamigx", "Racin' Force (ver EAC)", "1994", "Konami", "Konami GX", "racinfrc", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_racinfrc, konamigx_roml_racinfrc, konamigx_ipp_racinfrc, konamigx_ipf_racinfrc, konamigx_ips_racinfrc, konamigx_ipa_racinfrc },
+	{ "racinfrcu", "racinfrc", "Racin' Force (ver UAB)", "1994", "Konami", "Konami GX", "racinfrc", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_racinfrcu, konamigx_roml_racinfrcu, konamigx_ipp_racinfrc, konamigx_ipf_racinfrc, konamigx_ips_racinfrc, konamigx_ipa_racinfrc },
 	{ "opengolf", "konamigx", "Konami's Open Golf Championship (ver EAE)", "1994", "Konami", "Konami GX", "opengolf", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_opengolf, konamigx_roml_opengolf, konamigx_ipp_opengolf, konamigx_ipf_opengolf, konamigx_ips_opengolf },
 	{ "opengolf2", "opengolf", "Konami's Open Golf Championship (ver EAD)", "1994", "Konami", "Konami GX", "opengolf", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_opengolf2, konamigx_roml_opengolf2, konamigx_ipp_opengolf, konamigx_ipf_opengolf, konamigx_ips_opengolf },
-	{ "ggreats2", "opengolf", "Golfing Greats 2 (ver JAC)", "1994", "Konami", "Konami GX", "opengolf", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_ggreats2, konamigx_roml_ggreats2, konamigx_ipp_ggreats2, konamigx_ipf_ggreats2, konamigx_ips_ggreats2 },
-	{ "le2", "konamigx", "Lethal Enforcers II: Gun Fighters (ver EAA)", "1994", "Konami", "Konami GX", "le2", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_le2, konamigx_roml_le2, konamigx_ipp_le2, konamigx_ipf_le2, konamigx_ips_le2 },
-	{ "le2u", "le2", "Lethal Enforcers II: Gun Fighters (ver UAA)", "1994", "Konami", "Konami GX", "le2", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_le2u, konamigx_roml_le2u, konamigx_ipp_le2u, konamigx_ipf_le2u, konamigx_ips_le2u },
-	{ "le2j", "le2", "Lethal Enforcers II: The Western (ver JAA)", "1994", "Konami", "Konami GX", "le2", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_le2j, konamigx_roml_le2j, konamigx_ipp_le2j, konamigx_ipf_le2j, konamigx_ips_le2j },
+	{ "ggreats2", "opengolf", "Golfing Greats 2 (ver JAC)", "1994", "Konami", "Konami GX", "opengolf", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, konamigx_romr_ggreats2, konamigx_roml_ggreats2, konamigx_ipp_ggreats2, konamigx_ipf_ggreats2, konamigx_ips_ggreats2, konamigx_ipa_ggreats2 },
+	{ "le2", "konamigx", "Lethal Enforcers II: Gun Fighters (ver EAA)", "1994", "Konami", "Konami GX", "le2", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_le2, konamigx_roml_le2, konamigx_ipp_le2, konamigx_ipf_le2, konamigx_ips_le2, konamigx_ipa_le2 },
+	{ "le2u", "le2", "Lethal Enforcers II: Gun Fighters (ver UAA)", "1994", "Konami", "Konami GX", "le2", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_le2u, konamigx_roml_le2u, konamigx_ipp_le2u, konamigx_ipf_le2u, konamigx_ips_le2u, konamigx_ipa_le2u },
+	{ "le2j", "le2", "Lethal Enforcers II: The Western (ver JAA)", "1994", "Konami", "Konami GX", "le2", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_le2j, konamigx_roml_le2j, konamigx_ipp_le2j, konamigx_ipf_le2j, konamigx_ips_le2j, konamigx_ipa_le2j },
 	{ "fantjour", "konamigx", "Fantastic Journey (ver EAA)", "1994", "Konami", "Konami GX", "gokuparo", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_fantjour, konamigx_roml_fantjour, konamigx_ipp_gokuparo, konamigx_ipf_gokuparo, konamigx_ips_gokuparo },
 	{ "fantjoura", "fantjour", "Fantastic Journey (ver AAA)", "1994", "Konami", "Konami GX", "gokuparo", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_fantjoura, konamigx_roml_fantjoura, konamigx_ipp_gokuparo, konamigx_ipf_gokuparo, konamigx_ips_gokuparo },
 	{ "gokuparo", "fantjour", "Gokujou Parodius: Kako no Eikou o Motomete (ver JAD)", "1994", "Konami", "Konami GX", "gokuparo", 0, RBX_GF_IMPERFECT_GFX, konamigx_romr_gokuparo, konamigx_roml_gokuparo, konamigx_ipp_gokuparo, konamigx_ipf_gokuparo, konamigx_ips_gokuparo },

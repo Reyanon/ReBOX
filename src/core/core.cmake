@@ -51,6 +51,8 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/sound/vlm5030.c
   ${RBX_CORE_DIR}/sound/pokey.c
   ${RBX_CORE_DIR}/sound/tms5220.c
+  ${RBX_CORE_DIR}/sound/tms5110.c
+  ${RBX_CORE_DIR}/sound/tms36xx.c
   ${RBX_CORE_DIR}/cpu/tms320c1x/tms320c1x.c
   ${RBX_CORE_DIR}/sound/ymfm/ymfm_opn.cpp
   ${RBX_CORE_DIR}/sound/ymfm/ymfm_opm.cpp
@@ -71,6 +73,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/video/x1_001.c
   ${RBX_CORE_DIR}/sound/ay8910.c
   ${RBX_CORE_DIR}/sound/samples.c
+  ${RBX_CORE_DIR}/sound/sn76477.c
   ${RBX_CORE_DIR}/cpu/m6800/m6801.c
   ${RBX_CORE_DIR}/cpu/m6805/m68705.c
   ${RBX_CORE_DIR}/cpu/mcs48/mcs48.c

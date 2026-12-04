@@ -207,6 +207,13 @@ static const rbx_ipt_field konamigv_ipf_btchamp[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigv_ipa_btchamp[] = {
+	{ 54, 100, 63, 63, 0x0, 0xfff, 0 },
+	{ 55, 100, 63, 63, 0x0, 0xfff, 0 },
+	{ 56, 100, 63, 63, 0x0, 0xfff, 0 },
+	{ 57, 100, 63, 63, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigv_ipp_btchamp[] = {
 	{ "P1", 0, 17 },
 	{ "P2", 17, 17 },
@@ -269,6 +276,13 @@ static const rbx_ipt_field konamigv_ipf_kdeadeye[] = {
 	{ 0x2000, 0x2000, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4000, 0x4000, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0x8000, 0x8000, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog konamigv_ipa_kdeadeye[] = {
+	{ 27, 100, 5, 5, 0x4c, 0x1bb, 0 },
+	{ 28, 100, 5, 5, 0x0, 0xef, 0 },
+	{ 29, 100, 5, 5, 0x4c, 0x1bb, 0 },
+	{ 30, 100, 5, 5, 0x0, 0xef, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigv_ipp_kdeadeye[] = {
 	{ "P1", 0, 11 },
@@ -409,6 +423,11 @@ static const rbx_ipt_field konamigv_ipf_simpbowl[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog konamigv_ipa_simpbowl[] = {
+	{ 54, 100, 63, 63, 0x0, 0xfff, 1 },
+	{ 55, 100, 63, 63, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port konamigv_ipp_simpbowl[] = {
 	{ "P1", 0, 17 },
 	{ "P2", 17, 17 },
@@ -452,6 +471,11 @@ static const rbx_ipt_field konamigv_ipf_tmosh[] = {
 	{ 0x1, 0x1, RBX_IPT_CONFIG, 1, 0, 0, "Printer Paper Empty", 0, 2, 255, 0, 0x0, 0x0 },
 	{ 0x2, 0x2, RBX_IPT_CONFIG, 1, 0, 0, "Printer Malfunction", 2, 2, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_CONFIG, 1, 0, 0, "Heartbeat Input", 4, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog konamigv_ipa_tmosh[] = {
+	{ 17, 10, 10, 0, 0x0, 0x65, 0 },
+	{ 20, 100, 2, 0, 0x0, 0x80, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigv_ipp_tmosh[] = {
 	{ "P1", 0, 10 },
@@ -535,15 +559,15 @@ static const rbx_game konamigv_games[] = {
 	{ "hyperath", "konamigv", "Hyper Athlete (GV021 Japan 1.00)", "1996", "Konami", "Konami GV", "konamigv", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_hyperath, konamigv_roml_hyperath, konamigv_ipp_konamigv, konamigv_ipf_konamigv, konamigv_ips_konamigv },
 	{ "lacrazyc", "konamigv", "Let's Attack Crazy Cross (GV027 Asia 1.10)", "1996", "Konami", "Konami GV", "konamigv", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_lacrazyc, konamigv_roml_lacrazyc, konamigv_ipp_konamigv, konamigv_ipf_konamigv, konamigv_ips_konamigv },
 	{ "susume", "lacrazyc", "Susume! Taisen Puzzle-Dama (GV027 Japan 1.20)", "1996", "Konami", "Konami GV", "konamigv", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_susume, konamigv_roml_susume, konamigv_ipp_konamigv, konamigv_ipf_konamigv, konamigv_ips_konamigv },
-	{ "btchamp", "konamigv", "Beat the Champ (GV053 UAA01)", "1996", "Konami", "Konami GV", "btchamp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, konamigv_romr_btchamp, konamigv_roml_btchamp, konamigv_ipp_btchamp, konamigv_ipf_btchamp, konamigv_ips_btchamp },
-	{ "kdeadeye", "konamigv", "Dead Eye (GV054 UAA01)", "1996", "Konami", "Konami GV", "kdeadeye", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_kdeadeye, konamigv_roml_kdeadeye, konamigv_ipp_kdeadeye, konamigv_ipf_kdeadeye, konamigv_ips_kdeadeye },
+	{ "btchamp", "konamigv", "Beat the Champ (GV053 UAA01)", "1996", "Konami", "Konami GV", "btchamp", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, konamigv_romr_btchamp, konamigv_roml_btchamp, konamigv_ipp_btchamp, konamigv_ipf_btchamp, konamigv_ips_btchamp, konamigv_ipa_btchamp },
+	{ "kdeadeye", "konamigv", "Dead Eye (GV054 UAA01)", "1996", "Konami", "Konami GV", "kdeadeye", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_kdeadeye, konamigv_roml_kdeadeye, konamigv_ipp_kdeadeye, konamigv_ipf_kdeadeye, konamigv_ips_kdeadeye, konamigv_ipa_kdeadeye },
 	{ "weddingr", "konamigv", "Wedding Rhapsody (GX624 JAA)", "1997", "Konami", "Konami GV", "konamigv", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_weddingr, konamigv_roml_weddingr, konamigv_ipp_weddingr, konamigv_ipf_weddingr, konamigv_ips_weddingr },
-	{ "tmosh", "konamigv", "Tokimeki Memorial Oshiete Your Heart (GQ673 JAA)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmosh, konamigv_roml_tmosh, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh },
-	{ "tmoshs", "konamigv", "Tokimeki Memorial Oshiete Your Heart Seal Version (GE755 JAA)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmoshs, konamigv_roml_tmoshs, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh },
-	{ "tmoshsp", "konamigv", "Tokimeki Memorial Oshiete Your Heart Seal Version Plus (GE756 JAB)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmoshsp, konamigv_roml_tmoshsp, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh },
-	{ "tmoshspa", "tmoshsp", "Tokimeki Memorial Oshiete Your Heart Seal Version Plus (GE756 JAA)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmoshspa, konamigv_roml_tmoshspa, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh },
+	{ "tmosh", "konamigv", "Tokimeki Memorial Oshiete Your Heart (GQ673 JAA)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmosh, konamigv_roml_tmosh, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh, konamigv_ipa_tmosh },
+	{ "tmoshs", "konamigv", "Tokimeki Memorial Oshiete Your Heart Seal Version (GE755 JAA)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmoshs, konamigv_roml_tmoshs, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh, konamigv_ipa_tmosh },
+	{ "tmoshsp", "konamigv", "Tokimeki Memorial Oshiete Your Heart Seal Version Plus (GE756 JAB)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmoshsp, konamigv_roml_tmoshsp, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh, konamigv_ipa_tmosh },
+	{ "tmoshspa", "tmoshsp", "Tokimeki Memorial Oshiete Your Heart Seal Version Plus (GE756 JAA)", "1997", "Konami", "Konami GV", "tmosh", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, konamigv_romr_tmoshspa, konamigv_roml_tmoshspa, konamigv_ipp_tmosh, konamigv_ipf_tmosh, konamigv_ips_tmosh, konamigv_ipa_tmosh },
 	{ "nagano98", "konamigv", "Nagano Winter Olympics '98 (GX720 EAA)", "1998", "Konami", "Konami GV", "konamigv", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_nagano98, konamigv_roml_nagano98, konamigv_ipp_konamigv, konamigv_ipf_konamigv, konamigv_ips_konamigv },
 	{ "naganoj", "nagano98", "Hyper Olympic in Nagano (GX720 JAA)", "1998", "Konami", "Konami GV", "konamigv", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_naganoj, konamigv_roml_naganoj, konamigv_ipp_konamigv, konamigv_ipf_konamigv, konamigv_ips_konamigv },
-	{ "simpbowl", "konamigv", "The Simpsons Bowling (GQ829 UAA)", "2000", "Konami", "Konami GV", "simpbowl", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_simpbowl, konamigv_roml_simpbowl, konamigv_ipp_simpbowl, konamigv_ipf_simpbowl, konamigv_ips_simpbowl },
+	{ "simpbowl", "konamigv", "The Simpsons Bowling (GQ829 UAA)", "2000", "Konami", "Konami GV", "simpbowl", 0, RBX_GF_IMPERFECT_SND, konamigv_romr_simpbowl, konamigv_roml_simpbowl, konamigv_ipp_simpbowl, konamigv_ipf_simpbowl, konamigv_ips_simpbowl, konamigv_ipa_simpbowl },
 };
 #define KONAMIGV_GAME_COUNT 14

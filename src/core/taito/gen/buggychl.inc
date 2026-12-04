@@ -160,6 +160,11 @@ static const rbx_ipt_field buggychl_ipf_buggychl[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog buggychl_ipa_buggychl[] = {
+	{ 29, 100, 15, 15, 0x0, 0xff, 0 },
+	{ 30, 10, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port buggychl_ipp_buggychl[] = {
 	{ "DSW1", 0, 6 },
 	{ "DSW2", 6, 2 },
@@ -172,7 +177,7 @@ static const rbx_ipt_port buggychl_ipp_buggychl[] = {
 };
 
 static const rbx_game buggychl_games[] = {
-	{ "buggychl", NULL, "Buggy Challenge", "1984", "Taito", "Buggy Challenge", "buggychl", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, buggychl_romr_buggychl, buggychl_roml_buggychl, buggychl_ipp_buggychl, buggychl_ipf_buggychl, buggychl_ips_buggychl },
-	{ "buggychlt", "buggychl", "Buggy Challenge (Tecfri)", "1984", "Taito (Tecfri license)", "Buggy Challenge", "buggychl", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, buggychl_romr_buggychlt, buggychl_roml_buggychlt, buggychl_ipp_buggychl, buggychl_ipf_buggychl, buggychl_ips_buggychl },
+	{ "buggychl", NULL, "Buggy Challenge", "1984", "Taito", "Buggy Challenge", "buggychl", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, buggychl_romr_buggychl, buggychl_roml_buggychl, buggychl_ipp_buggychl, buggychl_ipf_buggychl, buggychl_ips_buggychl, buggychl_ipa_buggychl },
+	{ "buggychlt", "buggychl", "Buggy Challenge (Tecfri)", "1984", "Taito (Tecfri license)", "Buggy Challenge", "buggychl", 270, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, buggychl_romr_buggychlt, buggychl_roml_buggychlt, buggychl_ipp_buggychl, buggychl_ipf_buggychl, buggychl_ips_buggychl, buggychl_ipa_buggychl },
 };
 #define BUGGYCHL_GAME_COUNT 2

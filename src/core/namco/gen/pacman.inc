@@ -5626,6 +5626,11 @@ static const rbx_ipt_field pacman_ipf_shootbul[] = {
 	{ 0x80, 0x80, RBX_IPT_UNUSED, 1, 0, 0, "", 17, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 17, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog pacman_ipa_shootbul[] = {
+	{ 0, 50, 25, 25, 0x0, 0xf, 0 },
+	{ 4, 50, 25, 25, 0x0, 0xf, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port pacman_ipp_shootbul[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 5 },
@@ -6028,7 +6033,7 @@ static const rbx_game pacman_games[] = {
 	{ "clubpacma", "clubpacm", "Pacman Club (Argentina)", "1990", "hack (Miky SRL)", "Namco Pac-Man", "clubpacm:clubpacma", 90, 0, pacman_romr_clubpacma, pacman_roml_clubpacma, pacman_ipp_clubpacma, pacman_ipf_clubpacma, pacman_ips_clubpacma },
 	{ "jumpshot", NULL, "Jump Shot", "1985", "Bally Midway", "Namco Pac-Man", "pacman:jumpshot", 90, 0, pacman_romr_jumpshot, pacman_roml_jumpshot, pacman_ipp_jumpshot, pacman_ipf_jumpshot, pacman_ips_jumpshot },
 	{ "jumpshotp", "jumpshot", "Jump Shot Engineering Sample", "1985", "Bally Midway", "Namco Pac-Man", "pacman:jumpshot", 90, 0, pacman_romr_jumpshotp, pacman_roml_jumpshotp, pacman_ipp_jumpshotp, pacman_ipf_jumpshotp, pacman_ips_jumpshotp },
-	{ "shootbul", NULL, "Shoot the Bull", "1985", "Bally Midway", "Namco Pac-Man", "pacman:jumpshot", 90, 0, pacman_romr_shootbul, pacman_roml_shootbul, pacman_ipp_shootbul, pacman_ipf_shootbul, pacman_ips_shootbul },
+	{ "shootbul", NULL, "Shoot the Bull", "1985", "Bally Midway", "Namco Pac-Man", "pacman:jumpshot", 90, 0, pacman_romr_shootbul, pacman_roml_shootbul, pacman_ipp_shootbul, pacman_ipf_shootbul, pacman_ips_shootbul, pacman_ipa_shootbul },
 	{ "crush", NULL, "Crush Roller (set 1)", "1981", "Alpha Denshi Co. / Kural Samno Electric, Ltd.", "Namco Pac-Man", "korosuke:maketrax", 90, 0, pacman_romr_crush, pacman_roml_crush, pacman_ipp_maketrax, pacman_ipf_maketrax, pacman_ips_maketrax },
 	{ "crush2", "crush", "Crush Roller (set 2)", "1981", "Alpha Denshi Co. / Kural Esco Electric, Ltd.", "Namco Pac-Man", "crush2", 90, 0, pacman_romr_crush2, pacman_roml_crush2, pacman_ipp_maketrax, pacman_ipf_maketrax, pacman_ips_maketrax },
 	{ "crush3", "crush", "Crush Roller (set 3)", "1981", "Alpha Denshi Co. / Kural Electric, Ltd.", "Namco Pac-Man", "korosuke:maketrax", 90, 0, pacman_romr_crush3, pacman_roml_crush3, pacman_ipp_maketrax, pacman_ipf_maketrax, pacman_ips_maketrax },

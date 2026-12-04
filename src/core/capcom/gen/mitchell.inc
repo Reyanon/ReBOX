@@ -1022,6 +1022,11 @@ static const rbx_ipt_field mitchell_ipf_block[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mitchell_ipa_block[] = {
+	{ 26, 50, 20, 20, 0x0, 0xff, 0 },
+	{ 27, 50, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mitchell_ipp_block[] = {
 	{ "SYS0", 0, 6 },
 	{ "IN0", 6, 8 },
@@ -2044,8 +2049,8 @@ static const rbx_game mitchell_games[] = {
 	{ "qsangoku", NULL, "Quiz Sangokushi (Japan)", "1991", "Capcom", "Mitchell", "pang:qsangoku", 0, 0, mitchell_romr_qsangoku, mitchell_roml_qsangoku, mitchell_ipp_qtono1, mitchell_ipf_qtono1, mitchell_ips_qtono1 },
 	{ "block", NULL, "Block Block (World 911219 Joystick)", "1991", "Capcom", "Mitchell", "pangnv:block", 270, 0, mitchell_romr_block, mitchell_roml_block, mitchell_ipp_blockjoy, mitchell_ipf_blockjoy, mitchell_ips_blockjoy },
 	{ "blockr1", "block", "Block Block (World 911106 Joystick)", "1991", "Capcom", "Mitchell", "pangnv:block", 270, 0, mitchell_romr_blockr1, mitchell_roml_blockr1, mitchell_ipp_blockjoy, mitchell_ipf_blockjoy, mitchell_ips_blockjoy },
-	{ "blockr2", "block", "Block Block (World 910910)", "1991", "Capcom", "Mitchell", "pangnv:block", 270, 0, mitchell_romr_blockr2, mitchell_roml_blockr2, mitchell_ipp_block, mitchell_ipf_block, mitchell_ips_block },
-	{ "blockj", "block", "Block Block (Japan 910910)", "1991", "Capcom", "Mitchell", "pangnv:block", 270, 0, mitchell_romr_blockj, mitchell_roml_blockj, mitchell_ipp_block, mitchell_ipf_block, mitchell_ips_block },
-	{ "blockbl", "block", "Block Block (bootleg)", "1991", "bootleg", "Mitchell", "pangnv:blockbl", 270, 0, mitchell_romr_blockbl, mitchell_roml_blockbl, mitchell_ipp_block, mitchell_ipf_block, mitchell_ips_block },
+	{ "blockr2", "block", "Block Block (World 910910)", "1991", "Capcom", "Mitchell", "pangnv:block", 270, 0, mitchell_romr_blockr2, mitchell_roml_blockr2, mitchell_ipp_block, mitchell_ipf_block, mitchell_ips_block, mitchell_ipa_block },
+	{ "blockj", "block", "Block Block (Japan 910910)", "1991", "Capcom", "Mitchell", "pangnv:block", 270, 0, mitchell_romr_blockj, mitchell_roml_blockj, mitchell_ipp_block, mitchell_ipf_block, mitchell_ips_block, mitchell_ipa_block },
+	{ "blockbl", "block", "Block Block (bootleg)", "1991", "bootleg", "Mitchell", "pangnv:blockbl", 270, 0, mitchell_romr_blockbl, mitchell_roml_blockbl, mitchell_ipp_block, mitchell_ipf_block, mitchell_ips_block, mitchell_ipa_block },
 };
 #define MITCHELL_GAME_COUNT 39

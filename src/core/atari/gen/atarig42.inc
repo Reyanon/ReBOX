@@ -390,6 +390,11 @@ static const rbx_ipt_field atarig42_ipf_roadriot[] = {
 	{ 0x8, 0x0, RBX_IPT_SERVICE1, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf0, 0x0, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarig42_ipa_roadriot[] = {
+	{ 13, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 14, 100, 16, 16, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarig42_ipp_roadriot[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 1 },
@@ -401,9 +406,9 @@ static const rbx_ipt_port atarig42_ipp_roadriot[] = {
 };
 
 static const rbx_game atarig42_games[] = {
-	{ "roadriot", NULL, "Road Riot 4WD (04 Dec 1991, conversion kit)", "1991", "Atari Games", "Atari G42", "atarig42_0x200:roadriot", 0, 0, atarig42_romr_roadriot, atarig42_roml_roadriot, atarig42_ipp_roadriot, atarig42_ipf_roadriot, atarig42_ips_roadriot },
-	{ "roadriota", "roadriot", "Road Riot 4WD (13 Nov 1991, conversion kit)", "1991", "Atari Games", "Atari G42", "atarig42_0x200:roadriot", 0, 0, atarig42_romr_roadriota, atarig42_roml_roadriota, atarig42_ipp_roadriot, atarig42_ipf_roadriot, atarig42_ips_roadriot },
-	{ "roadriotb", "roadriot", "Road Riot 4WD (04 Jun 1991, dedicated twin)", "1991", "Atari Games", "Atari G42", "atarig42_0x200:roadriot", 0, 0, atarig42_romr_roadriotb, atarig42_roml_roadriotb, atarig42_ipp_roadriot, atarig42_ipf_roadriot, atarig42_ips_roadriot },
+	{ "roadriot", NULL, "Road Riot 4WD (04 Dec 1991, conversion kit)", "1991", "Atari Games", "Atari G42", "atarig42_0x200:roadriot", 0, 0, atarig42_romr_roadriot, atarig42_roml_roadriot, atarig42_ipp_roadriot, atarig42_ipf_roadriot, atarig42_ips_roadriot, atarig42_ipa_roadriot },
+	{ "roadriota", "roadriot", "Road Riot 4WD (13 Nov 1991, conversion kit)", "1991", "Atari Games", "Atari G42", "atarig42_0x200:roadriot", 0, 0, atarig42_romr_roadriota, atarig42_roml_roadriota, atarig42_ipp_roadriot, atarig42_ipf_roadriot, atarig42_ips_roadriot, atarig42_ipa_roadriot },
+	{ "roadriotb", "roadriot", "Road Riot 4WD (04 Jun 1991, dedicated twin)", "1991", "Atari Games", "Atari G42", "atarig42_0x200:roadriot", 0, 0, atarig42_romr_roadriotb, atarig42_roml_roadriotb, atarig42_ipp_roadriot, atarig42_ipf_roadriot, atarig42_ips_roadriot, atarig42_ipa_roadriot },
 	{ "dangerex", NULL, "Danger Express (prototype)", "1992", "Atari Games", "Atari G42", "atarig42_0x400:dangerex", 0, 0, atarig42_romr_dangerex, atarig42_roml_dangerex, atarig42_ipp_dangerex, atarig42_ipf_dangerex, atarig42_ips_dangerex },
 	{ "guardian", NULL, "Guardians of the 'Hood", "1992", "Atari Games", "Atari G42", "atarig42_0x400:guardian", 0, 0, atarig42_romr_guardian, atarig42_roml_guardian, atarig42_ipp_guardian, atarig42_ipf_guardian, atarig42_ips_guardian },
 };

@@ -3242,6 +3242,11 @@ static const rbx_ipt_field namcos1_ipf_quester[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog namcos1_ipa_quester[] = {
+	{ 26, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 27, 30, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port namcos1_ipp_quester[] = {
 	{ "CONTROL0", 0, 5 },
 	{ "CONTROL1", 5, 5 },
@@ -3704,8 +3709,8 @@ static const rbx_game namcos1_games[] = {
 	{ "dspirit2", "dspirit", "Dragon Spirit (DS2)", "1987", "Namco", "Namco System 1", "ns1:dspirit", 90, 0, namcos1_romr_dspirit2, namcos1_roml_dspirit2, namcos1_ipp_dspirit, namcos1_ipf_dspirit, namcos1_ips_dspirit },
 	{ "dspirit1", "dspirit", "Dragon Spirit (old version (DS1))", "1987", "Namco", "Namco System 1", "ns1:dspirit", 90, 0, namcos1_romr_dspirit1, namcos1_roml_dspirit1, namcos1_ipp_dspirit, namcos1_ipf_dspirit, namcos1_ips_dspirit },
 	{ "blazer", NULL, "Blazer (Japan)", "1987", "Namco", "Namco System 1", "ns1:blazer", 90, 0, namcos1_romr_blazer, namcos1_roml_blazer, namcos1_ipp_ns1, namcos1_ipf_ns1, namcos1_ips_ns1 },
-	{ "quester", NULL, "Quester (Japan)", "1987", "Namco", "Namco System 1", "quester:quester", 90, 0, namcos1_romr_quester, namcos1_roml_quester, namcos1_ipp_quester, namcos1_ipf_quester, namcos1_ips_quester },
-	{ "questers", "quester", "Quester Special Edition (Japan)", "1987", "Namco", "Namco System 1", "quester:quester", 90, 0, namcos1_romr_questers, namcos1_roml_questers, namcos1_ipp_quester, namcos1_ipf_quester, namcos1_ips_quester },
+	{ "quester", NULL, "Quester (Japan)", "1987", "Namco", "Namco System 1", "quester:quester", 90, 0, namcos1_romr_quester, namcos1_roml_quester, namcos1_ipp_quester, namcos1_ipf_quester, namcos1_ips_quester, namcos1_ipa_quester },
+	{ "questers", "quester", "Quester Special Edition (Japan)", "1987", "Namco", "Namco System 1", "quester:quester", 90, 0, namcos1_romr_questers, namcos1_roml_questers, namcos1_ipp_quester, namcos1_ipf_quester, namcos1_ips_quester, namcos1_ipa_quester },
 	{ "pacmania", NULL, "Pac-Mania", "1987", "Namco", "Namco System 1", "ns1:pacmania", 270, 0, namcos1_romr_pacmania, namcos1_roml_pacmania, namcos1_ipp_pacmania, namcos1_ipf_pacmania, namcos1_ips_pacmania },
 	{ "pacmaniao", "pacmania", "Pac-Mania (111187 sound program)", "1987", "Namco", "Namco System 1", "ns1:pacmania", 270, 0, namcos1_romr_pacmaniao, namcos1_roml_pacmaniao, namcos1_ipp_pacmania, namcos1_ipf_pacmania, namcos1_ips_pacmania },
 	{ "pacmaniaj", "pacmania", "Pac-Mania (Japan)", "1987", "Namco", "Namco System 1", "ns1:pacmania", 90, 0, namcos1_romr_pacmaniaj, namcos1_roml_pacmaniaj, namcos1_ipp_pacmania, namcos1_ipf_pacmania, namcos1_ips_pacmania },

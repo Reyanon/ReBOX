@@ -809,6 +809,11 @@ static const rbx_ipt_field nemesis_ipf_citybomb[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 56, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nemesis_ipa_citybomb[] = {
+	{ 32, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 33, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nemesis_ipp_citybomb[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 8 },
@@ -1114,6 +1119,12 @@ static const rbx_ipt_field nemesis_ipf_hcrash[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 49, 0, 5, 1, 0x3, 0x2 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 49, 0, 5, 2, 0x3, 0x2 },
 };
+static const rbx_ipt_analog nemesis_ipa_hcrash[] = {
+	{ 32, 30, 10, 10, 0x0, 0x80, 0 },
+	{ 33, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 34, 25, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nemesis_ipp_hcrash[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 9 },
@@ -1194,6 +1205,10 @@ static const rbx_ipt_field nemesis_ipf_konamigt[] = {
 	{ 0x4, 0x4, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 40, 2, 255, 0, 0x0, 0x0 },
 	{ 0xfa, 0xfa, RBX_IPT_UNUSED, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog nemesis_ipa_konamigt[] = {
+	{ 21, 25, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nemesis_ipp_konamigt[] = {
 	{ "IN0", 0, 8 },
@@ -1671,6 +1686,10 @@ static const rbx_ipt_field nemesis_ipf_rf2[] = {
 	{ 0xfa, 0xfa, RBX_IPT_UNUSED, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nemesis_ipa_rf2[] = {
+	{ 21, 25, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nemesis_ipp_rf2[] = {
 	{ "IN0", 0, 8 },
 	{ "IN1", 8, 2 },
@@ -1873,8 +1892,8 @@ static const rbx_ipt_port nemesis_ipp_twinbee[] = {
 static const rbx_game nemesis_games[] = {
 	{ "nemesis", NULL, "Nemesis (ROM version)", "1985", "Konami", "Konami Nemesis", "nemesis", 0, 0, nemesis_romr_nemesis, nemesis_roml_nemesis, nemesis_ipp_nemesis, nemesis_ipf_nemesis, nemesis_ips_nemesis },
 	{ "nemesisuk", "nemesis", "Nemesis (World?, ROM version)", "1985", "Konami", "Konami Nemesis", "nemesis", 0, 0, nemesis_romr_nemesisuk, nemesis_roml_nemesisuk, nemesis_ipp_nemesuk, nemesis_ipf_nemesuk, nemesis_ips_nemesuk },
-	{ "konamigt", NULL, "Konami GT", "1985", "Konami", "Konami Nemesis", "konamigt", 0, 0, nemesis_romr_konamigt, nemesis_roml_konamigt, nemesis_ipp_konamigt, nemesis_ipf_konamigt, nemesis_ips_konamigt },
-	{ "rf2", "konamigt", "Konami RF2: Red Fighter", "1985", "Konami", "Konami Nemesis", "rf2_gx400", 0, 0, nemesis_romr_rf2, nemesis_roml_rf2, nemesis_ipp_rf2, nemesis_ipf_rf2, nemesis_ips_rf2 },
+	{ "konamigt", NULL, "Konami GT", "1985", "Konami", "Konami Nemesis", "konamigt", 0, 0, nemesis_romr_konamigt, nemesis_roml_konamigt, nemesis_ipp_konamigt, nemesis_ipf_konamigt, nemesis_ips_konamigt, nemesis_ipa_konamigt },
+	{ "rf2", "konamigt", "Konami RF2: Red Fighter", "1985", "Konami", "Konami Nemesis", "rf2_gx400", 0, 0, nemesis_romr_rf2, nemesis_roml_rf2, nemesis_ipp_rf2, nemesis_ipf_rf2, nemesis_ips_rf2, nemesis_ipa_rf2 },
 	{ "twinbee", NULL, "TwinBee (ROM version)", "1985", "Konami", "Konami Nemesis", "gx400", 90, 0, nemesis_romr_twinbee, nemesis_roml_twinbee, nemesis_ipp_twinbee, nemesis_ipf_twinbee, nemesis_ips_twinbee },
 	{ "gradius", "nemesis", "Gradius (Japan, ROM version)", "1985", "Konami", "Konami Nemesis", "gradius", 0, 0, nemesis_romr_gradius, nemesis_roml_gradius, nemesis_ipp_gradius, nemesis_ipf_gradius, nemesis_ips_gradius },
 	{ "gwarrior", NULL, "Galactic Warriors", "1985", "Konami", "Konami Nemesis", "gx400", 0, 0, nemesis_romr_gwarrior, nemesis_roml_gwarrior, nemesis_ipp_gwarrior, nemesis_ipf_gwarrior, nemesis_ips_gwarrior },
@@ -1884,15 +1903,15 @@ static const rbx_game nemesis_games[] = {
 	{ "lifefrce", "salamand", "Lifeforce (US)", "1986", "Konami", "Konami Nemesis", "salamand", 0, 0, nemesis_romr_lifefrce, nemesis_roml_lifefrce, nemesis_ipp_salamand, nemesis_ipf_salamand, nemesis_ips_salamand },
 	{ "lifefrcej", "salamand", "Lifeforce (Japan)", "1987", "Konami", "Konami Nemesis", "salamand", 0, 0, nemesis_romr_lifefrcej, nemesis_roml_lifefrcej, nemesis_ipp_lifefrcj, nemesis_ipf_lifefrcj, nemesis_ips_lifefrcj },
 	{ "blkpnthr", NULL, "Black Panther", "1987", "Konami", "Konami Nemesis", "blkpnthr", 0, 0, nemesis_romr_blkpnthr, nemesis_roml_blkpnthr, nemesis_ipp_blkpnthr, nemesis_ipf_blkpnthr, nemesis_ips_blkpnthr },
-	{ "citybomb", NULL, "City Bomber (World)", "1987", "Konami", "Konami Nemesis", "citybomb", 270, 0, nemesis_romr_citybomb, nemesis_roml_citybomb, nemesis_ipp_citybomb, nemesis_ipf_citybomb, nemesis_ips_citybomb },
-	{ "citybombj", "citybomb", "City Bomber (Japan)", "1987", "Konami", "Konami Nemesis", "citybomb", 270, 0, nemesis_romr_citybombj, nemesis_roml_citybombj, nemesis_ipp_citybomb, nemesis_ipf_citybomb, nemesis_ips_citybomb },
-	{ "hcrash", NULL, "Hyper Crash (version D)", "1987", "Konami", "Konami Nemesis", "hcrash", 0, 0, nemesis_romr_hcrash, nemesis_roml_hcrash, nemesis_ipp_hcrash, nemesis_ipf_hcrash, nemesis_ips_hcrash },
-	{ "hcrashc", "hcrash", "Hyper Crash (version C)", "1987", "Konami", "Konami Nemesis", "hcrash", 0, 0, nemesis_romr_hcrashc, nemesis_roml_hcrashc, nemesis_ipp_hcrash, nemesis_ipf_hcrash, nemesis_ips_hcrash },
+	{ "citybomb", NULL, "City Bomber (World)", "1987", "Konami", "Konami Nemesis", "citybomb", 270, 0, nemesis_romr_citybomb, nemesis_roml_citybomb, nemesis_ipp_citybomb, nemesis_ipf_citybomb, nemesis_ips_citybomb, nemesis_ipa_citybomb },
+	{ "citybombj", "citybomb", "City Bomber (Japan)", "1987", "Konami", "Konami Nemesis", "citybomb", 270, 0, nemesis_romr_citybombj, nemesis_roml_citybombj, nemesis_ipp_citybomb, nemesis_ipf_citybomb, nemesis_ips_citybomb, nemesis_ipa_citybomb },
+	{ "hcrash", NULL, "Hyper Crash (version D)", "1987", "Konami", "Konami Nemesis", "hcrash", 0, 0, nemesis_romr_hcrash, nemesis_roml_hcrash, nemesis_ipp_hcrash, nemesis_ipf_hcrash, nemesis_ips_hcrash, nemesis_ipa_hcrash },
+	{ "hcrashc", "hcrash", "Hyper Crash (version C)", "1987", "Konami", "Konami Nemesis", "hcrash", 0, 0, nemesis_romr_hcrashc, nemesis_roml_hcrashc, nemesis_ipp_hcrash, nemesis_ipf_hcrash, nemesis_ips_hcrash, nemesis_ipa_hcrash },
 	{ "kittenk", NULL, "Kitten Kaboodle", "1988", "Konami", "Konami Nemesis", "nyanpani", 0, 0, nemesis_romr_kittenk, nemesis_roml_kittenk, nemesis_ipp_nyanpani, nemesis_ipf_nyanpani, nemesis_ips_nyanpani },
 	{ "nyanpani", "kittenk", "Nyan Nyan Panic (Japan)", "1988", "Konami", "Konami Nemesis", "nyanpani", 0, 0, nemesis_romr_nyanpani, nemesis_roml_nyanpani, nemesis_ipp_nyanpani, nemesis_ipf_nyanpani, nemesis_ips_nyanpani },
 	{ "bs_gradius", "bubsys", "Gradius (Bubble System)", "1985", "Konami", "Konami Nemesis", "bs_gradius", 0, 0, nemesis_romr_bs_gradius, nemesis_roml_bs_gradius, nemesis_ipp_bs_gradius, nemesis_ipf_bs_gradius, nemesis_ips_bs_gradius },
 	{ "bs_gwarrior", "bubsys", "Galactic Warriors (Bubble System)", "1985", "Konami", "Konami Nemesis", "bubsys", 0, 0, nemesis_romr_bs_gwarrior, nemesis_roml_bs_gwarrior, nemesis_ipp_gwarrior, nemesis_ipf_gwarrior, nemesis_ips_gwarrior },
-	{ "bs_rf2", "bubsys", "Konami RF2: Red Fighter (Bubble System)", "1985", "Konami", "Konami Nemesis", "bs_rf2", 0, 0, nemesis_romr_bs_rf2, nemesis_roml_bs_rf2, nemesis_ipp_rf2, nemesis_ipf_rf2, nemesis_ips_rf2 },
+	{ "bs_rf2", "bubsys", "Konami RF2: Red Fighter (Bubble System)", "1985", "Konami", "Konami Nemesis", "bs_rf2", 0, 0, nemesis_romr_bs_rf2, nemesis_roml_bs_rf2, nemesis_ipp_rf2, nemesis_ipf_rf2, nemesis_ips_rf2, nemesis_ipa_rf2 },
 	{ "bs_twinbee", "bubsys", "TwinBee (Bubble System)", "1985", "Konami", "Konami Nemesis", "bubsys", 90, 0, nemesis_romr_bs_twinbee, nemesis_roml_bs_twinbee, nemesis_ipp_bs_twinbee, nemesis_ipf_bs_twinbee, nemesis_ips_bs_twinbee },
 };
 #define NEMESIS_GAME_COUNT 23

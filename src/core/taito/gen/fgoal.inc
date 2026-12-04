@@ -97,6 +97,11 @@ static const rbx_ipt_field fgoal_ipf_fgoal[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 2, 0, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog fgoal_ipa_fgoal[] = {
+	{ 13, 50, 10, 0, 0x1, 0xfe, 1 },
+	{ 14, 50, 10, 0, 0x1, 0xfe, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port fgoal_ipp_fgoal[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 8 },
@@ -106,7 +111,7 @@ static const rbx_ipt_port fgoal_ipp_fgoal[] = {
 };
 
 static const rbx_game fgoal_games[] = {
-	{ "fgoal", NULL, "Field Goal (set 1)", "1979", "Taito", "Field Goal", "fgoal", 90, 0, fgoal_romr_fgoal, fgoal_roml_fgoal, fgoal_ipp_fgoal, fgoal_ipf_fgoal, fgoal_ips_fgoal },
-	{ "fgoala", "fgoal", "Field Goal (set 2)", "1979", "Taito", "Field Goal", "fgoal", 90, 0, fgoal_romr_fgoala, fgoal_roml_fgoala, fgoal_ipp_fgoal, fgoal_ipf_fgoal, fgoal_ips_fgoal },
+	{ "fgoal", NULL, "Field Goal (set 1)", "1979", "Taito", "Field Goal", "fgoal", 90, 0, fgoal_romr_fgoal, fgoal_roml_fgoal, fgoal_ipp_fgoal, fgoal_ipf_fgoal, fgoal_ips_fgoal, fgoal_ipa_fgoal },
+	{ "fgoala", "fgoal", "Field Goal (set 2)", "1979", "Taito", "Field Goal", "fgoal", 90, 0, fgoal_romr_fgoala, fgoal_roml_fgoala, fgoal_ipp_fgoal, fgoal_ipf_fgoal, fgoal_ips_fgoal, fgoal_ipa_fgoal },
 };
 #define FGOAL_GAME_COUNT 2

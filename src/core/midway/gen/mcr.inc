@@ -1031,6 +1031,13 @@ static const rbx_ipt_field mcr_ipf_demoderb[] = {
 	{ 0x80, 0x80, RBX_IPT_BUTTON2, 4, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_demoderb[] = {
+	{ 10, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 11, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 14, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 15, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_demoderb[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 2 },
@@ -1093,6 +1100,13 @@ static const rbx_ipt_field mcr_ipf_demoderbc[] = {
 	{ 0x40, 0x40, RBX_IPT_BUTTON1, 4, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_BUTTON2, 4, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 14, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr_ipa_demoderbc[] = {
+	{ 10, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 11, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 14, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 15, 50, 10, 10, 0x0, 0x3f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr_ipp_demoderbc[] = {
 	{ "ssio:IP0", 0, 8 },
@@ -1191,6 +1205,11 @@ static const rbx_ipt_field mcr_ipf_dotron[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_dotron[] = {
+	{ 8, 50, 10, 10, 0x0, 0x7f, 1 },
+	{ 22, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_dotron[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 2 },
@@ -1234,6 +1253,11 @@ static const rbx_ipt_field mcr_ipf_dotrone[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr_ipa_dotrone[] = {
+	{ 8, 50, 10, 10, 0x0, 0x7f, 1 },
+	{ 22, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr_ipp_dotrone[] = {
 	{ "ssio:IP0", 0, 8 },
@@ -1390,6 +1414,10 @@ static const rbx_ipt_field mcr_ipf_kick[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_kick[] = {
+	{ 8, 3, 50, 50, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_kick[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 1 },
@@ -1428,6 +1456,11 @@ static const rbx_ipt_field mcr_ipf_kickc[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr_ipa_kickc[] = {
+	{ 8, 3, 50, 50, 0x0, 0xff, 1 },
+	{ 17, 3, 50, 50, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr_ipp_kickc[] = {
 	{ "ssio:IP0", 0, 8 },
@@ -1468,6 +1501,12 @@ static const rbx_ipt_field mcr_ipf_kroozr[] = {
 	{ 0xff, 0x64, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 4, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr_ipa_kroozr[] = {
+	{ 14, 100, 52, 52, 0x30, 0x98, 0 },
+	{ 18, 100, 52, 52, 0x30, 0x98, 0 },
+	{ 20, 40, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr_ipp_kroozr[] = {
 	{ "ssio:IP0", 0, 8 },
@@ -1766,6 +1805,11 @@ static const rbx_ipt_field mcr_ipf_tron[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_tron[] = {
+	{ 8, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 25, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_tron[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 1 },
@@ -1818,6 +1862,10 @@ static const rbx_ipt_field mcr_ipf_tron3[] = {
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_tron3[] = {
+	{ 8, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_tron3[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 1 },
@@ -1859,6 +1907,11 @@ static const rbx_ipt_field mcr_ipf_twotiger[] = {
 	{ 0xc0, 0xc0, RBX_IPT_UNUSED, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_twotiger[] = {
+	{ 8, 100, 10, 10, 0x0, 0xce, 0 },
+	{ 9, 100, 10, 10, 0x0, 0xce, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_twotiger[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 1 },
@@ -1891,6 +1944,11 @@ static const rbx_ipt_field mcr_ipf_twotigrc[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNKNOWN, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr_ipa_twotigrc[] = {
+	{ 8, 10, 10, 10, 0x0, 0xff, 1 },
+	{ 15, 10, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr_ipp_twotigrc[] = {
 	{ "ssio:IP0", 0, 8 },
@@ -1936,6 +1994,13 @@ static const rbx_ipt_field mcr_ipf_wacko[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr_ipa_wacko[] = {
+	{ 8, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 9, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 22, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 23, 50, 10, 10, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr_ipp_wacko[] = {
 	{ "ssio:IP0", 0, 8 },
 	{ "ssio:IP1", 8, 1 },
@@ -1950,24 +2015,24 @@ static const rbx_ipt_port mcr_ipp_wacko[] = {
 
 static const rbx_game mcr_games[] = {
 	{ "solarfox", NULL, "Solar Fox (upright)", "1981", "Bally Midway", "Midway MCR", "mcr_90009:solarfox", 90, 0, mcr_romr_solarfox, mcr_roml_solarfox, mcr_ipp_solarfox, mcr_ipf_solarfox, mcr_ips_solarfox },
-	{ "kick", NULL, "Kick (upright)", "1981", "Midway", "Midway MCR", "mcr_90009:kick", 90, 0, mcr_romr_kick, mcr_roml_kick, mcr_ipp_kick, mcr_ipf_kick, mcr_ips_kick },
-	{ "kickman", "kick", "Kickman (upright)", "1981", "Midway", "Midway MCR", "mcr_90009:kick", 90, 0, mcr_romr_kickman, mcr_roml_kickman, mcr_ipp_kick, mcr_ipf_kick, mcr_ips_kick },
-	{ "kickc", "kick", "Kick (cocktail)", "1981", "Midway", "Midway MCR", "mcr_90009:kick", 90, 0, mcr_romr_kickc, mcr_roml_kickc, mcr_ipp_kickc, mcr_ipf_kickc, mcr_ips_kickc },
+	{ "kick", NULL, "Kick (upright)", "1981", "Midway", "Midway MCR", "mcr_90009:kick", 90, 0, mcr_romr_kick, mcr_roml_kick, mcr_ipp_kick, mcr_ipf_kick, mcr_ips_kick, mcr_ipa_kick },
+	{ "kickman", "kick", "Kickman (upright)", "1981", "Midway", "Midway MCR", "mcr_90009:kick", 90, 0, mcr_romr_kickman, mcr_roml_kickman, mcr_ipp_kick, mcr_ipf_kick, mcr_ips_kick, mcr_ipa_kick },
+	{ "kickc", "kick", "Kick (cocktail)", "1981", "Midway", "Midway MCR", "mcr_90009:kick", 90, 0, mcr_romr_kickc, mcr_roml_kickc, mcr_ipp_kickc, mcr_ipf_kickc, mcr_ips_kickc, mcr_ipa_kickc },
 	{ "dpoker", NULL, "Draw Poker (Bally, 03-20)", "1985", "Bally", "Midway MCR", "mcr_90009_dp:dpoker", 0, 0, mcr_romr_dpoker, mcr_roml_dpoker, mcr_ipp_dpoker, mcr_ipf_dpoker, mcr_ips_dpoker },
 	{ "shollow", NULL, "Satan's Hollow (set 1)", "1981", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_shollow, mcr_roml_shollow, mcr_ipp_shollow, mcr_ipf_shollow, mcr_ips_shollow },
 	{ "shollow2", "shollow", "Satan's Hollow (set 2)", "1981", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_shollow2, mcr_roml_shollow2, mcr_ipp_shollow, mcr_ipf_shollow, mcr_ips_shollow },
-	{ "tron", NULL, "Tron (8/9)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron, mcr_roml_tron, mcr_ipp_tron, mcr_ipf_tron, mcr_ips_tron },
-	{ "tron2", "tron", "Tron (6/25)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron2, mcr_roml_tron2, mcr_ipp_tron, mcr_ipf_tron, mcr_ips_tron },
-	{ "tron3", "tron", "Tron (6/17)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron3, mcr_roml_tron3, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3 },
-	{ "tron4", "tron", "Tron (6/15)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron4, mcr_roml_tron4, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3 },
-	{ "tron5", "tron", "Tron (5/12)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron5, mcr_roml_tron5, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3 },
-	{ "tronger", "tron", "Tron (Germany)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tronger, mcr_roml_tronger, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3 },
+	{ "tron", NULL, "Tron (8/9)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron, mcr_roml_tron, mcr_ipp_tron, mcr_ipf_tron, mcr_ips_tron, mcr_ipa_tron },
+	{ "tron2", "tron", "Tron (6/25)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron2, mcr_roml_tron2, mcr_ipp_tron, mcr_ipf_tron, mcr_ips_tron, mcr_ipa_tron },
+	{ "tron3", "tron", "Tron (6/17)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron3, mcr_roml_tron3, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3, mcr_ipa_tron3 },
+	{ "tron4", "tron", "Tron (6/15)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron4, mcr_roml_tron4, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3, mcr_ipa_tron3 },
+	{ "tron5", "tron", "Tron (5/12)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tron5, mcr_roml_tron5, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3, mcr_ipa_tron3 },
+	{ "tronger", "tron", "Tron (Germany)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 90, 0, mcr_romr_tronger, mcr_roml_tronger, mcr_ipp_tron3, mcr_ipf_tron3, mcr_ips_tron3, mcr_ipa_tron3 },
 	{ "domino", NULL, "Domino Man (set 1)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 0, 0, mcr_romr_domino, mcr_roml_domino, mcr_ipp_domino, mcr_ipf_domino, mcr_ips_domino },
 	{ "dominoa", "domino", "Domino Man (set 2)", "1982", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 0, 0, mcr_romr_dominoa, mcr_roml_dominoa, mcr_ipp_domino, mcr_ipf_domino, mcr_ips_domino },
-	{ "wacko", NULL, "Wacko", "1982", "Bally Midway", "Midway MCR", "mcr_90010:wacko", 0, 0, mcr_romr_wacko, mcr_roml_wacko, mcr_ipp_wacko, mcr_ipf_wacko, mcr_ips_wacko },
-	{ "twotigerc", "twotiger", "Two Tigers (Tron conversion)", "1984", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 0, 0, mcr_romr_twotigerc, mcr_roml_twotigerc, mcr_ipp_twotigrc, mcr_ipf_twotigrc, mcr_ips_twotigrc },
-	{ "twotiger", NULL, "Two Tigers (dedicated)", "1984", "Bally Midway", "Midway MCR", "mcr_90010_tt:twotiger", 0, RBX_GF_IMPERFECT_SND, mcr_romr_twotiger, mcr_roml_twotiger, mcr_ipp_twotiger, mcr_ipf_twotiger, mcr_ips_twotiger },
-	{ "kroozr", NULL, "Kozmik Kroozr", "1982", "Bally Midway", "Midway MCR", "mcr_90010:kroozr", 0, 0, mcr_romr_kroozr, mcr_roml_kroozr, mcr_ipp_kroozr, mcr_ipf_kroozr, mcr_ips_kroozr },
+	{ "wacko", NULL, "Wacko", "1982", "Bally Midway", "Midway MCR", "mcr_90010:wacko", 0, 0, mcr_romr_wacko, mcr_roml_wacko, mcr_ipp_wacko, mcr_ipf_wacko, mcr_ips_wacko, mcr_ipa_wacko },
+	{ "twotigerc", "twotiger", "Two Tigers (Tron conversion)", "1984", "Bally Midway", "Midway MCR", "mcr_90010:mcr_90010", 0, 0, mcr_romr_twotigerc, mcr_roml_twotigerc, mcr_ipp_twotigrc, mcr_ipf_twotigrc, mcr_ips_twotigrc, mcr_ipa_twotigrc },
+	{ "twotiger", NULL, "Two Tigers (dedicated)", "1984", "Bally Midway", "Midway MCR", "mcr_90010_tt:twotiger", 0, RBX_GF_IMPERFECT_SND, mcr_romr_twotiger, mcr_roml_twotiger, mcr_ipp_twotiger, mcr_ipf_twotiger, mcr_ips_twotiger, mcr_ipa_twotiger },
+	{ "kroozr", NULL, "Kozmik Kroozr", "1982", "Bally Midway", "Midway MCR", "mcr_90010:kroozr", 0, 0, mcr_romr_kroozr, mcr_roml_kroozr, mcr_ipp_kroozr, mcr_ipf_kroozr, mcr_ips_kroozr, mcr_ipa_kroozr },
 	{ "journey", NULL, "Journey", "1983", "Bally Midway", "Midway MCR", "mcr_91475:journey", 90, 0, mcr_romr_journey, mcr_roml_journey, mcr_ipp_journey, mcr_ipf_journey, mcr_ips_journey },
 	{ "tapper", NULL, "Tapper (Budweiser, 1/27/84)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_tapper, mcr_roml_tapper, mcr_ipp_tapper, mcr_ipf_tapper, mcr_ips_tapper },
 	{ "tapperg", "tapper", "Tapper (Budweiser, 1/27/84 - Alternate graphics)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_tapperg, mcr_roml_tapperg, mcr_ipp_tapper, mcr_ipf_tapper, mcr_ips_tapper },
@@ -1976,12 +2041,12 @@ static const rbx_game mcr_games[] = {
 	{ "sutapper", "tapper", "Tapper (Suntory)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_sutapper, mcr_roml_sutapper, mcr_ipp_tapper, mcr_ipf_tapper, mcr_ips_tapper },
 	{ "rbtapper", "tapper", "Tapper (Root Beer)", "1984", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_rbtapper, mcr_roml_rbtapper, mcr_ipp_tapper, mcr_ipf_tapper, mcr_ips_tapper },
 	{ "timber", NULL, "Timber", "1984", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_timber, mcr_roml_timber, mcr_ipp_timber, mcr_ipf_timber, mcr_ips_timber },
-	{ "dotron", NULL, "Discs of Tron (Upright, 10/4/83)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_dotron, mcr_roml_dotron, mcr_ipp_dotron, mcr_ipf_dotron, mcr_ips_dotron },
-	{ "dotrona", "dotron", "Discs of Tron (Upright, 9/22/83)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_dotrona, mcr_roml_dotrona, mcr_ipp_dotron, mcr_ipf_dotron, mcr_ips_dotron },
-	{ "dotrone", "dotron", "Discs of Tron (Environmental)", "1983", "Bally Midway", "Midway MCR", "mcr_91490_snt:dotrone", 0, 0, mcr_romr_dotrone, mcr_roml_dotrone, mcr_ipp_dotrone, mcr_ipf_dotrone, mcr_ips_dotrone },
-	{ "dotronep", "dotron", "Discs of Tron (Environmental, prototype, 8/9/83)", "1983", "Bally Midway", "Midway MCR", "mcr_91490_snt:dotrone", 0, 0, mcr_romr_dotronep, mcr_roml_dotronep, mcr_ipp_dotrone, mcr_ipf_dotrone, mcr_ips_dotrone },
+	{ "dotron", NULL, "Discs of Tron (Upright, 10/4/83)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_dotron, mcr_roml_dotron, mcr_ipp_dotron, mcr_ipf_dotron, mcr_ips_dotron, mcr_ipa_dotron },
+	{ "dotrona", "dotron", "Discs of Tron (Upright, 9/22/83)", "1983", "Bally Midway", "Midway MCR", "mcr_91490:mcr_91490", 0, 0, mcr_romr_dotrona, mcr_roml_dotrona, mcr_ipp_dotron, mcr_ipf_dotron, mcr_ips_dotron, mcr_ipa_dotron },
+	{ "dotrone", "dotron", "Discs of Tron (Environmental)", "1983", "Bally Midway", "Midway MCR", "mcr_91490_snt:dotrone", 0, 0, mcr_romr_dotrone, mcr_roml_dotrone, mcr_ipp_dotrone, mcr_ipf_dotrone, mcr_ips_dotrone, mcr_ipa_dotrone },
+	{ "dotronep", "dotron", "Discs of Tron (Environmental, prototype, 8/9/83)", "1983", "Bally Midway", "Midway MCR", "mcr_91490_snt:dotrone", 0, 0, mcr_romr_dotronep, mcr_roml_dotronep, mcr_ipp_dotrone, mcr_ipf_dotrone, mcr_ips_dotrone, mcr_ipa_dotrone },
 	{ "nflfoot", NULL, "NFL Football", "1983", "Bally Midway", "Midway MCR", "mcr_91490_ipu:nflfoot", 0, RBX_GF_NOT_WORKING, mcr_romr_nflfoot, mcr_roml_nflfoot, mcr_ipp_nflfoot, mcr_ipf_nflfoot, mcr_ips_nflfoot },
-	{ "demoderb", NULL, "Demolition Derby", "1984", "Bally Midway", "Midway MCR", "mcr_91490_tcs:demoderb", 0, 0, mcr_romr_demoderb, mcr_roml_demoderb, mcr_ipp_demoderb, mcr_ipf_demoderb, mcr_ips_demoderb },
-	{ "demoderbc", "demoderb", "Demolition Derby (cocktail)", "1984", "Bally Midway", "Midway MCR", "mcr_91490_tcs:demoderb", 0, 0, mcr_romr_demoderbc, mcr_roml_demoderbc, mcr_ipp_demoderbc, mcr_ipf_demoderbc, mcr_ips_demoderbc },
+	{ "demoderb", NULL, "Demolition Derby", "1984", "Bally Midway", "Midway MCR", "mcr_91490_tcs:demoderb", 0, 0, mcr_romr_demoderb, mcr_roml_demoderb, mcr_ipp_demoderb, mcr_ipf_demoderb, mcr_ips_demoderb, mcr_ipa_demoderb },
+	{ "demoderbc", "demoderb", "Demolition Derby (cocktail)", "1984", "Bally Midway", "Midway MCR", "mcr_91490_tcs:demoderb", 0, 0, mcr_romr_demoderbc, mcr_roml_demoderbc, mcr_ipp_demoderbc, mcr_ipf_demoderbc, mcr_ips_demoderbc, mcr_ipa_demoderbc },
 };
 #define MCR_GAME_COUNT 34

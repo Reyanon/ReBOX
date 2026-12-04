@@ -571,6 +571,12 @@ static unsigned int border_color(void)
 }
 
 // Fill outside the game area. Full screen has no outside
+// the artwork's tint: Settings Display > Artwork opacity (issue #33: Off opaque, then 90% .. 10%)
+static unsigned int art_tint(void)
+{
+	const int k = g_settings.art_opacity >= 0 && g_settings.art_opacity <= 9 ? g_settings.art_opacity : 0;
+	return RGBA8(255, 255, 255, (unsigned)(255 * (10 - k) / 10));
+}
 static void draw_border(void)
 {
 	if (g_settings.border == RBX_BORDER_BLACK || g_settings.aspect == RBX_ASPECT_FULL)
@@ -653,8 +659,9 @@ static void draw_scaled(vita2d_texture *tex)
 	if (lay) {
 		for (int i = 0; i < s_lay.n; i++)
 			if (!s_lay.over[i])
-				vita2d_draw_texture_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
-					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]));
+				vita2d_draw_texture_tint_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
+					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]),
+					art_tint());
 	} else
 		draw_border();
 	int vx, vy, vw, vh;   // (the part of the buffer drawn: Display > Monitor, Crop)
@@ -673,8 +680,9 @@ static void draw_scaled(vita2d_texture *tex)
 	if (lay)
 		for (int i = 0; i < s_lay.n; i++)
 			if (s_lay.over[i])
-				vita2d_draw_texture_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
-					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]));
+				vita2d_draw_texture_tint_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
+					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]),
+					art_tint());
 }
 
 int rbx_video_picture_rect(int *x, int *y, int *w, int *h)

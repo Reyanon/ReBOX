@@ -1775,6 +1775,13 @@ static const rbx_ipt_field dec0_ipf_bandit[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dec0_ipa_bandit[] = {
+	{ 39, 50, 24, 24, 0x0, 0xfff, 1 },
+	{ 40, 50, 24, 24, 0x0, 0xfff, 0 },
+	{ 41, 50, 24, 24, 0x0, 0xfff, 1 },
+	{ 42, 50, 24, 24, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dec0_ipp_bandit[] = {
 	{ "INPUTS", 0, 14 },
 	{ "SYSTEM", 14, 7 },
@@ -1861,6 +1868,13 @@ static const rbx_ipt_field dec0_ipf_birdtry[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog dec0_ipa_birdtry[] = {
+	{ 34, 50, 24, 24, 0x0, 0xfff, 1 },
+	{ 35, 50, 24, 24, 0x0, 0xfff, 0 },
+	{ 36, 50, 24, 24, 0x0, 0xfff, 1 },
+	{ 37, 50, 24, 24, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port dec0_ipp_birdtry[] = {
 	{ "INPUTS", 0, 14 },
@@ -2270,6 +2284,11 @@ static const rbx_ipt_field dec0_ipf_hbarrel[] = {
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dec0_ipa_hbarrel[] = {
+	{ 32, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 33, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dec0_ipp_hbarrel[] = {
 	{ "INPUTS", 0, 14 },
 	{ "SYSTEM", 14, 7 },
@@ -2432,6 +2451,11 @@ static const rbx_ipt_field dec0_ipf_midres[] = {
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dec0_ipa_midres[] = {
+	{ 36, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 37, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dec0_ipp_midres[] = {
 	{ "INPUTS", 0, 16 },
 	{ "SYSTEM", 16, 8 },
@@ -2515,6 +2539,11 @@ static const rbx_ipt_field dec0_ipf_midres2[] = {
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog dec0_ipa_midres2[] = {
+	{ 36, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 37, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port dec0_ipp_midres2[] = {
 	{ "INPUTS", 0, 16 },
 	{ "SYSTEM", 16, 8 },
@@ -2594,6 +2623,11 @@ static const rbx_ipt_field dec0_ipf_midresb[] = {
 	{ 0x8000, 0x8000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 30, 2, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog dec0_ipa_midresb[] = {
+	{ 33, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 34, 10, 1, 1, 0x0, 0xffff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port dec0_ipp_midresb[] = {
 	{ "INPUTS", 0, 14 },
@@ -2768,20 +2802,20 @@ static const rbx_ipt_port dec0_ipp_slyspy[] = {
 };
 
 static const rbx_game dec0_games[] = {
-	{ "hbarrel", NULL, "Heavy Barrel (World)", "1987", "Data East Corporation", "DECO dec0", "hbarrel", 270, 0, dec0_romr_hbarrel, dec0_roml_hbarrel, dec0_ipp_hbarrel, dec0_ipf_hbarrel, dec0_ips_hbarrel },
-	{ "hbarrelu", "hbarrel", "Heavy Barrel (US, revision 3)", "1987", "Data East USA", "DECO dec0", "hbarrel", 270, 0, dec0_romr_hbarrelu, dec0_roml_hbarrelu, dec0_ipp_hbarrel, dec0_ipf_hbarrel, dec0_ips_hbarrel },
-	{ "hbarrelua", "hbarrel", "Heavy Barrel (US, revision 1)", "1987", "Data East USA", "DECO dec0", "hbarrel", 270, 0, dec0_romr_hbarrelua, dec0_roml_hbarrelua, dec0_ipp_hbarrel, dec0_ipf_hbarrel, dec0_ips_hbarrel },
+	{ "hbarrel", NULL, "Heavy Barrel (World)", "1987", "Data East Corporation", "DECO dec0", "hbarrel", 270, 0, dec0_romr_hbarrel, dec0_roml_hbarrel, dec0_ipp_hbarrel, dec0_ipf_hbarrel, dec0_ips_hbarrel, dec0_ipa_hbarrel },
+	{ "hbarrelu", "hbarrel", "Heavy Barrel (US, revision 3)", "1987", "Data East USA", "DECO dec0", "hbarrel", 270, 0, dec0_romr_hbarrelu, dec0_roml_hbarrelu, dec0_ipp_hbarrel, dec0_ipf_hbarrel, dec0_ips_hbarrel, dec0_ipa_hbarrel },
+	{ "hbarrelua", "hbarrel", "Heavy Barrel (US, revision 1)", "1987", "Data East USA", "DECO dec0", "hbarrel", 270, 0, dec0_romr_hbarrelua, dec0_roml_hbarrelua, dec0_ipp_hbarrel, dec0_ipf_hbarrel, dec0_ips_hbarrel, dec0_ipa_hbarrel },
 	{ "baddudes", NULL, "Bad Dudes vs. Dragonninja (US, revision 1)", "1988", "Data East USA", "DECO dec0", "baddudes", 0, 0, dec0_romr_baddudes, dec0_roml_baddudes, dec0_ipp_baddudes, dec0_ipf_baddudes, dec0_ips_baddudes },
 	{ "drgninja", "baddudes", "Dragonninja (Japan, revision 1)", "1988", "Data East Corporation", "DECO dec0", "baddudes", 0, 0, dec0_romr_drgninja, dec0_roml_drgninja, dec0_ipp_drgninja, dec0_ipf_drgninja, dec0_ips_drgninja },
-	{ "birdtry", NULL, "Birdie Try (Japan, revision 2, revision 1 MCU)", "1988", "Data East Corporation", "DECO dec0", "birdtry", 270, 0, dec0_romr_birdtry, dec0_roml_birdtry, dec0_ipp_birdtry, dec0_ipf_birdtry, dec0_ips_birdtry },
-	{ "birdtrya", "birdtry", "Birdie Try (Japan, revision 2)", "1988", "Data East Corporation", "DECO dec0", "birdtry", 270, 0, dec0_romr_birdtrya, dec0_roml_birdtrya, dec0_ipp_birdtry, dec0_ipf_birdtry, dec0_ips_birdtry },
-	{ "birdtryb", "birdtry", "Birdie Try (Japan, sample version)", "1988", "Data East Corporation", "DECO dec0", "birdtry", 270, 0, dec0_romr_birdtryb, dec0_roml_birdtryb, dec0_ipp_birdtry, dec0_ipf_birdtry, dec0_ips_birdtry },
+	{ "birdtry", NULL, "Birdie Try (Japan, revision 2, revision 1 MCU)", "1988", "Data East Corporation", "DECO dec0", "birdtry", 270, 0, dec0_romr_birdtry, dec0_roml_birdtry, dec0_ipp_birdtry, dec0_ipf_birdtry, dec0_ips_birdtry, dec0_ipa_birdtry },
+	{ "birdtrya", "birdtry", "Birdie Try (Japan, revision 2)", "1988", "Data East Corporation", "DECO dec0", "birdtry", 270, 0, dec0_romr_birdtrya, dec0_roml_birdtrya, dec0_ipp_birdtry, dec0_ipf_birdtry, dec0_ips_birdtry, dec0_ipa_birdtry },
+	{ "birdtryb", "birdtry", "Birdie Try (Japan, sample version)", "1988", "Data East Corporation", "DECO dec0", "birdtry", 270, 0, dec0_romr_birdtryb, dec0_roml_birdtryb, dec0_ipp_birdtry, dec0_ipf_birdtry, dec0_ips_birdtry, dec0_ipa_birdtry },
 	{ "robocop", NULL, "Robocop (World, revision 4)", "1988", "Data East Corporation", "DECO dec0", "robocop", 0, 0, dec0_romr_robocop, dec0_roml_robocop, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },
 	{ "robocopw", "robocop", "Robocop (World, revision 3)", "1988", "Data East Corporation", "DECO dec0", "robocop", 0, 0, dec0_romr_robocopw, dec0_roml_robocopw, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },
 	{ "robocopj", "robocop", "Robocop (Japan)", "1988", "Data East Corporation", "DECO dec0", "robocop", 0, 0, dec0_romr_robocopj, dec0_roml_robocopj, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },
 	{ "robocopu", "robocop", "Robocop (US, revision 1)", "1988", "Data East USA", "DECO dec0", "robocop", 0, 0, dec0_romr_robocopu, dec0_roml_robocopu, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },
 	{ "robocopu0", "robocop", "Robocop (US, revision 0)", "1988", "Data East USA", "DECO dec0", "robocop", 0, 0, dec0_romr_robocopu0, dec0_roml_robocopu0, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },
-	{ "bandit", NULL, "Bandit (US prototype)", "1989", "Data East USA / Incredible Technologies", "DECO dec0", "bandit", 90, RBX_GF_IMPERFECT_GFX, dec0_romr_bandit, dec0_roml_bandit, dec0_ipp_bandit, dec0_ipf_bandit, dec0_ips_bandit },
+	{ "bandit", NULL, "Bandit (US prototype)", "1989", "Data East USA / Incredible Technologies", "DECO dec0", "bandit", 90, RBX_GF_IMPERFECT_GFX, dec0_romr_bandit, dec0_roml_bandit, dec0_ipp_bandit, dec0_ipf_bandit, dec0_ips_bandit, dec0_ipa_bandit },
 	{ "hippodrm", NULL, "Hippodrome (US)", "1989", "Data East USA", "DECO dec0", "hippodrm", 0, 0, dec0_romr_hippodrm, dec0_roml_hippodrm, dec0_ipp_hippodrm, dec0_ipf_hippodrm, dec0_ips_hippodrm },
 	{ "ffantasy", "hippodrm", "Fighting Fantasy (Japan, revision 3)", "1989", "Data East Corporation", "DECO dec0", "hippodrm", 0, 0, dec0_romr_ffantasy, dec0_roml_ffantasy, dec0_ipp_ffantasy, dec0_ipf_ffantasy, dec0_ips_ffantasy },
 	{ "ffantasyj", "hippodrm", "Fighting Fantasy (Japan, revision 2)", "1989", "Data East Corporation", "DECO dec0", "hippodrm", 0, 0, dec0_romr_ffantasyj, dec0_roml_ffantasyj, dec0_ipp_ffantasy, dec0_ipf_ffantasy, dec0_ips_ffantasy },
@@ -2792,16 +2826,16 @@ static const rbx_game dec0_games[] = {
 	{ "slyspy", "secretag", "Sly Spy (US, revision 4)", "1989", "Data East USA", "DECO dec0", "slyspy", 0, 0, dec0_romr_slyspy, dec0_roml_slyspy, dec0_ipp_slyspy, dec0_ipf_slyspy, dec0_ips_slyspy },
 	{ "slyspy3", "secretag", "Sly Spy (US, revision 3)", "1989", "Data East USA", "DECO dec0", "slyspy", 0, 0, dec0_romr_slyspy3, dec0_roml_slyspy3, dec0_ipp_slyspy, dec0_ipf_slyspy, dec0_ips_slyspy },
 	{ "slyspy2", "secretag", "Sly Spy (US, revision 2)", "1989", "Data East USA", "DECO dec0", "slyspy", 0, 0, dec0_romr_slyspy2, dec0_roml_slyspy2, dec0_ipp_slyspy, dec0_ipf_slyspy, dec0_ips_slyspy },
-	{ "midres", NULL, "Midnight Resistance (World, set 1)", "1989", "Data East Corporation", "DECO dec0", "midres", 0, 0, dec0_romr_midres, dec0_roml_midres, dec0_ipp_midres, dec0_ipf_midres, dec0_ips_midres },
-	{ "midres2", "midres", "Midnight Resistance (World, set 2)", "1989", "Data East Corporation", "DECO dec0", "midres", 0, 0, dec0_romr_midres2, dec0_roml_midres2, dec0_ipp_midres2, dec0_ipf_midres2, dec0_ips_midres2 },
-	{ "midresu", "midres", "Midnight Resistance (US)", "1989", "Data East USA", "DECO dec0", "midres", 0, 0, dec0_romr_midresu, dec0_roml_midresu, dec0_ipp_midres, dec0_ipf_midres, dec0_ips_midres },
-	{ "midresj", "midres", "Midnight Resistance (Japan)", "1989", "Data East Corporation", "DECO dec0", "midres", 0, 0, dec0_romr_midresj, dec0_roml_midresj, dec0_ipp_midres, dec0_ipf_midres, dec0_ips_midres },
+	{ "midres", NULL, "Midnight Resistance (World, set 1)", "1989", "Data East Corporation", "DECO dec0", "midres", 0, 0, dec0_romr_midres, dec0_roml_midres, dec0_ipp_midres, dec0_ipf_midres, dec0_ips_midres, dec0_ipa_midres },
+	{ "midres2", "midres", "Midnight Resistance (World, set 2)", "1989", "Data East Corporation", "DECO dec0", "midres", 0, 0, dec0_romr_midres2, dec0_roml_midres2, dec0_ipp_midres2, dec0_ipf_midres2, dec0_ips_midres2, dec0_ipa_midres2 },
+	{ "midresu", "midres", "Midnight Resistance (US)", "1989", "Data East USA", "DECO dec0", "midres", 0, 0, dec0_romr_midresu, dec0_roml_midresu, dec0_ipp_midres, dec0_ipf_midres, dec0_ips_midres, dec0_ipa_midres },
+	{ "midresj", "midres", "Midnight Resistance (Japan)", "1989", "Data East Corporation", "DECO dec0", "midres", 0, 0, dec0_romr_midresj, dec0_roml_midresj, dec0_ipp_midres, dec0_ipf_midres, dec0_ips_midres, dec0_ipa_midres },
 	{ "bouldash", NULL, "Boulder Dash / Boulder Dash Part 2 (World)", "1990", "Data East Corporation (licensed from First Star)", "DECO dec0", "slyspy", 0, 0, dec0_romr_bouldash, dec0_roml_bouldash, dec0_ipp_bouldash, dec0_ipf_bouldash, dec0_ips_bouldash },
 	{ "bouldashj", "bouldash", "Boulder Dash / Boulder Dash Part 2 (Japan)", "1990", "Data East Corporation (licensed from First Star)", "DECO dec0", "slyspy", 0, 0, dec0_romr_bouldashj, dec0_roml_bouldashj, dec0_ipp_bouldash, dec0_ipf_bouldash, dec0_ips_bouldash },
 	{ "robocopb", "robocop", "Robocop (World bootleg)", "1988", "bootleg", "DECO dec0", "robocopb", 0, 0, dec0_romr_robocopb, dec0_roml_robocopb, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },
 	{ "drgninjab", "baddudes", "Dragonninja (bootleg)", "1988", "bootleg", "DECO dec0", "drgninjab", 0, 0, dec0_romr_drgninjab, dec0_roml_drgninjab, dec0_ipp_drgninja, dec0_ipf_drgninja, dec0_ips_drgninja },
-	{ "midresb", "midres", "Midnight Resistance (bootleg with 68705)", "1989", "bootleg", "DECO dec0", "midresb", 0, 0, dec0_romr_midresb, dec0_roml_midresb, dec0_ipp_midresb, dec0_ipf_midresb, dec0_ips_midresb },
-	{ "midresbj", "midres", "Midnight Resistance (Joystick bootleg)", "1989", "bootleg", "DECO dec0", "midresbj", 0, 0, dec0_romr_midresbj, dec0_roml_midresbj, dec0_ipp_midresb, dec0_ipf_midresb, dec0_ips_midresb },
+	{ "midresb", "midres", "Midnight Resistance (bootleg with 68705)", "1989", "bootleg", "DECO dec0", "midresb", 0, 0, dec0_romr_midresb, dec0_roml_midresb, dec0_ipp_midresb, dec0_ipf_midresb, dec0_ips_midresb, dec0_ipa_midresb },
+	{ "midresbj", "midres", "Midnight Resistance (Joystick bootleg)", "1989", "bootleg", "DECO dec0", "midresbj", 0, 0, dec0_romr_midresbj, dec0_roml_midresbj, dec0_ipp_midresb, dec0_ipf_midresb, dec0_ips_midresb, dec0_ipa_midresb },
 	{ "ffantasybl", "hippodrm", "Fighting Fantasy (bootleg with 68705)", "1989", "bootleg", "DECO dec0", "ffantasybl", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, dec0_romr_ffantasybl, dec0_roml_ffantasybl, dec0_ipp_ffantasybl, dec0_ipf_ffantasybl, dec0_ips_ffantasybl },
 	{ "drgninjab2", "baddudes", "Dragonninja (bootleg with 68705)", "1988", "bootleg", "DECO dec0", "drgninjab", 0, 0, dec0_romr_drgninjab2, dec0_roml_drgninjab2, dec0_ipp_drgninja, dec0_ipf_drgninja, dec0_ips_drgninja },
 	{ "automat", "robocop", "Automat (bootleg of Robocop)", "1988", "bootleg", "DECO dec0", "automat", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, dec0_romr_automat, dec0_roml_automat, dec0_ipp_robocop, dec0_ipf_robocop, dec0_ips_robocop },

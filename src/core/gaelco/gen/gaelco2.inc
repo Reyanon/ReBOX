@@ -1137,6 +1137,13 @@ static const rbx_ipt_field gaelco2_ipf_bang[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog gaelco2_ipa_bang[] = {
+	{ 10, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 11, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 12, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 13, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port gaelco2_ipp_bang[] = {
 	{ "P1", 0, 1 },
 	{ "P2", 1, 1 },
@@ -1529,6 +1536,11 @@ static const rbx_ipt_field gaelco2_ipf_wrally2[] = {
 	{ 0xff, 0x8a, RBX_IPT_PADDLE, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x8a, RBX_IPT_PADDLE_V, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog gaelco2_ipa_wrally2[] = {
+	{ 37, 25, 25, 25, 0x0, 0xff, 1 },
+	{ 38, 25, 25, 25, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port gaelco2_ipp_wrally2[] = {
 	{ "IN0", 0, 15 },
 	{ "IN1", 15, 5 },
@@ -1547,11 +1559,11 @@ static const rbx_game gaelco2_games[] = {
 	{ "aligatoruna", "aligator", "Alligator Hunt (unprotected, checksum 25A83609)", "1994", "Gaelco", "Gaelco CG-1V/GAE1", "alighunt:alighunt", 0, 0, gaelco2_romr_aligatoruna, gaelco2_roml_aligatoruna, gaelco2_ipp_alighunt, gaelco2_ipf_alighunt, gaelco2_ips_alighunt },
 	{ "aligatorp", "aligator", "Alligator Hunt (protected, prototype?, checksum B975CB0B)", "1994", "Gaelco", "Gaelco CG-1V/GAE1", "alighunt_d5002fp", 0, RBX_GF_NOT_WORKING, gaelco2_romr_aligatorp, gaelco2_roml_aligatorp, gaelco2_ipp_alighunt, gaelco2_ipf_alighunt, gaelco2_ips_alighunt },
 	{ "lizardhunt", "aligator", "Lizard Hunt (unprotected, checksum 25A83609)", "1994", "Gaelco", "Gaelco CG-1V/GAE1", "alighunt:alighunt", 0, 0, gaelco2_romr_lizardhunt, gaelco2_roml_lizardhunt, gaelco2_ipp_alighunt, gaelco2_ipf_alighunt, gaelco2_ips_alighunt },
-	{ "wrally2", NULL, "World Rally 2: Twin Racing (version 20-07, checksum B1B8)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, 0, gaelco2_romr_wrally2, gaelco2_roml_wrally2, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2 },
-	{ "wrally2a", "wrally2", "World Rally 2: Twin Racing (version 26-06, checksum 3EDB, mask ROM version)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2:wrally2", 0, 0, gaelco2_romr_wrally2a, gaelco2_roml_wrally2a, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2 },
-	{ "wrally2b", "wrally2", "World Rally 2: Twin Racing (version 26-06, checksum 3EDB)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, 0, gaelco2_romr_wrally2b, gaelco2_roml_wrally2b, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2 },
-	{ "wrally2c", "wrally2", "World Rally 2: Twin Racing (version 09-06, checksum 7BE1)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, 0, gaelco2_romr_wrally2c, gaelco2_roml_wrally2c, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2 },
-	{ "wrally2d", "wrally2", "World Rally 2: Twin Racing (version 09-06, checksum 50A2)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, RBX_GF_IMPERFECT_SND, gaelco2_romr_wrally2d, gaelco2_roml_wrally2d, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2 },
+	{ "wrally2", NULL, "World Rally 2: Twin Racing (version 20-07, checksum B1B8)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, 0, gaelco2_romr_wrally2, gaelco2_roml_wrally2, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2, gaelco2_ipa_wrally2 },
+	{ "wrally2a", "wrally2", "World Rally 2: Twin Racing (version 26-06, checksum 3EDB, mask ROM version)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2:wrally2", 0, 0, gaelco2_romr_wrally2a, gaelco2_roml_wrally2a, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2, gaelco2_ipa_wrally2 },
+	{ "wrally2b", "wrally2", "World Rally 2: Twin Racing (version 26-06, checksum 3EDB)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, 0, gaelco2_romr_wrally2b, gaelco2_roml_wrally2b, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2, gaelco2_ipa_wrally2 },
+	{ "wrally2c", "wrally2", "World Rally 2: Twin Racing (version 09-06, checksum 7BE1)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, 0, gaelco2_romr_wrally2c, gaelco2_roml_wrally2c, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2, gaelco2_ipa_wrally2 },
+	{ "wrally2d", "wrally2", "World Rally 2: Twin Racing (version 09-06, checksum 50A2)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "wrally2", 0, RBX_GF_IMPERFECT_SND, gaelco2_romr_wrally2d, gaelco2_roml_wrally2d, gaelco2_ipp_wrally2, gaelco2_ipf_wrally2, gaelco2_ips_wrally2, gaelco2_ipa_wrally2 },
 	{ "touchgo", NULL, "Touch and Go (World, checksum 059D0235)", "1996", "Gaelco", "Gaelco CG-1V/GAE1", "touchgo_d5002fp:touchgo", 0, 0, gaelco2_romr_touchgo, gaelco2_roml_touchgo, gaelco2_ipp_touchgo, gaelco2_ipf_touchgo, gaelco2_ips_touchgo },
 	{ "touchgoa", "touchgo", "Touch and Go (World, checksum 05A0C7FB)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "touchgo_d5002fp:touchgo", 0, 0, gaelco2_romr_touchgoa, gaelco2_roml_touchgoa, gaelco2_ipp_touchgo, gaelco2_ipf_touchgo, gaelco2_ips_touchgo },
 	{ "touchgona", "touchgo", "Touch and Go (North America, checksum 05737572)", "1995", "Gaelco", "Gaelco CG-1V/GAE1", "touchgo_d5002fp:touchgo", 0, 0, gaelco2_romr_touchgona, gaelco2_roml_touchgona, gaelco2_ipp_touchgo, gaelco2_ipf_touchgo, gaelco2_ips_touchgo },
@@ -1567,12 +1579,12 @@ static const rbx_game gaelco2_games[] = {
 	{ "maniacsqs", "maniacsq", "Maniac Square (unprotected, version 1.0, checksum 66B1, 960419/1 PCB)", "1996", "Gaelco", "Gaelco CG-1V/GAE1", "maniacsqs", 0, 0, gaelco2_romr_maniacsqs, gaelco2_roml_maniacsqs, gaelco2_ipp_snowboar, gaelco2_ipf_snowboar, gaelco2_ips_snowboar },
 	{ "snowboar", NULL, "Snow Board Championship (version 2.1)", "1997", "Gaelco / OMK", "Gaelco CG-1V/GAE1", "snowboar", 0, 0, gaelco2_romr_snowboar, gaelco2_roml_snowboar, gaelco2_ipp_snowboar, gaelco2_ipf_snowboar, gaelco2_ips_snowboar },
 	{ "snowboara", "snowboar", "Snow Board Championship (version 2.0)", "1996", "Gaelco / OMK", "Gaelco CG-1V/GAE1", "snowboar:snowboara", 0, 0, gaelco2_romr_snowboara, gaelco2_roml_snowboara, gaelco2_ipp_snowboar, gaelco2_ipf_snowboar, gaelco2_ips_snowboar },
-	{ "bang", NULL, "Bang! (version 2, checksum 140E)", "1998", "Gaelco / Bit Managers", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bang, gaelco2_roml_bang, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang },
-	{ "banga", "bang", "Bang! (version 2, checksum D35D)", "1998", "Gaelco / Bit Managers", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_banga, gaelco2_roml_banga, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang },
-	{ "bangb", "bang", "Bang! (version 0, checksum B61D)", "1998", "Gaelco / Bit Managers", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangb, gaelco2_roml_bangb, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang },
-	{ "bangj", "bang", "Gun Gabacho (Japan, version 2, checksum C6BB)", "1999", "Gaelco / Bit Managers (GM Shoji license)", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangj, gaelco2_roml_bangj, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang },
-	{ "bangja", "bang", "Gun Gabacho (Japan, version 2, checksum 1C8C)", "1999", "Gaelco / Bit Managers (GM Shoji license)", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangja, gaelco2_roml_bangja, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang },
-	{ "bangjb", "bang", "Gun Gabacho (Japan, version 2, checksum B75B)", "1999", "Gaelco / Bit Managers (GM Shoji license)", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangjb, gaelco2_roml_bangjb, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang },
+	{ "bang", NULL, "Bang! (version 2, checksum 140E)", "1998", "Gaelco / Bit Managers", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bang, gaelco2_roml_bang, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang, gaelco2_ipa_bang },
+	{ "banga", "bang", "Bang! (version 2, checksum D35D)", "1998", "Gaelco / Bit Managers", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_banga, gaelco2_roml_banga, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang, gaelco2_ipa_bang },
+	{ "bangb", "bang", "Bang! (version 0, checksum B61D)", "1998", "Gaelco / Bit Managers", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangb, gaelco2_roml_bangb, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang, gaelco2_ipa_bang },
+	{ "bangj", "bang", "Gun Gabacho (Japan, version 2, checksum C6BB)", "1999", "Gaelco / Bit Managers (GM Shoji license)", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangj, gaelco2_roml_bangj, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang, gaelco2_ipa_bang },
+	{ "bangja", "bang", "Gun Gabacho (Japan, version 2, checksum 1C8C)", "1999", "Gaelco / Bit Managers (GM Shoji license)", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangja, gaelco2_roml_bangja, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang, gaelco2_ipa_bang },
+	{ "bangjb", "bang", "Gun Gabacho (Japan, version 2, checksum B75B)", "1999", "Gaelco / Bit Managers (GM Shoji license)", "Gaelco CG-1V/GAE1", "bang", 0, 0, gaelco2_romr_bangjb, gaelco2_roml_bangjb, gaelco2_ipp_bang, gaelco2_ipf_bang, gaelco2_ips_bang, gaelco2_ipa_bang },
 	{ "play2000", NULL, "Play 2000 (Super Slot & Gran Tesoro) (v7.0i) (Italy)", "1999", "Nova Desitec", "Gaelco CG-1V/GAE1", "play2000:play2000", 0, 0, gaelco2_romr_play2000, gaelco2_roml_play2000, gaelco2_ipp_play2000, gaelco2_ipf_play2000, gaelco2_ips_play2000 },
 	{ "play2000_50i", "play2000", "Play 2000 (Super Slot & Gran Tesoro) (v5.0i) (Italy)", "1999", "Nova Desitec", "Gaelco CG-1V/GAE1", "play2000", 0, RBX_GF_NOT_WORKING, gaelco2_romr_play2000_50i, gaelco2_roml_play2000_50i, gaelco2_ipp_play2000, gaelco2_ipf_play2000, gaelco2_ips_play2000 },
 	{ "play2000_40i", "play2000", "Play 2000 (Super Slot & Gran Tesoro) (v4.0i) (Italy)", "1999", "Nova Desitec", "Gaelco CG-1V/GAE1", "play2000:play2000", 0, 0, gaelco2_romr_play2000_40i, gaelco2_roml_play2000_40i, gaelco2_ipp_play2000, gaelco2_ipf_play2000, gaelco2_ips_play2000 },

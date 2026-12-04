@@ -464,6 +464,11 @@ static const rbx_ipt_field downtown_ipf_calibr50[] = {
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 42, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog downtown_ipa_calibr50[] = {
+	{ 37, 15, 15, 15, 0x0, 0xfff, 0 },
+	{ 38, 15, 15, 15, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port downtown_ipp_calibr50[] = {
 	{ "P1", 0, 8 },
 	{ "P2", 8, 8 },
@@ -554,6 +559,11 @@ static const rbx_ipt_field downtown_ipf_downtown[] = {
 	{ 0x8000, 0x8000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coinage Type", 38, 2, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_POSITIONAL, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_POSITIONAL, 2, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog downtown_ipa_downtown[] = {
+	{ 35, 15, 1, 1, 0x0, 0xff, 0 },
+	{ 36, 15, 1, 1, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port downtown_ipp_downtown[] = {
 	{ "P1", 0, 8 },
@@ -977,6 +987,13 @@ static const rbx_ipt_field downtown_ipf_usclssic[] = {
 	{ 0x3800, 0x3800, RBX_IPT_DIPSWITCH, 1, 0, 0, "Flight Distance", 22, 8, 255, 0, 0x0, 0x0 },
 	{ 0xc000, 0xc000, RBX_IPT_DIPSWITCH, 1, 0, 0, "Licensed To", 30, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog downtown_ipa_usclssic[] = {
+	{ 2, 70, 30, 30, 0x0, 0xfff, 0 },
+	{ 3, 70, 30, 30, 0x0, 0xfff, 0 },
+	{ 4, 70, 30, 30, 0x0, 0xfff, 0 },
+	{ 5, 70, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port downtown_ipp_usclssic[] = {
 	{ "TRACKX", 0, 1 },
 	{ "TRACKY", 1, 1 },
@@ -994,12 +1011,12 @@ static const rbx_game downtown_games[] = {
 	{ "tndrcade", NULL, "Thundercade / Twin Formation", "1987", "Seta (Taito license)", "Seta DownTown", "tndrcade", 270, 0, downtown_romr_tndrcade, downtown_roml_tndrcade, downtown_ipp_tndrcade, downtown_ipf_tndrcade, downtown_ips_tndrcade },
 	{ "tndrcadej", "tndrcade", "Tokusyu Butai U.A.G. (Japan)", "1987", "Seta (Taito license)", "Seta DownTown", "tndrcade", 270, 0, downtown_romr_tndrcadej, downtown_roml_tndrcadej, downtown_ipp_tndrcadj, downtown_ipf_tndrcadj, downtown_ips_tndrcadj },
 	{ "twineagl", NULL, "Twin Eagle - Revenge Joe's Brother", "1988", "Seta (Taito license)", "Seta DownTown", "twineagl:twineagl", 270, 0, downtown_romr_twineagl, downtown_roml_twineagl, downtown_ipp_twineagl, downtown_ipf_twineagl, downtown_ips_twineagl },
-	{ "downtown", NULL, "DownTown / Mokugeki (set 1)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtown, downtown_roml_downtown, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown },
-	{ "downtown2", "downtown", "DownTown / Mokugeki (set 2)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtown2, downtown_roml_downtown2, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown },
-	{ "downtownj", "downtown", "DownTown / Mokugeki (joystick hack)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtownj, downtown_roml_downtownj, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown },
-	{ "downtownp", "downtown", "DownTown / Mokugeki (prototype)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtownp, downtown_roml_downtownp, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown },
-	{ "usclssic", NULL, "U.S. Classic", "1989", "Seta", "Seta DownTown", "usclssic", 270, 0, downtown_romr_usclssic, downtown_roml_usclssic, downtown_ipp_usclssic, downtown_ipf_usclssic, downtown_ips_usclssic },
-	{ "calibr50", NULL, "Caliber 50 (Ver. 1.01)", "1989", "Seta", "Seta DownTown", "calibr50", 270, 0, downtown_romr_calibr50, downtown_roml_calibr50, downtown_ipp_calibr50, downtown_ipf_calibr50, downtown_ips_calibr50 },
+	{ "downtown", NULL, "DownTown / Mokugeki (set 1)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtown, downtown_roml_downtown, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown, downtown_ipa_downtown },
+	{ "downtown2", "downtown", "DownTown / Mokugeki (set 2)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtown2, downtown_roml_downtown2, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown, downtown_ipa_downtown },
+	{ "downtownj", "downtown", "DownTown / Mokugeki (joystick hack)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtownj, downtown_roml_downtownj, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown, downtown_ipa_downtown },
+	{ "downtownp", "downtown", "DownTown / Mokugeki (prototype)", "1989", "Seta", "Seta DownTown", "downtown:downtown", 270, 0, downtown_romr_downtownp, downtown_roml_downtownp, downtown_ipp_downtown, downtown_ipf_downtown, downtown_ips_downtown, downtown_ipa_downtown },
+	{ "usclssic", NULL, "U.S. Classic", "1989", "Seta", "Seta DownTown", "usclssic", 270, 0, downtown_romr_usclssic, downtown_roml_usclssic, downtown_ipp_usclssic, downtown_ipf_usclssic, downtown_ips_usclssic, downtown_ipa_usclssic },
+	{ "calibr50", NULL, "Caliber 50 (Ver. 1.01)", "1989", "Seta", "Seta DownTown", "calibr50", 270, 0, downtown_romr_calibr50, downtown_roml_calibr50, downtown_ipp_calibr50, downtown_ipf_calibr50, downtown_ips_calibr50, downtown_ipa_calibr50 },
 	{ "arbalest", NULL, "Arbalester", "1989", "Jordan I.S. / Seta", "Seta DownTown", "arbalest:arbalest", 270, 0, downtown_romr_arbalest, downtown_roml_arbalest, downtown_ipp_arbalest, downtown_ipf_arbalest, downtown_ips_arbalest },
 	{ "metafox", NULL, "Meta Fox", "1989", "Jordan I.S. / Seta", "Seta DownTown", "metafox:metafox", 270, 0, downtown_romr_metafox, downtown_roml_metafox, downtown_ipp_metafox, downtown_ipf_metafox, downtown_ips_metafox },
 };

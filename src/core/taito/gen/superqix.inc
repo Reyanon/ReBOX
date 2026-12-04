@@ -250,6 +250,11 @@ static const rbx_ipt_field superqix_ipf_hotsmash[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog superqix_ipa_hotsmash[] = {
+	{ 28, 15, 30, 0, 0x0, 0xff, 0 },
+	{ 31, 15, 30, 0, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port superqix_ipp_hotsmash[] = {
 	{ "DSW1", 0, 6 },
 	{ "DSW2", 6, 6 },
@@ -335,6 +340,13 @@ static const rbx_ipt_field superqix_ipf_pbillian[] = {
 	{ 0xff, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0x1, 0x1, RBX_IPT_BUTTON1, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfe, 0xfe, RBX_IPT_UNUSED, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog superqix_ipa_pbillian[] = {
+	{ 24, 100, 16, 16, 0x0, 0xff, 0 },
+	{ 25, 20, 8, 8, 0x0, 0xff, 0 },
+	{ 28, 100, 16, 16, 0x0, 0xff, 0 },
+	{ 29, 20, 8, 8, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port superqix_ipp_pbillian[] = {
 	{ "DSW1", 0, 4 },
@@ -523,9 +535,9 @@ static const rbx_ipt_port superqix_ipp_superqix[] = {
 };
 
 static const rbx_game superqix_games[] = {
-	{ "pbillian", NULL, "Prebillian", "1986", "Kaneko / Taito", "Super Qix", "pbillian", 0, 0, superqix_romr_pbillian, superqix_roml_pbillian, superqix_ipp_pbillian, superqix_ipf_pbillian, superqix_ips_pbillian },
+	{ "pbillian", NULL, "Prebillian", "1986", "Kaneko / Taito", "Super Qix", "pbillian", 0, 0, superqix_romr_pbillian, superqix_roml_pbillian, superqix_ipp_pbillian, superqix_ipf_pbillian, superqix_ips_pbillian, superqix_ipa_pbillian },
 	{ "pbillianb", "pbillian", "Prebillian (bootleg)", "1987", "bootleg (Game Corp.)", "Super Qix", "pbillianb", 0, 0, superqix_romr_pbillianb, superqix_roml_pbillianb, superqix_ipp_pbillianb, superqix_ipf_pbillianb, superqix_ips_pbillianb },
-	{ "hotsmash", NULL, "Vs. Hot Smash", "1987", "Kaneko / Taito", "Super Qix", "pbillian", 90, 0, superqix_romr_hotsmash, superqix_roml_hotsmash, superqix_ipp_hotsmash, superqix_ipf_hotsmash, superqix_ips_hotsmash },
+	{ "hotsmash", NULL, "Vs. Hot Smash", "1987", "Kaneko / Taito", "Super Qix", "pbillian", 90, 0, superqix_romr_hotsmash, superqix_roml_hotsmash, superqix_ipp_hotsmash, superqix_ipf_hotsmash, superqix_ips_hotsmash, superqix_ipa_hotsmash },
 	{ "sqix", NULL, "Super Qix (World/Japan, V1.2)", "1987", "Kaneko / Taito", "Super Qix", "sqix", 90, 0, superqix_romr_sqix, superqix_roml_sqix, superqix_ipp_superqix, superqix_ipf_superqix, superqix_ips_superqix },
 	{ "sqixr1", "sqix", "Super Qix (World/Japan, V1.1)", "1987", "Kaneko / Taito", "Super Qix", "sqix", 90, 0, superqix_romr_sqixr1, superqix_roml_sqixr1, superqix_ipp_superqix, superqix_ipf_superqix, superqix_ips_superqix },
 	{ "sqixr0", "sqix", "Super Qix (World/Japan, V1.0)", "1987", "Kaneko / Taito", "Super Qix", "sqix", 90, 0, superqix_romr_sqixr0, superqix_roml_sqixr0, superqix_ipp_superqix, superqix_ipf_superqix, superqix_ips_superqix },

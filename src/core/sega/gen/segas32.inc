@@ -2787,6 +2787,13 @@ static const rbx_ipt_field segas32_ipf_alien3[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas32_ipa_alien3[] = {
+	{ 23, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 24, 50, 5, 5, 0x1, 0xff, 0 },
+	{ 25, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 26, 50, 5, 5, 0x1, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas32_ipp_alien3[] = {
 	{ "mainpcb:P1_A", 0, 3 },
 	{ "mainpcb:P2_A", 3, 3 },
@@ -3009,6 +3016,15 @@ static const rbx_ipt_field segas32_ipf_arescue[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Z, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas32_ipa_arescue[] = {
+	{ 19, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 20, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 21, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 41, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 42, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 43, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas32_ipp_arescue[] = {
 	{ "mainpcb:P1_A", 0, 3 },
@@ -3292,6 +3308,15 @@ static const rbx_ipt_field segas32_ipf_f1en[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas32_ipa_f1en[] = {
+	{ 21, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 22, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 23, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 45, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 46, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 47, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas32_ipp_f1en[] = {
 	{ "mainpcb:P1_A", 0, 3 },
 	{ "mainpcb:P2_A", 3, 1 },
@@ -3348,6 +3373,12 @@ static const rbx_ipt_field segas32_ipf_f1lap[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas32_ipa_f1lap[] = {
+	{ 22, 50, 20, 20, 0x0, 0xff, 0 },
+	{ 23, 50, 20, 20, 0x0, 0xff, 0 },
+	{ 24, 50, 20, 20, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas32_ipp_f1lap[] = {
 	{ "mainpcb:P1_A", 0, 4 },
@@ -3714,6 +3745,13 @@ static const rbx_ipt_field segas32_ipf_jpark[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas32_ipa_jpark[] = {
+	{ 22, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 23, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 24, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 25, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas32_ipp_jpark[] = {
 	{ "mainpcb:P1_A", 0, 2 },
 	{ "mainpcb:P2_A", 2, 2 },
@@ -3913,6 +3951,15 @@ static const rbx_ipt_field segas32_ipf_orunners[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas32_ipa_orunners[] = {
+	{ 42, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 43, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 44, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 45, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 46, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 47, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas32_ipp_orunners[] = {
 	{ "mainpcb:P1_A", 0, 3 },
 	{ "mainpcb:P2_A", 3, 4 },
@@ -3970,6 +4017,12 @@ static const rbx_ipt_field segas32_ipf_radm[] = {
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas32_ipa_radm[] = {
+	{ 22, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 23, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 24, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas32_ipp_radm[] = {
 	{ "mainpcb:P1_A", 0, 4 },
 	{ "mainpcb:P2_A", 4, 1 },
@@ -4016,6 +4069,12 @@ static const rbx_ipt_field segas32_ipf_radr[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas32_ipa_radr[] = {
+	{ 20, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 21, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 22, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas32_ipp_radr[] = {
 	{ "mainpcb:P1_A", 0, 2 },
@@ -4090,6 +4149,13 @@ static const rbx_ipt_field segas32_ipf_scross[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog segas32_ipa_scross[] = {
+	{ 45, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 46, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 47, 30, 10, 10, 0x0, 0xff, 1 },
+	{ 48, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port segas32_ipp_scross[] = {
 	{ "mainpcb:P1_A", 0, 4 },
 	{ "mainpcb:P2_A", 4, 8 },
@@ -4142,6 +4208,12 @@ static const rbx_ipt_field segas32_ipf_slipstrm[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas32_ipa_slipstrm[] = {
+	{ 20, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 21, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 22, 30, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas32_ipp_slipstrm[] = {
 	{ "mainpcb:P1_A", 0, 2 },
@@ -4196,6 +4268,15 @@ static const rbx_ipt_field segas32_ipf_sonic[] = {
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_X, 3, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0xfff, 0x0, RBX_IPT_TRACKBALL_Y, 3, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog segas32_ipa_sonic[] = {
+	{ 24, 100, 30, 30, 0x0, 0xfff, 1 },
+	{ 25, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 26, 100, 30, 30, 0x0, 0xfff, 1 },
+	{ 27, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 28, 100, 30, 30, 0x0, 0xfff, 1 },
+	{ 29, 100, 30, 30, 0x0, 0xfff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas32_ipp_sonic[] = {
 	{ "mainpcb:P1_A", 0, 4 },
@@ -4488,12 +4569,12 @@ static const rbx_ipt_port segas32_ipp_titlef[] = {
 };
 
 static const rbx_game segas32_games[] = {
-	{ "arescue", NULL, "Air Rescue (World)", "1992", "Sega", "Sega System 32", "sega_system32_dual_direct_upd7725:arescue", 0, 0, segas32_romr_arescue, segas32_roml_arescue, segas32_ipp_arescue, segas32_ipf_arescue, segas32_ips_arescue },
-	{ "arescueu", "arescue", "Air Rescue (US)", "1992", "Sega", "Sega System 32", "sega_system32_dual_direct_upd7725:arescue", 0, 0, segas32_romr_arescueu, segas32_roml_arescueu, segas32_ipp_arescue, segas32_ipf_arescue, segas32_ips_arescue },
-	{ "arescuej", "arescue", "Air Rescue (Japan)", "1992", "Sega", "Sega System 32", "sega_system32_dual_direct_upd7725:arescue", 0, 0, segas32_romr_arescuej, segas32_roml_arescuej, segas32_ipp_arescue, segas32_ipf_arescue, segas32_ips_arescue },
-	{ "alien3", NULL, "Alien3: The Gun (World)", "1993", "Sega", "Sega System 32", "sega_system32_analog:alien3", 0, 0, segas32_romr_alien3, segas32_roml_alien3, segas32_ipp_alien3, segas32_ipf_alien3, segas32_ips_alien3 },
-	{ "alien3u", "alien3", "Alien3: The Gun (US, Rev A)", "1993", "Sega", "Sega System 32", "sega_system32_analog:alien3", 0, 0, segas32_romr_alien3u, segas32_roml_alien3u, segas32_ipp_alien3, segas32_ipf_alien3, segas32_ips_alien3 },
-	{ "alien3j", "alien3", "Alien3: The Gun (Japan)", "1993", "Sega", "Sega System 32", "sega_system32_analog:alien3", 0, 0, segas32_romr_alien3j, segas32_roml_alien3j, segas32_ipp_alien3, segas32_ipf_alien3, segas32_ips_alien3 },
+	{ "arescue", NULL, "Air Rescue (World)", "1992", "Sega", "Sega System 32", "sega_system32_dual_direct_upd7725:arescue", 0, 0, segas32_romr_arescue, segas32_roml_arescue, segas32_ipp_arescue, segas32_ipf_arescue, segas32_ips_arescue, segas32_ipa_arescue },
+	{ "arescueu", "arescue", "Air Rescue (US)", "1992", "Sega", "Sega System 32", "sega_system32_dual_direct_upd7725:arescue", 0, 0, segas32_romr_arescueu, segas32_roml_arescueu, segas32_ipp_arescue, segas32_ipf_arescue, segas32_ips_arescue, segas32_ipa_arescue },
+	{ "arescuej", "arescue", "Air Rescue (Japan)", "1992", "Sega", "Sega System 32", "sega_system32_dual_direct_upd7725:arescue", 0, 0, segas32_romr_arescuej, segas32_roml_arescuej, segas32_ipp_arescue, segas32_ipf_arescue, segas32_ips_arescue, segas32_ipa_arescue },
+	{ "alien3", NULL, "Alien3: The Gun (World)", "1993", "Sega", "Sega System 32", "sega_system32_analog:alien3", 0, 0, segas32_romr_alien3, segas32_roml_alien3, segas32_ipp_alien3, segas32_ipf_alien3, segas32_ips_alien3, segas32_ipa_alien3 },
+	{ "alien3u", "alien3", "Alien3: The Gun (US, Rev A)", "1993", "Sega", "Sega System 32", "sega_system32_analog:alien3", 0, 0, segas32_romr_alien3u, segas32_roml_alien3u, segas32_ipp_alien3, segas32_ipf_alien3, segas32_ips_alien3, segas32_ipa_alien3 },
+	{ "alien3j", "alien3", "Alien3: The Gun (Japan)", "1993", "Sega", "Sega System 32", "sega_system32_analog:alien3", 0, 0, segas32_romr_alien3j, segas32_roml_alien3j, segas32_ipp_alien3, segas32_ipf_alien3, segas32_ips_alien3, segas32_ipa_alien3 },
 	{ "arabfgt", NULL, "Arabian Fight (World)", "1991", "Sega", "Sega System 32", "sega_system32_arf:arabfgt", 0, 0, segas32_romr_arabfgt, segas32_roml_arabfgt, segas32_ipp_arabfgt, segas32_ipf_arabfgt, segas32_ips_arabfgt },
 	{ "arabfgtu", "arabfgt", "Arabian Fight (US)", "1991", "Sega", "Sega System 32", "sega_system32_arf:arabfgt", 0, 0, segas32_romr_arabfgtu, segas32_roml_arabfgtu, segas32_ipp_arabfgtu, segas32_ipf_arabfgtu, segas32_ips_arabfgtu },
 	{ "arabfgtj", "arabfgt", "Arabian Fight (Japan)", "1991", "Sega", "Sega System 32", "sega_system32_arf:arabfgt", 0, 0, segas32_romr_arabfgtj, segas32_roml_arabfgtj, segas32_ipp_arabfgt, segas32_ipf_arabfgt, segas32_ips_arabfgt },
@@ -4502,32 +4583,32 @@ static const rbx_game segas32_games[] = {
 	{ "darkedge", NULL, "Dark Edge (World)", "1992", "Sega", "Sega System 32", "sega_system32_4p:darkedge", 0, 0, segas32_romr_darkedge, segas32_roml_darkedge, segas32_ipp_darkedge, segas32_ipf_darkedge, segas32_ips_darkedge },
 	{ "darkedgej", "darkedge", "Dark Edge (Japan)", "1992", "Sega", "Sega System 32", "sega_system32_4p:darkedge", 0, 0, segas32_romr_darkedgej, segas32_roml_darkedgej, segas32_ipp_darkedge, segas32_ipf_darkedge, segas32_ips_darkedge },
 	{ "dbzvrvs", NULL, "Dragon Ball Z: V.R. V.S. (Japan, Rev A)", "1994", "Sega / Banpresto", "Sega System 32", "sega_system32_analog:dbzvrvs", 0, 0, segas32_romr_dbzvrvs, segas32_roml_dbzvrvs, segas32_ipp_dbzvrvs, segas32_ipf_dbzvrvs, segas32_ips_dbzvrvs },
-	{ "f1en", NULL, "F1 Exhaust Note (World, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_dual_direct:f1en", 0, 0, segas32_romr_f1en, segas32_roml_f1en, segas32_ipp_f1en, segas32_ipf_f1en, segas32_ips_f1en },
-	{ "f1enu", "f1en", "F1 Exhaust Note (US, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_dual_direct:f1en", 0, 0, segas32_romr_f1enu, segas32_roml_f1enu, segas32_ipp_f1en, segas32_ipf_f1en, segas32_ips_f1en },
-	{ "f1enj", "f1en", "F1 Exhaust Note (Japan, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_dual_direct:f1en", 0, 0, segas32_romr_f1enj, segas32_roml_f1enj, segas32_ipp_f1en, segas32_ipf_f1en, segas32_ips_f1en },
-	{ "f1lap", NULL, "F1 Super Lap (World)", "1993", "Sega", "Sega System 32", "sega_system32_analog:f1lap", 0, 0, segas32_romr_f1lap, segas32_roml_f1lap, segas32_ipp_f1lap, segas32_ipf_f1lap, segas32_ips_f1lap },
-	{ "f1lapt", "f1lap", "F1 Super Lap (World, Unprotected)", "1993", "Sega", "Sega System 32", "sega_system32_analog:f1lapt", 0, 0, segas32_romr_f1lapt, segas32_roml_f1lapt, segas32_ipp_f1lap, segas32_ipf_f1lap, segas32_ips_f1lap },
-	{ "f1lapj", "f1lap", "F1 Super Lap (Japan)", "1993", "Sega", "Sega System 32", "sega_system32_analog:f1lap", 0, 0, segas32_romr_f1lapj, segas32_roml_f1lapj, segas32_ipp_f1lap, segas32_ipf_f1lap, segas32_ips_f1lap },
+	{ "f1en", NULL, "F1 Exhaust Note (World, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_dual_direct:f1en", 0, 0, segas32_romr_f1en, segas32_roml_f1en, segas32_ipp_f1en, segas32_ipf_f1en, segas32_ips_f1en, segas32_ipa_f1en },
+	{ "f1enu", "f1en", "F1 Exhaust Note (US, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_dual_direct:f1en", 0, 0, segas32_romr_f1enu, segas32_roml_f1enu, segas32_ipp_f1en, segas32_ipf_f1en, segas32_ips_f1en, segas32_ipa_f1en },
+	{ "f1enj", "f1en", "F1 Exhaust Note (Japan, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_dual_direct:f1en", 0, 0, segas32_romr_f1enj, segas32_roml_f1enj, segas32_ipp_f1en, segas32_ipf_f1en, segas32_ips_f1en, segas32_ipa_f1en },
+	{ "f1lap", NULL, "F1 Super Lap (World)", "1993", "Sega", "Sega System 32", "sega_system32_analog:f1lap", 0, 0, segas32_romr_f1lap, segas32_roml_f1lap, segas32_ipp_f1lap, segas32_ipf_f1lap, segas32_ips_f1lap, segas32_ipa_f1lap },
+	{ "f1lapt", "f1lap", "F1 Super Lap (World, Unprotected)", "1993", "Sega", "Sega System 32", "sega_system32_analog:f1lapt", 0, 0, segas32_romr_f1lapt, segas32_roml_f1lapt, segas32_ipp_f1lap, segas32_ipf_f1lap, segas32_ips_f1lap, segas32_ipa_f1lap },
+	{ "f1lapj", "f1lap", "F1 Super Lap (Japan)", "1993", "Sega", "Sega System 32", "sega_system32_analog:f1lap", 0, 0, segas32_romr_f1lapj, segas32_roml_f1lapj, segas32_ipp_f1lap, segas32_ipf_f1lap, segas32_ips_f1lap, segas32_ipa_f1lap },
 	{ "ga2", NULL, "Golden Axe: The Revenge of Death Adder (World, Rev B)", "1992", "Sega", "Sega System 32", "sega_system32_ga2:ga2", 0, 0, segas32_romr_ga2, segas32_roml_ga2, segas32_ipp_ga2, segas32_ipf_ga2, segas32_ips_ga2 },
 	{ "ga2u", "ga2", "Golden Axe: The Revenge of Death Adder (US, Rev A)", "1992", "Sega", "Sega System 32", "sega_system32_ga2:ga2", 0, 0, segas32_romr_ga2u, segas32_roml_ga2u, segas32_ipp_ga2u, segas32_ipf_ga2u, segas32_ips_ga2u },
 	{ "ga2j", "ga2", "Golden Axe: The Revenge of Death Adder (Japan)", "1992", "Sega", "Sega System 32", "sega_system32_ga2:ga2", 0, 0, segas32_romr_ga2j, segas32_roml_ga2j, segas32_ipp_ga2, segas32_ipf_ga2, segas32_ips_ga2 },
 	{ "holo", NULL, "Holosseum (US, Rev A)", "1992", "Sega", "Sega System 32", "sega_system32:holo", 0, 0, segas32_romr_holo, segas32_roml_holo, segas32_ipp_holo, segas32_ipf_holo, segas32_ips_holo },
-	{ "jpark", NULL, "Jurassic Park (World, Rev A)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jpark, segas32_roml_jpark, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark },
-	{ "jparkj", "jpark", "Jurassic Park (Japan, Rev A, Deluxe)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jparkj, segas32_roml_jparkj, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark },
-	{ "jparkja", "jpark", "Jurassic Park (Japan, Deluxe)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jparkja, segas32_roml_jparkja, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark },
-	{ "jparkjc", "jpark", "Jurassic Park (Japan, Rev A, Conversion)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jparkjc, segas32_roml_jparkjc, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark },
+	{ "jpark", NULL, "Jurassic Park (World, Rev A)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jpark, segas32_roml_jpark, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark, segas32_ipa_jpark },
+	{ "jparkj", "jpark", "Jurassic Park (Japan, Rev A, Deluxe)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jparkj, segas32_roml_jparkj, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark, segas32_ipa_jpark },
+	{ "jparkja", "jpark", "Jurassic Park (Japan, Deluxe)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jparkja, segas32_roml_jparkja, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark, segas32_ipa_jpark },
+	{ "jparkjc", "jpark", "Jurassic Park (Japan, Rev A, Conversion)", "1993", "Sega", "Sega System 32", "sega_system32_analog:jpark", 0, 0, segas32_romr_jparkjc, segas32_roml_jparkjc, segas32_ipp_jpark, segas32_ipf_jpark, segas32_ips_jpark, segas32_ipa_jpark },
 	{ "kokoroj", NULL, "Soreike Kokology (Rev A)", "1992", "Sega", "Sega System 32", "sega_system32_cd:radr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, segas32_romr_kokoroj, segas32_roml_kokoroj, segas32_ipp_kokoroj2, segas32_ipf_kokoroj2, segas32_ips_kokoroj2 },
 	{ "kokoroja", "kokoroj", "Soreike Kokology", "1992", "Sega", "Sega System 32", "sega_system32_cd:radr", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_SND, segas32_romr_kokoroja, segas32_roml_kokoroja, segas32_ipp_kokoroj2, segas32_ipf_kokoroj2, segas32_ips_kokoroj2 },
 	{ "kokoroj2", NULL, "Soreike Kokology Vol. 2 - Kokoro no Tanteikyoku", "1993", "Sega", "Sega System 32", "sega_system32_cd:radr", 0, RBX_GF_IMPERFECT_SND, segas32_romr_kokoroj2, segas32_roml_kokoroj2, segas32_ipp_kokoroj2, segas32_ipf_kokoroj2, segas32_ips_kokoroj2 },
-	{ "radm", NULL, "Rad Mobile (World)", "1990", "Sega", "Sega System 32", "sega_system32_analog:radm", 0, 0, segas32_romr_radm, segas32_roml_radm, segas32_ipp_radm, segas32_ipf_radm, segas32_ips_radm },
-	{ "radmu", "radm", "Rad Mobile (US)", "1990", "Sega", "Sega System 32", "sega_system32_analog:radm", 0, 0, segas32_romr_radmu, segas32_roml_radmu, segas32_ipp_radm, segas32_ipf_radm, segas32_ips_radm },
-	{ "radr", NULL, "Rad Rally (World)", "1991", "Sega", "Sega System 32", "sega_system32_analog:radr", 0, 0, segas32_romr_radr, segas32_roml_radr, segas32_ipp_radr, segas32_ipf_radr, segas32_ips_radr },
-	{ "radru", "radr", "Rad Rally (US)", "1991", "Sega", "Sega System 32", "sega_system32_analog:radr", 0, 0, segas32_romr_radru, segas32_roml_radru, segas32_ipp_radr, segas32_ipf_radr, segas32_ips_radr },
-	{ "radrj", "radr", "Rad Rally (Japan)", "1991", "Sega", "Sega System 32", "sega_system32_analog:radr", 0, 0, segas32_romr_radrj, segas32_roml_radrj, segas32_ipp_radr, segas32_ipf_radr, segas32_ips_radr },
-	{ "slipstrm", NULL, "Slip Stream (Brazil 950515)", "1995", "Capcom", "Sega System 32", "sega_system32_analog:slipstrm", 0, 0, segas32_romr_slipstrm, segas32_roml_slipstrm, segas32_ipp_slipstrm, segas32_ipf_slipstrm, segas32_ips_slipstrm },
-	{ "slipstrmh", "slipstrm", "Slip Stream (Hispanic 950515)", "1995", "Capcom", "Sega System 32", "sega_system32_analog:slipstrm", 0, 0, segas32_romr_slipstrmh, segas32_roml_slipstrmh, segas32_ipp_slipstrm, segas32_ipf_slipstrm, segas32_ips_slipstrm },
-	{ "sonic", NULL, "SegaSonic The Hedgehog (Japan, rev. C)", "1992", "Sega", "Sega System 32", "sega_system32_track:sonic", 0, 0, segas32_romr_sonic, segas32_roml_sonic, segas32_ipp_sonic, segas32_ipf_sonic, segas32_ips_sonic },
-	{ "sonicp", "sonic", "SegaSonic The Hedgehog (Japan, prototype)", "1992", "Sega", "Sega System 32", "sega_system32_track:sonicp", 0, 0, segas32_romr_sonicp, segas32_roml_sonicp, segas32_ipp_sonic, segas32_ipf_sonic, segas32_ips_sonic },
+	{ "radm", NULL, "Rad Mobile (World)", "1990", "Sega", "Sega System 32", "sega_system32_analog:radm", 0, 0, segas32_romr_radm, segas32_roml_radm, segas32_ipp_radm, segas32_ipf_radm, segas32_ips_radm, segas32_ipa_radm },
+	{ "radmu", "radm", "Rad Mobile (US)", "1990", "Sega", "Sega System 32", "sega_system32_analog:radm", 0, 0, segas32_romr_radmu, segas32_roml_radmu, segas32_ipp_radm, segas32_ipf_radm, segas32_ips_radm, segas32_ipa_radm },
+	{ "radr", NULL, "Rad Rally (World)", "1991", "Sega", "Sega System 32", "sega_system32_analog:radr", 0, 0, segas32_romr_radr, segas32_roml_radr, segas32_ipp_radr, segas32_ipf_radr, segas32_ips_radr, segas32_ipa_radr },
+	{ "radru", "radr", "Rad Rally (US)", "1991", "Sega", "Sega System 32", "sega_system32_analog:radr", 0, 0, segas32_romr_radru, segas32_roml_radru, segas32_ipp_radr, segas32_ipf_radr, segas32_ips_radr, segas32_ipa_radr },
+	{ "radrj", "radr", "Rad Rally (Japan)", "1991", "Sega", "Sega System 32", "sega_system32_analog:radr", 0, 0, segas32_romr_radrj, segas32_roml_radrj, segas32_ipp_radr, segas32_ipf_radr, segas32_ips_radr, segas32_ipa_radr },
+	{ "slipstrm", NULL, "Slip Stream (Brazil 950515)", "1995", "Capcom", "Sega System 32", "sega_system32_analog:slipstrm", 0, 0, segas32_romr_slipstrm, segas32_roml_slipstrm, segas32_ipp_slipstrm, segas32_ipf_slipstrm, segas32_ips_slipstrm, segas32_ipa_slipstrm },
+	{ "slipstrmh", "slipstrm", "Slip Stream (Hispanic 950515)", "1995", "Capcom", "Sega System 32", "sega_system32_analog:slipstrm", 0, 0, segas32_romr_slipstrmh, segas32_roml_slipstrmh, segas32_ipp_slipstrm, segas32_ipf_slipstrm, segas32_ips_slipstrm, segas32_ipa_slipstrm },
+	{ "sonic", NULL, "SegaSonic The Hedgehog (Japan, rev. C)", "1992", "Sega", "Sega System 32", "sega_system32_track:sonic", 0, 0, segas32_romr_sonic, segas32_roml_sonic, segas32_ipp_sonic, segas32_ipf_sonic, segas32_ips_sonic, segas32_ipa_sonic },
+	{ "sonicp", "sonic", "SegaSonic The Hedgehog (Japan, prototype)", "1992", "Sega", "Sega System 32", "sega_system32_track:sonicp", 0, 0, segas32_romr_sonicp, segas32_roml_sonicp, segas32_ipp_sonic, segas32_ipf_sonic, segas32_ips_sonic, segas32_ipa_sonic },
 	{ "spidman", NULL, "Spider-Man: The Videogame (World)", "1991", "Sega", "Sega System 32", "sega_system32_4p:spidman", 0, 0, segas32_romr_spidman, segas32_roml_spidman, segas32_ipp_spidman, segas32_ipf_spidman, segas32_ips_spidman },
 	{ "spidmanu", "spidman", "Spider-Man: The Videogame (US, Rev A)", "1991", "Sega", "Sega System 32", "sega_system32_4p:spidman", 0, 0, segas32_romr_spidmanu, segas32_roml_spidmanu, segas32_ipp_spidmanu, segas32_ipf_spidmanu, segas32_ips_spidmanu },
 	{ "spidmanj", "spidman", "Spider-Man: The Videogame (Japan)", "1991", "Sega", "Sega System 32", "sega_system32_4p:spidman", 0, 0, segas32_romr_spidmanj, segas32_roml_spidmanj, segas32_ipp_spidman, segas32_ipf_spidman, segas32_ips_spidman },
@@ -4538,12 +4619,12 @@ static const rbx_game segas32_games[] = {
 	{ "jleagueo", "svf", "The J.League 1994 (Japan)", "1994", "Sega", "Sega System 32", "sega_system32:jleague", 0, 0, segas32_romr_jleagueo, segas32_roml_jleagueo, segas32_ipp_svf, segas32_ipf_svf, segas32_ips_svf },
 	{ "harddunk", NULL, "Hard Dunk (World)", "1994", "Sega", "Sega System 32", "sega_multi32_6p:harddunk", 0, 0, segas32_romr_harddunk, segas32_roml_harddunk, segas32_ipp_harddunk, segas32_ipf_harddunk, segas32_ips_harddunk },
 	{ "harddunkj", "harddunk", "Hard Dunk (Japan)", "1994", "Sega", "Sega System 32", "sega_multi32_6p:harddunk", 0, 0, segas32_romr_harddunkj, segas32_roml_harddunkj, segas32_ipp_harddunk, segas32_ipf_harddunk, segas32_ips_harddunk },
-	{ "orunners", NULL, "OutRunners (World)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:orunners", 0, 0, segas32_romr_orunners, segas32_roml_orunners, segas32_ipp_orunners, segas32_ipf_orunners, segas32_ips_orunners },
-	{ "orunnersu", "orunners", "OutRunners (US)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:orunners", 0, 0, segas32_romr_orunnersu, segas32_roml_orunnersu, segas32_ipp_orunners, segas32_ipf_orunners, segas32_ips_orunners },
-	{ "orunnersj", "orunners", "OutRunners (Japan)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:orunners", 0, 0, segas32_romr_orunnersj, segas32_roml_orunnersj, segas32_ipp_orunners, segas32_ipf_orunners, segas32_ips_orunners },
-	{ "scross", NULL, "Stadium Cross (World)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:scross", 0, 0, segas32_romr_scross, segas32_roml_scross, segas32_ipp_scross, segas32_ipf_scross, segas32_ips_scross },
-	{ "scrossa", "scross", "Stadium Cross (World, linkable)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:scross", 0, 0, segas32_romr_scrossa, segas32_roml_scrossa, segas32_ipp_scross, segas32_ipf_scross, segas32_ips_scross },
-	{ "scrossu", "scross", "Stadium Cross (US)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:scross", 0, 0, segas32_romr_scrossu, segas32_roml_scrossu, segas32_ipp_scross, segas32_ipf_scross, segas32_ips_scross },
+	{ "orunners", NULL, "OutRunners (World)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:orunners", 0, 0, segas32_romr_orunners, segas32_roml_orunners, segas32_ipp_orunners, segas32_ipf_orunners, segas32_ips_orunners, segas32_ipa_orunners },
+	{ "orunnersu", "orunners", "OutRunners (US)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:orunners", 0, 0, segas32_romr_orunnersu, segas32_roml_orunnersu, segas32_ipp_orunners, segas32_ipf_orunners, segas32_ips_orunners, segas32_ipa_orunners },
+	{ "orunnersj", "orunners", "OutRunners (Japan)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:orunners", 0, 0, segas32_romr_orunnersj, segas32_roml_orunnersj, segas32_ipp_orunners, segas32_ipf_orunners, segas32_ips_orunners, segas32_ipa_orunners },
+	{ "scross", NULL, "Stadium Cross (World)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:scross", 0, 0, segas32_romr_scross, segas32_roml_scross, segas32_ipp_scross, segas32_ipf_scross, segas32_ips_scross, segas32_ipa_scross },
+	{ "scrossa", "scross", "Stadium Cross (World, linkable)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:scross", 0, 0, segas32_romr_scrossa, segas32_roml_scrossa, segas32_ipp_scross, segas32_ipf_scross, segas32_ips_scross, segas32_ipa_scross },
+	{ "scrossu", "scross", "Stadium Cross (US)", "1992", "Sega", "Sega System 32", "sega_multi32_analog:scross", 0, 0, segas32_romr_scrossu, segas32_roml_scrossu, segas32_ipp_scross, segas32_ipf_scross, segas32_ips_scross, segas32_ipa_scross },
 	{ "titlef", NULL, "Title Fight (World)", "1992", "Sega", "Sega System 32", "sega_multi32:titlef", 0, 0, segas32_romr_titlef, segas32_roml_titlef, segas32_ipp_titlef, segas32_ipf_titlef, segas32_ips_titlef },
 	{ "titlefu", "titlef", "Title Fight (US)", "1992", "Sega", "Sega System 32", "sega_multi32:titlef", 0, 0, segas32_romr_titlefu, segas32_roml_titlefu, segas32_ipp_titlef, segas32_ipf_titlef, segas32_ips_titlef },
 	{ "titlefj", "titlef", "Title Fight (Japan)", "1992", "Sega", "Sega System 32", "sega_multi32:titlef", 0, 0, segas32_romr_titlefj, segas32_roml_titlefj, segas32_ipp_titlef, segas32_ipf_titlef, segas32_ips_titlef },

@@ -2085,6 +2085,13 @@ static const rbx_ipt_field taito_b_ipf_rambo3[] = {
 	{ 0xffff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog taito_b_ipa_rambo3[] = {
+	{ 37, 70, 30, 30, 0x0, 0xffff, 1 },
+	{ 38, 70, 30, 30, 0x0, 0xffff, 0 },
+	{ 39, 70, 30, 30, 0x0, 0xffff, 1 },
+	{ 40, 70, 30, 30, 0x0, 0xffff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port taito_b_ipp_rambo3[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 7 },
@@ -2264,6 +2271,13 @@ static const rbx_ipt_field taito_b_ipf_rambo3u[] = {
 	{ 0xffff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_TRACKBALL_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 	{ 0xffff, 0x0, RBX_IPT_TRACKBALL_X, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog taito_b_ipa_rambo3u[] = {
+	{ 37, 70, 30, 30, 0x0, 0xffff, 1 },
+	{ 38, 70, 30, 30, 0x0, 0xffff, 0 },
+	{ 39, 70, 30, 30, 0x0, 0xffff, 1 },
+	{ 40, 70, 30, 30, 0x0, 0xffff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_b_ipp_rambo3u[] = {
 	{ "DSWA", 0, 6 },
@@ -3617,8 +3631,8 @@ static const rbx_game taito_b_games[] = {
 	{ "nastar", NULL, "Nastar (World)", "1988", "Taito", "Taito B System", "rastsag2", 0, 0, taito_b_romr_nastar, taito_b_roml_nastar, taito_b_ipp_nastar, taito_b_ipf_nastar, taito_b_ips_nastar },
 	{ "nastarw", "nastar", "Nastar Warrior (US)", "1988", "Taito America", "Taito B System", "rastsag2", 0, 0, taito_b_romr_nastarw, taito_b_roml_nastarw, taito_b_ipp_nastarw, taito_b_ipf_nastarw, taito_b_ips_nastarw },
 	{ "rastsag2", "nastar", "Rastan Saga 2 (Japan)", "1988", "Taito", "Taito B System", "rastsag2", 0, 0, taito_b_romr_rastsag2, taito_b_roml_rastsag2, taito_b_ipp_rastsag2, taito_b_ipf_rastsag2, taito_b_ips_rastsag2 },
-	{ "rambo3", NULL, "Rambo III (Europe)", "1989", "Taito Europe", "Taito B System", "rambo3", 0, 0, taito_b_romr_rambo3, taito_b_roml_rambo3, taito_b_ipp_rambo3, taito_b_ipf_rambo3, taito_b_ips_rambo3 },
-	{ "rambo3u", "rambo3", "Rambo III (US)", "1989", "Taito America", "Taito B System", "rambo3", 0, 0, taito_b_romr_rambo3u, taito_b_roml_rambo3u, taito_b_ipp_rambo3u, taito_b_ipf_rambo3u, taito_b_ips_rambo3u },
+	{ "rambo3", NULL, "Rambo III (Europe)", "1989", "Taito Europe", "Taito B System", "rambo3", 0, 0, taito_b_romr_rambo3, taito_b_roml_rambo3, taito_b_ipp_rambo3, taito_b_ipf_rambo3, taito_b_ips_rambo3, taito_b_ipa_rambo3 },
+	{ "rambo3u", "rambo3", "Rambo III (US)", "1989", "Taito America", "Taito B System", "rambo3", 0, 0, taito_b_romr_rambo3u, taito_b_roml_rambo3u, taito_b_ipp_rambo3u, taito_b_ipf_rambo3u, taito_b_ips_rambo3u, taito_b_ipa_rambo3u },
 	{ "rambo3p", "rambo3", "Rambo III (Europe, Proto?)", "1989", "Taito Europe", "Taito B System", "rambo3p", 0, 0, taito_b_romr_rambo3p, taito_b_roml_rambo3p, taito_b_ipp_rambo3p, taito_b_ipf_rambo3p, taito_b_ips_rambo3p },
 	{ "crimec", NULL, "Crime City (World)", "1989", "Taito", "Taito B System", "crimec", 0, 0, taito_b_romr_crimec, taito_b_roml_crimec, taito_b_ipp_crimec, taito_b_ipf_crimec, taito_b_ips_crimec },
 	{ "crimecu", "crimec", "Crime City (US)", "1989", "Taito America", "Taito B System", "crimec", 0, 0, taito_b_romr_crimecu, taito_b_roml_crimecu, taito_b_ipp_crimecu, taito_b_ipf_crimecu, taito_b_ips_crimecu },

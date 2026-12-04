@@ -102,6 +102,11 @@ static const rbx_ipt_field backfire_ipf_backfire[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog backfire_ipa_backfire[] = {
+	{ 34, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 35, 100, 4, 4, 0x20, 0xe0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port backfire_ipp_backfire[] = {
 	{ "IN0", 0, 21 },
 	{ "IN1", 21, 13 },
@@ -111,7 +116,7 @@ static const rbx_ipt_port backfire_ipp_backfire[] = {
 };
 
 static const rbx_game backfire_games[] = {
-	{ "backfire", NULL, "Backfire! (Data East, Japan, set 1)", "1995", "Data East Corporation", "DECO 156 Backfire", "backfire", 0, 0, backfire_romr_backfire, backfire_roml_backfire, backfire_ipp_backfire, backfire_ipf_backfire, backfire_ips_backfire },
-	{ "backfirea", "backfire", "Backfire! (Data East, Japan, set 2)", "1995", "Data East Corporation", "DECO 156 Backfire", "backfire", 0, 0, backfire_romr_backfirea, backfire_roml_backfirea, backfire_ipp_backfire, backfire_ipf_backfire, backfire_ips_backfire },
+	{ "backfire", NULL, "Backfire! (Data East, Japan, set 1)", "1995", "Data East Corporation", "DECO 156 Backfire", "backfire", 0, 0, backfire_romr_backfire, backfire_roml_backfire, backfire_ipp_backfire, backfire_ipf_backfire, backfire_ips_backfire, backfire_ipa_backfire },
+	{ "backfirea", "backfire", "Backfire! (Data East, Japan, set 2)", "1995", "Data East Corporation", "DECO 156 Backfire", "backfire", 0, 0, backfire_romr_backfirea, backfire_roml_backfirea, backfire_ipp_backfire, backfire_ipf_backfire, backfire_ips_backfire, backfire_ipa_backfire },
 };
 #define BACKFIRE_GAME_COUNT 2

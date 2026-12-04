@@ -422,6 +422,13 @@ static const rbx_ipt_field mcr68_ipf_archrivl[] = {
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 20, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 20, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr68_ipa_archrivl[] = {
+	{ 21, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 22, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 23, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 24, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr68_ipp_archrivl[] = {
 	{ "IN0", 0, 14 },
 	{ "IN1", 14, 1 },
@@ -679,6 +686,13 @@ static const rbx_ipt_field mcr68_ipf_pigskin[] = {
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_X, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x38, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr68_ipa_pigskin[] = {
+	{ 29, 100, 10, 10, 0x0, 0x6f, 1 },
+	{ 30, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 31, 100, 10, 10, 0x0, 0x6f, 1 },
+	{ 32, 100, 10, 10, 0x0, 0x6f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr68_ipp_pigskin[] = {
 	{ "IN0", 0, 16 },
 	{ "IN1", 16, 6 },
@@ -747,6 +761,13 @@ static const rbx_ipt_field mcr68_ipf_spyhunt2[] = {
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_PADDLE, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog mcr68_ipa_spyhunt2[] = {
+	{ 31, 100, 10, 10, 0x30, 0xff, 1 },
+	{ 32, 100, 10, 10, 0x30, 0xff, 1 },
+	{ 33, 80, 10, 10, 0x10, 0xf0, 1 },
+	{ 34, 80, 10, 10, 0x10, 0xf0, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port mcr68_ipp_spyhunt2[] = {
 	{ "IN0", 0, 9 },
 	{ "IN1", 9, 16 },
@@ -802,6 +823,11 @@ static const rbx_ipt_field mcr68_ipf_trisport[] = {
 	{ 0xff00, 0xff00, RBX_IPT_UNUSED, 1, 0, 0, "", 20, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_X, 1, 0, 0, "", 20, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 20, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog mcr68_ipa_trisport[] = {
+	{ 19, 100, 20, 20, 0x0, 0xff, 0 },
+	{ 20, 100, 20, 20, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port mcr68_ipp_trisport[] = {
 	{ "IN0", 0, 11 },
@@ -882,17 +908,17 @@ static const rbx_ipt_port mcr68_ipp_xenophob[] = {
 
 static const rbx_game mcr68_games[] = {
 	{ "xenophob", NULL, "Xenophobe", "1987", "Bally Midway", "Midway MCR-68k", "xenophob:xenophob", 0, 0, mcr68_romr_xenophob, mcr68_roml_xenophob, mcr68_ipp_xenophob, mcr68_ipf_xenophob, mcr68_ips_xenophob },
-	{ "spyhunt2", NULL, "Spy Hunter II (rev 2)", "1987", "Bally Midway", "Midway MCR-68k", "spyhunt2:spyhunt2", 0, 0, mcr68_romr_spyhunt2, mcr68_roml_spyhunt2, mcr68_ipp_spyhunt2, mcr68_ipf_spyhunt2, mcr68_ips_spyhunt2 },
-	{ "spyhunt2a", "spyhunt2", "Spy Hunter II (rev 1)", "1987", "Bally Midway", "Midway MCR-68k", "spyhunt2:spyhunt2", 0, 0, mcr68_romr_spyhunt2a, mcr68_roml_spyhunt2a, mcr68_ipp_spyhunt2, mcr68_ipf_spyhunt2, mcr68_ips_spyhunt2 },
+	{ "spyhunt2", NULL, "Spy Hunter II (rev 2)", "1987", "Bally Midway", "Midway MCR-68k", "spyhunt2:spyhunt2", 0, 0, mcr68_romr_spyhunt2, mcr68_roml_spyhunt2, mcr68_ipp_spyhunt2, mcr68_ipf_spyhunt2, mcr68_ips_spyhunt2, mcr68_ipa_spyhunt2 },
+	{ "spyhunt2a", "spyhunt2", "Spy Hunter II (rev 1)", "1987", "Bally Midway", "Midway MCR-68k", "spyhunt2:spyhunt2", 0, 0, mcr68_romr_spyhunt2a, mcr68_roml_spyhunt2a, mcr68_ipp_spyhunt2, mcr68_ipf_spyhunt2, mcr68_ips_spyhunt2, mcr68_ipa_spyhunt2 },
 	{ "blasted", NULL, "Blasted", "1988", "Bally Midway", "Midway MCR-68k", "xenophob:blasted", 0, 0, mcr68_romr_blasted, mcr68_roml_blasted, mcr68_ipp_blasted, mcr68_ipf_blasted, mcr68_ips_blasted },
 	{ "intlaser", "blasted", "International Team Laser (prototype)", "1987", "Bally Midway", "Midway MCR-68k", "intlaser:intlaser", 0, 0, mcr68_romr_intlaser, mcr68_roml_intlaser, mcr68_ipp_intlaser, mcr68_ipf_intlaser, mcr68_ips_intlaser },
-	{ "archrivl", NULL, "Arch Rivals (rev 4.0 6/29/89)", "1989", "Bally Midway", "Midway MCR-68k", "archrivl:archrivl", 0, 0, mcr68_romr_archrivl, mcr68_roml_archrivl, mcr68_ipp_archrivl, mcr68_ipf_archrivl, mcr68_ips_archrivl },
-	{ "archrivla", "archrivl", "Arch Rivals (rev 2.0 5/03/89)", "1989", "Bally Midway", "Midway MCR-68k", "archrivl:archrivl", 0, 0, mcr68_romr_archrivla, mcr68_roml_archrivla, mcr68_ipp_archrivl, mcr68_ipf_archrivl, mcr68_ips_archrivl },
+	{ "archrivl", NULL, "Arch Rivals (rev 4.0 6/29/89)", "1989", "Bally Midway", "Midway MCR-68k", "archrivl:archrivl", 0, 0, mcr68_romr_archrivl, mcr68_roml_archrivl, mcr68_ipp_archrivl, mcr68_ipf_archrivl, mcr68_ips_archrivl, mcr68_ipa_archrivl },
+	{ "archrivla", "archrivl", "Arch Rivals (rev 2.0 5/03/89)", "1989", "Bally Midway", "Midway MCR-68k", "archrivl:archrivl", 0, 0, mcr68_romr_archrivla, mcr68_roml_archrivla, mcr68_ipp_archrivl, mcr68_ipf_archrivl, mcr68_ips_archrivl, mcr68_ipa_archrivl },
 	{ "archrivlb", "archrivl", "Arch Rivals (rev 2.0 5/03/89, 8-way joystick bootleg)", "1989", "bootleg", "Midway MCR-68k", "archrivl:archrivlb", 0, 0, mcr68_romr_archrivlb, mcr68_roml_archrivlb, mcr68_ipp_archrivlb, mcr68_ipf_archrivlb, mcr68_ips_archrivlb },
 	{ "basketbal", "archrivl", "Basket Ball (8-way joystick bootleg of Arch Rivals)", "1989", "bootleg", "Midway MCR-68k", "archrivl:archrivlb", 0, 0, mcr68_romr_basketbal, mcr68_roml_basketbal, mcr68_ipp_archrivlb, mcr68_ipf_archrivlb, mcr68_ips_archrivlb },
-	{ "trisport", NULL, "Tri-Sports", "1989", "Bally Midway", "Midway MCR-68k", "trisport:trisport", 270, 0, mcr68_romr_trisport, mcr68_roml_trisport, mcr68_ipp_trisport, mcr68_ipf_trisport, mcr68_ips_trisport },
-	{ "pigskin", NULL, "Pigskin 621AD (rev 1.1K 8/01/90)", "1990", "Midway", "Midway MCR-68k", "pigskin:pigskin", 0, 0, mcr68_romr_pigskin, mcr68_roml_pigskin, mcr68_ipp_pigskin, mcr68_ipf_pigskin, mcr68_ips_pigskin },
-	{ "pigskina", "pigskin", "Pigskin 621AD (rev 2.0 7/06/90)", "1990", "Midway", "Midway MCR-68k", "pigskin:pigskin", 0, 0, mcr68_romr_pigskina, mcr68_roml_pigskina, mcr68_ipp_pigskin, mcr68_ipf_pigskin, mcr68_ips_pigskin },
-	{ "pigskinb", "pigskin", "Pigskin 621AD (rev 1.1 6/05/90)", "1990", "Midway", "Midway MCR-68k", "pigskin:pigskin", 0, 0, mcr68_romr_pigskinb, mcr68_roml_pigskinb, mcr68_ipp_pigskin, mcr68_ipf_pigskin, mcr68_ips_pigskin },
+	{ "trisport", NULL, "Tri-Sports", "1989", "Bally Midway", "Midway MCR-68k", "trisport:trisport", 270, 0, mcr68_romr_trisport, mcr68_roml_trisport, mcr68_ipp_trisport, mcr68_ipf_trisport, mcr68_ips_trisport, mcr68_ipa_trisport },
+	{ "pigskin", NULL, "Pigskin 621AD (rev 1.1K 8/01/90)", "1990", "Midway", "Midway MCR-68k", "pigskin:pigskin", 0, 0, mcr68_romr_pigskin, mcr68_roml_pigskin, mcr68_ipp_pigskin, mcr68_ipf_pigskin, mcr68_ips_pigskin, mcr68_ipa_pigskin },
+	{ "pigskina", "pigskin", "Pigskin 621AD (rev 2.0 7/06/90)", "1990", "Midway", "Midway MCR-68k", "pigskin:pigskin", 0, 0, mcr68_romr_pigskina, mcr68_roml_pigskina, mcr68_ipp_pigskin, mcr68_ipf_pigskin, mcr68_ips_pigskin, mcr68_ipa_pigskin },
+	{ "pigskinb", "pigskin", "Pigskin 621AD (rev 1.1 6/05/90)", "1990", "Midway", "Midway MCR-68k", "pigskin:pigskin", 0, 0, mcr68_romr_pigskinb, mcr68_roml_pigskinb, mcr68_ipp_pigskin, mcr68_ipf_pigskin, mcr68_ips_pigskin, mcr68_ipa_pigskin },
 };
 #define MCR68_GAME_COUNT 13

@@ -200,6 +200,11 @@ static const rbx_ipt_field nycaptor_ipf_bronx[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nycaptor_ipa_bronx[] = {
+	{ 29, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 30, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nycaptor_ipp_bronx[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 5 },
@@ -306,6 +311,11 @@ static const rbx_ipt_field nycaptor_ipf_colt[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nycaptor_ipa_colt[] = {
+	{ 25, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 26, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nycaptor_ipp_colt[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 2 },
@@ -399,6 +409,11 @@ static const rbx_ipt_field nycaptor_ipf_cyclshtg[] = {
 	{ 0xfe, 0xfe, RBX_IPT_UNUSED, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog nycaptor_ipa_cyclshtg[] = {
+	{ 29, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 30, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nycaptor_ipp_cyclshtg[] = {
 	{ "DSWA", 0, 6 },
@@ -506,6 +521,11 @@ static const rbx_ipt_field nycaptor_ipf_nycaptor[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog nycaptor_ipa_nycaptor[] = {
+	{ 25, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 26, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port nycaptor_ipp_nycaptor[] = {
 	{ "DSWA", 0, 6 },
 	{ "DSWB", 6, 2 },
@@ -518,9 +538,9 @@ static const rbx_ipt_port nycaptor_ipp_nycaptor[] = {
 };
 
 static const rbx_game nycaptor_games[] = {
-	{ "nycaptor", NULL, "N.Y. Captor (rev 2)", "1985", "Taito", "N.Y. Captor", "nycaptor", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nycaptor_romr_nycaptor, nycaptor_roml_nycaptor, nycaptor_ipp_nycaptor, nycaptor_ipf_nycaptor, nycaptor_ips_nycaptor },
-	{ "colt", "nycaptor", "Colt (bootleg of N.Y. Captor)", "1986", "bootleg", "N.Y. Captor", "bronx", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nycaptor_romr_colt, nycaptor_roml_colt, nycaptor_ipp_colt, nycaptor_ipf_colt, nycaptor_ips_colt },
-	{ "cyclshtg", NULL, "Cycle Shooting", "1986", "Taito", "N.Y. Captor", "cyclshtg", 90, RBX_GF_NOT_WORKING, nycaptor_romr_cyclshtg, nycaptor_roml_cyclshtg, nycaptor_ipp_cyclshtg, nycaptor_ipf_cyclshtg, nycaptor_ips_cyclshtg },
-	{ "bronx", "cyclshtg", "Bronx (bootleg of Cycle Shooting)", "1986", "bootleg", "N.Y. Captor", "bronx", 90, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nycaptor_romr_bronx, nycaptor_roml_bronx, nycaptor_ipp_bronx, nycaptor_ipf_bronx, nycaptor_ips_bronx },
+	{ "nycaptor", NULL, "N.Y. Captor (rev 2)", "1985", "Taito", "N.Y. Captor", "nycaptor", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nycaptor_romr_nycaptor, nycaptor_roml_nycaptor, nycaptor_ipp_nycaptor, nycaptor_ipf_nycaptor, nycaptor_ips_nycaptor, nycaptor_ipa_nycaptor },
+	{ "colt", "nycaptor", "Colt (bootleg of N.Y. Captor)", "1986", "bootleg", "N.Y. Captor", "bronx", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nycaptor_romr_colt, nycaptor_roml_colt, nycaptor_ipp_colt, nycaptor_ipf_colt, nycaptor_ips_colt, nycaptor_ipa_colt },
+	{ "cyclshtg", NULL, "Cycle Shooting", "1986", "Taito", "N.Y. Captor", "cyclshtg", 90, RBX_GF_NOT_WORKING, nycaptor_romr_cyclshtg, nycaptor_roml_cyclshtg, nycaptor_ipp_cyclshtg, nycaptor_ipf_cyclshtg, nycaptor_ips_cyclshtg, nycaptor_ipa_cyclshtg },
+	{ "bronx", "cyclshtg", "Bronx (bootleg of Cycle Shooting)", "1986", "bootleg", "N.Y. Captor", "bronx", 90, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, nycaptor_romr_bronx, nycaptor_roml_bronx, nycaptor_ipp_bronx, nycaptor_ipf_bronx, nycaptor_ips_bronx, nycaptor_ipa_bronx },
 };
 #define NYCAPTOR_GAME_COUNT 4

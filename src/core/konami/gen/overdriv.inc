@@ -126,6 +126,10 @@ static const rbx_ipt_field overdriv_ipf_overdriv[] = {
 	{ 0x2, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 	{ 0x4, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog overdriv_ipa_overdriv[] = {
+	{ 16, 100, 50, 50, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port overdriv_ipp_overdriv[] = {
 	{ "INPUTS", 0, 8 },
 	{ "SYSTEM", 8, 8 },
@@ -135,8 +139,8 @@ static const rbx_ipt_port overdriv_ipp_overdriv[] = {
 };
 
 static const rbx_game overdriv_games[] = {
-	{ "overdriv", NULL, "Over Drive (set 1)", "1990", "Konami", "Konami Over Drive", "overdriv", 90, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, overdriv_romr_overdriv, overdriv_roml_overdriv, overdriv_ipp_overdriv, overdriv_ipf_overdriv, overdriv_ips_overdriv },
-	{ "overdriva", "overdriv", "Over Drive (set 2)", "1990", "Konami", "Konami Over Drive", "overdriv", 90, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, overdriv_romr_overdriva, overdriv_roml_overdriva, overdriv_ipp_overdriv, overdriv_ipf_overdriv, overdriv_ips_overdriv },
-	{ "overdrivb", "overdriv", "Over Drive (set 3)", "1990", "Konami", "Konami Over Drive", "overdriv", 90, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, overdriv_romr_overdrivb, overdriv_roml_overdrivb, overdriv_ipp_overdriv, overdriv_ipf_overdriv, overdriv_ips_overdriv },
+	{ "overdriv", NULL, "Over Drive (set 1)", "1990", "Konami", "Konami Over Drive", "overdriv", 90, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, overdriv_romr_overdriv, overdriv_roml_overdriv, overdriv_ipp_overdriv, overdriv_ipf_overdriv, overdriv_ips_overdriv, overdriv_ipa_overdriv },
+	{ "overdriva", "overdriv", "Over Drive (set 2)", "1990", "Konami", "Konami Over Drive", "overdriv", 90, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, overdriv_romr_overdriva, overdriv_roml_overdriva, overdriv_ipp_overdriv, overdriv_ipf_overdriv, overdriv_ips_overdriv, overdriv_ipa_overdriv },
+	{ "overdrivb", "overdriv", "Over Drive (set 3)", "1990", "Konami", "Konami Over Drive", "overdriv", 90, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX, overdriv_romr_overdrivb, overdriv_roml_overdrivb, overdriv_ipp_overdriv, overdriv_ipf_overdriv, overdriv_ips_overdriv, overdriv_ipa_overdriv },
 };
 #define OVERDRIV_GAME_COUNT 3

@@ -77,6 +77,11 @@ static const rbx_ipt_field shuuz_ipf_shuuz[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff00, 0xff00, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog shuuz_ipa_shuuz[] = {
+	{ 10, 50, 30, 30, 0x0, 0xff, 0 },
+	{ 12, 50, 30, 30, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port shuuz_ipp_shuuz[] = {
 	{ "SYSTEM", 0, 5 },
 	{ "BUTTONS", 5, 5 },
@@ -115,6 +120,11 @@ static const rbx_ipt_field shuuz_ipf_shuuz2[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff00, 0xff00, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog shuuz_ipa_shuuz2[] = {
+	{ 20, 50, 30, 30, 0x0, 0xff, 0 },
+	{ 22, 50, 30, 30, 0x0, 0xff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port shuuz_ipp_shuuz2[] = {
 	{ "SYSTEM", 0, 10 },
 	{ "BUTTONS", 10, 10 },
@@ -124,7 +134,7 @@ static const rbx_ipt_port shuuz_ipp_shuuz2[] = {
 };
 
 static const rbx_game shuuz_games[] = {
-	{ "shuuz", NULL, "Shuuz (version 8.0)", "1990", "Atari Games", "Atari Shuuz", "shuuz", 0, 0, shuuz_romr_shuuz, shuuz_roml_shuuz, shuuz_ipp_shuuz, shuuz_ipf_shuuz, shuuz_ips_shuuz },
-	{ "shuuz2", "shuuz", "Shuuz (version 7.1)", "1990", "Atari Games", "Atari Shuuz", "shuuz", 0, 0, shuuz_romr_shuuz2, shuuz_roml_shuuz2, shuuz_ipp_shuuz2, shuuz_ipf_shuuz2, shuuz_ips_shuuz2 },
+	{ "shuuz", NULL, "Shuuz (version 8.0)", "1990", "Atari Games", "Atari Shuuz", "shuuz", 0, 0, shuuz_romr_shuuz, shuuz_roml_shuuz, shuuz_ipp_shuuz, shuuz_ipf_shuuz, shuuz_ips_shuuz, shuuz_ipa_shuuz },
+	{ "shuuz2", "shuuz", "Shuuz (version 7.1)", "1990", "Atari Games", "Atari Shuuz", "shuuz", 0, 0, shuuz_romr_shuuz2, shuuz_roml_shuuz2, shuuz_ipp_shuuz2, shuuz_ipf_shuuz2, shuuz_ips_shuuz2, shuuz_ipa_shuuz2 },
 };
 #define SHUUZ_GAME_COUNT 2

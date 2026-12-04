@@ -207,6 +207,11 @@ static const rbx_ipt_field alpha68k_n_ipf_jongbou[] = {
 	{ 0xf, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 	{ 0xf, 0x0, RBX_IPT_DIAL, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog alpha68k_n_ipa_jongbou[] = {
+	{ 14, 50, 20, 20, 0x0, 0xf, 0 },
+	{ 15, 50, 20, 20, 0x0, 0xf, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port alpha68k_n_ipp_jongbou[] = {
 	{ "IN0", 0, 5 },
 	{ "IN1", 5, 7 },
@@ -324,7 +329,7 @@ static const rbx_game alpha68k_n_games[] = {
 	{ "sstingry", NULL, "Super Stingray (Japan)", "1986", "Alpha Denshi Co.", "SNK Alpha 68K N", "sstingry", 90, 0, alpha68k_n_romr_sstingry, alpha68k_n_roml_sstingry, alpha68k_n_ipp_sstingry, alpha68k_n_ipf_sstingry, alpha68k_n_ips_sstingry },
 	{ "kyros", NULL, "Kyros", "1987", "Alpha Denshi Co. (World Games Inc. license)", "SNK Alpha 68K N", "kyros", 90, 0, alpha68k_n_romr_kyros, alpha68k_n_roml_kyros, alpha68k_n_ipp_kyros, alpha68k_n_ipf_kyros, alpha68k_n_ips_kyros },
 	{ "kyrosj", "kyros", "Kyros no Yakata (Japan)", "1986", "Alpha Denshi Co.", "SNK Alpha 68K N", "kyros", 90, 0, alpha68k_n_romr_kyrosj, alpha68k_n_roml_kyrosj, alpha68k_n_ipp_kyros, alpha68k_n_ipf_kyros, alpha68k_n_ips_kyros },
-	{ "jongbou", NULL, "Mahjong Block Jongbou (Japan)", "1987", "SNK", "SNK Alpha 68K N", "jongbou", 90, 0, alpha68k_n_romr_jongbou, alpha68k_n_roml_jongbou, alpha68k_n_ipp_jongbou, alpha68k_n_ipf_jongbou, alpha68k_n_ips_jongbou },
-	{ "jongbou2", NULL, "Mahjong Block Jongbou 2 (Japan)", "1987", "SNK", "SNK Alpha 68K N", "jongbou", 90, 0, alpha68k_n_romr_jongbou2, alpha68k_n_roml_jongbou2, alpha68k_n_ipp_jongbou, alpha68k_n_ipf_jongbou, alpha68k_n_ips_jongbou },
+	{ "jongbou", NULL, "Mahjong Block Jongbou (Japan)", "1987", "SNK", "SNK Alpha 68K N", "jongbou", 90, 0, alpha68k_n_romr_jongbou, alpha68k_n_roml_jongbou, alpha68k_n_ipp_jongbou, alpha68k_n_ipf_jongbou, alpha68k_n_ips_jongbou, alpha68k_n_ipa_jongbou },
+	{ "jongbou2", NULL, "Mahjong Block Jongbou 2 (Japan)", "1987", "SNK", "SNK Alpha 68K N", "jongbou", 90, 0, alpha68k_n_romr_jongbou2, alpha68k_n_roml_jongbou2, alpha68k_n_ipp_jongbou, alpha68k_n_ipf_jongbou, alpha68k_n_ips_jongbou, alpha68k_n_ipa_jongbou },
 };
 #define ALPHA68K_N_GAME_COUNT 5

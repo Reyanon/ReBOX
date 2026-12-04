@@ -338,6 +338,13 @@ static const rbx_ipt_field gticlub_ipf_gticlub[] = {
 	{ 0x3ff, 0x0, RBX_IPT_PEDAL2, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0x3ff, 0x0, RBX_IPT_PEDAL3, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog gticlub_ipa_gticlub[] = {
+	{ 15, 50, 25, 25, 0x4, 0x3fb, 0 },
+	{ 16, 50, 25, 25, 0x0, 0x25f, 0 },
+	{ 17, 50, 25, 25, 0x0, 0x25f, 0 },
+	{ 18, 50, 25, 25, 0x0, 0x25f, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port gticlub_ipp_gticlub[] = {
 	{ "IN0", 0, 6 },
 	{ "IN1", 6, 1 },
@@ -383,6 +390,11 @@ static const rbx_ipt_field gticlub_ipf_hangplt[] = {
 	{ 0x3ff, 0x3ff, RBX_IPT_UNUSED, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0x3ff, 0x3ff, RBX_IPT_UNUSED, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog gticlub_ipa_hangplt[] = {
+	{ 17, 25, 10, 10, 0x1c5, 0x24a, 1 },
+	{ 18, 50, 20, 20, 0x100, 0x2ff, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port gticlub_ipp_hangplt[] = {
 	{ "IN0", 0, 4 },
 	{ "IN1", 4, 4 },
@@ -424,6 +436,11 @@ static const rbx_ipt_field gticlub_ipf_slrasslt[] = {
 	{ 0x3ff, 0x200, RBX_IPT_AD_STICK_X, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0x3ff, 0x3ff, RBX_IPT_UNUSED, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 	{ 0x3ff, 0x3ff, RBX_IPT_UNUSED, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog gticlub_ipa_slrasslt[] = {
+	{ 14, 50, 25, 25, 0x8, 0x3f7, 0 },
+	{ 15, 50, 25, 25, 0x8, 0x3f7, 1 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port gticlub_ipp_slrasslt[] = {
 	{ "IN0", 0, 4 },
@@ -483,16 +500,16 @@ static const rbx_ipt_port gticlub_ipp_thunderh[] = {
 };
 
 static const rbx_game gticlub_games[] = {
-	{ "gticlub", NULL, "GTI Club: Rally Cote D'Azur (ver EAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticlub, gticlub_roml_gticlub, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub },
-	{ "gticlubu", "gticlub", "GTI Club: Rally Cote D'Azur (ver UAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticlubu, gticlub_roml_gticlubu, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub },
-	{ "gticluba", "gticlub", "GTI Club: Rally Cote D'Azur (ver AAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticluba, gticlub_roml_gticluba, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub },
-	{ "gticlubj", "gticlub", "GTI Club: Rally Cote D'Azur (ver JAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticlubj, gticlub_roml_gticlubj, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub },
+	{ "gticlub", NULL, "GTI Club: Rally Cote D'Azur (ver EAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticlub, gticlub_roml_gticlub, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub, gticlub_ipa_gticlub },
+	{ "gticlubu", "gticlub", "GTI Club: Rally Cote D'Azur (ver UAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticlubu, gticlub_roml_gticlubu, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub, gticlub_ipa_gticlub },
+	{ "gticluba", "gticlub", "GTI Club: Rally Cote D'Azur (ver AAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticluba, gticlub_roml_gticluba, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub, gticlub_ipa_gticlub },
+	{ "gticlubj", "gticlub", "GTI Club: Rally Cote D'Azur (ver JAA)", "1996", "Konami", "Konami GTI Club", "gticlub", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_gticlubj, gticlub_roml_gticlubj, gticlub_ipp_gticlub, gticlub_ipf_gticlub, gticlub_ips_gticlub, gticlub_ipa_gticlub },
 	{ "thunderh", NULL, "Operation Thunder Hurricane (ver EAA)", "1997", "Konami", "Konami GTI Club", "thunderh", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_thunderh, gticlub_roml_thunderh, gticlub_ipp_thunderh, gticlub_ipf_thunderh, gticlub_ips_thunderh },
 	{ "thunderhu", "thunderh", "Operation Thunder Hurricane (ver UAA)", "1997", "Konami", "Konami GTI Club", "thunderh", 0, RBX_GF_NOT_WORKING | RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_thunderhu, gticlub_roml_thunderhu, gticlub_ipp_thunderh, gticlub_ipf_thunderh, gticlub_ips_thunderh },
-	{ "slrasslt", NULL, "Solar Assault (ver UAA)", "1997", "Konami", "Konami GTI Club", "slrasslt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_slrasslt, gticlub_roml_slrasslt, gticlub_ipp_slrasslt, gticlub_ipf_slrasslt, gticlub_ips_slrasslt },
-	{ "slrassltj", "slrasslt", "Solar Assault Revised (ver JAA)", "1997", "Konami", "Konami GTI Club", "slrasslt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_slrassltj, gticlub_roml_slrassltj, gticlub_ipp_slrasslt, gticlub_ipf_slrasslt, gticlub_ips_slrasslt },
-	{ "slrassltj1", "slrasslt", "Solar Assault (ver JAA)", "1997", "Konami", "Konami GTI Club", "slrasslt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_slrassltj1, gticlub_roml_slrassltj1, gticlub_ipp_slrasslt, gticlub_ipf_slrasslt, gticlub_ips_slrasslt },
-	{ "hangplt", NULL, "Hang Pilot (ver JAB)", "1997", "Konami", "Konami GTI Club", "hangplt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_hangplt, gticlub_roml_hangplt, gticlub_ipp_hangplt, gticlub_ipf_hangplt, gticlub_ips_hangplt },
-	{ "hangpltu", "hangplt", "Hang Pilot (ver UAA)", "1997", "Konami", "Konami GTI Club", "hangplt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_hangpltu, gticlub_roml_hangpltu, gticlub_ipp_hangplt, gticlub_ipf_hangplt, gticlub_ips_hangplt },
+	{ "slrasslt", NULL, "Solar Assault (ver UAA)", "1997", "Konami", "Konami GTI Club", "slrasslt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_slrasslt, gticlub_roml_slrasslt, gticlub_ipp_slrasslt, gticlub_ipf_slrasslt, gticlub_ips_slrasslt, gticlub_ipa_slrasslt },
+	{ "slrassltj", "slrasslt", "Solar Assault Revised (ver JAA)", "1997", "Konami", "Konami GTI Club", "slrasslt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_slrassltj, gticlub_roml_slrassltj, gticlub_ipp_slrasslt, gticlub_ipf_slrasslt, gticlub_ips_slrasslt, gticlub_ipa_slrasslt },
+	{ "slrassltj1", "slrasslt", "Solar Assault (ver JAA)", "1997", "Konami", "Konami GTI Club", "slrasslt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_slrassltj1, gticlub_roml_slrassltj1, gticlub_ipp_slrasslt, gticlub_ipf_slrasslt, gticlub_ips_slrasslt, gticlub_ipa_slrasslt },
+	{ "hangplt", NULL, "Hang Pilot (ver JAB)", "1997", "Konami", "Konami GTI Club", "hangplt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_hangplt, gticlub_roml_hangplt, gticlub_ipp_hangplt, gticlub_ipf_hangplt, gticlub_ips_hangplt, gticlub_ipa_hangplt },
+	{ "hangpltu", "hangplt", "Hang Pilot (ver UAA)", "1997", "Konami", "Konami GTI Club", "hangplt", 0, RBX_GF_IMPERFECT_GFX | RBX_GF_IMPERFECT_SND, gticlub_romr_hangpltu, gticlub_roml_hangpltu, gticlub_ipp_hangplt, gticlub_ipf_hangplt, gticlub_ips_hangplt, gticlub_ipa_hangplt },
 };
 #define GTICLUB_GAME_COUNT 11

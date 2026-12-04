@@ -68,6 +68,13 @@ static const rbx_ipt_field arcadecl_ipf_arcadecl[] = {
 	{ 0xff, 0x0, RBX_IPT_TRACKBALL_Y, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff00, 0xff00, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog arcadecl_ipa_arcadecl[] = {
+	{ 27, 50, 32, 32, 0x0, 0xff, 1 },
+	{ 29, 50, 32, 32, 0x0, 0xff, 0 },
+	{ 31, 50, 32, 32, 0x0, 0xff, 1 },
+	{ 33, 50, 32, 32, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port arcadecl_ipp_arcadecl[] = {
 	{ "PLAYER1", 0, 6 },
 	{ "PLAYER2", 6, 6 },
@@ -136,7 +143,7 @@ static const rbx_ipt_port arcadecl_ipp_sparkz[] = {
 };
 
 static const rbx_game arcadecl_games[] = {
-	{ "arcadecl", NULL, "Arcade Classics (prototype)", "1992", "Atari Games", "Atari Arcade Classics", "arcadecl", 0, 0, arcadecl_romr_arcadecl, arcadecl_roml_arcadecl, arcadecl_ipp_arcadecl, arcadecl_ipf_arcadecl, arcadecl_ips_arcadecl },
+	{ "arcadecl", NULL, "Arcade Classics (prototype)", "1992", "Atari Games", "Atari Arcade Classics", "arcadecl", 0, 0, arcadecl_romr_arcadecl, arcadecl_roml_arcadecl, arcadecl_ipp_arcadecl, arcadecl_ipf_arcadecl, arcadecl_ips_arcadecl, arcadecl_ipa_arcadecl },
 	{ "sparkz", NULL, "Sparkz (prototype)", "1992", "Atari Games", "Atari Arcade Classics", "sparkz", 0, 0, arcadecl_romr_sparkz, arcadecl_roml_sparkz, arcadecl_ipp_sparkz, arcadecl_ipf_sparkz, arcadecl_ips_sparkz },
 };
 #define ARCADECL_GAME_COUNT 2
