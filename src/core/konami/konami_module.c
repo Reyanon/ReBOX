@@ -121,6 +121,9 @@ static const rbx_driver rbx_drv_konami_none = { "Konami (not ported yet)", none_
 extern const rbx_driver rbx_drv_ajax;
 extern const rbx_driver rbx_drv_aliens;
 extern const rbx_driver rbx_drv_asterix;
+extern const rbx_driver rbx_drv_lethal;
+extern const rbx_driver rbx_drv_hexion;
+extern const rbx_driver rbx_drv_divebomb;
 extern const rbx_driver rbx_drv_battlnts;
 extern const rbx_driver rbx_drv_bishi;
 extern const rbx_driver rbx_drv_bladestl;
@@ -204,7 +207,7 @@ static const rbx_board_tab s_boards[] = {
 	{ wecleman_games, WECLEMAN_GAME_COUNT, &rbx_drv_wecleman },
 	{ ultraman_games, ULTRAMAN_GAME_COUNT, &rbx_drv_ultraman },
 	{ overdriv_games, OVERDRIV_GAME_COUNT, &rbx_drv_konami_none },
-	{ lethal_games, LETHAL_GAME_COUNT, &rbx_drv_konami_none },
+	{ lethal_games, LETHAL_GAME_COUNT, &rbx_drv_lethal },
 	{ vendetta_games, VENDETTA_GAME_COUNT, &rbx_drv_simpsons },
 	{ simpsons_games, SIMPSONS_GAME_COUNT, &rbx_drv_simpsons },
 	{ parodius_games, PARODIUS_GAME_COUNT, &rbx_drv_simpsons },
@@ -232,8 +235,8 @@ static const rbx_board_tab s_boards[] = {
 	{ ddribble_games, DDRIBBLE_GAME_COUNT, &rbx_drv_ddribble },
 	{ jackal_games, JACKAL_GAME_COUNT, &rbx_drv_jackal },
 	{ konblands_games, KONBLANDS_GAME_COUNT, &rbx_drv_konami_none },
-	{ hexion_games, HEXION_GAME_COUNT, &rbx_drv_konami_none },
-	{ divebomb_games, DIVEBOMB_GAME_COUNT, &rbx_drv_konami_none },
+	{ hexion_games, HEXION_GAME_COUNT, &rbx_drv_hexion },
+	{ divebomb_games, DIVEBOMB_GAME_COUNT, &rbx_drv_divebomb },
 	{ ironhors_games, IRONHORS_GAME_COUNT, &rbx_drv_ironhors },
 	{ scotrsht_games, SCOTRSHT_GAME_COUNT, &rbx_drv_scotrsht },
 	{ finalizr_games, FINALIZR_GAME_COUNT, &rbx_drv_finalizr },

@@ -31,6 +31,7 @@ void rbx_video_redraw(void);
 int rbx_video_start_render_thread(void);
 void rbx_video_pause_helper(int paused);   // (the CPU3 drawing helper thread idles: another thread helps)
 void rbx_video_stop_render_thread(void);
+void rbx_video_render_follow(void);   // (each frame: the render thread moved when the board's rbx_render_by_emu changed)
 // Call after main finishes frame N: waits until frame N-1 is drawn, then draws that texture
 // (between start_drawing and end_drawing). Draws nothing if N == 0.
 void rbx_video_draw_rendered(uint64_t frame_n);
@@ -57,6 +58,12 @@ int rbx_video_preview_is_video(void);   // (the preview is a movie, not a still 
 void rbx_video_set_ui_hide(float h);
 // where the game picture was drawn last (screen pixels); 0 before the first game frame
 int rbx_video_picture_rect(int *x, int *y, int *w, int *h);
+// a light gun's crosshair over the picture (ReSys12's: P1 red, P2 blue), at gx, gy 0..1 of the game's screen (its own
+// orientation: the core's rbx_set_gun); on = 0 hides it (ADR-425)
+void rbx_video_crosshair(int player, int on, float gx, float gy);
+// a screen point (960x544 pixels) as a point of the game's screen, 0..1 (turned back through Rotate, Monitor, Crop);
+// returns 1 inside the picture
+int rbx_video_screen_to_game(float sx, float sy, float *gx, float *gy);
 // The touch effect over everything, light added to the picture: in each of RBX_FX_LAYERS slots texture t centred at x, y,
 // r from centre to edge, strength a (0: none). Called once a frame while it shows: it goes by itself a few frames after the
 // last call
@@ -89,8 +96,8 @@ void rbx_video_layer_rot(int slot, int rot);   // turned clockwise by rot * 90 d
 // strips drawn right over slot 0 (the game list rows: drawn once each, moved by the GPU while the list scrolls), cut to
 // rows y0..y1 of the screen. n 0 removes them
 #define RBX_NSTRIP 48
-typedef struct { const ReiTex *t; int x, y; int y0, y1; int dim; } ReiStrip;   // (y0..y1: its own rows, when y1 > 0;
-// dim: 255 minus its opacity, 0 opaque)
+typedef struct { const ReiTex *t; int x, y; int y0, y1; int dim; int top; } ReiStrip;   // (y0..y1: its own rows, when y1 > 0;
+// dim: 255 minus its opacity, 0 opaque; top: drawn over the other layers, the focus too)
 void rbx_video_strips(const ReiStrip *s, int n, int y0, int y1);
 void rbx_video_strips_keep(int save);   // save: the strips set aside; 0: put back (a screen over the list or the menu)
 // the game list's opaque background under slot 0, the list's still preview between them (t: SCREEN_H rows, stretched

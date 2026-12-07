@@ -1876,7 +1876,7 @@ static const rbx_ipt_field atarisy2_ipf_720[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
-	{ 0xff, 0x0, RBX_IPT_DIAL_V, 1, 0, 0, "", 2, 0, 15, 1, 0x3, 0x0 },
+	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 2, 0, 15, 1, 0x3, 0x0 },
 	{ 0xff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 2, 0, 15, 1, 0x3, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 2, 0, 255, 0, 0x0, 0x0 },
@@ -1892,6 +1892,14 @@ static const rbx_ipt_field atarisy2_ipf_720[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 1, 0, 0, "", 36, 0, 15, 1, 0x3, 0x1 },
 	{ 0xffff, 0x0, RBX_IPT_DIAL, 1, 0, 0, "", 36, 0, 15, 1, 0x3, 0x2 },
 	{ 0x3, 0x2, RBX_IPT_CONFIG, 1, 0, 0, "Controller Type", 36, 3, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog atarisy2_ipa_720[] = {
+	{ 22, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 23, 50, 10, 10, 0x0, 0xff, 0 },
+	{ 34, 100, 10, 10, 0x0, 0xff, 0 },
+	{ 35, 100, 10, 10, 0x0, 0xff, 1 },
+	{ 36, 12, 10, 10, 0x0, 0xffff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port atarisy2_ipp_720[] = {
 	{ "IN0", 0, 10 },
@@ -1989,6 +1997,11 @@ static const rbx_ipt_field atarisy2_ipf_apb[] = {
 	{ 0x38, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty", 26, 8, 255, 0, 0x0, 0x0 },
 	{ 0xc0, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Coins Required", 34, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarisy2_ipa_apb[] = {
+	{ 19, 100, 4, 4, 0x0, 0x3f, 0 },
+	{ 22, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarisy2_ipp_apb[] = {
 	{ "IN0", 0, 10 },
 	{ "IN1", 10, 8 },
@@ -2081,6 +2094,13 @@ static const rbx_ipt_field atarisy2_ipf_csprint[] = {
 	{ 0x30, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Wrenches", 32, 4, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Auto High Score Reset", 36, 2, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarisy2_ipa_csprint[] = {
+	{ 18, 100, 4, 4, 0x0, 0x3f, 0 },
+	{ 19, 100, 4, 4, 0x0, 0x3f, 0 },
+	{ 22, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 23, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarisy2_ipp_csprint[] = {
 	{ "IN0", 0, 10 },
 	{ "IN1", 10, 8 },
@@ -2171,6 +2191,11 @@ static const rbx_ipt_field atarisy2_ipf_paperboy[] = {
 	{ 0x30, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Lives", 28, 4, 255, 0, 0x0, 0x0 },
 	{ 0x40, 0x40, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 32, 2, 255, 0, 0x0, 0x0 },
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 0, "Unused", 34, 2, 255, 0, 0x0, 0x0 },
+};
+static const rbx_ipt_analog atarisy2_ipa_paperboy[] = {
+	{ 18, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 19, 100, 10, 10, 0x10, 0xf0, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port atarisy2_ipp_paperboy[] = {
 	{ "IN0", 0, 10 },
@@ -2264,6 +2289,15 @@ static const rbx_ipt_field atarisy2_ipf_ssprint[] = {
 	{ 0xc, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Obstacles", 30, 4, 255, 0, 0x0, 0x0 },
 	{ 0x30, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Wrenches", 34, 4, 255, 0, 0x0, 0x0 },
 };
+static const rbx_ipt_analog atarisy2_ipa_ssprint[] = {
+	{ 18, 100, 4, 4, 0x0, 0x3f, 0 },
+	{ 19, 100, 4, 4, 0x0, 0x3f, 0 },
+	{ 20, 100, 4, 4, 0x0, 0x3f, 0 },
+	{ 22, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 23, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 24, 25, 10, 10, 0x0, 0xff, 0 },
+	{ 0xffff, 0, 0, 0, 0, 0, 0 }
+};
 static const rbx_ipt_port atarisy2_ipp_ssprint[] = {
 	{ "IN0", 0, 10 },
 	{ "IN1", 10, 8 },
@@ -2281,39 +2315,39 @@ static const rbx_ipt_port atarisy2_ipp_ssprint[] = {
 };
 
 static const rbx_game atarisy2_games[] = {
-	{ "paperboy", NULL, "Paperboy (rev 3)", "1984", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, 0, atarisy2_romr_paperboy, atarisy2_roml_paperboy, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy },
-	{ "paperboyr2", "paperboy", "Paperboy (rev 2)", "1984", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, 0, atarisy2_romr_paperboyr2, atarisy2_roml_paperboyr2, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy },
-	{ "paperboyr1", "paperboy", "Paperboy (rev 1)", "1984", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, 0, atarisy2_romr_paperboyr1, atarisy2_roml_paperboyr1, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy },
-	{ "paperboyp", "paperboy", "Paperboy (prototype)", "1983", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, RBX_GF_NOT_WORKING, atarisy2_romr_paperboyp, atarisy2_roml_paperboyp, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy },
-	{ "720", NULL, "720 Degrees (rev 4)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720, atarisy2_roml_720, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720 },
-	{ "720r3", "720", "720 Degrees (rev 3)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720r3, atarisy2_roml_720r3, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720 },
-	{ "720r2", "720", "720 Degrees (rev 2)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720r2, atarisy2_roml_720r2, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720 },
-	{ "720r1", "720", "720 Degrees (rev 1)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720r1, atarisy2_roml_720r1, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720 },
-	{ "720g", "720", "720 Degrees (German, rev 2)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720g, atarisy2_roml_720g, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720 },
-	{ "720gr1", "720", "720 Degrees (German, rev 1)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720gr1, atarisy2_roml_720gr1, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720 },
-	{ "ssprint", NULL, "Super Sprint (rev 4)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprint, atarisy2_roml_ssprint, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "ssprint3", "ssprint", "Super Sprint (rev 3)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprint3, atarisy2_roml_ssprint3, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "ssprint1", "ssprint", "Super Sprint (rev 1)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprint1, atarisy2_roml_ssprint1, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "ssprintg", "ssprint", "Super Sprint (German, rev 2)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprintg, atarisy2_roml_ssprintg, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "ssprintg1", "ssprint", "Super Sprint (German, rev 1)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprintg1, atarisy2_roml_ssprintg1, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "ssprintf", "ssprint", "Super Sprint (French)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprintf, atarisy2_roml_ssprintf, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "ssprints", "ssprint", "Super Sprint (Spanish)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprints, atarisy2_roml_ssprints, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint },
-	{ "csprint", NULL, "Championship Sprint (rev 3)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprint, atarisy2_roml_csprint, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprint2", "csprint", "Championship Sprint (rev 2)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprint2, atarisy2_roml_csprint2, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprint1", "csprint", "Championship Sprint (rev 1)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprint1, atarisy2_roml_csprint1, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprintg", "csprint", "Championship Sprint (German, rev 2)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprintg, atarisy2_roml_csprintg, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprintg1", "csprint", "Championship Sprint (German, rev 1)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprintg1, atarisy2_roml_csprintg1, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprintf", "csprint", "Championship Sprint (French)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprintf, atarisy2_roml_csprintf, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprints", "csprint", "Championship Sprint (Spanish, rev 2)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprints, atarisy2_roml_csprints, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "csprints1", "csprint", "Championship Sprint (Spanish, rev 1)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprints1, atarisy2_roml_csprints1, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint },
-	{ "apb", NULL, "APB - All Points Bulletin (rev 7)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb, atarisy2_roml_apb, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apb6", "apb", "APB - All Points Bulletin (rev 6)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb6, atarisy2_roml_apb6, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apb5", "apb", "APB - All Points Bulletin (rev 5)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb5, atarisy2_roml_apb5, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apb4", "apb", "APB - All Points Bulletin (rev 4)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb4, atarisy2_roml_apb4, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apb3", "apb", "APB - All Points Bulletin (rev 3)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb3, atarisy2_roml_apb3, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apb2", "apb", "APB - All Points Bulletin (rev 2)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb2, atarisy2_roml_apb2, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apb1", "apb", "APB - All Points Bulletin (rev 1)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb1, atarisy2_roml_apb1, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apbg", "apb", "APB - All Points Bulletin (German)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apbg, atarisy2_roml_apbg, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
-	{ "apbf", "apb", "APB - All Points Bulletin (French)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apbf, atarisy2_roml_apbf, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb },
+	{ "paperboy", NULL, "Paperboy (rev 3)", "1984", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, 0, atarisy2_romr_paperboy, atarisy2_roml_paperboy, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy, atarisy2_ipa_paperboy },
+	{ "paperboyr2", "paperboy", "Paperboy (rev 2)", "1984", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, 0, atarisy2_romr_paperboyr2, atarisy2_roml_paperboyr2, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy, atarisy2_ipa_paperboy },
+	{ "paperboyr1", "paperboy", "Paperboy (rev 1)", "1984", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, 0, atarisy2_romr_paperboyr1, atarisy2_roml_paperboyr1, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy, atarisy2_ipa_paperboy },
+	{ "paperboyp", "paperboy", "Paperboy (prototype)", "1983", "Atari Games", "Atari System 2", "paperboy:paperboy", 0, RBX_GF_NOT_WORKING, atarisy2_romr_paperboyp, atarisy2_roml_paperboyp, atarisy2_ipp_paperboy, atarisy2_ipf_paperboy, atarisy2_ips_paperboy, atarisy2_ipa_paperboy },
+	{ "720", NULL, "720 Degrees (rev 4)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720, atarisy2_roml_720, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720, atarisy2_ipa_720 },
+	{ "720r3", "720", "720 Degrees (rev 3)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720r3, atarisy2_roml_720r3, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720, atarisy2_ipa_720 },
+	{ "720r2", "720", "720 Degrees (rev 2)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720r2, atarisy2_roml_720r2, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720, atarisy2_ipa_720 },
+	{ "720r1", "720", "720 Degrees (rev 1)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720r1, atarisy2_roml_720r1, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720, atarisy2_ipa_720 },
+	{ "720g", "720", "720 Degrees (German, rev 2)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720g, atarisy2_roml_720g, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720, atarisy2_ipa_720 },
+	{ "720gr1", "720", "720 Degrees (German, rev 1)", "1986", "Atari Games", "Atari System 2", "_720:720", 0, 0, atarisy2_romr_720gr1, atarisy2_roml_720gr1, atarisy2_ipp_720, atarisy2_ipf_720, atarisy2_ips_720, atarisy2_ipa_720 },
+	{ "ssprint", NULL, "Super Sprint (rev 4)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprint, atarisy2_roml_ssprint, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "ssprint3", "ssprint", "Super Sprint (rev 3)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprint3, atarisy2_roml_ssprint3, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "ssprint1", "ssprint", "Super Sprint (rev 1)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprint1, atarisy2_roml_ssprint1, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "ssprintg", "ssprint", "Super Sprint (German, rev 2)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprintg, atarisy2_roml_ssprintg, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "ssprintg1", "ssprint", "Super Sprint (German, rev 1)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprintg1, atarisy2_roml_ssprintg1, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "ssprintf", "ssprint", "Super Sprint (French)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprintf, atarisy2_roml_ssprintf, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "ssprints", "ssprint", "Super Sprint (Spanish)", "1986", "Atari Games", "Atari System 2", "ssprint:ssprint", 0, 0, atarisy2_romr_ssprints, atarisy2_roml_ssprints, atarisy2_ipp_ssprint, atarisy2_ipf_ssprint, atarisy2_ips_ssprint, atarisy2_ipa_ssprint },
+	{ "csprint", NULL, "Championship Sprint (rev 3)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprint, atarisy2_roml_csprint, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprint2", "csprint", "Championship Sprint (rev 2)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprint2, atarisy2_roml_csprint2, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprint1", "csprint", "Championship Sprint (rev 1)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprint1, atarisy2_roml_csprint1, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprintg", "csprint", "Championship Sprint (German, rev 2)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprintg, atarisy2_roml_csprintg, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprintg1", "csprint", "Championship Sprint (German, rev 1)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprintg1, atarisy2_roml_csprintg1, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprintf", "csprint", "Championship Sprint (French)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprintf, atarisy2_roml_csprintf, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprints", "csprint", "Championship Sprint (Spanish, rev 2)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprints, atarisy2_roml_csprints, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "csprints1", "csprint", "Championship Sprint (Spanish, rev 1)", "1986", "Atari Games", "Atari System 2", "csprint:csprint", 0, 0, atarisy2_romr_csprints1, atarisy2_roml_csprints1, atarisy2_ipp_csprint, atarisy2_ipf_csprint, atarisy2_ips_csprint, atarisy2_ipa_csprint },
+	{ "apb", NULL, "APB - All Points Bulletin (rev 7)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb, atarisy2_roml_apb, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apb6", "apb", "APB - All Points Bulletin (rev 6)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb6, atarisy2_roml_apb6, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apb5", "apb", "APB - All Points Bulletin (rev 5)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb5, atarisy2_roml_apb5, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apb4", "apb", "APB - All Points Bulletin (rev 4)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb4, atarisy2_roml_apb4, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apb3", "apb", "APB - All Points Bulletin (rev 3)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb3, atarisy2_roml_apb3, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apb2", "apb", "APB - All Points Bulletin (rev 2)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb2, atarisy2_roml_apb2, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apb1", "apb", "APB - All Points Bulletin (rev 1)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apb1, atarisy2_roml_apb1, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apbg", "apb", "APB - All Points Bulletin (German)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apbg, atarisy2_roml_apbg, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
+	{ "apbf", "apb", "APB - All Points Bulletin (French)", "1987", "Atari Games", "Atari System 2", "apb:apb", 270, 0, atarisy2_romr_apbf, atarisy2_roml_apbf, atarisy2_ipp_apb, atarisy2_ipf_apb, atarisy2_ips_apb, atarisy2_ipa_apb },
 };
 #define ATARISY2_GAME_COUNT 34

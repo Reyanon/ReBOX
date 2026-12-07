@@ -511,8 +511,11 @@ static void pens_frame(void)
 {
 	for (int p = 0; p < 2; p++) {
 		// PORT_MINMAX(0, 159) / (0, 119): the analog device's moves at half speed, the d-pad's 2 a frame
-		int x = s_st.pen[p][0] + rbx_analog_dpad(p + 1, RBX_IPT_LIGHTGUN_X, 4) / 2;
-		int y = s_st.pen[p][1] + rbx_analog_dpad(p + 1, RBX_IPT_LIGHTGUN_Y, 4) / 2;
+		int x, y;   // (the frontend's aim, else the moves)
+		if (!rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_X, &x))
+			x = s_st.pen[p][0] + rbx_analog_dpad(p + 1, RBX_IPT_LIGHTGUN_X, 4) / 2;
+		if (!rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_Y, &y))
+			y = s_st.pen[p][1] + rbx_analog_dpad(p + 1, RBX_IPT_LIGHTGUN_Y, 4) / 2;
 		s_st.pen[p][0] = x < 0 ? 0 : x > 159 ? 159 : x;
 		s_st.pen[p][1] = y < 0 ? 0 : y > 119 ? 119 : y;
 	}

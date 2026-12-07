@@ -129,6 +129,13 @@ static int decode_tiles(const k056832_t *k)
 		inc = 8 * 8 * 6;
 		break;
 	}
+	case K056832_BPP_8LE: {   // charlayout8le: planes 0-3 from the second half (0x200000 bytes on), 4-7 from the first
+		static const int p[8] = { 0x200000 * 8 + 0, 0x200000 * 8 + 1, 0x200000 * 8 + 2, 0x200000 * 8 + 3, 0, 1, 2, 3 };
+		planes = 8; memcpy(po, p, sizeof(p)); xo = x4;
+		for (int i = 0; i < 8; i++) yo[i] = i * 8 * 4;
+		inc = 8 * 8 * 4;
+		break;
+	}
 	default: {   // charlayout8
 		static const int p[8] = { 8 * 7, 8 * 3, 8 * 5, 8 * 1, 8 * 6, 8 * 2, 8 * 4, 8 * 0 };
 		planes = 8; memcpy(po, p, sizeof(p));
@@ -200,6 +207,13 @@ static int decode_sprites(const k055673_t *k)
 			static const int yy[16] = { 0, 32, 64, 96, 128, 160, 192, 224, 512, 544, 576, 608, 640, 672, 704, 736 };
 			planes = 4; memcpy(po, p, 4 * sizeof(int)); memcpy(xo, x, sizeof(x)); memcpy(yo, yy, sizeof(yy));
 			inc = 128 * 8; total = k->rom_size / 128;
+		} else if (k->bpp == K055673_LAYOUT_053245_6) {   // (k053244_device::spritelayout_6bpp: RGN_FRAC(1, 2))
+			const int half = (int)(k->rom_size / 2 * 8);
+			const int p[6] = { half + 8, half + 0, 24, 16, 8, 0 };
+			static const int x[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 256, 257, 258, 259, 260, 261, 262, 263 };
+			static const int yy[16] = { 0, 32, 64, 96, 128, 160, 192, 224, 512, 544, 576, 608, 640, 672, 704, 736 };
+			planes = 6; memcpy(po, p, sizeof(p)); memcpy(xo, x, sizeof(x)); memcpy(yo, yy, sizeof(yy));
+			inc = 128 * 8; total = k->rom_size / 2 / 128;
 		} else if (k->bpp == K055673_LAYOUT_053247) {   // (k053247_device's NORMAL_PLANE_ORDER spritelayout)
 			static const int p[4] = { 0, 1, 2, 3 };
 			static const int x[16] = { 2 * 4, 3 * 4, 0 * 4, 1 * 4, 6 * 4, 7 * 4, 4 * 4, 5 * 4,

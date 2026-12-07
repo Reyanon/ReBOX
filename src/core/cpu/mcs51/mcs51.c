@@ -584,7 +584,7 @@ static void execute_op(mcs51_t *c, uint8_t op)
 		case 0x2:
 		case 0x3: {   // MOVX @Ri (P2 gives the high address byte, MAME external_ram_iaddr)
 			c->orb_dirty = 1;
-			uint16_t a = (uint16_t)(r_reg(c, ri) | s->p2 << 8);
+			uint16_t a = (uint16_t)(r_reg(c, ri) | (c->movx_ri_8bit ? 0 : s->p2 << 8));
 			if (st) { if (c->xdata_w) c->xdata_w(c->user, a, s->acc); }
 			else acc_w(c, c->xdata_r ? c->xdata_r(c->user, a) : 0);
 			return;

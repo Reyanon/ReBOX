@@ -37,6 +37,16 @@ enum {
 void rbx_core_set_input(int index, int pressed);
 int rbx_core_pedals(int player);   // the running game's pedals of player (1..): bit k = Pedal k + 1
 int rbx_core_twin_stick(void);   // the running game has a second joystick (Smash TV): the right stick is it
+// the running game's light guns (bit p: player p + 1), wheel, lever, two analog sticks (rbx_core.h rbx_game_gun ...;
+// 0 without a game)
+#define RBX_AIM_GUN 1
+#define RBX_AIM_WHEEL 2
+#define RBX_AIM_LEVER 4
+#define RBX_AIM_DUAL 8
+int rbx_core_aim(void);       // RBX_AIM_* of the running game
+int rbx_core_gun_players(void);
+int rbx_core_aim_player(int pl);   // RBX_AIM_GUN / WHEEL / LEVER of player pl (0: 1P)
+int rbx_core_spin(void);   // its second stick turns a rotary joystick (1) or a dial (2): Rotate / Dial Left, Right
 const char *rbx_core_button_label(int b);   // what the running game's button b (0..) works besides a button ("Pedal"), or NULL
 void rbx_core_set_service(int test, int coin);   // test switch, service coin
 void rbx_core_test_pulse(void);   // the test switch pressed for a few frames (the menu's "Test mode")
@@ -75,7 +85,10 @@ static inline int rbx_core_dip_raw(uint8_t *out, int max) { return rbx_dip_raw(o
 static inline void rbx_core_dip_set_raw(const uint8_t *in, int n) { rbx_dip_set_raw(in, n); }
 static inline const char *rbx_core_error(void) { return rbx_error(); }
 static inline void rbx_core_reset(void) { rbx_reset(); }
-static inline void rbx_core_exit(void) { rbx_exit(); }
+static inline void rbx_core_paused(void) { rbx_paused(); }
+int rbx_core_state_pending(const char *path);   // (its file still being written)
+void rbx_core_state_wait(void);   // (a state's file still being written: done)
+static inline void rbx_core_exit(void) { rbx_core_state_wait(); rbx_exit(); }
 // save states through the system's file calls in one piece (newlib's fread took ~200 ms for a 100 KB state)
 int rbx_core_state_save(const char *path);
 int rbx_core_state_load(const char *path);

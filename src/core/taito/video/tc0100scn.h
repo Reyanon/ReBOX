@@ -26,6 +26,7 @@ typedef struct {
 	int multiscrn_xoffs, multiscrn_hack;
 	int bg_colbank[2], tx_colbank;
 	int screen_w, screen_h;
+	int col_shift;                 // colour granularity: 4 (16 pens), 6 for the TC0620SCC's 6bpp tiles
 	uint16_t pen_base;             // added to every pixel (palette of this chip's screen), 0 by default        // MAME visible area right+left+1 / bottom+top+1 (flip mirror), 320 x 256 on F2
 	// decoded ROM tiles: 8x8, one byte per pixel; tile_used: bit 0 = a non-zero pixel, bit 1 = no pixel 0
 	const uint8_t *tiles, *tile_used;
@@ -36,6 +37,9 @@ typedef struct {
 enum { TC0100SCN_4BPP, TC0100SCN_1BPP };
 
 int tc0100scn_init(tc0100scn_t *c, const uint8_t *gfx, uint32_t size, int layout);
+// TC0620SCC (undrfire, groundfx, cbombers): 6bpp tiles, the low 4 bits packed as the TC0100SCN's, bits 4-5 from the
+// "hi_gfx" region; colours in 64 pen steps
+int tc0620scc_init(tc0100scn_t *c, const uint8_t *lo, uint32_t lo_size, const uint8_t *hi, uint32_t hi_size);
 void tc0100scn_exit(tc0100scn_t *c);
 void tc0100scn_reset(tc0100scn_t *c);
 void tc0100scn_ctrl_w(tc0100scn_t *c, int offset, uint16_t data, uint16_t mask);
@@ -49,6 +53,7 @@ int tc0100scn_draw(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pri, 
                    uint8_t priority);
 // tc0100scn_draw with flags: TC0100SCN_OPAQUE = every pixel including pen 0 (MAME TILEMAP_DRAW_OPAQUE)
 #define TC0100SCN_OPAQUE 1
+#define TC0100SCN_PRI_SET 2   // MAME priority mask 0: pri = priority (not pri |= priority)
 int tc0100scn_draw_ex(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pri, int pitch, int sy0, int rows,
                       uint8_t priority, int flags);
 

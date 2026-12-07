@@ -708,6 +708,77 @@ int m68k_execute(int num_cycles)
 	return num_cycles;
 }
 
+/* ReBOX (ZN Raizing, ADR-491): one run as m68k_execute called again and again with slices of at most `grid` cycles
+   (each ends at the first instruction boundary past its count, the next is min(cycles left, grid)) up to num_cycles,
+   with the same results: an interrupt taken inside a slice has its cycles counted at that slice's end (as
+   m68k_execute counts them at its return), so the clock m68k_cycles_run gives the bus is the same at every access.
+   The caller may stop it with m68k_end_timeslice as one of those slices. Without the calls and returns between the
+   slices. The CPU stopped: as m68k_execute (all of them used) */
+static int m68k_grid_run(int num_cycles, int grid, int whole);
+int m68k_execute_grid(int num_cycles, int grid) { return m68k_grid_run(num_cycles, grid, 0); }
+int m68k_execute_grid_whole(int num_cycles, int grid)
+{
+	/* (the CPU stopped: m68k_execute uses any count up, its runs split anywhere the same: all of it, as there) */
+	if(grid <= 0 || (num_cycles < grid && !CPU_STOPPED))
+		return 0;
+	return m68k_grid_run(num_cycles, grid, 1);
+}
+static int m68k_grid_run(int num_cycles, int grid, int whole)
+{
+	m68ki_cycles_base = rbx_m68k_next_base;
+	rbx_m68k_next_base = 0;
+
+	if(CPU_STOPPED || grid <= 0)
+		return m68k_execute(num_cycles);
+
+	SET_CYCLES(num_cycles);
+	m68ki_initial_cycles = num_cycles;
+	{
+		/* the remaining count at which the current slice ends (counted before the interrupt cycles it starts with) */
+		int vend = num_cycles - (num_cycles < grid ? num_cycles : grid);
+
+		USE_CYCLES(CPU_INT_CYCLES);
+		CPU_INT_CYCLES = 0;
+
+		m68ki_set_address_error_trap(); /* auto-disable (see m68kcpu.h) */
+
+		for(;;)
+		{
+			do
+			{
+				m68ki_trace_t1(); /* auto-disable (see m68kcpu.h) */
+				m68ki_use_data_space(); /* auto-disable (see m68kcpu.h) */
+				m68ki_instr_hook(); /* auto-disable (see m68kcpu.h) */
+				REG_PPC = REG_PC;
+				{
+					const uint ir = m68ki_read_imm_16();
+					REG_IR = ir;
+					m68ki_instruction_jump_table[ir]();
+					USE_CYCLES(CYC_INSTRUCTION[ir]);
+				}
+				m68ki_exception_if_trace(); /* auto-disable (see m68kcpu.h) */
+			} while(GET_CYCLES() > vend);
+
+			/* STOP (it leaves no cycles in m68k_execute's slice): the slice's rest used up */
+			if(REG_IR == 0x4e72 && GET_CYCLES() == 0 && FLAG_S)
+				SET_CYCLES(vend);
+
+			/* the slice's end: its interrupt cycles, as m68k_execute's return counts them */
+			USE_CYCLES(CPU_INT_CYCLES);
+			CPU_INT_CYCLES = 0;
+			if(GET_CYCLES() <= 0 || CPU_STOPPED)
+				break;
+			if(whole && GET_CYCLES() < grid)
+				break;   /* (the next slice a short one: left to the caller's next run) */
+			vend = GET_CYCLES() - (GET_CYCLES() < grid ? GET_CYCLES() : grid);
+		}
+	}
+	REG_PPC = REG_PC;
+	if(CPU_STOPPED && GET_CYCLES() > 0)
+		SET_CYCLES(0);   /* (stopped: m68k_execute would give the rest of the run to the stopped CPU) */
+	return m68ki_initial_cycles - GET_CYCLES();
+}
+
 
 int m68k_cycles_run(void)
 {
@@ -733,9 +804,12 @@ void m68k_add_int_cycles(int cycles)
 	CPU_INT_CYCLES += cycles;
 }
 
-int m68ki_mame_timing;
+int m68ki_mame_timing, m68ki_mame_shift020;
 void m68k_set_mame_timing(int on)
 {
+	/* ReBOX: with 4 added (5, 6) also no count clocks for the 68020's shifts / rotates as MAME (M68K_SHIFT_CYCLES) */
+	m68ki_mame_shift020 = (on & 4) != 0;
+	on &= 3;
 	/* ReBOX: 2 also takes MAME 0.260's 68010 DBcc base cycles (m68k_in.lst "1:10": 10 where this table has 12); 0 / 1
 	   put this table's back (the table is shared: the boards set their level at init) */
 	static int dbcc_010 = 0;

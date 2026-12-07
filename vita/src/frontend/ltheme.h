@@ -160,6 +160,13 @@ typedef struct {
 	int foc_snap;                // RBX_LT_RSNAP_* (only when there is no snap object)
 	rbx_lt_obj rsnap;            // that snap's options as a snap object's: fit, border, opacity, fallback (its box: the row's)
 	int star, scrollbar, fade;
+	int index;                   // the quick index left of the scroll bar (list.index: true / false, or its options)
+	int idx_size, idx_zoom;      // its buttons' size (px, away from the middle); the middle ones bigger
+	float idx_zmax, idx_zmin;    // with zoom: the middle's size and the ends' (times idx_size)
+	float idx_op, idx_sop;       // its opacity with a finger on it, and while a finger scrolls the list
+	float idx_sc, idx_ssc;       // the letters' size: on the buttons, and while the list scrolls (no buttons)
+	float idx_rad;               // the buttons' corner radius (times their size)
+	rbx_lt_color idx_fill, idx_border, idx_color, idx_focus;   // (kind NONE: the palette's panel, edge, list text, accent)
 	int row_upper, row_indent, row_inset;   // the titles in capitals; the text's and the bar's distance from the list's left
 	rbx_lt_color row_sep;        // a line between the rows (kind NONE: none)
 	int mq_on, mq_speed, mq_hold;   // the focused row's long title scrolls ("marquee"): on, px/s, ms held at each end
@@ -175,6 +182,7 @@ typedef struct {
 	int ft_show, ft_h, ft_gear, ft_btn[RBX_LT_BUTTONS], ft_nbtn;
 	float ft_text_scale;         // the buttons' text
 	int ft_plain, ft_align, ft_x, ft_gap, ft_upper;   // text only (no pills), left / centre / right, the first's x, the space, capitals
+	int ft_y;                    // the buttons' (and the gear's) top, -1: in the footer's band
 	rbx_lt_color ft_band, ft_line;
 	rbx_lt_pill pill;
 	// the group bar (no systems column, the list grouped): gb_h 0 = the band's top row

@@ -251,10 +251,10 @@ static const rbx_ipt_field othunder_ipf_othunder[] = {
 	{ 0x7, 0x7, RBX_IPT_CONFIG, 1, 0, 0, "Stereo Separation", 32, 4, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog othunder_ipa_othunder[] = {
-	{ 28, 25, 13, 13, 0x0, 0xff, 1 },
-	{ 29, 25, 13, 13, 0x0, 0xff, 0 },
-	{ 30, 25, 13, 13, 0x0, 0xff, 1 },
-	{ 31, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 28, 25, 13, 13, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 29, 25, 13, 13, 0x0, 0xff, 0, 2, 1.0f, -0.057f },
+	{ 30, 25, 13, 13, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 31, 25, 13, 13, 0x0, 0xff, 0, 2, 1.0f, -0.057f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port othunder_ipp_othunder[] = {
@@ -345,10 +345,10 @@ static const rbx_ipt_field othunder_ipf_othunderj[] = {
 	{ 0x7, 0x7, RBX_IPT_CONFIG, 1, 0, 0, "Stereo Separation", 32, 4, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog othunder_ipa_othunderj[] = {
-	{ 28, 25, 13, 13, 0x0, 0xff, 1 },
-	{ 29, 25, 13, 13, 0x0, 0xff, 0 },
-	{ 30, 25, 13, 13, 0x0, 0xff, 1 },
-	{ 31, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 28, 25, 13, 13, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 29, 25, 13, 13, 0x0, 0xff, 0, 2, 1.0f, -0.057f },
+	{ 30, 25, 13, 13, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 31, 25, 13, 13, 0x0, 0xff, 0, 2, 1.0f, -0.057f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port othunder_ipp_othunderj[] = {
@@ -439,10 +439,10 @@ static const rbx_ipt_field othunder_ipf_othunderu[] = {
 	{ 0x7, 0x7, RBX_IPT_CONFIG, 1, 0, 0, "Stereo Separation", 32, 4, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog othunder_ipa_othunderu[] = {
-	{ 28, 25, 13, 13, 0x0, 0xff, 1 },
-	{ 29, 25, 13, 13, 0x0, 0xff, 0 },
-	{ 30, 25, 13, 13, 0x0, 0xff, 1 },
-	{ 31, 25, 13, 13, 0x0, 0xff, 0 },
+	{ 28, 25, 13, 13, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 29, 25, 13, 13, 0x0, 0xff, 0, 2, 1.0f, -0.057f },
+	{ 30, 25, 13, 13, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 31, 25, 13, 13, 0x0, 0xff, 0, 2, 1.0f, -0.057f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port othunder_ipp_othunderu[] = {

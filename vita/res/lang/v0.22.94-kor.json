@@ -1,0 +1,13 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Publisher": "배급사",
+  "Maker": "제작사",
+  "Board Maker": "기판 제조사",
+  "Game Maker": "게임 제작사",
+  "Others": "기타",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "게임 목록 분류: 기판, 기판 제조사, 연도, 장르, 배급사, 또는 모든 게임"
+ }
+}

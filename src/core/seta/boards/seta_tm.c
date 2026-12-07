@@ -1676,8 +1676,11 @@ static void frame_inputs(void)
 		for (int i = 0; i < 4; i++) {
 			// (the d-pad or a pointer moves the gun, PORT_REVERSE on the x axes)
 			const int type = (i & 1) ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X;
-			const int d = rbx_analog_dpad(i / 2 + 1, type, 3);
-			int v = s.gun[i] + ((i & 1) ? d : -d);
+			int v;
+			if (!rbx_gun_abs(i / 2 + 1, type, &v)) {   // (the frontend's aim, else the moves)
+				const int d = rbx_analog_dpad(i / 2 + 1, type, 3);
+				v = s.gun[i] + ((i & 1) ? d : -d);
+			}
 			s.gun[i] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 		}
 }

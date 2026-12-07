@@ -56,6 +56,10 @@ int amo_init(amo_t *m, const amo_config *c, int tilew, int tileh)
 	m->c = *c;
 	param_set(&m->linkm, c->link);
 	param_set(&m->codem, c->code);
+	param_set(&m->codehm, c->code_hi);
+	m->code_upshift = 0;
+	for (uint32_t t = m->codem.mask; t; t >>= 1)
+		m->code_upshift++;
 	param_set(&m->colorm, c->color);
 	param_set(&m->xposm, c->xpos);
 	param_set(&m->yposm, c->ypos);
@@ -81,7 +85,7 @@ int amo_init(amo_t *m, const amo_config *c, int tilew, int tileh)
 	m->sliprammask = (m->bitmaph >> m->slipshift) - 1;
 	if (m->c.maxperline == 0)
 		m->c.maxperline = AMO_MAX_PER_BANK;
-	m->codesize = round_to_powerof2(m->codem.mask);
+	m->codesize = round_to_powerof2(m->codem.mask | ((uint32_t)m->codehm.mask << m->code_upshift));
 	m->codelookup = (uint32_t *)realloc(keep, sizeof(uint32_t) * (size_t)m->codesize);
 	m->gfxlookup = (uint8_t *)realloc(keepg, (size_t)(m->codesize / 256 > 0 ? m->codesize / 256 : 1));
 	if (!m->codelookup || !m->gfxlookup)
@@ -172,7 +176,7 @@ static void transpen_raw(const amo_t *m, const rbx_gfx *g, uint32_t code, int co
 static void render_object(amo_t *m, uint16_t *bm, int pitch, int bw, int bh, int minx, int maxx, int miny, int maxy,
                           const uint16_t *entry)
 {
-	const int rawcode = ext(&m->codem, entry);
+	const int rawcode = ext(&m->codem, entry) | (ext(&m->codehm, entry) << m->code_upshift);
 	const int gi = m->gfxlookup[rawcode >> 8];
 	const rbx_gfx *gfx = m->gfx[gi];
 	int code = (int)m->codelookup[rawcode];

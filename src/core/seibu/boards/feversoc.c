@@ -239,6 +239,7 @@ static void fs_reset(void)
 static void fs_exit(void)
 {
 	rbx_video_wait_idle();
+	sh2_release();
 	rbx_gfx_free(&s_gspr);
 	free(s_cpu);
 	s_cpu = NULL;

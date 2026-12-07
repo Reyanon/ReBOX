@@ -1,0 +1,11 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Board Maker": "Produttore scheda",
+  "Game Maker": "Produttore gioco",
+  "Others": "Altri",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Raggruppamento dell'elenco: sistema, produttore scheda, anno, genere, editore o tutti i giochi"
+ }
+}

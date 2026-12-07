@@ -2415,6 +2415,7 @@ static void nv_load(const char *set)
 
 static void cps3_exit(void)
 {
+	sh2_release();
 	if (s_cdq_on)
 		rbx_aux_set_job(NULL);   // (syncs first)
 	s_cdq_on = 0;

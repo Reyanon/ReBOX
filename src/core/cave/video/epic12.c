@@ -43,6 +43,8 @@ static uint8_t colrtable_t[0x40][0x20];   // (colrtable transposed: the tint's c
 static int s_tables;
 static int s_scalar;   // (RBX_EPIC12_SCALAR=1, testing: no NEON rows)
 static int s_pf = 1;    // (RBX_EPIC12_PF: how the NEON rows prefetch, ADR-145)
+static int s_nodraw;    // (RBX_EPIC12_NODRAW=1, testing: the sprites not drawn, the CPU's run the same)
+static int s_noskip;    // (RBX_EPIC12_NOSKIP=1, testing: the NEON rows draw the transparent groups of 8 too, ADR-419)
 static int s_list_old;  // (RBX_CV1K_OLDLIST=1: the list read as before ADR-170)
 
 void epic12_init_tables(void)
@@ -307,6 +309,16 @@ E12_INLINE uint8x8x2_t e12_ld8(const uint16_t *gfx2, const int FLIPX)
 		sp = vld2_u8((const uint8_t *)gfx2);
 	return sp;
 }
+// (ADR-419) 1 when the 8 source pixels (as e12_ld8) are all transparent (bit 15 clear), read on the ARM side: a NEON
+// result moved to an ARM register stalls the Cortex-A9 until the NEON queue drains, ARM loads of the same lines do not.
+// In the heavy scenes about half the pixels of the transparent blended kinds are in such groups (ddpdfk: tinted s0d0
+// 45%), whose loads, blending and store are then left out (the same pixels: the destination kept as it was)
+typedef uint32_t e12_u32u __attribute__((aligned(1), may_alias));   // (an unaligned word: ARMv7 ldr allows it)
+E12_INLINE int e12_clear8(const uint16_t *gfx2, const int FLIPX)
+{
+	const e12_u32u *w = (const e12_u32u *)(const void *)(FLIPX ? gfx2 - 7 : gfx2);
+	return !((w[0] | w[1] | w[2] | w[3]) & 0x80008000u);
+}
 E12_INLINE uint16x8_t e12_ld8w(const uint16_t *gfx2, const int FLIPX)
 {
 	if (FLIPX) {
@@ -346,6 +358,10 @@ E12_INLINE uint8x8x2_t e12_px8(const uint8x8x2_t sp, const uint8x8x2_t dp, const
 			uint8x8_t xr, xg, xb, yr, yg, yb;   // (the destination term, the source term)
 			if (SMODE == 2) {                // (MUL[d][s], dalpha_table[d])
 				yr = e12_mul31(dr, r); yg = e12_mul31(dg, g); yb = e12_mul31(db, bl);
+				xr = vtbl4_u8(t->d, dr); xg = vtbl4_u8(t->d, dg); xb = vtbl4_u8(t->d, db);
+			} else if (SMODE == 6) {         // (REV[d][s] = MUL[d ^ 31][s], dalpha_table[d] = MUL[d][d_alpha])
+				yr = e12_mul31(veor_u8(dr, c31), r); yg = e12_mul31(veor_u8(dg, c31), g);
+				yb = e12_mul31(veor_u8(db, c31), bl);
 				xr = vtbl4_u8(t->d, dr); xg = vtbl4_u8(t->d, dg); xb = vtbl4_u8(t->d, db);
 			} else {
 				yr = vtbl4_u8(t->s0, r);
@@ -388,9 +404,9 @@ static const uint16_t e12_tailm16[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0xffff, 0xffff
 // a row's pixels from bmp to end, 8 at a time (16 for plain copies); fewer than 8 left: with tail (a row of 8 or more
 // whose source and destination do not meet), the last 8 of the row once more with only the pixels not yet drawn
 // taken (the others kept as drawn: each pixel from its source and its destination as they were), else left (pbmp, pgfx
-// where they are)
+// where they are); skip: groups of 8 transparent pixels left out (e12_clear8)
 E12_INLINE void e12_vrow(uint16_t **pbmp, const uint16_t **pgfx, const uint16_t *end, const e12tabs_t *t, const int tail,
-                         const int FLIPX, const int TRANS, const int BLENDED, const int SMODE, const int DMODE,
+                         const int skip, const int FLIPX, const int TRANS, const int BLENDED, const int SMODE, const int DMODE,
                          const int SIMPLE, const int Q8, const int TMIX, const int TTAB)
 {
 	uint16_t *bmp = *pbmp;
@@ -429,6 +445,10 @@ E12_INLINE void e12_vrow(uint16_t **pbmp, const uint16_t **pgfx, const uint16_t 
 		}
 	} else {
 		for (; end - bmp >= 8; bmp += 8) {
+			if (TRANS && skip && e12_clear8(gfx2, FLIPX)) {   // (all 8 transparent: the destination as it is)
+				gfx2 += FLIPX ? -8 : 8;
+				continue;
+			}
 			const uint8x8x2_t sp = e12_ld8(gfx2, FLIPX);
 			gfx2 += FLIPX ? -8 : 8;
 			uint8x8x2_t dp;
@@ -440,12 +460,14 @@ E12_INLINE void e12_vrow(uint16_t **pbmp, const uint16_t **pgfx, const uint16_t 
 			const int k = 8 - (int)(end - bmp);
 			bmp -= k;
 			gfx2 += FLIPX ? k : -k;
-			const uint8x8x2_t sp = e12_ld8(gfx2, FLIPX), dp = vld2_u8((const uint8_t *)bmp);
-			uint8x8x2_t out = e12_px8(sp, dp, t, TRANS, BLENDED, SMODE, DMODE, Q8, TMIX, TTAB);
-			const uint8x8_t m = vld1_u8(e12_tailm + 8 - k);
-			out.val[0] = vbsl_u8(m, out.val[0], dp.val[0]);
-			out.val[1] = vbsl_u8(m, out.val[1], dp.val[1]);
-			vst2_u8((uint8_t *)bmp, out);
+			if (!(TRANS && skip && e12_clear8(gfx2, FLIPX))) {   // (all 8 transparent: the pixels as they are)
+				const uint8x8x2_t sp = e12_ld8(gfx2, FLIPX), dp = vld2_u8((const uint8_t *)bmp);
+				uint8x8x2_t out = e12_px8(sp, dp, t, TRANS, BLENDED, SMODE, DMODE, Q8, TMIX, TTAB);
+				const uint8x8_t m = vld1_u8(e12_tailm + 8 - k);
+				out.val[0] = vbsl_u8(m, out.val[0], dp.val[0]);
+				out.val[1] = vbsl_u8(m, out.val[1], dp.val[1]);
+				vst2_u8((uint8_t *)bmp, out);
+			}
 			bmp += 8;
 			gfx2 += FLIPX ? -8 : 8;
 		}
@@ -494,7 +516,7 @@ E12_INLINE void blit(BLIT_ARGS, const int FLIPX, const int TINT, const int TRANS
 	const int PKEY = FLIPX | TINT << 1 | TRANS << 2 | BLENDED << 3 | SMODE << 4 | DMODE << 7 | SIMPLE << 10;
 	const int PVEC = SIMPLE || (!BLENDED && TINT) ||
 	                 (BLENDED && SMODE == 0 && (DMODE == 0 || DMODE == 1 || DMODE == 3 || DMODE == 4 || DMODE == 5 || DMODE == 7)) ||
-	                 (BLENDED && SMODE == 2 && DMODE == 0);
+	                 (BLENDED && (SMODE == 2 || SMODE == 6) && DMODE == 0);
 	if (starty < dimy && startx < dimx) {
 		const int ww = dimx - startx;
 		s_prof[PKEY].calls++;
@@ -507,14 +529,15 @@ E12_INLINE void blit(BLIT_ARGS, const int FLIPX, const int TINT, const int TRANS
 
 #if E12_NEON
 	// the NEON rows for the common kinds (plain copies, tinted plain, s_mode 0 with d_mode 0, 1, 3, 4, 5, 7, s_mode 2
-	// with d_mode 0), the same per-pixel order (a row whose source and destination meet is done one pixel at a time)
+	// and 6 with d_mode 0), the same per-pixel order (a row whose source and destination meet is done one pixel at a time)
 	const int VEC = SIMPLE || (!BLENDED && TINT) ||
 	                (BLENDED && SMODE == 0 && (DMODE == 0 || DMODE == 1 || DMODE == 3 || DMODE == 4 || DMODE == 5 || DMODE == 7)) ||
-	                (BLENDED && SMODE == 2 && DMODE == 0);
+	                (BLENDED && (SMODE == 2 || SMODE == 6) && DMODE == 0);
 	const int Q8 = BLENDED && SMODE == 0 && (DMODE == 0 || DMODE == 4);
 	const int TMIX = TINT && BLENDED && SMODE == 0 && DMODE != 1 && DMODE != 5;
-	const int TTAB = TINT && !TMIX;   // (the tinted colour itself: plain, s_mode 0 with d_mode 1 / 5, s_mode 2)
+	const int TTAB = TINT && !TMIX;   // (the tinted colour itself: plain, s_mode 0 with d_mode 1 / 5, s_mode 2 / 6)
 	e12tabs_t tb;
+	const int skip = TRANS && !s_noskip;
 	int meet = 1;   // (a row may have its source and destination meet)
 	if (VEC && n >= 8 && !s_scalar) {
 		if (TTAB) {
@@ -566,7 +589,7 @@ E12_INLINE void blit(BLIT_ARGS, const int FLIPX, const int TINT, const int TRANS
 					__builtin_prefetch(pd, 1); __builtin_prefetch(pd + pfm, 1); __builtin_prefetch(pd + pfl, 1);
 					uint16_t *bmp = drow;
 					const uint16_t *gfx2 = srow;
-					e12_vrow(&bmp, &gfx2, drow + n, &tb, 1, FLIPX, TRANS, BLENDED, SMODE, DMODE, SIMPLE, Q8, TMIX, TTAB);
+					e12_vrow(&bmp, &gfx2, drow + n, &tb, 1, skip, FLIPX, TRANS, BLENDED, SMODE, DMODE, SIMPLE, Q8, TMIX, TTAB);
 				}
 			} else {
 				uint32_t sy = (uint32_t)first;
@@ -578,7 +601,7 @@ E12_INLINE void blit(BLIT_ARGS, const int FLIPX, const int TINT, const int TRANS
 					__builtin_prefetch(ps); __builtin_prefetch(ps + pfm); __builtin_prefetch(ps + pfl);
 					__builtin_prefetch(pd, 1); __builtin_prefetch(pd + pfm, 1); __builtin_prefetch(pd + pfl, 1);
 					uint16_t *bmp = drow;
-					e12_vrow(&bmp, &gfx2, drow + n, &tb, 1, FLIPX, TRANS, BLENDED, SMODE, DMODE, SIMPLE, Q8, TMIX, TTAB);
+					e12_vrow(&bmp, &gfx2, drow + n, &tb, 1, skip, FLIPX, TRANS, BLENDED, SMODE, DMODE, SIMPLE, Q8, TMIX, TTAB);
 				}
 			}
 			return;
@@ -623,7 +646,7 @@ E12_INLINE void blit(BLIT_ARGS, const int FLIPX, const int TINT, const int TRANS
 			const uint16_t *s0 = FLIPX ? gfx2 - (n - 1) : gfx2, *s1 = s0 + n;
 			// (a forward source at or after the destination reads each pixel before it is written over, as one by one)
 			if (s1 <= bmp || s0 >= end || (!FLIPX && s0 >= bmp))
-				e12_vrow(&bmp, &gfx2, end, &tb, 0, FLIPX, TRANS, BLENDED, SMODE, DMODE, SIMPLE, Q8, TMIX, TTAB);
+				e12_vrow(&bmp, &gfx2, end, &tb, 0, skip, FLIPX, TRANS, BLENDED, SMODE, DMODE, SIMPLE, Q8, TMIX, TTAB);
 		}
 #endif
 		for (; bmp < end; bmp++) {
@@ -774,12 +797,22 @@ void epic12_queue_free(epic12_t *e)
 		epic12_sync(e);
 	free(e->q);
 	free(e->bw);
+	free(e->lbuf);
+	e->lbuf = NULL;
+	e->lcap = 0;
+	e->l_post = NULL;
 	e->q = e->bw = e->br = NULL;
 	e->qwords = 0;
 }
 
 // the queued entries up to number upto passed by both lanes (drawn by this thread where it can)
 static void q_sync_to(epic12_t *e, uint32_t upto);
+
+// (ADR-357) the list's reader on its own thread: no profile marks (they are the emulation thread's), the lanes kicked
+// with bit 1 set (the driver's kick without its marks)
+#define E_PROF_IN(e, id) ((e)->lworker ? 0u : rbx_prof_enter(id))
+#define E_PROF_OUT(e, pa) do { if (!(e)->lworker) rbx_prof_leave(pa); } while (0)
+static inline void q_kick_lane(epic12_t *e, int l) { e->q_kick(e->lworker ? l | 2 : l); }
 
 // the entries written so far given to the lanes
 static inline void q_publish(epic12_t *e)
@@ -1018,12 +1051,14 @@ static void q_draw(epic12_t *e, const qdraw_t *d)
 	const int x0 = imax(d->x, d->clip.min_x), x1 = imin(d->x + d->dimx - 1, d->clip.max_x);
 	const int src = d->flipy ? d->src_y + d->dimy - 1 - (y0 - d->y) : d->src_y + (y0 - d->y);
 	const int sx1 = imin(d->src_x + d->dimx - 1, EPIC12_W - 1);
+	const unsigned pa = E_PROF_IN(e, EPIC12_PA_QUEUE);
 	uint32_t *p = q_reserve(e, QD_WORDS);
 	q_header(e, p, Q_DRAW, y0, y1, x0 >> COL_SHIFT, x1 >> COL_SHIFT, src & 0xfff, d->flipy, d->src_x >> COL_SHIFT,
 	         sx1 >> COL_SHIFT);
 	memcpy(p + QH, d, sizeof(*d));
 	q_commit(e, QD_WORDS);
 	e->st_draw++;
+	E_PROF_OUT(e, pa);
 }
 
 static void up_put(uint16_t *vram, uint32_t start, uint32_t n, const uint32_t *px)
@@ -1055,7 +1090,7 @@ static uint32_t draw_part(epic12_t *e, const qdraw_t *d, int l)
 		int b2 = b;
 		while (b2 < bl && blk_lane(e, b2 + 1) == own)
 			b2++;
-		if (own == l) {
+		if (own == l && !s_nodraw) {
 			c.min_y = imax(y0, b << BLK_SHIFT);
 			c.max_y = imin(y1, (b2 << BLK_SHIFT) + (1 << BLK_SHIFT) - 1);
 			d->f(e->vram, &c, d->src_x, d->src_y, d->x, d->y, d->dimx, d->dimy, d->flipy, d->s_alpha, d->d_alpha, d->tint);
@@ -1136,7 +1171,7 @@ static inline int lane_idle(epic12_t *e, int l)
 static inline void q_spin(epic12_t *e, int l, int emu, int *spins)
 {
 	if (++*spins >= 4000)   // (a short wait spins: a sleep is ~100 us on the Vita)
-		e->q_wait(l, emu);
+		e->q_wait(l, emu && !e->lworker);   // (ADR-357: the list's reader on its own thread waits as a worker)
 }
 
 void epic12_drain_lane(epic12_t *e, int l)
@@ -1216,7 +1251,7 @@ static void q_sync_to(epic12_t *e, uint32_t upto)   // (the emulation thread onl
 {
 	const int who = EPIC12_WHO_EMU;
 	int spins = 0, asked = 0;
-	const unsigned pa = rbx_prof_enter(EPIC12_PA_SYNC);
+	const unsigned pa = E_PROF_IN(e, EPIC12_PA_SYNC);
 	for (;;) {
 		const int d0 = (int32_t)(__atomic_load_n(&e->ldone[0], __ATOMIC_ACQUIRE) - upto) >= 0;
 		const int d1 = (int32_t)(__atomic_load_n(&e->ldone[1], __ATOMIC_ACQUIRE) - upto) >= 0;
@@ -1248,12 +1283,56 @@ static void q_sync_to(epic12_t *e, uint32_t upto)   // (the emulation thread onl
 		__atomic_and_fetch(&e->lreq[1], ~REQ_EMU, __ATOMIC_ACQ_REL);
 	for (int l = 0; l < 2; l++)
 		if (!lane_idle(e, l) && e->q_kick)
-			e->q_kick(l);   // (the rest, drawn on)
+			q_kick_lane(e, l);   // (the rest, drawn on)
+	E_PROF_OUT(e, pa);
+}
+
+// the emulation thread, waiting for the render thread (which waits for entry upto, a screen copy): it draws the lanes
+// up to there meanwhile instead (12-04: in futaribl's heavy scenes the two lanes fell behind and the emulation thread
+// waited ~10 ms a frame doing nothing). Lane 1 first (its worker has half of CPU3: taken from it at its next entry),
+// then lane 0 when its worker is not on it. Returns 1 when it drew something (call again), 0 when there was nothing
+// it could take now. Whoever draws a lane, the pixels are the same (ADR-120)
+int epic12_help(epic12_t *e, uint32_t upto)
+{
+	if (!e->q || !upto)
+		return 0;
+	epic12_join(e);
+	const int who = EPIC12_WHO_EMU;
+	const unsigned pa = rbx_prof_enter(EPIC12_PA_SYNC);
+	int moved = 0;
+	uint32_t blk;
+	for (int l = 1; l >= 0; l--) {
+		if ((int32_t)(__atomic_load_n(&e->ldone[l], __ATOMIC_ACQUIRE) - upto) >= 0 || (l && !e->split))
+			continue;
+		int held = lane_hold(e, l, who), asked = 0;
+		if (!held && l && __atomic_load_n(&e->lhold[1], __ATOMIC_ACQUIRE) == 1 + EPIC12_WHO_W1) {
+			__atomic_or_fetch(&e->lreq[1], REQ_EMU, __ATOMIC_ACQ_REL);   // (let go at its next entry)
+			asked = 1;
+			e->st_take++;
+			for (int spins = 0; !(held = lane_hold(e, 1, who)) && spins < 200000; spins++)
+				if (__atomic_load_n(&e->lhold[1], __ATOMIC_ACQUIRE) != 1 + EPIC12_WHO_W1 &&
+				    __atomic_load_n(&e->lhold[1], __ATOMIC_ACQUIRE))
+					break;   // (someone else's now)
+		}
+		if (held) {
+			const uint32_t before = e->ldone[l];
+			lane_run(e, l, who, &upto, 0, 0, &blk);
+			moved |= e->ldone[l] != before;
+			lane_free(e, l);
+		}
+		if (asked)
+			__atomic_and_fetch(&e->lreq[1], ~REQ_EMU, __ATOMIC_ACQ_REL);
+	}
+	for (int l = 0; l < 2; l++)
+		if (!lane_idle(e, l) && e->q_kick)
+			q_kick_lane(e, l);   // (the rest, drawn on by the workers)
 	rbx_prof_leave(pa);
+	return moved;
 }
 
 void epic12_sync(epic12_t *e)
 {
+	epic12_join(e);
 	if (e->q && e->qseq)
 		q_sync_to(e, e->qseq);
 }
@@ -1292,6 +1371,7 @@ static int q_hits(const uint32_t *p, uint32_t sx, uint32_t sy, uint32_t w, uint3
 
 void epic12_sync_screen(epic12_t *e, int w, int h)
 {
+	epic12_join(e);
 	if (!e->q)
 		return;
 	const uint32_t mask = e->qwords - 1;
@@ -1319,6 +1399,7 @@ void epic12_sync_screen(epic12_t *e, int w, int h)
 // after read, its br); lane 0's own tiles are in order. Nothing the CPU sees depends on it.
 uint32_t epic12_queue_shot(epic12_t *e, uint16_t *dst, int w, int h)
 {
+	epic12_join(e);
 	const uint32_t sx = e->scroll_x & (EPIC12_W - 1), sy = e->scroll_y & (EPIC12_H - 1);
 	if (!e->q) {
 		e12_copy(e->vram, dst, sx, sy, w, h);
@@ -1351,9 +1432,9 @@ uint32_t epic12_queue_shot(epic12_t *e, uint16_t *dst, int w, int h)
 	q_commit(e, QS_WORDS);
 	q_publish(e);
 	if (e->q_kick) {
-		e->q_kick(0);
+		q_kick_lane(e, 0);
 		if (e->split)
-			e->q_kick(1);
+			q_kick_lane(e, 1);
 	}
 	return k;
 }
@@ -1363,6 +1444,7 @@ void epic12_shot_wait(epic12_t *e, uint32_t k, int emu)
 	if (!k || !e->q)
 		return;
 	if (emu) {
+		epic12_join(e);
 		q_sync_to(e, k);
 		return;
 	}
@@ -1383,7 +1465,7 @@ typedef struct {
 
 static inline uint16_t next_word(const epic12_t *e, uint32_t *addr)
 {
-	const uint16_t v = *(const uint16_t *)(e->ram + (((*addr & e->rammask) & ~1u) ^ 2));
+	const uint16_t v = *(const uint16_t *)(e->lram + (((*addr & e->rammask) & ~1u) ^ 2));
 	*addr += 2;
 	return v;
 }
@@ -1392,7 +1474,7 @@ static void clip_set(rect_t *r, int x0, int x1, int y0, int y1) { r->min_x = x0;
 
 static void clip_screen(run_t *r)
 {
-	const int cx = (int)r->e->clip_x, cy = (int)r->e->clip_y;
+	const int cx = (int)r->e->lclip_x, cy = (int)r->e->lclip_y;
 	clip_set(&r->clip, cx - CLIP_MARGIN, cx + 320 - 1 + CLIP_MARGIN, cy - CLIP_MARGIN, cy + 240 - 1 + CLIP_MARGIN);
 }
 
@@ -1479,7 +1561,7 @@ static void gfx_upload(run_t *r, uint32_t *addr)
 				uint32_t i = 0;
 				const uint32_t a = *addr & e->rammask;
 				if (!e->qold && a + 2 * n - 1 <= e->rammask) {   // (ADR-170: not wrapping: two words at a time)
-					up_copy(px, e->ram, a & ~1u, n);
+					up_copy(px, e->lram, a & ~1u, n);
 					*addr += 2 * n;
 					i = n;
 				}
@@ -1547,7 +1629,7 @@ static void gfx_draw(run_t *r, uint32_t *addr)
 	if (!s_list_old && a + 19 <= e->rammask) {   // (ADR-170: not wrapping, the words without the mask each)
 		const uint32_t base = a & ~1u;   // (the word at an even address: the 16 bits at its offset ^ 2)
 		for (uint32_t i = 0; i < 10; i++)
-			op[i] = *(const uint16_t *)(e->ram + ((base + 2 * i) ^ 2));
+			op[i] = *(const uint16_t *)(e->lram + ((base + 2 * i) ^ 2));
 		*addr += 20;
 	} else
 		for (int i = 0; i < 10; i++)
@@ -1611,13 +1693,12 @@ static void gfx_draw(run_t *r, uint32_t *addr)
 	f(e->vram,&clip, src_x, src_y, x, y, dimx, dimy, flipy, s_alpha, d_alpha, tint);
 }
 
-static void gfx_exec(epic12_t *e, int64_t now)   // (the emulation thread)
+static void list_run(epic12_t *e, uint32_t addr, int64_t now)   // (the emulation thread, or the list job)
 {
-	const unsigned pa = rbx_prof_enter(EPIC12_PA_LIST);
+	const unsigned pa = E_PROF_IN(e, EPIC12_PA_LIST);
 	run_t r;
 	r.e = e;
 	r.delay_ns = 0;
-	uint32_t addr = e->gfx_addr & 0x1fffffff;
 	clip_screen(&r);
 	for (;;) {
 		const uint16_t data = next_word(e, &addr);
@@ -1652,11 +1733,95 @@ done:
 	if (e->q)
 		q_publish(e);
 	if (e->q && e->q_kick) {   // (the lanes draw the list while the CPU runs on)
-		e->q_kick(0);
+		q_kick_lane(e, 0);
 		if (e->split)
-			e->q_kick(1);
+			q_kick_lane(e, 1);
 	}
-	rbx_prof_leave(pa);
+	E_PROF_OUT(e, pa);
+}
+
+// (ADR-357) the bytes the list at a reads as list_run walks it (its last word included): 0 when they pass the RAM's
+// end (the reads would wrap) or max
+static uint32_t list_len(const epic12_t *e, uint32_t a, uint32_t max)
+{
+	const uint32_t p0 = a & e->rammask, size = e->rammask + 1;
+	uint32_t off = 0;
+	for (;;) {
+		if (p0 + off + 2 > size || off + 2 > max)
+			return 0;
+		const uint16_t w = *(const uint16_t *)(e->ram + (((p0 + off) & ~1u) ^ 2));
+		switch (w & 0xf000) {
+		case 0xc000: off += 4; break;
+		case 0x1000: off += 20; break;
+		case 0x2000: {   // (gfx_upload: 8 words, then dimx * dimy)
+			if (p0 + off + 16 > size)
+				return 0;
+			const uint32_t dimx = (*(const uint16_t *)(e->ram + (((p0 + off + 12) & ~1u) ^ 2)) & 0x1fff) + 1;
+			const uint32_t dimy = (*(const uint16_t *)(e->ram + (((p0 + off + 14) & ~1u) ^ 2)) & 0x0fff) + 1;
+			off += 16 + 2 * dimx * dimy;
+			break;
+		}
+		default: return off + 2;
+		}
+		if (off > max)
+			return 0;
+	}
+}
+
+static void gfx_exec(epic12_t *e, int64_t now)   // (the emulation thread)
+{
+	const uint32_t addr = e->gfx_addr & 0x1fffffff;
+	e->lclip_x = e->clip_x;
+	e->lclip_y = e->clip_y;
+	if (e->q && e->l_post && e->lbuf && !e->qold) {
+		const unsigned pa = rbx_prof_enter(EPIC12_PA_LIST);
+		const uint32_t n = list_len(e, addr, e->lcap - 8);
+		if (n) {   // (its words copied: the RAM word by word as the SH-3 core keeps it, from the word holding the first)
+			const uint32_t p0 = addr & e->rammask, base = p0 & ~3u, size = e->rammask + 1;
+			uint32_t m = ((p0 + n + 3) & ~3u) - base + 4;   // (one word more: up_copy's last pair)
+			if (base + m > size)
+				m = size - base;
+			memcpy(e->lbuf, e->ram + base, m);
+			e->lram = e->lbuf - base;
+			e->laddr = addr;
+			e->lnow = now;
+			if (e->l_post()) {
+				e->lpend = 1;
+				e->st_async++;
+				rbx_prof_leave(pa);
+				return;
+			}
+		}
+		rbx_prof_leave(pa);
+	}
+	e->lram = e->ram;
+	list_run(e, addr, now);
+}
+
+void epic12_list_job(epic12_t *e)   // (the other thread: the emulation thread joins before it touches the blitter)
+{
+	e->lworker = 1;
+	list_run(e, e->laddr, e->lnow);
+	e->lworker = 0;
+}
+
+int epic12_list_async(epic12_t *e, uint32_t cap, int (*post)(void), void (*join)(void))
+{
+	epic12_join(e);
+	free(e->lbuf);
+	e->lbuf = NULL;
+	e->lcap = 0;
+	e->l_post = NULL;
+	e->l_join = NULL;
+	if (!cap || !post || !join || !e->q)
+		return -1;
+	e->lbuf = (uint8_t *)malloc(cap);
+	if (!e->lbuf)
+		return -1;
+	e->lcap = cap;
+	e->l_post = post;
+	e->l_join = join;
+	return 0;
 }
 
 void epic12_reset(epic12_t *e)
@@ -1665,6 +1830,8 @@ void epic12_reset(epic12_t *e)
 	epic12_init_tables();
 	s_scalar = getenv("RBX_EPIC12_SCALAR") && atoi(getenv("RBX_EPIC12_SCALAR"));
 	s_pf = getenv("RBX_EPIC12_PF") ? atoi(getenv("RBX_EPIC12_PF")) : 1;
+	s_nodraw = getenv("RBX_EPIC12_NODRAW") && atoi(getenv("RBX_EPIC12_NODRAW"));
+	s_noskip = getenv("RBX_EPIC12_NOSKIP") && atoi(getenv("RBX_EPIC12_NOSKIP"));
 	s_list_old = getenv("RBX_CV1K_OLDLIST") && atoi(getenv("RBX_CV1K_OLDLIST"));
 #ifdef RBX_E12_PROF
 	static int s_prof_at;
@@ -1676,6 +1843,8 @@ void epic12_reset(epic12_t *e)
 uint32_t epic12_r(epic12_t *e, uint32_t offset, uint32_t mask, int64_t now)
 {
 	(void)mask;
+	if (offset * 4 == 0x10)
+		epic12_join(e);
 	switch (offset * 4) {
 	case 0x10: return now < e->busy_until ? 0x00000000 : 0x00000010;
 	case 0x24: return 0xffffffff;
@@ -1689,6 +1858,8 @@ uint32_t epic12_r(epic12_t *e, uint32_t offset, uint32_t mask, int64_t now)
 
 void epic12_w(epic12_t *e, uint32_t offset, uint32_t data, uint32_t mask, int64_t now)
 {
+	if (offset * 4 == 0x04)   // (the next list: the last one read first; the other registers the reader does not use)
+		epic12_join(e);
 	switch (offset * 4) {
 	case 0x04:
 		if ((mask & 0xff) && (data & 1))

@@ -201,8 +201,8 @@ static const rbx_ipt_field nycaptor_ipf_bronx[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog nycaptor_ipa_bronx[] = {
-	{ 29, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 30, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 29, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 30, 25, 15, 15, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nycaptor_ipp_bronx[] = {
@@ -312,8 +312,8 @@ static const rbx_ipt_field nycaptor_ipf_colt[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog nycaptor_ipa_colt[] = {
-	{ 25, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 26, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 25, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 26, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nycaptor_ipp_colt[] = {
@@ -411,8 +411,8 @@ static const rbx_ipt_field nycaptor_ipf_cyclshtg[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_X, 1, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog nycaptor_ipa_cyclshtg[] = {
-	{ 29, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 30, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 29, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 30, 25, 15, 15, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nycaptor_ipp_cyclshtg[] = {
@@ -522,8 +522,8 @@ static const rbx_ipt_field nycaptor_ipf_nycaptor[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 64, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog nycaptor_ipa_nycaptor[] = {
-	{ 25, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 26, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 25, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 26, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port nycaptor_ipp_nycaptor[] = {

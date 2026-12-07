@@ -1,7 +1,8 @@
 /*  Neo Geo cartridge protections and encryptions. Ported from MAME src/devices/bus/neogeo/prot_cmc.cpp, prot_sma.cpp,
     prot_pcm2.cpp, prot_kof2k2.cpp, prot_pvc.cpp, prot_kof98.cpp, prot_mslugx.cpp, prot_fatfury2.cpp and
     src/devices/machine/alpha_8921.cpp (BSD-3-Clause; copyright-holders: S. Smith, David Haywood, Fabio Priuli,
-    Andreas Naive, cam900 and others as in those files).
+    Andreas Naive, cam900 and others as in those files), and the JAMMA PCBs' extra scrambles of src/mame/snk/neopcb.cpp
+    (BSD-3-Clause, copyright-holders: Bryan McPhail, Ernesto Corvi, Andrew Prime, Zsolt Vasvari).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "neoprot.h"
@@ -426,21 +427,6 @@ typedef struct {
 	const uint8_t *address_8_15_xor1, *address_8_15_xor2, *address_16_23_xor1, *address_16_23_xor2, *address_0_7_xor;
 } cmc_tables;
 
-static void cmc_decrypt(const cmc_tables *t, uint8_t *r0, uint8_t *r1, uint8_t c0, uint8_t c1, const uint8_t *table0hi,
-                        const uint8_t *table0lo, const uint8_t *table1, int base, int invert)
-{
-	const uint8_t tmp = table1[(base & 0xff) ^ t->address_0_7_xor[(base >> 8) & 0xff]];
-	const uint8_t xor0 = (uint8_t)((table0hi[(base >> 8) & 0xff] & 0xfe) | (tmp & 0x01));
-	const uint8_t xor1 = (uint8_t)((tmp & 0xfe) | (table0lo[(base >> 8) & 0xff] & 0x01));
-	if (invert) {
-		*r0 = c1 ^ xor0;
-		*r1 = c0 ^ xor1;
-	} else {
-		*r0 = c0 ^ xor0;
-		*r1 = c1 ^ xor1;
-	}
-}
-
 static uint32_t cmc_baser(const cmc_tables *t, uint32_t rom_size, int rpos, int extra_xor)
 {
 	int baser = rpos;
@@ -465,35 +451,159 @@ static uint32_t cmc_baser(const cmc_tables *t, uint32_t rom_size, int rpos, int 
 	return (uint32_t)baser;
 }
 
-// gfx_decrypt: the data XOR in place, then rom[rpos] = data[baser(rpos)] (4-byte units) by following the cycles of the
-// permutation (MAME copies the whole ROM: up to 64 MB more); a mapping that is not one (two positions reading the same
-// source) falls back to the copy
+// rom[rpos] = rom[baser(rpos)] in place over 2^bits words, no memory: cmc_baser's steps each XOR one byte of the
+// 24-bit address with a value of the other bytes, so each is an involution (pairs of words swapped) and
+// baser = h5(h4(h3(h2(h1(h0(rpos)))))) is applied as the swaps of h5, then h4 ... then h0 (w o h5 o ... o h0).
+// The address bits from `bits` up are dropped by the mask; only h1 reads them, before any step changes them: hi,
+// their value there (the region's start and the key's high bits). The same words as MAME's copy for any power of 2
+static void cmc_permute(const cmc_tables *t, uint32_t *w, int bits, uint32_t hi, int extra_xor)
+{
+	const uint32_t n = 1u << bits, m = n - 1;
+#define SWAP(a, b) do { const uint32_t v_ = w[a]; w[a] = w[b]; w[b] = v_; } while (0)
+	// (rows: 256 words, bits 8-15 the row in its 64K-word block, bits 16 up the block)
+	for (uint32_t r = 0; r < n; r += 0x100) {   // h5: bits 0-7 ^= address_0_7_xor[bits 8-15], within a row
+		const uint32_t x = t->address_0_7_xor[(r >> 8) & 0xff];
+		if (x)
+			for (uint32_t i = 0; i < 0x100; i++)
+				if ((i ^ x) > i)
+					SWAP(r + i, r + (i ^ x));
+	}
+	for (uint32_t r = 0; r < n; r += 0x100) {   // h4: bits 16-23 ^= address_16_23_xor2[bits 8-15]: rows of blocks
+		const uint32_t p = r ^ (((uint32_t)t->address_16_23_xor2[(r >> 8) & 0xff] << 16) & m);
+		if (p > r)
+			for (uint32_t i = 0; i < 0x100; i++)
+				SWAP(r + i, p + i);
+	}
+	// h3: bits 16-23 ^= address_16_23_xor1[bits 0-7]: a word's pair is the same place of another 64K-word block.
+	// (ADR-506) A row (bits 8-15) of every block is closed under it: the row's 1 KB of each block copied to a buffer
+	// (up to 256 KB), swapped there and copied back. In place, a word's pair was a line of another block, those lines
+	// 256 KB apart: the same cache sets (and a page each), each line fetched again for each of its words (most of the
+	// Vita's CMC time). The same pairs, each swapped once; without the buffer as before
+	const uint32_t nb = n >> 16;
+	uint32_t *row = nb > 1 ? (uint32_t *)malloc((size_t)nb * 0x100 * 4) : NULL;
+	if (row) {
+		uint8_t px[0x100];
+		for (uint32_t j = 0; j < 0x100; j++)
+			px[j] = (uint8_t)((((uint32_t)t->address_16_23_xor1[j] << 16) & m) >> 16);
+		for (uint32_t r = 0; r < 0x10000; r += 0x100) {
+			for (uint32_t b = 0; b < nb; b++)
+				memcpy(row + b * 0x100, w + (b << 16) + r, 0x400);
+			for (uint32_t b = 0; b < nb; b++)
+				for (uint32_t j = 0; j < 0x100; j++) {
+					const uint32_t pb = b ^ px[j];
+					if (pb > b) {
+						const uint32_t v = row[b * 0x100 + j];
+						row[b * 0x100 + j] = row[pb * 0x100 + j];
+						row[pb * 0x100 + j] = v;
+					}
+				}
+			for (uint32_t b = 0; b < nb; b++)
+				memcpy(w + (b << 16) + r, row + b * 0x100, 0x400);
+		}
+		free(row);
+	} else
+		for (uint32_t i = 0; i < n; i++) {
+			const uint32_t p = i ^ (((uint32_t)t->address_16_23_xor1[i & 0xff] << 16) & m);
+			if (p > i)
+				SWAP(i, p);
+		}
+	for (uint32_t i = 0; i < n; i++) {   // h2: bits 8-15 ^= address_8_15_xor2[bits 0-7]
+		const uint32_t p = i ^ ((uint32_t)t->address_8_15_xor2[i & 0xff] << 8);
+		if (p > i)
+			SWAP(i, p);
+	}
+	for (uint32_t b = 0; b < n; b += 0x10000) {   // h1: bits 8-15 ^= address_8_15_xor1[bits 16-23]: rows of a block
+		const uint32_t x = (uint32_t)t->address_8_15_xor1[((b | hi) >> 16) & 0xff] << 8;
+		if (x)
+			for (uint32_t i = 0; i < 0x10000; i++)
+				if ((i ^ x) > i)
+					SWAP(b + i, b + (i ^ x));
+	}
+	const uint32_t x = (uint32_t)extra_xor & m;   // h0: the key
+	if (x)
+		for (uint32_t i = 0; i < n; i++)
+			if ((i ^ x) > i)
+				SWAP(i, i ^ x);
+#undef SWAP
+}
+
+// gfx_decrypt: the data XOR in place, then rom[rpos] = data[baser(rpos)] (4-byte units) in place (MAME copies the whole
+// ROM: up to 96 MB more). A size not a power of 2 (none known) falls back to following the cycles of the mapping, or a
+// copy when it is not a permutation
 static int cmc_gfx_decrypt(const cmc_tables *t, uint8_t *rom, uint32_t rom_size, int extra_xor)
 {
 	const int n = (int)(rom_size / 4);
-	for (int rpos = 0; rpos < n; rpos++) {
-		uint8_t b[4];
-		cmc_decrypt(t, &b[0], &b[3], rom[4 * rpos + 0], rom[4 * rpos + 3], t->type0_t03, t->type0_t12, t->type1_t03, rpos,
-		            (rpos >> 8) & 1);
-		cmc_decrypt(t, &b[1], &b[2], rom[4 * rpos + 1], rom[4 * rpos + 2], t->type0_t12, t->type0_t03, t->type1_t12, rpos,
-		            ((rpos >> 16) ^ t->address_16_23_xor2[(rpos >> 8) & 0xff]) & 1);
-		memcpy(rom + 4 * rpos, b, 4);
+	int n_perm = n;
+	// (cmc_decrypt's two calls a word: all but table1's lookup are the same along a 256-word row)
+	for (int row = 0; row < n; row += 0x100) {
+		const int rb = (row >> 8) & 0xff, a07 = t->address_0_7_xor[rb];
+		const int inv_a = rb & 1, inv_b = ((row >> 16) ^ t->address_16_23_xor2[rb]) & 1;
+		const uint8_t hi_a = t->type0_t03[rb] & 0xfe, lo_a = t->type0_t12[rb] & 0x01;   // (the bytes 0 and 3)
+		const uint8_t hi_b = t->type0_t12[rb] & 0xfe, lo_b = t->type0_t03[rb] & 0x01;   // (the bytes 1 and 2)
+		const int end = row + 0x100 < n ? row + 0x100 : n;
+		for (int rpos = row; rpos < end; rpos++) {
+			uint8_t *const p = rom + 4 * rpos;
+			const uint8_t ta = t->type1_t03[(rpos & 0xff) ^ a07], tb = t->type1_t12[(rpos & 0xff) ^ a07];
+			const uint8_t xa0 = (uint8_t)(hi_a | (ta & 0x01)), xa1 = (uint8_t)((ta & 0xfe) | lo_a);
+			const uint8_t xb0 = (uint8_t)(hi_b | (tb & 0x01)), xb1 = (uint8_t)((tb & 0xfe) | lo_b);
+			const uint8_t c0 = p[0], c1 = p[1], c2 = p[2], c3 = p[3];
+			p[0] = (uint8_t)((inv_a ? c3 : c0) ^ xa0);
+			p[3] = (uint8_t)((inv_a ? c0 : c3) ^ xa1);
+			p[1] = (uint8_t)((inv_b ? c2 : c1) ^ xb0);
+			p[2] = (uint8_t)((inv_b ? c1 : c2) ^ xb1);
+		}
 	}
-	uint8_t *seen = (uint8_t *)calloc((size_t)(n + 7) / 8, 1);
+	{
+		// (preisle2, kf2k3pcb: the first 32 / 64 MB map onto themselves, the rest (16 / 32 MB) reads the next 16 MB
+		// only: each 16 MB of the rest is those 16 MB permuted, so they are copied to the rest's other 16 MB and each
+		// permuted in place)
+		const int split = rom_size == 0x3000000 || rom_size == 0x6000000;
+		const uint32_t n1 = split ? (uint32_t)(rom_size / 3 * 2) / 4 : (uint32_t)n, n2 = 0x1000000 / 4;
+		int bits = 0;
+		while ((1u << bits) < n1)
+			bits++;
+		if ((1u << bits) == n1 && bits >= 16 && bits <= 24) {
+			uint32_t *r = (uint32_t *)rom;
+			const uint32_t x24 = (uint32_t)extra_xor & 0xffffff;
+			if (split) {
+				for (uint32_t c = n1 + n2; c < (uint32_t)n; c += n2)
+					memcpy(r + c, r + n1, (size_t)n2 * 4);
+				for (uint32_t c = n1; c < (uint32_t)n; c += n2)
+					cmc_permute(t, r + c, 22, ((c & 0xffffff) ^ x24) & ~(n2 - 1), extra_xor);
+			}
+			cmc_permute(t, r, bits, x24 & ~(n1 - 1), extra_xor);
+			return 0;
+		}
+	}
+	// (preisle2, kf2k3pcb: the first 32 / 64 MB map onto themselves, the rest reads the next 16 MB only: the part after
+	// it from a 16 MB copy, then the first part as a permutation; not a copy of the whole ROM, 96 MB on kf2k3pcb)
+	if (rom_size == 0x3000000 || rom_size == 0x6000000) {
+		const int n1 = (int)((rom_size / 3 * 2) / 4), n2 = 0x1000000 / 4;
+		uint32_t *src = (uint32_t *)malloc((size_t)n2 * 4);
+		if (!src)
+			return -1;
+		uint32_t *r = (uint32_t *)rom;
+		memcpy(src, r + n1, (size_t)n2 * 4);
+		for (int rpos = n1; rpos < n; rpos++)
+			r[rpos] = src[cmc_baser(t, rom_size, rpos, extra_xor) - (uint32_t)n1];
+		free(src);
+		n_perm = n1;
+	}
+	uint8_t *seen = (uint8_t *)calloc((size_t)(n_perm + 7) / 8, 1);
 	if (!seen)
 		return -1;
 	int perm = 1;
-	for (int rpos = 0; rpos < n && perm; rpos++) {   // (a permutation: every source read once)
+	for (int rpos = 0; rpos < n_perm && perm; rpos++) {   // (a permutation: every source read once)
 		const uint32_t s = cmc_baser(t, rom_size, rpos, extra_xor);
-		if (s >= (uint32_t)n || ((seen[s >> 3] >> (s & 7)) & 1))
+		if (s >= (uint32_t)n_perm || ((seen[s >> 3] >> (s & 7)) & 1))
 			perm = 0;
 		else
 			seen[s >> 3] |= (uint8_t)(1 << (s & 7));
 	}
 	if (perm) {
-		memset(seen, 0, (size_t)(n + 7) / 8);
+		memset(seen, 0, (size_t)(n_perm + 7) / 8);
 		uint32_t *r = (uint32_t *)rom;
-		for (int start = 0; start < n; start++) {
+		for (int start = 0; start < n_perm; start++) {
 			if ((seen[start >> 3] >> (start & 7)) & 1)
 				continue;
 			const uint32_t tmp = r[start];
@@ -513,6 +623,8 @@ static int cmc_gfx_decrypt(const cmc_tables *t, uint8_t *rom, uint32_t rom_size,
 		return 0;
 	}
 	free(seen);
+	if (n_perm != n)
+		return -1;
 	uint8_t *buf = (uint8_t *)malloc(rom_size);
 	if (!buf)
 		return -1;
@@ -916,6 +1028,15 @@ void neo_pcm2_decrypt(uint8_t *ymrom, uint32_t ymsize, int value)   // (the addr
 	}
 }
 
+static void pcm2_reverse(uint8_t *p, uint32_t from, uint32_t to)
+{
+	for (uint32_t i = from, j = to - 1; i < j; i++, j--) {
+		const uint8_t v = p[i];
+		p[i] = p[j];
+		p[j] = v;
+	}
+}
+
 int neo_pcm2_swap(uint8_t *ymrom, uint32_t ymsize, int value)
 {
 	static const uint32_t addrs[7][2] = {
@@ -928,17 +1049,32 @@ int neo_pcm2_swap(uint8_t *ymrom, uint32_t ymsize, int value)
 		{ 0x4b, 0xa4, 0x63, 0x46, 0xf0, 0x91, 0xea, 0x62 } };
 	if (ymsize < 0x1000000)
 		return -1;
-	uint8_t *buf = (uint8_t *)malloc(0x1000000);
-	if (!buf)
-		return -1;
-	memcpy(buf, ymrom, 0x1000000);
-	for (int i = 0; i < 0x1000000; i++) {
-		int j = (int)BS(24, i, 23,22,21,20,19,18,17,0,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,16);
-		j ^= (int)addrs[value][1];
-		const int d = (int)((i + addrs[value][0]) & 0xffffff);
-		ymrom[j] = buf[d] ^ xordata[value][j & 7];
+	// MAME: ymrom[j] = copy[(i + a0) & 0xffffff] ^ xordata[j & 7], j = i with its bits 0 and 16 swapped, ^ a1. In place
+	// (no 16 MB copy): new[j] = old[g(j)], g(j) = swap(j ^ a1) + a0, as the passes old o (+ a0) (a rotation by a0),
+	// then o swap and o (^ a1) (pairs exchanged), then the data XOR
+	const uint32_t n = 0x1000000, a0 = addrs[value][0], a1 = addrs[value][1];
+	if (a0) {   // rotate left by a0: reverse [0, a0), [a0, n), then all
+		pcm2_reverse(ymrom, 0, a0);
+		pcm2_reverse(ymrom, a0, n);
+		pcm2_reverse(ymrom, 0, n);
 	}
-	free(buf);
+	for (uint32_t i = 0; i < n; i++)   // swap bits 0 and 16: (bit 0 set, bit 16 clear) with its partner
+		if ((i & 0x10001) == 0x00001) {
+			const uint8_t v = ymrom[i];
+			ymrom[i] = ymrom[i ^ 0x10001];
+			ymrom[i ^ 0x10001] = v;
+		}
+	if (a1)
+		for (uint32_t i = 0; i < n; i++) {
+			const uint32_t p = i ^ a1;
+			if (p > i) {
+				const uint8_t v = ymrom[i];
+				ymrom[i] = ymrom[p];
+				ymrom[p] = v;
+			}
+		}
+	for (uint32_t j = 0; j < n; j++)
+		ymrom[j] ^= xordata[value][j & 7];
 	return 0;
 }
 
@@ -992,27 +1128,31 @@ static void pvc_swap16(uint8_t *rom, uint32_t from, uint32_t to, const int *b)
 static int pvc_decrypt_8m(uint8_t *rom, const uint8_t *xor1, const uint8_t *xor2, const int *swap16, const int *b1,
                           int x1, const int *b2)   // mslug5, svc
 {
-	const int rom_size = 0x800000;
-	uint8_t *buf = (uint8_t *)malloc((size_t)rom_size);
+	// (each 1 MB block reads only itself: two 1 MB buffers instead of MAME's 8 MB copy, as pvc_decrypt_9m)
+	uint8_t *buf = (uint8_t *)malloc(0x200000);
 	if (!buf)
 		return -1;
+	uint8_t *const b7 = buf, *const bt = buf + 0x100000;
 	for (int i = 0; i < 0x100000; i++)
 		rom[i] ^= xor1[i % 0x20];
 	for (int i = 0x100000; i < 0x800000; i++)
 		rom[i] ^= xor2[i % 0x20];
 	pvc_swap16(rom, 0x100000, 0x800000, swap16);
-	memcpy(buf, rom, (size_t)rom_size);
+	for (int blk = 7; blk >= 1; blk--) {
+		uint8_t *const out = blk == 7 ? b7 : bt;
+		for (int i = blk * 0x100000; i < (blk + 1) * 0x100000; i += 0x100) {
+			const int ofst = (i & 0xf000ff) + ((i & 0x000f00) ^ x1) + ((int)bitswap((uint32_t)((i & 0x0ff000) >> 12), 8, b2) << 12);
+			memcpy(&out[i - blk * 0x100000], &rom[ofst], 0x100);
+		}
+		if (blk < 7)
+			memcpy(&rom[(blk + 1) * 0x100000], bt, 0x100000);
+	}
+	memcpy(&rom[0x100000], b7, 0x100000);
 	for (int i = 0; i < 0x0100000 / 0x10000; i++) {
 		const int ofst = (i & 0xf0) + (int)bitswap((uint32_t)(i & 0x0f), 8, b1);
-		memcpy(&rom[i * 0x10000], &buf[ofst * 0x10000], 0x10000);
+		memcpy(&bt[i * 0x10000], &rom[ofst * 0x10000], 0x10000);
 	}
-	for (int i = 0x100000; i < 0x800000; i += 0x100) {
-		const int ofst = (i & 0xf000ff) + ((i & 0x000f00) ^ x1) + ((int)bitswap((uint32_t)((i & 0x0ff000) >> 12), 8, b2) << 12);
-		memcpy(&rom[i], &buf[ofst], 0x100);
-	}
-	memcpy(buf, rom, (size_t)rom_size);
-	memcpy(&rom[0x100000], &buf[0x700000], 0x100000);
-	memcpy(&rom[0x200000], &buf[0x100000], 0x600000);
+	memcpy(rom, bt, 0x100000);
 	free(buf);
 	return 0;
 }
@@ -1037,30 +1177,36 @@ int neo_svc_px_decrypt(uint8_t *rom, uint32_t size)
 	return pvc_decrypt_8m(rom, xor1, xor2, sw, b1, 0x00a00, b2);
 }
 static int pvc_decrypt_9m(uint8_t *rom, const uint8_t *xor1, const uint8_t *xor2, const int *swap16, const int *b1,
-                          int x1, const int *b2)   // kof2003, kof2003h
+                          int x1, const int *b2)   // kof2003, kof2003h, kf2k3pcb
 {
-	const int rom_size = 0x900000;
-	uint8_t *buf = (uint8_t *)malloc((size_t)rom_size);
+	// (MAME builds the 9 MB in a copy; each 1 MB block of it reads only the same block of the ROM, so two 1 MB
+	// buffers: block 8 kept for its place at 1, blocks 7 down to 1 each to the next place up, block 0 in its place)
+	uint8_t *buf = (uint8_t *)malloc(0x200000);
 	if (!buf)
 		return -1;
+	uint8_t *const b8 = buf, *const bt = buf + 0x100000;
 	for (int i = 0; i < 0x100000; i++)
 		rom[0x800000 + i] ^= rom[0x100002 | i];
-	for (int i = 0; i < 0x100000; i++)
+	for (int i = 0; xor1 && i < 0x100000; i++)   // (none on kf2k3pcb)
 		rom[i] ^= xor1[i % 0x20];
 	for (int i = 0x100000; i < 0x800000; i++)
 		rom[i] ^= xor2[i % 0x20];
 	pvc_swap16(rom, 0x100000, 0x800000, swap16);
+	for (int blk = 8; blk >= 1; blk--) {
+		uint8_t *const out = blk == 8 ? b8 : bt;
+		for (int i = blk * 0x100000; i < (blk + 1) * 0x100000; i += 0x100) {
+			const int ofst = (i & 0xf000ff) + ((i & 0x000f00) ^ x1) + ((int)bitswap((uint32_t)((i & 0x0ff000) >> 12), 8, b2) << 12);
+			memcpy(&out[i - blk * 0x100000], &rom[ofst], 0x100);
+		}
+		if (blk < 8)
+			memcpy(&rom[(blk + 1) * 0x100000], bt, 0x100000);
+	}
+	memcpy(&rom[0x100000], b8, 0x100000);
 	for (int i = 0; i < 0x0100000 / 0x10000; i++) {
 		const int ofst = (i & 0xf0) + (int)bitswap((uint32_t)(i & 0x0f), 8, b1);
-		memcpy(&buf[i * 0x10000], &rom[ofst * 0x10000], 0x10000);
+		memcpy(&bt[i * 0x10000], &rom[ofst * 0x10000], 0x10000);
 	}
-	for (int i = 0x100000; i < 0x900000; i += 0x100) {
-		const int ofst = (i & 0xf000ff) + ((i & 0x000f00) ^ x1) + ((int)bitswap((uint32_t)((i & 0x0ff000) >> 12), 8, b2) << 12);
-		memcpy(&buf[i], &rom[ofst], 0x100);
-	}
-	memcpy(&rom[0x000000], &buf[0x000000], 0x100000);
-	memcpy(&rom[0x100000], &buf[0x800000], 0x100000);
-	memcpy(&rom[0x200000], &buf[0x100000], 0x700000);
+	memcpy(rom, bt, 0x100000);
 	free(buf);
 	return 0;
 }
@@ -1083,6 +1229,175 @@ int neo_kof2003h_decrypt_68k(uint8_t *rom, uint32_t size)
 	if (size < 0x900000)
 		return -1;
 	return pvc_decrypt_9m(rom, xor1, xor2, sw, b1, 0x00400, b2);
+}
+
+int neo_kf2k3pcb_decrypt_68k(uint8_t *rom, uint32_t size)
+{
+	static const uint8_t xor2[0x20] = { 0xb4, 0x0f, 0x40, 0x6c, 0x38, 0x07, 0xd0, 0x3f, 0x53, 0x08, 0x80, 0xaa, 0xbe, 0x07, 0xc0, 0xfa, 0xd0, 0x08, 0x10, 0xd2, 0xf1, 0x03, 0x70, 0x7e, 0x87, 0x0b, 0x40, 0xf6, 0x2a, 0x0a, 0xe0, 0xf9 };
+	static const int sw[16] = { 15, 14, 13, 12, 4, 5, 6, 7, 8, 9, 10, 11, 3, 2, 1, 0 };
+	static const int b1[8] = { 7, 6, 5, 4, 1, 0, 3, 2 }, b2[8] = { 4, 5, 6, 7, 1, 0, 3, 2 };
+	if (size < 0x900000)
+		return -1;
+	return pvc_decrypt_9m(rom, NULL, xor2, sw, b1, 0x00300, b2);
+}
+
+// ---- the JAMMA PCBs (neopcb.cpp): the sprites' extra scramble before the CMC50's, the S data, kf2k3pcb's SP1 ----
+// (MAME copies the whole sprite ROM; its address scramble stays in 8 MB blocks, so one block's copy at a time here)
+int neo_pcb_gfx_decrypt(uint8_t *rom, uint32_t rom_size, int kf2k3)
+{
+	const uint32_t blk = 0x800000;
+	if (rom_size % blk)
+		return -1;
+	// (the data: the bytes XORed with 34 21 c4 e9, then the 32-bit bitswap; both through one table a byte: the swap
+	// of a word is the OR of its bytes' swaps)
+	static const int dsw[32] = { 0x09, 0x0d, 0x13, 0x00, 0x17, 0x0f, 0x03, 0x05, 0x04, 0x0c, 0x11, 0x1e, 0x12, 0x15, 0x0b,
+	                             0x06, 0x1b, 0x0a, 0x1a, 0x1c, 0x14, 0x02, 0x0e, 0x1d, 0x18, 0x08, 0x01, 0x10, 0x19, 0x1f,
+	                             0x07, 0x16 };
+	static const uint8_t xorval[4] = { 0x34, 0x21, 0xc4, 0xe9 };
+	uint32_t (*dt)[256] = (uint32_t(*)[256])malloc(4 * 256 * sizeof(uint32_t));
+	if (!dt)
+		return -1;
+	for (int k = 0; k < 4; k++)
+		for (int v = 0; v < 256; v++)
+			dt[k][v] = bitswap((uint32_t)(v ^ xorval[k]) << (8 * k), 32, dsw);
+	if (kf2k3) {   // kf2k3pcb_gfx_decrypt: rom[ofst] = buf[i], in bytes; ofst keeps the address bits 0-9 and 23,
+		           // so it moves 1 KB pieces within each 8 MB block: in place, a piece at a time along the cycles
+		for (uint32_t i = 0; i < rom_size; i += 4) {
+			const uint32_t w = dt[0][rom[i]] | dt[1][rom[i + 1]] | dt[2][rom[i + 2]] | dt[3][rom[i + 3]];
+			rom[i] = (uint8_t)w;
+			rom[i + 1] = (uint8_t)(w >> 8);
+			rom[i + 2] = (uint8_t)(w >> 16);
+			rom[i + 3] = (uint8_t)(w >> 24);
+		}
+		free(dt);
+		static const int asw[24] = { 0x17, 0x15, 0x0a, 0x14, 0x13, 0x16, 0x12, 0x11, 0x10, 0x0f, 0x0e, 0x0d, 0x0c, 0x0b,
+		                             0x09, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00 };
+		const uint32_t np = blk >> 10;
+		uint8_t seen[0x800000 >> 13], tmp[2][0x400];
+		for (uint32_t base = 0; base < rom_size; base += blk) {
+			uint8_t *const r = rom + base;
+			memset(seen, 0, sizeof(seen));
+			for (uint32_t s = 0; s < np; s++) {
+				if ((seen[s >> 3] >> (s & 7)) & 1)
+					continue;
+				// (the piece at s goes to dest(s), whose piece goes on, back to s)
+				uint32_t cur = s;
+				int h = 0;
+				memcpy(tmp[h], r + (cur << 10), 0x400);
+				for (;;) {
+					seen[cur >> 3] |= (uint8_t)(1 << (cur & 7));
+					const uint32_t d = bitswap(cur << 10, 24, asw) >> 10;
+					if (d == s) {
+						memcpy(r + (d << 10), tmp[h], 0x400);
+						break;
+					}
+					memcpy(tmp[h ^ 1], r + (d << 10), 0x400);
+					memcpy(r + (d << 10), tmp[h], 0x400);
+					h ^= 1;
+					cur = d;
+				}
+			}
+		}
+		return 0;
+	}
+	// svcpcb_gfx_decrypt (ms5pcb, svcpcb): rom[i] = buf[ofst], in words, with an 8 MB block's copy; the address
+	// bitswap through two tables (the low 11 / high 10 bits of i)
+	static const int asw[24] = { 0x17, 0x16, 0x15, 0x04, 0x0b, 0x0e, 0x08, 0x0c, 0x10, 0x00, 0x0a, 0x13, 0x03, 0x06, 0x02,
+	                             0x07, 0x0d, 0x01, 0x11, 0x09, 0x14, 0x0f, 0x12, 0x05 };
+	uint32_t *at = (uint32_t *)malloc((0x800 + 0x400) * sizeof(uint32_t));
+	uint8_t *buf = at ? (uint8_t *)malloc(blk) : NULL;
+	if (!buf) {
+		free(at);
+		free(dt);
+		return -1;
+	}
+	for (uint32_t v = 0; v < 0x800; v++)
+		at[v] = bitswap(v, 24, asw);
+	for (uint32_t v = 0; v < 0x400; v++)
+		at[0x800 + v] = bitswap(v << 11, 24, asw);
+	for (uint32_t base = 0; base < rom_size; base += blk) {
+		uint8_t *const r = rom + base;
+		for (uint32_t i = 0; i < blk; i += 4) {
+			const uint32_t w = dt[0][r[i]] | dt[1][r[i + 1]] | dt[2][r[i + 2]] | dt[3][r[i + 3]];
+			buf[i] = (uint8_t)w;
+			buf[i + 1] = (uint8_t)(w >> 8);
+			buf[i + 2] = (uint8_t)(w >> 16);
+			buf[i + 3] = (uint8_t)(w >> 24);
+		}
+		// (ADR-506: in tiles of 32K words, not in order: the word index's bits 0-9 (4 KB of the block written) with the
+		// bits 13, 15, 17, 18, 20, which the bitswap sends to the read address's bits 1-7, so a tile reads 32 whole
+		// 4 KB pieces of the copy and writes 32: in the cache, where reading in order took a line of the 8 MB copy a
+		// word. Each word's value is the copy's, whatever the order)
+		static const uint8_t mid[5] = { 13, 15, 17, 18, 20 }, out[6] = { 10, 11, 12, 14, 16, 19 };
+		for (uint32_t o = 0; o < 64; o++) {
+			uint32_t ob = 0;
+			for (int k = 0; k < 6; k++)
+				ob |= ((o >> k) & 1) << out[k];
+			for (uint32_t q = 0; q < 32; q++) {
+				uint32_t base = ob;
+				for (int k = 0; k < 5; k++)
+					base |= ((q >> k) & 1) << mid[k];
+				const uint32_t hi = at[0x800 + ((base >> 11) & 0x3ff)], *lo = at + (base & 0x400);
+				for (uint32_t l = 0; l < 0x400; l++) {
+					const uint32_t ofst = (lo[l] | hi) ^ 0x0c8923;
+					memcpy(r + (base | l) * 4, buf + ofst * 4, 4);
+				}
+			}
+		}
+	}
+	free(buf);
+	free(at);
+	free(dt);
+	return 0;
+}
+void neo_svcpcb_s1data_decrypt(uint8_t *s1, uint32_t s1_size)
+{
+	for (uint32_t i = 0; i < s1_size; i++)
+		s1[i] = (uint8_t)BS(8, s1[i] ^ 0xd2, 4, 0, 7, 2, 5, 1, 6, 3);
+}
+void neo_kf2k3pcb_s1data_decrypt(const uint8_t *spr, uint32_t spr_size, uint8_t *fix, uint32_t fix_size)
+{
+	const uint8_t *src = spr + spr_size - 0x1000000 - 0x80000;
+	for (uint32_t i = 0; i < fix_size / 2; i++)
+		fix[i] = src[(i & ~0x1fu) + ((i & 7) << 2) + ((~i & 8) >> 2) + ((i & 0x10) >> 4)];
+	src = spr + spr_size - 0x80000;
+	for (uint32_t i = 0; i < fix_size / 2; i++)
+		fix[0x80000 + i] = src[(i & ~0x1fu) + ((i & 7) << 2) + ((~i & 8) >> 2) + ((i & 0x10) >> 4)];
+	neo_svcpcb_s1data_decrypt(fix, fix_size);
+}
+int neo_kf2k3pcb_sp1_decrypt(uint16_t *rom)   // (the BIOS as 16-bit words)
+{
+	static const uint8_t address[0x40] = {
+		0x04,0x0a,0x04,0x0a,0x04,0x0a,0x04,0x0a,
+		0x0a,0x04,0x0a,0x04,0x0a,0x04,0x0a,0x04,
+		0x09,0x07,0x09,0x07,0x09,0x07,0x09,0x07,
+		0x09,0x09,0x04,0x04,0x09,0x09,0x04,0x04,
+		0x0b,0x0d,0x0b,0x0d,0x03,0x05,0x03,0x05,
+		0x0e,0x0e,0x03,0x03,0x0e,0x0e,0x03,0x03,
+		0x03,0x05,0x0b,0x0d,0x03,0x05,0x0b,0x0d,
+		0x04,0x00,0x04,0x00,0x0e,0x0a,0x0e,0x0a
+	};
+	uint16_t *buf = (uint16_t *)malloc(0x80000);
+	if (!buf)
+		return -1;
+	for (int i = 0; i < 0x80000 / 2; i++) {
+		int addr = i ^ 0x0020;   // address xor
+		if ( i & 0x00020) addr ^= 0x0010;
+		if (~i & 0x00010) addr ^= 0x0040;
+		if (~i & 0x00004) addr ^= 0x0080;
+		if ( i & 0x00200) addr ^= 0x0100;
+		if (~i & 0x02000) addr ^= 0x0400;
+		if (~i & 0x10000) addr ^= 0x1000;
+		if ( i & 0x02000) addr ^= 0x8000;
+		addr ^= address[((i >> 1) & 0x38) | (i & 7)];
+		buf[i] = rom[addr];
+		if (buf[i] & 0x0004) buf[i] ^= 0x0001;   // data xor
+		if (buf[i] & 0x0010) buf[i] ^= 0x0002;
+		if (buf[i] & 0x0020) buf[i] ^= 0x0008;
+	}
+	memcpy(rom, buf, 0x80000);
+	free(buf);
+	return 0;
 }
 
 static void pvc_write_unpack_color(uint16_t *ram)

@@ -14,7 +14,7 @@
 #include "../../machine/eepromser.h"
 #include "../../sound/k053260.h"
 #include "../../sound/rbx_ym.h"
-#include "../video/k051316.h"
+#include "../../video/k051316.h"
 #include "../video/k052109.h"
 #include "../video/k055673.h"
 #include "konamigx.h"

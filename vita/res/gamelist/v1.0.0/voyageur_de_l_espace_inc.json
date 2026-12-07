@@ -1,0 +1,48 @@
+{
+"name":"Voyageur de L'Espace Inc.",
+"order":100,
+"games":[
+{
+"rompath":"/roms/codemagik.zip",
+"title":"Code Magik (Ver 5.5) / Super 7 (stealth game)",
+"board":"lependu.cpp",
+"publisher":"Voyageur de L'Espace Inc.",
+"year":"198?",
+"genre":"Gambling",
+"port":"lependu",
+"marquee":"/marquee/codemagik.png",
+"snap":"/snap/codemagik.png",
+"video":"/video/codemagik.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/lespendu.zip",
+"title":"Le Super Pendu (V1, words set #1)",
+"board":"goldnpkr.cpp",
+"publisher":"Voyageur de L'Espace Inc.",
+"year":"198?",
+"genre":"Quiz",
+"port":"goldnpkr",
+"marquee":"/marquee/lespendu.png",
+"snap":"/snap/lespendu.png",
+"video":"/video/lespendu.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/lespenduj.zip",
+"title":"Le Super Pendu (V1, words set #2)",
+"board":"goldnpkr.cpp",
+"publisher":"Voyageur de L'Espace Inc.",
+"year":"198?",
+"genre":"Quiz",
+"port":"goldnpkr",
+"marquee":"/marquee/lespenduj.png",
+"snap":"/snap/lespenduj.png",
+"video":"/video/lespenduj.mp4",
+"description":null,
+"moved":true
+}
+]
+}

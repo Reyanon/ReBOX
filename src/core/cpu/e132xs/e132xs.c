@@ -254,14 +254,43 @@ void e132xs_map(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t s
 				e.mask = size - 1;
 			}
 		}
-		if (readable || !mem)
+		if (readable || !mem) {
 			c->rd[page] = e;
+			if (c->rdj)
+				c->rdj[page] = e;
+		}
 		if (writable || !mem)
 			c->wr[page] = e;
 		if (c->wq && (writable || !mem))
 			c->wq[page].base = NULL;
 	}
 	c->fetch_page = ~0u;
+}
+
+int e132xs_map_jitread(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size, const uint32_t *pcs, int npcs)
+{
+	if (npcs < 0 || c->jr_npc + npcs > 8)
+		return -1;   // (a speedup pc not kept: the JIT would read past its handler)
+	if (!c->rdj) {
+		if (!(c->rdj = (e132xs_page *)malloc(E132XS_PAGES * sizeof(e132xs_page))))
+			return -1;
+		memcpy(c->rdj, c->rd, E132XS_PAGES * sizeof(e132xs_page));
+	}
+	if (c->pgw)
+		for (uint32_t pg = start >> E132XS_PAGE_SHIFT; pg <= end >> E132XS_PAGE_SHIFT; pg++)
+			c->pgw[pg]++;
+	const uint32_t psize = 1u << E132XS_PAGE_SHIFT;
+	for (uint64_t a = start & ~(uint64_t)(psize - 1); a <= end; a += psize) {
+		e132xs_page e = { (uint8_t *)mem, size - 1 };
+		if (size >= psize) {
+			e.base = (uint8_t *)mem + ((uint32_t)(a - start) & (size - 1));
+			e.mask = psize - 1;
+		}
+		c->rdj[a >> E132XS_PAGE_SHIFT] = e;
+	}
+	for (int i = 0; i < npcs; i++)
+		c->jr_pc[c->jr_npc++] = pcs[i];
+	return 0;
 }
 
 int e132xs_map_skip15(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size)
@@ -4815,8 +4844,10 @@ static void run(e132xs_t *c)
 			if (ej_run(c))
 				continue;
 		}
-		if (s_ej_stat)   // (why the interpreter: an interrupt block, an interrupt to take, no block)
+		if (s_ej_stat) {   // (why the interpreter: an interrupt block, an interrupt to take, no block)
 			s_ej_why[c->intblock ? 0 : (c->timer_int_pending | (ISR & 0x7f)) && irq_would_fire(c) ? 1 : 2]++;
+			ej_pa_count(PC, pr16(c, PC), 2);
+		}
 		if (s_ej_on > 0)
 			rbx_prof_set(EJ_PA_INTERP);
 #endif
@@ -4968,7 +4999,9 @@ void e132xs_exit(e132xs_t *c)
 	free(c->rd);
 	free(c->wr);
 	free(c->wq);
-	c->rd = c->wr = c->wq = NULL;
+	free(c->rdj);
+	c->rd = c->wr = c->wq = c->rdj = NULL;
+	c->jr_npc = 0;
 }
 
 void e132xs_reset(e132xs_t *c)

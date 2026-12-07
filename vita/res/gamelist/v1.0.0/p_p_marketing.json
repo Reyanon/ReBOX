@@ -1,0 +1,62 @@
+{
+"name":"P&P Marketing",
+"order":100,
+"games":[
+{
+"rompath":"/roms/bowlrama.zip",
+"title":"Bowl-O-Rama (Rev 1.0)",
+"board":"capbowl.cpp",
+"publisher":"P&P Marketing",
+"year":"1991",
+"genre":"Sports",
+"port":"capbowl",
+"marquee":"/marquee/bowlrama.png",
+"snap":"/snap/bowlrama.png",
+"video":"/video/bowlrama.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/capbowl.zip",
+"title":"Capcom Bowling (set 1)",
+"board":"capbowl.cpp",
+"publisher":"Incredible Technologies",
+"year":"1988",
+"genre":"Sports",
+"port":"capbowl",
+"marquee":"/marquee/capbowl.png",
+"snap":"/snap/capbowl.png",
+"video":"/video/capbowl.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/policetr.zip",
+"title":"Police Trainer (Rev 1.3B, Rev 0.3 PCB)",
+"board":"policetr.cpp",
+"publisher":"P&P Marketing",
+"year":"1996",
+"genre":"Shooter",
+"port":"policetr",
+"marquee":"/marquee/policetr.png",
+"snap":"/snap/policetr.png",
+"video":"/video/policetr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sshooter.zip",
+"title":"Sharpshooter (Rev 1.9)",
+"board":"policetr.cpp",
+"publisher":"P&P Marketing",
+"year":"1998",
+"genre":"Shooter",
+"port":"policetr",
+"marquee":"/marquee/sshooter.png",
+"snap":"/snap/sshooter.png",
+"video":"/video/sshooter.mp4",
+"description":null,
+"moved":true
+}
+]
+}

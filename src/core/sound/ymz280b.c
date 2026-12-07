@@ -29,6 +29,8 @@ static inline int div7(int x)
 
 static inline uint8_t read_byte(const ymz280b_t *c, uint32_t a)
 {
+	if (c->pages)   // (the board's 4 MB windows)
+		return c->pages[(a >> 22) & 3][a & 0x3fffff];
 	a &= 0xffffff & c->rom_mask;
 	return a < c->rom_size ? c->rom[a] : 0;
 }

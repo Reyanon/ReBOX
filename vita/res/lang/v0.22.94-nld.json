@@ -1,0 +1,11 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Board Maker": "Bordfabrikant",
+  "Game Maker": "Spelmaker",
+  "Others": "Overige",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Hoe de spellenlijst is gegroepeerd: systeem, bordfabrikant, jaar, genre, uitgever of alle spellen"
+ }
+}

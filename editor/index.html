@@ -384,7 +384,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
 <script>
 'use strict';
 // (the ReBOX version it is published with: filled in by the publish script; 'dev' as it is in the source)
-const EDITOR_VERSION = 'v0.20.53'.charAt(0) === '@' ? 'dev' : 'v0.20.53', FORMAT_NAME = 'UI theme format v2';
+const EDITOR_VERSION = 'v1.0.0'.charAt(0) === '@' ? 'dev' : 'v1.0.0', FORMAT_NAME = 'UI theme format v2';
 // ReBOX UI theme editor. This file is part of ReBOX. GPL-2.0-or-later.
 // The theme's keys, ranges and defaults follow vita/src/frontend/ltheme.c (rbx_lt_defaults, rbx_lt_parse, read_obj); the
 // mock of the game list follows menu.c and video.c.
@@ -667,7 +667,7 @@ function evalTheme(d) {
     hdr: { show: true, h: 56, battery: true, batCol: K('dim'), tx: 24, tsc: 1.1, band, line: K('edge'), color: K('text') },
     tabs: { show: true, h: 40, x: 16, y: -1, w: 0, ind: 'underline', gap: 6, sc: 0.95, color: K('dim'), active: K('text'), indc: K('accent') },
     boards: { show: true, op: 1, w: 232, x: 0, y: 0, h: 0, sc: 1, color: K('item'), active: K('text') },
-    list: { x: 0, w: 0, y: 0, h: 0, rowh: 44, gap: 0, op: 1, sc: 1, color: K('item'), mode: 'grow', details: true, det: DET_DEF.slice(), rsnap: 'left', star: true, scrollbar: true, fade: 20, z: 10,
+    list: { x: 0, w: 0, y: 0, h: 0, rowh: 44, gap: 0, op: 1, sc: 1, color: K('item'), mode: 'grow', details: true, det: DET_DEF.slice(), rsnap: 'left', star: true, scrollbar: true, index: true, fade: 20, z: 10,
       upper: false, indent: 48, inset: 12, sep: K('none'), mq: mqNorm(undefined) },
     foc: { radius: 6, glow: true, arrow: false, shadow: true, fill: K('hilite'), border: K('none'), alpha: -1 },
     ft: { sc: 1, show: true, h: 40, gear: true, band, line: K('edge'), buttons: BUTTONS.slice(), plain: false, align: 'left', x: 16, gap: 8, upper: false },
@@ -731,7 +731,7 @@ function evalTheme(d) {
     else l.mode = pick(jStr(o, 'focus'), ['grow', 'two-line', 'bar'], 'grow');
     if (l.mode === 'two-line') { l.mode = 'grow'; l.rsnap = 'none'; }
     l.op = jFloat(o, 'opacity', 1, 0, 1);
-    l.star = jBool(o, 'star', true); l.scrollbar = jBool(o, 'scrollbar', true); l.fade = jInt(o, 'fade', 20, 0, 60); l.z = jInt(o, 'z', 10, -100, 100);
+    l.star = jBool(o, 'star', true); l.scrollbar = jBool(o, 'scrollbar', true); { const ix = isObj(o.index) ? o.index : {}; l.index = isObj(o.index) ? jBool(ix, 'show', true) : jBool(o, 'index', true); l.ix = { sop: jFloat(ix, 'scroll_opacity', 0.4, 0.1, 1), ssc: jFloat(ix, 'scroll_text_scale', 0.8, 0.5, 2), color: jCol(ix, 'color', null, 'list'), focus: jCol(ix, 'focus', null, 'list') }; } l.fade = jInt(o, 'fade', 20, 0, 60); l.z = jInt(o, 'z', 10, -100, 100);
     l.upper = jBool(o, 'uppercase', false); l.indent = jInt(o, 'text_indent', 48, 8, 200); l.inset = jInt(o, 'bar_inset', 12, 0, 100); l.sep = jCol(o, 'separator', l.sep, 'list');
     l.mq = mqNorm(o.marquee);
     l.h = jInt(o, 'height', 0, 0, H);
@@ -749,7 +749,7 @@ function evalTheme(d) {
     f.show = jBool(o, 'show', true); f.h = f.show ? jInt(o, 'height', 40, 32, 100) : 0; f.gear = jBool(o, 'gear', true);
     f.sc = jFloat(o, 'text_scale', 1, 0.6, 1.6);
     f.plain = pick(jStr(o, 'style'), ['pill', 'text'], 'pill') === 'text'; f.align = pick(jStr(o, 'align'), ['left', 'center', 'right'], 'left');
-    f.x = jInt(o, 'x', 16, 0, W - 40); f.gap = jInt(o, 'gap', 8, 0, 80); f.upper = jBool(o, 'uppercase', false);
+    f.x = jInt(o, 'x', 16, 0, W - 40); f.y = jInt(o, 'y', -1, -1, H - 20); f.gap = jInt(o, 'gap', 8, 0, 80); f.upper = jBool(o, 'uppercase', false);
     f.band = jCol(o, 'band', f.band, 'footer'); f.line = jCol(o, 'line', f.line, 'footer');
     if (Array.isArray(o.buttons)) { f.buttons = []; for (const b of o.buttons) { const k = pick(b, BUTTONS, null); if (k && f.buttons.length < 8) f.buttons.push(k); } }
   }
@@ -894,7 +894,7 @@ function validSel(s) {
   const a = ARR[s.k];
   if (a && !(Array.isArray(doc[a]) && isObj(doc[a][s.i]))) return false;
   if (['snap', 'boxart', 'marquee'].includes(s.k) && !isObj(doc[s.k])) return false;
-  if (s.k === 'group' && !isObj(doc.group_bar)) return false;
+  if (s.k === 'group' && !isObj(doc.group_bar) && !(typeof G !== 'undefined' && G && G.gb)) return false;   // (the built-in place: selectable, moved it becomes the theme's)
   return true;
 }
 // the selection: sel the main one (its properties), selSet all selected (several with Ctrl+click, a frame, Ctrl+A)
@@ -913,7 +913,7 @@ function toggleSel(s) {
   else { if (sel.k === 'theme') selSet = []; selSet.push({ k: s.k, i: s.i }); sel = { k: s.k, i: s.i }; }
   refresh();
 }
-const MOVABLE = ['ldtitle', 'ldstage', 'ldspin', 'ldbar', 'tabs', 'boards', 'list', 'group', 'snap', 'boxart', 'marquee', 'image', 'box', 'text'];
+const MOVABLE = ['ldtitle', 'ldstage', 'ldspin', 'ldbar', 'tabs', 'boards', 'list', 'group', 'footer', 'snap', 'boxart', 'marquee', 'image', 'box', 'text'];
 function movRect(s) { return rects.find(r => r.k === s.k && r.i === s.i && !r.fixed) || null; }
 function selectAll() {
   const out = [];
@@ -931,6 +931,7 @@ function uniqueName(base) { let n = base, k = 2; const m = /^(.*?)(\.[^.]*)?$/.e
 // the older forms written as this format's (the device reads both; the editor edits one)
 function migrate(d) {
   if (!isObj(d)) return d;
+  if (isObj(d.list) && typeof d.list.index === 'boolean') { if (d.list.index) delete d.list.index; else d.list.index = { show: false }; }   // (the quick index: its options in an object)
   if (isObj(d.background_snap) && d.background_snap.show !== undefined) { if (d.background_snap.enable === undefined) d.background_snap.enable = d.background_snap.show; delete d.background_snap.show; }   // ("show": the old name)
   if (typeof d.background === 'string') d.background = { type: d.background };
   if (d.systems !== undefined && !isObj(d.boards)) { d.boards = { show: !!d.systems }; } delete d.systems;
@@ -1740,16 +1741,29 @@ function drawUI() {
     font(0.7); ctx.fillStyle = rgba(P.dim); ctx.fillText('3/40', r.x + r.w - 34 - pw, by - 1);
     const room = r.w - 80 - pw - 10, nm = groupNames(G.gm)[0]; font(sc); ctx.fillStyle = '#fff';
     ctx.fillText(nm, r.x + 36 + (room - tw(nm)) / 2, by);
-    pushRect('group', -1, r, z, { fixed: !E.group });
+    pushRect('group', -1, r, z);   // (moved: the theme's group_bar from then)
   }
   // the scroll bar
   if (E.list.scrollbar) {
     const tx = G.bx + 5, t0 = G.la + LPAD, th = G.lb - G.la - 2 * LPAD;
     if (th > 10) { rr(tx, t0, 5, th, 2); ctx.fillStyle = rgba(P.track, 0xE0); ctx.fill(); rr(tx, t0 + th * 0.04, 5, Math.max(16, th * 0.16), 2); ctx.fillStyle = rgba(P.thumb, 0xB0); ctx.fill(); }
   }
+  // the quick index left of the scroll bar, as the device shows it while a finger scrolls the list: 40%, small letters
+  // with no boxes, one size, the cursor's character in the middle; a finger on it: buttons with borders, bigger near the middle
+  if (E.list.index) {
+    const listCol = css(E.list.color), mixc = (a, b, k) => rgba(a.map((v, i) => Math.round(v + (b[i] - v) * k)), 0xFF);
+    const CW = 60, ix = G.bx - CW - 2, cy = (G.la + G.lb) / 2, P2 = 24, chars = '#1234679ABCDEFGHIJKLMNOPQRSTUVWXYZ', mid = 12;
+    ctx.save(); ctx.beginPath(); ctx.rect(ix, G.la + 2, CW, G.lb - G.la - 4); ctx.clip(); ctx.globalAlpha = E.list.ix ? E.list.ix.sop : 0.4;
+    for (let p = 0; p < chars.length; p++) {
+      const ssc = E.list.ix ? E.list.ix.ssc : 0.8, y = cy + (p - mid) * 30 * ssc, sc = ssc, ch = chars[p];
+      if (y < G.la - 20 || y > G.lb + 20) continue;
+      font(sc); ctx.fillStyle = p === mid ? (E.list.ix && E.list.ix.focus ? css(E.list.ix.focus) : mixc(P.sel, [255, 255, 255], 190 / 255)) : (E.list.ix && E.list.ix.color ? css(E.list.ix.color) : listCol); ctx.fillText(ch, ix + (CW - tw(ch)) / 2, y + 7 * sc);
+    }
+    ctx.restore();
+  }
   // the footer's buttons and the settings button
   if (ft.show && !viewHidden.has('footer:-1')) {
-    const bh = ft.h - 13, by = H - ft.h + (ft.h - bh) / 2;
+    const bh = ft.h - 13, by = ft.y >= 0 ? ft.y : H - ft.h + Math.trunc((ft.h - bh) / 2), fx0 = [];
     font(0.8 * ft.sc);
     // (each pill: the first button given to its action, as the device shows it; Play keeps confirm)
     const PREF = ['triangle', 'square', 'select', 'start', 'l', 'r', 'up', 'down', 'left', 'right', 'rs_up', 'rs_down', 'rs_left', 'rs_right'];
@@ -1782,9 +1796,10 @@ function drawUI() {
       } else if (k) keySym(k, fx + 12 + 10, cy - 6);   // (draw_key: its centre r + 1 in, at the text's line - 6)
       ctx.fillStyle = css(E.pill.text); ctx.fillText(t, fx + 12 + kw, cy);
       pushRect('pill', -1, { x: fx, y: by, w: bw, h: bh }, z, { fixed: true });
-      fx += bw + ft.gap;
+      fx0.push(fx, fx + bw); fx += bw + ft.gap;
     }
-    if (ft.gear) { lt_pill(W - 32 - 22, by, 44, bh); gearIcon(W - 32, H - ft.h / 2, 11, '#fff'); pushRect('pill', -1, { x: W - 54, y: by, w: 44, h: bh }, z, { fixed: true }); }
+    if (ft.gear) { lt_pill(W - 32 - 22, by, 44, bh); gearIcon(W - 32, by + bh / 2, 11, '#fff'); pushRect('pill', -1, { x: W - 54, y: by, w: 44, h: bh }, z, { fixed: true }); }
+    if (fx0.length) pushRect('footer', -1, { x: Math.min(...fx0), y: by, w: Math.max(...fx0) - Math.min(...fx0), h: bh }, z);   // (the buttons' row: moved on the canvas, footer.x / y)
   }
 }
 
@@ -1876,7 +1891,7 @@ function draw(fast) {
 function selRects() { return rects.filter(r => r.k === sel.k && (r.i === sel.i || r.i < 0)); }
 function setRects() { return rects.filter(r => selSet.some(s => r.k === s.k && (r.i === s.i || r.i < 0))); }
 function mainRect() { const rs = selRects(); return rs.find(r => !r.fixed) || rs[0] || null; }
-function canDrag(s) { s = s || sel; return ['ldtitle', 'ldstage', 'ldspin', 'ldbar', 'tabs', 'boards', 'list', 'group', 'snap', 'boxart', 'marquee', 'image', 'box', 'text'].includes(s.k) && !locks.has(s.k + ':' + s.i); }
+function canDrag(s) { s = s || sel; return ['ldtitle', 'ldstage', 'ldspin', 'ldbar', 'tabs', 'boards', 'list', 'group', 'footer', 'snap', 'boxart', 'marquee', 'image', 'box', 'text'].includes(s.k) && !locks.has(s.k + ':' + s.i); }
 function handles(r) {
   const xs = [r.x, r.x + r.w / 2, r.x + r.w], ys = [r.y, r.y + r.h / 2, r.y + r.h], nm = [['nw', 'n', 'ne'], ['w', '', 'e'], ['sw', 's', 'se']], out = [];
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (nm[j][i]) out.push({ x: xs[i], y: ys[j], d: nm[j][i] });
@@ -2765,6 +2780,23 @@ function propsList(p) {
   field(m, 'fade', ['list'], 'fade', { t: 'int', min: 0, max: 60, title: 'How far the rows fade at the band\'s ends (px)' });
   field(m, 'capitals', ['list'], 'uppercase', { t: 'bool', def: false, omit: true, title: 'list.uppercase: the titles in capitals (the grown cursor row keeps its own)' });
   field(m, 'separator', ['list'], 'separator', { t: 'color', def: 'none', title: 'list.separator: a 1 px line under each row (not the cursor\'s), as wide as the cursor bar. Empty or "none": no line' });
+  const mi = more(p, 'lindex', 'Quick index');   // (list.index: an object of options; unset: shown with these defaults)
+  const IX = ['list', 'index'];
+  field(mi, 'show', IX, 'show', { t: 'bool', def: true, omit: true, rebuild: true, title: 'list.index.show: the quick index left of the scroll bar (# 0-9 A-Z), shown while a finger scrolls the list; a finger on it turns it and the middle character moves the cursor to its first game' });
+  field(mi, 'zoom the middle', IX, 'zoom', { t: 'bool', def: true, omit: true, title: 'list.index.zoom: with a finger on it, the buttons near the middle bigger, smaller to the ends' });
+  const gi = grid2(mi);
+  field(gi, 'button size', IX, 'size', { t: 'int', min: 20, max: 60, def: 32, omit: true, title: 'list.index.size: a button\'s width and height (px)' });
+  field(gi, 'corner', IX, 'radius', { t: 'float', min: 0, max: 0.5, step: 0.02, def: 0.34, omit: true, title: 'list.index.radius: the corners\' radius, times the button\'s size (0.5: round)' });
+  field(gi, 'middle size', IX, 'zoom_max', { t: 'float', min: 1, max: 2, step: 0.05, def: 1.45, omit: true, title: 'list.index.zoom_max: the middle button\'s size, times the button size' });
+  field(gi, 'ends size', IX, 'zoom_min', { t: 'float', min: 0.3, max: 1, step: 0.05, def: 0.6, omit: true, title: 'list.index.zoom_min: the size at the ends, times the button size' });
+  field(gi, 'opacity', IX, 'opacity', { t: 'float', min: 0.1, max: 1, step: 0.05, def: 0.8, omit: true, title: 'list.index.opacity: with a finger on it' });
+  field(gi, 'scroll opacity', IX, 'scroll_opacity', { t: 'float', min: 0.1, max: 1, step: 0.05, def: 0.4, omit: true, title: 'list.index.scroll_opacity: while a finger scrolls the list (letters only, no buttons)' });
+  field(gi, 'text size', IX, 'text_scale', { t: 'float', min: 0.5, max: 2, step: 0.05, def: 1, omit: true, title: 'list.index.text_scale: the letters on the buttons' });
+  field(gi, 'scroll text size', IX, 'scroll_text_scale', { t: 'float', min: 0.5, max: 2, step: 0.05, def: 0.8, omit: true, title: 'list.index.scroll_text_scale: the letters while the list scrolls (one size)' });
+  field(mi, 'button colour', IX, 'fill', { t: 'color', def: '', title: 'list.index.fill: the buttons. Empty: the palette\'s panel' });
+  field(mi, 'border colour', IX, 'border', { t: 'color', def: '', title: 'list.index.border: their borders. Empty: the palette\'s edge' });
+  field(mi, 'text colour', IX, 'color', { t: 'color', def: '', title: 'list.index.color: the letters. Empty: the list\'s text colour' });
+  field(mi, 'focus colour', IX, 'focus', { t: 'color', def: '', title: 'list.index.focus: the middle letter and its border. Empty: the accent, brighter' });
   const g3 = grid2(m);
   field(g3, 'text indent', ['list'], 'text_indent', { t: 'int', min: 8, max: 200, def: 48, omit: true, title: 'list.text_indent: the title\'s x from the list\'s left (a favourite\'s star at +7, its title 22 px further)' });
   field(g3, 'bar inset', ['list'], 'bar_inset', { t: 'int', min: 0, max: 100, def: 12, omit: true, title: 'list.bar_inset: the one-line cursor bar\'s (and the separator\'s) distance from the list\'s left and right' });
@@ -2863,6 +2895,7 @@ function footerAlign(p) {
   const g2 = grid2(p);
   if (pick(jStr(at(['footer']) || {}, 'align'), ['left', 'center', 'right'], 'left') === 'left') field(g2, 'x', ['footer'], 'x', { t: 'int', min: 0, max: W - 40, def: 16, omit: true, title: 'footer.x: the first button\'s x (with align left)' });
   field(g2, 'gap', ['footer'], 'gap', { t: 'int', min: 0, max: 80, def: 8, omit: true, title: 'footer.gap: the space between the buttons' });
+  field(g2, 'y', ['footer'], 'y', { t: 'int', min: -1, max: H - 20, def: -1, omit: true, ph: 'in the band', title: 'footer.y: the buttons\' (and the gear\'s) top; empty or -1: in the footer\'s band. Drag the row on the screen to move it' });
 }
 function propsFooter(p) {
   head(p, 'footer', 'Footer');
@@ -3694,6 +3727,13 @@ function applyRect(dg, r, d, s) {
     if (!d || d.includes('n') || d.includes('s')) { pinListBand(); o.y = cl(r.y, 0, H - 100); o.height = cl(d ? r.h : o.height, 100, H - o.y); }
     return;
   }
+  if (s.k === 'footer') {   // (the buttons' row: at x, y; the gear goes with it)
+    const o = at(['footer'], true);
+    delete o.align;
+    o.x = cl(r.x, 0, W - 40); o.y = cl(r.y, 0, H - 20);
+    return;
+  }
+  if (s.k === 'group' && !isObj(doc.group_bar) && G.gb) doc.group_bar = { x: G.gb.x, y: G.gb.y, width: G.gb.w, height: G.gb.h };   // (moved: the built-in place made the theme's)
   const o = s.k === 'group' ? doc.group_bar : objOf(s);
   if (!isObj(o)) return;
   if (s.k === 'text') {

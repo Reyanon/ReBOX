@@ -88,7 +88,47 @@ static const tms5100_coeffs tms5110a_coeff = {
 	TI_LATER_CHIRP
 	TI_INTERP
 };
-#define C (&tms5110a_coeff)
+// TMS5100 / TMC0281 (tms5110r.hxx T0280B_0281A_coeff: the patent energy, pitch, LPC and chirp tables)
+static const tms5100_coeffs t0280b_0281a_coeff = {
+	10, 4, 5,
+	{ 5, 5, 4, 4, 4, 4, 4, 3, 3, 3 },
+	/* E */
+	{ 0, 0, 1, 1, 2, 3, 5, 7, 10, 15, 21, 30, 43, 61, 86, 0 },
+	/* P */
+	{ 0, 41, 43, 45, 47, 49, 51, 53, 55, 58, 60, 63, 66, 70, 73, 76,
+	  79, 83, 87, 90, 94, 99, 103, 107, 112, 118, 123, 129, 134, 140, 147, 153 },
+	{
+		/* K1 */
+		{ -501, -497, -493, -488, -480, -471, -460, -446, -427, -405, -378, -344, -305, -259, -206, -148,
+		  -86, -21, 45, 110, 171, 227, 277, 320, 357, 388, 413, 434, 451, 464, 474, 498 },
+		/* K2 */
+		{ -349, -328, -305, -280, -252, -223, -192, -158, -124, -88, -51, -14, 23, 60, 97, 133,
+		  167, 199, 230, 259, 286, 310, 333, 354, 372, 389, 404, 417, 429, 439, 449, 506 },
+		/* K3 */
+		{ -397, -365, -327, -282, -229, -170, -104, -36, 35, 104, 169, 228, 281, 326, 364, 396 },
+		/* K4 */
+		{ -369, -334, -293, -245, -191, -131, -67, -1, 64, 128, 188, 243, 291, 332, 367, 397 },
+		/* K5 */
+		{ -319, -286, -250, -211, -168, -122, -74, -25, 24, 73, 121, 167, 210, 249, 285, 318 },
+		/* K6 */
+		{ -290, -252, -209, -163, -114, -62, -9, 44, 97, 147, 194, 238, 278, 313, 344, 371 },
+		/* K7 */
+		{ -291, -256, -216, -174, -128, -80, -31, 19, 69, 117, 163, 206, 246, 283, 316, 345 },
+		/* K8 */
+		{ -218, -133, -38, 59, 152, 235, 305, 361 },
+		/* K9 */
+		{ -226, -157, -82, -3, 76, 151, 220, 280 },
+		/* K10 */
+		{ -179, -122, -61, 1, 62, 123, 179, 231 },
+	},
+	/* chirp */
+	{ 0x00, 0x2a, 0xd4, 0x32, 0xb2, 0x12, 0x25, 0x14, 0x02, 0xe1, 0xc5, 0x02, 0x5f, 0x5a, 0x05, 0x0f,
+	  0x26, 0xfc, 0xa5, 0xa5, 0xd6, 0xdd, 0xdc, 0xfc, 0x25, 0x2b, 0x22, 0x21, 0x0f, 0xff, 0xf8, 0xee,
+	  0xed, 0xef, 0xf7, 0xf6, 0xfa, 0x00, 0x03, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	  0x00, 0x00, 0x00, 0x00 },
+	TI_INTERP
+};
+#define C ((const tms5100_coeffs *)t->coeff)
 
 // CTL bus states
 #define CTL_STATE_INPUT 0
@@ -392,8 +432,20 @@ void tms5110_reset(tms5110_t *t)
 void tms5110_init(tms5110_t *t)
 {
 	memset(t, 0, sizeof(*t));
+	t->coeff = &tms5110a_coeff;
 	t->state = CTL_STATE_INPUT;
 	tms5110_reset(t);
+}
+
+void tms5110_set_tms5100(tms5110_t *t) { t->coeff = &t0280b_0281a_coeff; }
+
+uint8_t tms5110_ctl_r(const tms5110_t *t)
+{
+	if (t->state == CTL_STATE_TTALK_OUTPUT)
+		return (uint8_t)(t->SPEN | t->TALKD);   // (CTL1: still talking)
+	if (t->state == CTL_STATE_OUTPUT)
+		return t->CTL_buffer;
+	return t->CTL_pins;   // (the bus in input mode: the last thing written)
 }
 
 void tms5110_ctl_w(tms5110_t *t, uint8_t data) { t->CTL_pins = data & 0xf; }

@@ -1,0 +1,76 @@
+{
+"name":"New Image Technologies",
+"order":100,
+"games":[
+{
+"rompath":"/roms/filetto.zip",
+"title":"Filetto (v1.05 901009)",
+"board":"filetto.cpp",
+"publisher":"Novarmatic",
+"year":"1990",
+"genre":"Puzzle",
+"port":"filetto",
+"marquee":"/marquee/filetto.png",
+"snap":"/snap/filetto.png",
+"video":"/video/filetto.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/streetg2.zip",
+"title":"Street Games II (Revision 7C)",
+"board":"pcat_nit.cpp",
+"publisher":"New Image Technologies",
+"year":"1993",
+"genre":"MultiGame",
+"port":"pcat_nit",
+"marquee":"/marquee/streetg2.png",
+"snap":"/snap/streetg2.png",
+"video":"/video/streetg2.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/tetriskr.zip",
+"title":"Tetris (Korean bootleg of Mirrorsoft PC-XT Tetris)",
+"board":"tetriskr.cpp",
+"publisher":"Bootleg",
+"year":"1988?",
+"genre":"Puzzle",
+"port":"tetriskr",
+"marquee":"/marquee/tetriskr.png",
+"snap":"/snap/tetriskr.png",
+"video":"/video/tetriskr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/bonanza.zip",
+"title":"Touchstar Bonanza (Revision 3)",
+"board":"pcat_nit.cpp",
+"publisher":"New Image Technologies",
+"year":"1994",
+"genre":"Card Games",
+"port":"pcat_nit",
+"marquee":"/marquee/bonanza.png",
+"snap":"/snap/bonanza.png",
+"video":"/video/bonanza.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/toursol.zip",
+"title":"Tournament Solitaire (V1.06, 08/03/95)",
+"board":"pcat_dyn.cpp",
+"publisher":"Dynamo",
+"year":"1995",
+"genre":"Card Games",
+"port":"pcat_dyn",
+"marquee":"/marquee/toursol.png",
+"snap":"/snap/toursol.png",
+"video":"/video/toursol.mp4",
+"description":null,
+"moved":true
+}
+]
+}

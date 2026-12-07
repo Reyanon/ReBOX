@@ -1,4 +1,4 @@
-/*  The instruction set of nec.c, included once per chip (NEC_CORE_V33, NEC_CORE_V35: one or none). The body of the
+/*  The instruction set of nec.c, included once per chip (NEC_CORE_V33, NEC_CORE_V35, NEC_CORE_V20: one or none). The body of the
     instructions is MAME src/devices/cpu/nec/necinstr.hxx, necmacro.h and v25instr.hxx (BSD-3-Clause, copyright-holders:
     Bryan McPhail, Alex W. Jackson) put in one switch.
     This file is part of ReBOX. GPL-2.0-or-later.
@@ -13,6 +13,18 @@
 #define NEC_DIV_QUIRK 0
 #define PCS 0    // (prefetch cycles 1 << PCS)
 #define R (S->iram + 0x70)
+#define PFMAX 6
+#elif NEC_CORE_V20
+// (the V20: MAME v20_device, an 8-bit bus, a queue of 4 bytes filled a byte every 4 cycles)
+#define CLKS(v20, v30, v33) CLK(v20)
+#define CLKW(v20o, v30o, v33o, v20e, v30e, v33e, addr) CLK(((addr) & 1) ? (v20o) : (v20e))
+#define CLKM(v20, v30, v33, v20m, v30m, v33m) CLK(ModRM >= 0xc0 ? (v20) : (v20m))
+#define CLKR(v20o, v30o, v33o, v20e, v30e, v33e, vall, addr) CLK(ModRM >= 0xc0 ? (vall) : ((addr) & 1) ? (v20o) : (v20e))
+#define NEC_IS_V33 0
+#define NEC_DIV_QUIRK 1
+#define PCS 2
+#define PFMAX 4
+#define R (S->iram + 0x70)
 #else
 #define CLKS(v20, v30, v33) CLK(v30)
 #define CLKW(v20o, v30o, v33o, v20e, v30e, v33e, addr) CLK(((addr) & 1) ? (v30o) : (v30e))
@@ -21,6 +33,7 @@
 #define NEC_IS_V33 0
 #define NEC_DIV_QUIRK 1
 #define PCS 1
+#define PFMAX 6
 #if NEC_CORE_V35
 #define R (S->rp)
 #else
@@ -211,9 +224,11 @@ static const uint8_t *PFX(get_ea)(nec_t *S, uint32_t m, const uint8_t *fp)
 // ---- interrupts ----
 #define SCLK(n) do { S->ic -= (n); S->cur_cycles += (n); } while (0)
 #if NEC_CORE_V33
-#define SCLKS(v30, v33) SCLK(v33)
+#define SCLKS(v20, v30, v33) SCLK(v33)
+#elif NEC_CORE_V20
+#define SCLKS(v20, v30, v33) SCLK(v20)
 #else
-#define SCLKS(v30, v33) SCLK(v30)
+#define SCLKS(v20, v30, v33) SCLK(v30)
 #endif
 
 static void PFX(interrupt)(nec_t *S, unsigned int_num, int source)
@@ -224,7 +239,7 @@ static void PFX(interrupt)(nec_t *S, unsigned int_num, int source)
 	S->rep_params = 0;
 	f = CompressFlags();
 	PUSH(f);
-	SCLKS(8, 3);
+	SCLKS(12, 8, 3);
 	S->TF = S->IF = 0;
 #if NEC_CORE_V35
 	S->MF = S->mode_state;
@@ -1561,10 +1576,10 @@ op_end:
 		if (S->prefetch_reset) {
 			pf = 0;
 			S->prefetch_reset = 0;
-		} else {   // (cc >= 0 and pf <= 6: the same as only when cc >= 1 << PCS and pf < 6)
+		} else {   // (cc >= 0 and pf <= PFMAX: the same as only when cc >= 1 << PCS and pf < PFMAX)
 			pf += cc >> PCS;
-			if (pf > 6)
-				pf = 6;
+			if (pf > PFMAX)
+				pf = PFMAX;
 		}
 		if (unlikely(S->stop)) {   // (nec_stop: MAME abort_timeslice, the instruction finished)
 			cycles -= ic;
@@ -1582,6 +1597,7 @@ op_end:
 #undef NEC_IS_V33
 #undef NEC_DIV_QUIRK
 #undef PCS
+#undef PFMAX
 #undef R
 #undef RBYTES
 #undef Wreg

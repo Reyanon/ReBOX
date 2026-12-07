@@ -1,0 +1,48 @@
+{
+"name":"Sun Electronics",
+"order":100,
+"games":[
+{
+"rompath":"/roms/dai3wksi.zip",
+"title":"Dai 3 Wakusei (Japan)",
+"board":"dai3wksi.cpp",
+"publisher":"Sun Electronics",
+"year":"1979",
+"genre":"Shooter",
+"port":"dai3wksi",
+"marquee":"/marquee/dai3wksi.png",
+"snap":"/snap/dai3wksi.png",
+"video":"/video/dai3wksi.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/runaways.zip",
+"title":"Runaway (Sun Electronics, Japan)",
+"board":"dai3wksi.cpp",
+"publisher":"Sun Electronics",
+"year":"1979",
+"genre":"Maze",
+"port":"dai3wksi",
+"marquee":"/marquee/runaways.png",
+"snap":"/snap/runaways.png",
+"video":"/video/runaways.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/warp1.zip",
+"title":"Warp-1 (Japan)",
+"board":"dai3wksi.cpp",
+"publisher":"Sun Electronics",
+"year":"1979",
+"genre":"Shooter",
+"port":"dai3wksi",
+"marquee":"/marquee/warp1.png",
+"snap":"/snap/warp1.png",
+"video":"/video/warp1.mp4",
+"description":null,
+"moved":true
+}
+]
+}

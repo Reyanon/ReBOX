@@ -1412,8 +1412,8 @@ static const rbx_ipt_field vsnes_ipf_duckhunt[] = {
 	{ 0xc0, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 16, 4, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog vsnes_ipa_duckhunt[] = {
-	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
-	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 14, 70, 30, 30, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port vsnes_ipp_duckhunt[] = {
@@ -1766,8 +1766,8 @@ static const rbx_ipt_field vsnes_ipf_hogalley[] = {
 	{ 0xc0, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Life", 16, 4, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog vsnes_ipa_hogalley[] = {
-	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
-	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 14, 70, 30, 30, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port vsnes_ipp_hogalley[] = {
@@ -2794,8 +2794,8 @@ static const rbx_ipt_field vsnes_ipf_vsfdf[] = {
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Difficulty (Enemy)", 18, 2, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog vsnes_ipa_vsfdf[] = {
-	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
-	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 14, 70, 30, 30, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port vsnes_ipp_vsfdf[] = {
@@ -2913,8 +2913,8 @@ static const rbx_ipt_field vsnes_ipf_vsgshoe[] = {
 	{ 0x80, 0x0, RBX_IPT_DIPSWITCH, 1, 0, 0, "Bonus Man Awarded", 18, 2, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog vsnes_ipa_vsgshoe[] = {
-	{ 14, 70, 30, 30, 0x0, 0xff, 0 },
-	{ 15, 50, 30, 30, 0x0, 0xef, 0 },
+	{ 14, 70, 30, 30, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 15, 50, 30, 30, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port vsnes_ipp_vsgshoe[] = {

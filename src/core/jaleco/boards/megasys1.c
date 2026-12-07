@@ -19,6 +19,8 @@
 #include "../../sound/okim6295.h"
 #include "../../sound/rbx_ym.h"
 #include "../../video/decoband.h"
+#include "../video/ms1_tmap.h"
+#include "../machine/ms1_gatearray.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -26,7 +28,7 @@
 #include <string.h>
 
 enum { T_A, T_B, T_C, T_D, T_Z, T_BBL, T_BMONK };
-enum { GA_NONE, GA_D65006, GA_GS88000, GA_UNK };
+enum { GA_NONE = MS1_GA_NONE, GA_D65006 = MS1_GA_D65006, GA_GS88000 = MS1_GA_GS88000, GA_UNK = MS1_GA_UNK };
 
 typedef struct {
 	const char *name;
@@ -79,8 +81,6 @@ static uint32_t s_out_rate;
 
 static const uint8_t hayaosi1_seq[7] = { 0x51, 0x52, 0x53, 0x54, 0x55, 0xfc, 0x06 };
 static const uint8_t chimeraba_seq[7] = { 0x56, 0x52, 0x53, 0x55, 0x54, 0xfa, 0x06 };
-static const uint16_t d65006_seq[5] = { 0x0000, 0x0055, 0x00aa, 0x00ff, 0x835d };
-static const uint16_t gs88000_seq[5] = { 0x00ff, 0x0055, 0x00aa, 0x0000, 0x889e };
 
 // ---- state ----
 static struct megasys1_state {   // (on the heap while the game runs, ADR-040)
@@ -289,19 +289,13 @@ static void ga_map(void)
 static uint16_t ga_r(uint32_t a)
 {
 	const uint16_t *rom = (const uint16_t *)s_rom;
-	if (b.ga_hs && ((b.ga_hs_ram[4] << 6) & 0x3ffc0) == (a & 0x3ffc0))
-		return s_mc->ga == GA_D65006 ? d65006_seq[4] : s_mc->ga == GA_GS88000 ? gs88000_seq[4] : 0;
+	if (ms1_ga_overlay(b.ga_hs_ram, b.ga_hs) == (int)(a & 0x3ffc0))
+		return ms1_ga_value(s_mc->ga);
 	return rom[(a & 0x3ffff) >> 1];
 }
 static void ga_w(uint32_t a, uint16_t d, uint16_t mask)
 {
-	const uint16_t *seq = s_mc->ga == GA_D65006 ? d65006_seq : s_mc->ga == GA_GS88000 ? gs88000_seq : NULL;
-	if (!seq)
-		return;
-	const int off = (int)((a >> 1) & 7);
-	b.ga_hs_ram[off] = (uint16_t)((b.ga_hs_ram[off] & ~mask) | (d & mask));
-	b.ga_hs = (b.ga_hs_ram[0] == seq[0] && b.ga_hs_ram[1] == seq[1] && b.ga_hs_ram[2] == seq[2] && b.ga_hs_ram[3] == seq[3] &&
-	           off == 4);
+	ms1_ga_write(s_mc->ga, b.ga_hs_ram, &b.ga_hs, a, d, mask);
 	ga_map();
 }
 
@@ -631,63 +625,16 @@ static void priority_create(void)
 	}
 }
 
-static inline int wrap(int v, int n) { return v < 0 ? n - (-v) % n : v % n; }
-
-// one tilemap's line: the pens (palette index) into d, or 0xffff transparent (pen 15), opaque: every pixel
+// one tilemap's line: the pens (palette index) into d, or 0x8000 | pen transparent (pen 15)
 static void tmap_line(int t, const line_regs *lr, int y, uint16_t *d)
 {
-	const uint16_t flag = lr->scroll_flag[t];
-	const int small = (flag >> 4) & 1, sz = flag & 3;
-	// pixel sizes (MAME m_tilemap[small][sz])
-	static const int w16[4] = { 4096, 2048, 1024, 512 }, h16[4] = { 512, 1024, 2048, 4096 };
-	static const int w8[4] = { 2048, 1024, 1024, 512 }, h8[4] = { 256, 512, 512, 1024 };
-	const int W = small ? w8[sz] : w16[sz], H = small ? h8[sz] : h16[sz];
-	const int ncols = W / 8;
-	const int flip = lr->screen_flag & 1;
-	const int sx = lr->scrollx[t], sy = lr->scrolly[t];
-	// MAME tilemap: effective scroll (dx = dy = 0) with the flip around the visible area's centre (256 x 256)
-	const int yv = wrap(!flip ? -sy : 256 - H - (0 - sy), H);
-	const int py = wrap(y - yv, H);
-	const int ly = flip ? H - 1 - py : py;
-	const int xv = wrap(!flip ? -sx : 256 - W - (0 - sx), W);
-	const uint16_t *ram = s_snap->scrollram[t];
-	const uint8_t *gfx = s_scroll_gfx[t];
-	const uint32_t n = s_scroll_n[t];
-	const int row = ly >> 3, fy = ly & 7;
-	const uint16_t cbase = (uint16_t)(t == 1 && s_type == T_Z ? 512 : t * 256);
-	const int f8 = (t == 1 && s_mc->soldam) ? 4 : 1;
-	int lcol = -1;
-	const uint8_t *tp = NULL;
-	uint16_t pb = 0;
-	for (int x = 0; x < 256; x++) {
-		const int px = (x - xv) & (W - 1);
-		const int lx = flip ? W - 1 - px : px;
-		const int col = lx >> 3;
-		if (col != lcol) {
-			lcol = col;
-			uint32_t tile;
-			uint16_t code;
-			if (small) {   // scan_8x8
-				const int idx = col * 32 + (row / 32) * 1024 * (ncols / 32) + (row % 32);
-				code = ram[idx & 0x1fff];
-				tile = (uint32_t)(code & 0xfff) * (uint32_t)f8;
-			} else {       // scan_16x16
-				const int idx = (((col / 2) * 16 + ((row / 2) / 16) * 256 * (ncols / 32) + ((row / 2) % 16)) * 4) + (row & 1) + (col & 1) * 2;
-				code = ram[(idx >> 2) & 0x1fff];
-				tile = (uint32_t)(code & 0xfff) * 4 + (uint32_t)(idx & 3);
-			}
-			tp = n ? gfx + rbx_wrap(tile, n) * 32 + fy * 4 : NULL;
-			pb = (uint16_t)(cbase + (code >> 12) * 16);
-		}
-		if (!tp) {
-			d[x] = 0xffff;
-			continue;
-		}
-		const int fx = lx & 7;
-		const uint8_t v = tp[fx >> 1];
-		const int pix = (fx & 1) ? (v & 15) : (v >> 4);
-		d[x] = pix == 15 ? (uint16_t)(0x8000 | (pb + 15)) : (uint16_t)(pb + pix);   // (0x8000: transparent, its pen kept)
-	}
+	ms1_tmap_t tm;
+	tm.gfx = s_scroll_gfx[t];
+	tm.n = s_scroll_n[t];
+	tm.colorbase = (uint16_t)(t == 1 && s_type == T_Z ? 512 : t * 256);
+	tm.color_bits = 4;
+	tm.f8 = (t == 1 && s_mc->soldam) ? 4 : 1;
+	ms1_tmap_line(&tm, s_snap->scrollram[t], lr->scrollx[t], lr->scrolly[t], lr->scroll_flag[t], lr->screen_flag & 1, y, d);
 }
 
 // the sprites of the frame (A/B/C/D) into the frame buffer, rows y0..y1 (a segment of equal sprite registers)
@@ -1149,52 +1096,6 @@ static void gfx_unmangle(uint8_t *rom, uint32_t size, int kind)
 	free(buf);
 }
 
-static uint16_t bitswap16(uint16_t x, const int *b16)
-{
-	uint16_t r = 0;
-	for (int k = 0; k < 16; k++)
-		r |= (uint16_t)(((x >> b16[k]) & 1) << (15 - k));
-	return r;
-}
-
-static void ga_decode(void)
-{
-	uint16_t *ram = (uint16_t *)s_rom;
-	int size = (int)s_rom_size;
-	if (size > 0x40000)
-		size = 0x40000;
-	static const int d0[16] = { 0xd,0xe,0xf,0x0,0x1,0x8,0x9,0xa,0xb,0xc,0x5,0x6,0x7,0x2,0x3,0x4 };
-	static const int d1[16] = { 0xf,0xd,0xb,0x9,0x7,0x5,0x3,0x1,0xe,0xc,0xa,0x8,0x6,0x4,0x2,0x0 };
-	static const int d2[16] = { 0x0,0x1,0x2,0x3,0x4,0x5,0x6,0x7,0xb,0xa,0x9,0x8,0xf,0xe,0xd,0xc };
-	static const int g0[16] = { 0xd,0xe,0xf,0x0,0xa,0x9,0x8,0x1,0x6,0x5,0xc,0xb,0x7,0x2,0x3,0x4 };
-	static const int g1[16] = { 0xf,0xd,0xb,0x9,0x7,0x5,0x3,0x1,0x8,0xa,0xc,0xe,0x0,0x2,0x4,0x6 };
-	static const int g2[16] = { 0x4,0x5,0x6,0x7,0x0,0x1,0x2,0x3,0xb,0xa,0x9,0x8,0xf,0xe,0xd,0xc };
-	static const int u0[16] = { 0xd,0x0,0xa,0x9,0x6,0xe,0xb,0xf,0x5,0xc,0x7,0x2,0x3,0x8,0x1,0x4 };
-	static const int u1[16] = { 0x4,0x5,0x6,0x7,0x0,0x1,0x2,0x3,0xb,0xa,0x9,0x8,0xf,0xe,0xd,0xc };
-	static const int u2[16] = { 0xf,0xd,0xb,0x9,0xc,0xe,0x0,0x7,0x5,0x3,0x1,0x8,0xa,0x2,0x4,0x6 };
-	static const int u3[16] = { 0x4,0x5,0x1,0x2,0xe,0xd,0x3,0xb,0xa,0x9,0x6,0x7,0x0,0x8,0xf,0xc };
-	for (int i = 0; i < size / 2; i++) {
-		const uint16_t x = ram[i];
-		const int alt = (i | (0x248 / 2)) != i;
-		uint16_t y;
-		if (s_mc->ga == GA_UNK) {
-			if (i < 0x08000 / 2) y = bitswap16(x, alt ? u0 : u1);
-			else if (i < 0x10000 / 2) y = bitswap16(x, alt ? u2 : u3);
-			else if (i < 0x18000 / 2) y = bitswap16(x, alt ? u0 : u1);
-			else if (i < 0x20000 / 2) y = bitswap16(x, u1);
-			else y = bitswap16(x, u3);
-		} else {
-			const int *b0 = s_mc->ga == GA_D65006 ? d0 : g0, *b1 = s_mc->ga == GA_D65006 ? d1 : g1, *b2 = s_mc->ga == GA_D65006 ? d2 : g2;
-			if (i < 0x08000 / 2) y = bitswap16(x, alt ? b0 : b1);
-			else if (i < 0x10000 / 2) y = bitswap16(x, b2);
-			else if (i < 0x18000 / 2) y = bitswap16(x, alt ? b0 : b1);
-			else if (i < 0x20000 / 2) y = bitswap16(x, b1);
-			else y = bitswap16(x, b2);
-		}
-		ram[i] = y;
-	}
-}
-
 static int ms_init(const rbx_game *g)
 {
 	if (!s_sprbmp_hp && !(s_sprbmp_hp = calloc(1, sizeof(*s_sprbmp_hp)))) {
@@ -1236,7 +1137,7 @@ static int ms_init(const rbx_game *g)
 	if (s_srom && s_type != T_Z)
 		m68k_bus_swap16(s_srom, s_srom_size);
 	if (s_mc->ga != GA_NONE)
-		ga_decode();
+		ms1_ga_decode((uint16_t *)s_rom, s_rom_size, s_mc->ga);
 	if (!strcmp(init, "rodland_gfx") || !strcmp(init, "jitsupro_gfx") || !strcmp(init, "stdragon_gfx")) {
 		const int kind = init[0] == 'r' ? 0 : init[0] == 'j' ? 1 : 2;
 		gfx_unmangle(s_scroll_gfx[0], s_scroll_size[0], kind);

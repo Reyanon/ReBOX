@@ -1,6 +1,8 @@
 #include "frontend/input.h"
 #include "frontend/medal.h"
 
+#include <math.h>
+
 #include <psp2/ctrl.h>
 
 #include "common/re_pad.h"
@@ -30,13 +32,214 @@ static const int s_dir_input[2][4] = {
 	{ RBX_IN_P2_UP, RBX_IN_P2_DOWN, RBX_IN_P2_LEFT, RBX_IN_P2_RIGHT },
 };
 
+// ---- light guns, wheels and levers (ReSys12 main.c analog_input, ADR-425): Controls > Gun / Wheel / Lever. The aim
+// stick gives the gun position (stick position = screen position, or the stick moves the aim) and presses nothing else;
+// the touch gun aims where the screen is touched (off the picture: a shot off the screen); the trigger key fires
+// (button 1), the reload key fires off the screen. The wheel stick and the d-pad steer, the lever stick and the d-pad
+// move a lever ----
+static float stick_axis(int v, int centre, float dead)
+{
+	float a = (float)(v - centre) / (float)(v < centre ? centre : 255 - centre);
+	if (a > 1.0f) a = 1.0f;
+	if (a < -1.0f) a = -1.0f;
+	if (a > -dead && a < dead)
+		return 0.0f;
+	return a > 0 ? (a - dead) / (1.0f - dead) : (a + dead) / (1.0f - dead);
+}
+// sticks rest off centre (a Vita: left 111,119): the first half second of a game gives each stick's centre (if near 128)
+static int s_cal_game = -2, s_cal_n[2], s_cal[2][4], s_cen[2][4];
+static void stick_calibrate(int pl, const SceCtrlData *pad)
+{
+	const int g = rbx_running_game();
+	if (g != s_cal_game) {
+		s_cal_game = g;
+		for (int p = 0; p < 2; p++) {
+			s_cal_n[p] = 0;
+			for (int k = 0; k < 4; k++) {
+				s_cal[p][k] = 0;
+				s_cen[p][k] = 128;
+			}
+		}
+	}
+	if (s_cal_n[pl] >= 30)
+		return;
+	const int raw[4] = { pad->lx, pad->ly, pad->rx, pad->ry };
+	for (int k = 0; k < 4; k++)
+		s_cal[pl][k] += raw[k];
+	if (++s_cal_n[pl] == 30)
+		for (int k = 0; k < 4; k++) {
+			const int m = s_cal[pl][k] / 30;
+			if (m > 96 && m < 160)
+				s_cen[pl][k] = m;
+		}
+}
+// the stick a player's gun / wheel / lever uses (RBX_AIM_LEFT / RIGHT), or -1
+static int aim_stick_of(int pl)
+{
+	const rbx_aim_cfg *c = &g_settings.aim[pl];
+	const int a = rbx_core_aim_player(pl);
+	if (a & RBX_AIM_GUN)
+		return c->aim_stick;
+	if (a & RBX_AIM_WHEEL)
+		return c->wheel_stick;
+	if (a & RBX_AIM_LEVER)
+		return c->lever_stick;
+	return -1;
+}
+// the player whose gun the touch aims: the one with Touch gun on (one player at a time: the menu turns the other's off)
+static int touch_player(void) { return g_settings.aim[0].touch_gun ? 0 : g_settings.aim[1].touch_gun ? 1 : -1; }
+// a player's gun, wheel or lever this frame; returns 1 when the trigger fires (button 1)
+static int aim_player(int pl, const SceCtrlData *pad, uint32_t b)
+{
+	const rbx_aim_cfg *c = &g_settings.aim[pl];
+	const int aim = rbx_core_aim_player(pl), gun = (aim & RBX_AIM_GUN) != 0;
+	// only a player with a device (re_pad: a controller connected for 2P) aims, steers and has a crosshair; or the one
+	// whose touch gun is on (the Vita's screen: no controller needed). Else nothing is given: the game reads its MAME
+	// defaults (as with no input), and a controller connected later works at once (ADR-429)
+	const int touch = gun && c->touch_gun && pl == touch_player();
+	if (re_pad_port(pl) < 0 && !touch) {
+		rbx_set_gun(pl, RBX_GUN_OFF, 0);
+		rbx_set_wheel(pl, RBX_WHEEL_OFF);
+		rbx_set_lever(pl, RBX_WHEEL_OFF);
+		rbx_video_crosshair(pl, 0, 0, 0);
+		return 0;
+	}
+	if (re_pad_port(pl) >= 0)
+		stick_calibrate(pl, pad);
+	const int raw[4] = { pad->lx, pad->ly, pad->rx, pad->ry };
+	const int st = aim_stick_of(pl), ix = st == RBX_AIM_RIGHT ? 2 : 0, iy = ix + 1;
+	const int *cen = s_cen[pl];
+	int fire = 0;
+	if (!gun) {
+		rbx_set_gun(pl, RBX_GUN_OFF, 0);
+		rbx_video_crosshair(pl, 0, 0, 0);
+	} else {
+		static float gx[2] = { 0.5f, 0.5f }, gy[2] = { 0.5f, 0.5f };
+		static int last_game[2] = { -2, -2 };
+		if (last_game[pl] != rbx_running_game()) {   // (a new game: the aim in the middle)
+			last_game[pl] = rbx_running_game();
+			gx[pl] = gy[pl] = 0.5f;
+		}
+		const float sens = (float)c->gun_sens / 10.0f;
+		int out = 0;
+		if (c->touch_gun && pl == touch_player()) {
+			// the touch point aims (where it is on the game picture, turned back through Rotate) and the trigger is
+			// held while the screen is touched; the aim stays where it was when let go. Off the picture: off the screen
+			int tx[6], ty[6];
+			const int tn = rbx_touch_read(tx, ty);
+			int ti = 0;   // (the first touch that is not on a touch button)
+			while (ti < tn && g_settings.touch_keys && rbx_touch_on_area(tx[ti], ty[ti]))
+				ti++;
+			if (ti < tn) {
+				float fx, fy;
+				if (rbx_video_screen_to_game((float)tx[ti], (float)ty[ti], &fx, &fy)) {
+					gx[pl] = fx < 0.0f ? 0.0f : fx > 1.0f ? 1.0f : fx;
+					gy[pl] = fy < 0.0f ? 0.0f : fy > 1.0f ? 1.0f : fy;
+				} else
+					out = 1;
+				fire = 1;
+			}
+		} else {
+			const int move = c->aim_mode == RBX_AIM_MOVE;
+			float ax = stick_axis(raw[ix], cen[ix], move ? 0.12f : 0.04f);
+			float ay = stick_axis(raw[iy], cen[iy], move ? 0.12f : 0.04f);
+			if (rbx_input_rot && re_pad_port(pl) == 0 && !re_pad_is_tv()) {   // (the Vita held turned: as the d-pad)
+				const float x = ax, y = ay;
+				ax = rbx_input_rot == 90 ? y : -y;
+				ay = rbx_input_rot == 90 ? -x : x;
+			}
+			if (move) {   // full tilt at 10 crosses the screen in about 2/3 s
+				gx[pl] += ax * 0.025f * sens;
+				gy[pl] += ay * 0.025f * sens;
+			} else {
+				// sensitivity 10: the aim is where the stick points. Lower: the centre of the stick's range is slower
+				// (power curve) and the aim follows it smoothly; the edges stay reachable
+				const float e = 1.0f + (1.0f - sens) * 1.2f, follow = 0.15f + 0.85f * sens;
+				ax = ax < 0 ? -powf(-ax, e) : powf(ax, e);
+				ay = ay < 0 ? -powf(-ay, e) : powf(ay, e);
+				// the aim chases the stick target with a speed cap: 10 = no cap, 5 = about 3/4 s across the screen
+				float dx = (0.5f + ax * 0.55f - gx[pl]) * follow, dy = (0.5f + ay * 0.55f - gy[pl]) * follow;
+				const float cap = 0.004f + 0.06f * sens * sens, d = sqrtf(dx * dx + dy * dy);
+				if (ax == 0.0f && ay == 0.0f) {   // (the stick let go: back to the centre at once)
+					dx = 0.5f - gx[pl];
+					dy = 0.5f - gy[pl];
+				} else if (sens < 1.0f && d > cap) {
+					dx *= cap / d;
+					dy *= cap / d;
+				}
+				gx[pl] += dx;
+				gy[pl] += dy;
+			}
+			gx[pl] = gx[pl] < 0.0f ? 0.0f : gx[pl] > 1.0f ? 1.0f : gx[pl];
+			gy[pl] = gy[pl] < 0.0f ? 0.0f : gy[pl] > 1.0f ? 1.0f : gy[pl];
+		}
+		if (b & rbx_key_mask(c->gun_fire))   // (the trigger key works with the touch gun too)
+			fire = 1;
+		if (b & rbx_key_mask(c->gun_reload)) {   // (a shot off the screen: reload)
+			out = 1;
+			fire = 1;
+		}
+		if (out)
+			rbx_set_gun(pl, RBX_GUN_OUT, 0);
+		else
+			rbx_set_gun(pl, (int)(gx[pl] * 65535.0f + 0.5f), (int)(gy[pl] * 65535.0f + 0.5f));
+		rbx_video_crosshair(pl, c->crosshair, gx[pl], gy[pl]);
+	}
+	if ((aim & RBX_AIM_WHEEL) && !gun) {
+		// d-pad left / right turn the wheel gradually (full lock in 1/4 s), it comes back when released; the stick adds
+		static float dsteer[2];
+		float *ds = &dsteer[pl];
+		if (b & SCE_CTRL_LEFT)
+			*ds = *ds > -1.0f ? *ds - 0.07f : -1.0f;
+		else if (b & SCE_CTRL_RIGHT)
+			*ds = *ds < 1.0f ? *ds + 0.07f : 1.0f;
+		else
+			*ds = *ds > 0.1f ? *ds - 0.1f : *ds < -0.1f ? *ds + 0.1f : 0.0f;
+		float steer = stick_axis(raw[ix], cen[ix], 0.08f) + *ds;
+		steer = steer < -1.0f ? -1.0f : steer > 1.0f ? 1.0f : steer;
+		rbx_set_wheel(pl, (int)(steer * 32767.0f));
+	} else
+		rbx_set_wheel(pl, RBX_WHEEL_OFF);
+	if ((aim & RBX_AIM_LEVER) && !gun) {
+		// the stick moves the lever and it springs back; d-pad up / down move it and it stays (a throttle) while the
+		// stick is at rest
+		static float dlever[2];
+		float *dl = &dlever[pl];
+		if (b & SCE_CTRL_UP)
+			*dl = *dl < 1.0f ? *dl + 0.03f : 1.0f;
+		else if (b & SCE_CTRL_DOWN)
+			*dl = *dl > -1.0f ? *dl - 0.03f : -1.0f;
+		const float v = -stick_axis(raw[iy], cen[iy], 0.08f);
+		const float lv = v != 0.0f ? v : *dl;
+		rbx_set_lever(pl, (int)((lv < -1.0f ? -1.0f : lv > 1.0f ? 1.0f : lv) * 32767.0f));
+	} else
+		rbx_set_lever(pl, RBX_WHEEL_OFF);
+	return fire;
+}
+
 // one player: its controller (re_pad) with its own port settings (keys, stick, turbo, combo keys). raw = the
 // controller's buttons (system combos), b = with the touch buttons (1P)
 // gmask = the keys a General Key Mapping key of two keys holds now (kept from the player's own keys)
 static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b, uint32_t gmask)
 {
+	// a gun, wheel or lever: its stick only aims / steers (no directions, no keys), the trigger and reload keys only fire
+	const int aim = rbx_core_aim(), apl = rbx_core_aim_player(pl), ast = apl ? aim_stick_of(pl) : -1;
+	const int gun = (apl & RBX_AIM_GUN) != 0;
+	const int fire = apl ? aim_player(pl, pad, b) : 0;
+	if (!apl) {
+		rbx_set_gun(pl, RBX_GUN_OFF, 0);
+		rbx_set_wheel(pl, RBX_WHEEL_OFF);
+		rbx_set_lever(pl, RBX_WHEEL_OFF);
+		rbx_video_crosshair(pl, 0, 0, 0);
+	}
+	if (pl == 0)
+		rbx_set_dual_stick((aim & RBX_AIM_DUAL) != 0);
 	// the sticks' directions count as keys
 	b = ((b & ~RBX_STICK_BITS) | rbx_stick_bits(pad->lx, pad->ly, pad->rx, pad->ry)) & ~gmask;
+	if (ast >= 0)
+		b &= ~(ast ? RBX_STICK_BITS_R : RBX_STICK_BITS_L);
+	if (gun)
+		b &= ~(rbx_key_mask(g_settings.aim[pl].gun_fire) | rbx_key_mask(g_settings.aim[pl].gun_reload));
 	// this player's buttons, stick, turbo and combo keys: those of the device it reads (they go with the device)
 	const rbx_port *pr = &g_settings.port[re_pad_player_profile(pl)];
 	int up = (b & SCE_CTRL_UP) != 0, down = (b & SCE_CTRL_DOWN) != 0;
@@ -48,12 +251,15 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	// a twin-stick game (Smash TV): its second joystick is four actions (the right stick at first, any keys)
 	// (and a game's pedals of this player: their keys, user 12-03)
 	const int twin = rbx_core_twin_stick(), peds = rbx_core_pedals(pl + 1);
+	const int spin = twin && rbx_core_spin(), nbtn = spin ? rbx_core_button_count() : 0;
 #define ACT_ON(a) ((a) < RBX_ACT_R_UP || ((a) <= RBX_ACT_R_RIGHT ? twin : (peds >> ((a) - RBX_ACT_PEDAL1)) & 1))
 	uint32_t keyed = rbx_key_mask(pr->turbo_key);
 	for (int a = 0; a < RBX_ACT_COUNT; a++)
 		if (ACT_ON(a))
 			keyed |= rbx_act_bits(pr, a);
 	for (int st = 0; st < 2; st++) {
+		if (st == ast)   // (the aim / wheel / lever stick)
+			continue;
 		const int x = st ? pad->rx : pad->lx, y = st ? pad->ry : pad->ly;
 		const int on[RBX_SDIR_COUNT] = { y < 128 - STICK_DEAD, y > 128 + STICK_DEAD, x < 128 - STICK_DEAD, x > 128 + STICK_DEAD };
 		for (int d = 0; d < RBX_SDIR_COUNT; d++) {
@@ -79,7 +285,8 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	}
 	// analog controls (dial, paddle, steering, trackball, light gun, pedal): the left stick as counts per frame
 	// (up to +-8; the drivers fall back to the d-pad while it is centred)
-	int ax = pad->lx - 128, ay = pad->ly - 128;
+	// (a wheel's or lever's chosen stick for the drivers that read these counts)
+	int ax = (ast == RBX_AIM_RIGHT ? pad->rx : pad->lx) - 128, ay = (ast == RBX_AIM_RIGHT ? pad->ry : pad->ly) - 128;
 	ax = ax > ANALOG_DEAD ? (ax - ANALOG_DEAD) / 12 + 1 : ax < -ANALOG_DEAD ? (ax + ANALOG_DEAD) / 12 - 1 : 0;
 	ay = ay > ANALOG_DEAD ? (ay - ANALOG_DEAD) / 12 + 1 : ay < -ANALOG_DEAD ? (ay + ANALOG_DEAD) / 12 - 1 : 0;
 	rbx_set_analog(pl, 0, ax);
@@ -87,8 +294,8 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	// the right stick as it is, for rotary joysticks (aim) and dials (turn) of the "second stick" games: while the
 	// second stick's left / right are the right stick's (as they are at first), in the screen's directions
 	int rx = 0, ry = 0;
-	if (twin && (rbx_act_bits(pr, RBX_ACT_R_LEFT) & rbx_key_mask(RBX_KEY_RLEFT)) &&
-	    (rbx_act_bits(pr, RBX_ACT_R_RIGHT) & rbx_key_mask(RBX_KEY_RRIGHT))) {
+	if ((aim & RBX_AIM_DUAL) || (twin && (rbx_act_bits(pr, RBX_ACT_R_LEFT) & rbx_key_mask(RBX_KEY_RLEFT)) &&
+	    (rbx_act_bits(pr, RBX_ACT_R_RIGHT) & rbx_key_mask(RBX_KEY_RRIGHT)))) {
 		rx = pad->rx - 128;
 		ry = pad->ry - 128;
 		if (rbx_input_rot && re_pad_port(pl) == 0 && !re_pad_is_tv()) {   // (as the d-pad above)
@@ -149,6 +356,9 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 			continue;
 		// if the turbo key is also mapped as a normal key, turbo wins (its normal mapping is ignored)
 		int on = ((game & ~tm) & rbx_act_bits(pr, a)) != 0 || stick_act[a];
+		// a rotary joystick or dial: Button 5 / 6's keys (L / R at first) turn it too when the game has no such button
+		if (spin && (a == RBX_ACT_R_LEFT || a == RBX_ACT_R_RIGHT) && nbtn < (a == RBX_ACT_R_LEFT ? 5 : 6))
+			on |= ((game & ~tm) & rbx_act_bits(pr, a == RBX_ACT_R_LEFT ? RBX_ACT_B5 : RBX_ACT_B6)) != 0;
 		if (a == turbo_act)
 			on |= turbo_on;
 		if (a == RBX_ACT_COIN && medal) {   // (medal cabinets: one medal a press; held, the opto sensor saw a jam
@@ -156,10 +366,13 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 			coin_t[pl] = on ? coin_t[pl] + 1 : 0;
 			on = on && coin_t[pl] <= 6;
 		}
+		if (a == RBX_ACT_ATTACK && fire)   // (the gun's trigger)
+			on = 1;
 		on_act[a] = on;
 	}
-	if (rbx_input_rot && re_pad_port(pl) == 0 && !re_pad_is_tv()) {
-		// the second joystick turned like the first (Rotate Vertical L / R)
+	if (rbx_input_rot && re_pad_port(pl) == 0 && !re_pad_is_tv() && !spin) {
+		// the second joystick turned like the first (Rotate Vertical L / R; a rotary's or dial's left / right are turns,
+		// not screen directions)
 		int *r = on_act + RBX_ACT_R_UP;
 		const int ru = r[0], rd = r[1], rl = r[2], rr = r[3];
 		if (rbx_input_rot == 90) {
@@ -256,5 +469,10 @@ void rbx_input_release(void)
 		rbx_set_analog(p, 0, 0);
 		rbx_set_analog(p, 1, 0);
 		rbx_set_rstick(p, 0, 0);
+		rbx_set_gun(p, RBX_GUN_OFF, 0);
+		rbx_set_wheel(p, RBX_WHEEL_OFF);
+		rbx_set_lever(p, RBX_WHEEL_OFF);
+		rbx_video_crosshair(p, 0, 0, 0);
 	}
+	rbx_set_dual_stick(0);
 }

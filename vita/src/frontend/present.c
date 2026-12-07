@@ -9,6 +9,8 @@
 // them late); before it draws itself (menu, state load, reset, game end) it drains the queue, after which the present
 // thread waits on its semaphore and touches nothing. The neon corridor (border Graphic) is kicked and drawn by the
 // present thread only, as it was by the emulation thread alone before.
+#include <stdlib.h>
+#include "sampler.h"
 #include "frontend/present.h"
 
 #include <stdio.h>
@@ -116,10 +118,11 @@ int rbx_present_start(void)
 #endif
 	s_full = sceKernelCreateSema("rbx_pfull", 0, 0, 1, NULL);
 	s_empty = sceKernelCreateSema("rbx_pempty", 0, 1, 1, NULL);
+	const int cpu = getenv("RBX_PRESENT_CPU") ? atoi(getenv("RBX_PRESENT_CPU")) : 0;
 	if (s_full >= 0 && s_empty >= 0)
 		s_th = sceKernelCreateThread("rbx_present", present_thread, PRESENT_PRIORITY, PRESENT_STACK, 0,
-			SCE_KERNEL_CPU_MASK_USER_0, NULL);
-	if (s_th < 0 || sceKernelStartThread(s_th, 0, NULL) < 0) {
+			cpu == 1 ? SCE_KERNEL_CPU_MASK_USER_1 : cpu == 2 ? SCE_KERNEL_CPU_MASK_USER_2 : SCE_KERNEL_CPU_MASK_USER_0, NULL);
+	if (s_th < 0 || sceKernelStartThread(s_th, 0, NULL) < 0 || (rbx_sampler_watch(s_th), 0)) {
 		RBX_LOG("present: thread failed 0x%08x (frames shown by the emulation thread)", (unsigned)s_th);
 		if (s_th >= 0)
 			sceKernelDeleteThread(s_th);
@@ -131,7 +134,7 @@ int rbx_present_start(void)
 		s_full = s_empty = -1;
 		return -1;
 	}
-	RBX_LOG("present: frame buffer on (1 frame), present thread on CPU0, priority %d", PRESENT_PRIORITY);
+	RBX_LOG("present: frame buffer on (1 frame), present thread on CPU%d, priority %d", cpu, PRESENT_PRIORITY);
 	return 0;
 }
 

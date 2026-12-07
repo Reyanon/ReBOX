@@ -1,0 +1,11 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Board Maker": "Fabricante de placa",
+  "Game Maker": "Fabricante del juego",
+  "Others": "Otros",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Cómo se agrupa la lista: sistema, fabricante de placa, año, género, editor o todos los juegos"
+ }
+}

@@ -8,6 +8,9 @@
     computed once (the 555s' overshoot times at a threshold crossing still take a log, as MAME's: a few thousand a
     second at most). The LFSR's exact taps are kept (17 bits, F0 = bit 4 xor !bit 16), clocked at 122.88 kHz and latched
     at the 2V edges (7920 Hz).
+    Hoei Space Battle (sbhoei_discrete): three noise channels latched at 2V, 128H and 4V + 8V (DISCRETE_SQUAREWFIX,
+    DISCRETE_LOGIC_DFLIPFLOP stepped as MAME's), the fire circuit and the pitch counter, the resistor mixer with its
+    two switched inputs and input capacitors.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "galaxian_a.h"
@@ -402,6 +405,243 @@ void galsnd_render(galsnd_t *g, int32_t *out, int n)
 			v = i * inv_g0[vs];
 		}
 		s->amp_c += (v - s->amp_c) * g->e_amp;   // (cAmp: the high pass)
+		v -= s->amp_c;
+		out[k] += (int32_t)(v * g->out_gain);
+	}
+}
+
+// ---- Hoei Space Battle (sbhoei_discrete)
+#define SB_VOL_MIX_R1 120e3
+#define SB_VOL_MIX_R2 39e3
+#define SB_VOL_MIX_R3 82e3
+#define SB_VOL_MIX_R4 62e3
+#define SB_R76 33e3
+#define SB_R77 22e3
+#define SB_R66 470e3
+#define SB_R62 150e3
+#define SB_R36 22e3
+#define SB_C30 0.01e-6
+#define SB_C29 0.01e-6
+#define SB_C22 2.2e-6
+#define SB_R67 470e3
+#define SB_R68 100e3
+#define SB_R61 22e3
+#define SB_C26 1.0e-6
+#define SB_C32 0.01e-6
+#define SB_C33 0.01e-6
+#define SB_R69 470e3
+#define SB_R64 100e3
+#define SB_R58 22e3
+#define SB_C19 1.0e-6
+#define SB_C35 0.01e-6
+#define SB_C34 0.01e-6
+#define SB_C40 0.1e-6
+#define SB_C41 0.1e-6
+#define SB_C43 0.1e-6
+#define SB_C44 0.1e-6
+#define SB_R80 4.7e3
+#define SB_R82 2.2e3
+#define SB_R83 2.2e3
+#define SB_R85 2.2e3
+#define SB_VREF (5.0 * SB_R76 / (SB_R77 + SB_R76))
+
+// DISCRETE_OP_AMP_FILTER band pass 1M: the bilinear coefficients (as galsnd_init's)
+static void sb_bp_setup(galsnd_sb_t *g, int k, double r1, double r2, double rf, double c1, double c2, double rate)
+{
+	const double rtot = 1.0 / (1.0 / r1 + 1.0 / r2);
+	const double fc = 1.0 / (2.0 * M_PI * sqrt(rtot * rf * c1 * c2));
+	const double d = (c1 + c2) / sqrt(rf / rtot * c1 * c2);
+	const double bgain = -rf / rtot * c2 / (c1 + c2);
+	const double two_t = 2.0 * rate, two_t2 = two_t * two_t;
+	const double wc = rate * 2.0 * tan(M_PI * fc / rate);
+	const double den = two_t2 + d * wc * two_t + wc * wc;
+	g->bp_a1[k] = (float)(2.0 * (-two_t2 + wc * wc) / den);
+	g->bp_a2[k] = (float)((two_t2 - d * wc * two_t + wc * wc) / den);
+	g->bp_b0[k] = (float)(d * wc * two_t / den * bgain);
+	g->bp_rtot[k] = (float)rtot;
+	g->bp_r1[k] = (float)(1.0 / r1);
+	g->bp_r2[k] = (float)(1.0 / r2);
+}
+
+void galsnd_sb_init(galsnd_sb_t *g, double rate, float gain)
+{
+	memset(g, 0, sizeof(*g));
+	const double dt = 1.0 / rate;
+	g->dt = (float)dt;
+	g->inv_dt = (float)rate;
+	g->sdt = dt;
+	g->out_gain = gain;
+	g->note_clocks = (int)(18432000.0 / 12.0 / rate * 65536.0 + 0.5);
+	g->lfsr_step = (uint32_t)(18432000.0 / 3.0 * 2.0 / 100.0 / rate * 65536.0 + 0.5);
+	// the latch clocks: 2V, 128H, 4V + 8V (DISCRETE_SQUAREWFIX, 50 % duty)
+	static const double fq[3] = { 60.0 * 264.0 / 2.0, 60.0 * 264.0 * 384.0 / 128.0, 60.0 * 264.0 / 8.0 };
+	for (int i = 0; i < 3; i++)
+		g->sq_half[i] = 0.5 / fq[i];
+	// the three noise channels in the order NODE_155 (NOISE_3), NODE_202 (NOISE_2), NODE_207 (NOISE_1)
+	g->e_rc[0] = rc_exp((SB_R62 + SB_R36) * SB_C22, dt);
+	g->e_rc[1] = rc_exp((SB_R64 + SB_R58) * SB_C19, dt);
+	g->e_rc[2] = rc_exp((SB_R68 + SB_R61) * SB_C26, dt);
+	sb_bp_setup(g, 0, SB_R62, SB_R36, SB_R66, SB_C30, SB_C29, rate);   // (desc1 -> NODE_157)
+	sb_bp_setup(g, 1, SB_R64, SB_R58, SB_R69, SB_C35, SB_C34, rate);   // (desc3 -> NODE_204)
+	sb_bp_setup(g, 2, SB_R68, SB_R61, SB_R67, SB_C32, SB_C33, rate);   // (desc2 -> NODE_203)
+	g->fire_t_chg = (float)((R44 + R45) * C27);
+	g->fire_t_dis = (float)(R45 * C27);
+	g->fire_e_chg = rc_exp(g->fire_t_chg, dt);
+	g->fire_e_dis = rc_exp(g->fire_t_dis, dt);
+	g->e_fire_rc = rc_exp(R47 * C28, dt);
+	g->e_fire = rc_exp(R41 * C25, dt);
+	// the mixer's input capacitors: (r || rF) x c
+	static const double mr[4] = { SB_R82, SB_R83, SB_R85, SB_R80 }, mc[4] = { SB_C41, SB_C43, SB_C44, SB_C40 };
+	for (int i = 0; i < 4; i++)
+		g->e_mix[i] = rc_exp(1.0 / (1.0 / mr[i] + 1.0 / R91) * mc[i], dt);
+	g->e_amp = rc_exp(100e3 * C46, dt);
+	galsnd_sb_reset(g);
+}
+
+void galsnd_sb_reset(galsnd_sb_t *g)
+{
+	memset(&g->s, 0, sizeof(g->s));
+	g->s.fire555.ff = 1;
+	for (int i = 0; i < 3; i++) {   // (dss_squarewfix reset: phase 0, the flip-flop toggled once)
+		g->s.sq_ff[i] = 0;
+		g->s.sq_left[i] = g->sq_half[i];
+	}
+	int32_t sink[256];
+	memset(sink, 0, sizeof(sink));
+	for (int k = 0; k < (int)(0.5f / g->dt) / 256; k++)
+		galsnd_sb_render(g, sink, 256);
+}
+
+void galsnd_sb_w(galsnd_sb_t *g, int which, uint8_t data)
+{
+	switch (which) {
+	case 0: case 1: case 2: g->s.noise_en[which] = data & 1; break;
+	case 3: g->s.fire = data & 1; break;
+	case 4: case 5: g->s.vol[which - 4] = data & 1; break;
+	case 6: g->s.pitch = data; break;
+	default: break;
+	}
+}
+
+void galsnd_sb_render(galsnd_sb_t *g, int32_t *out, int n)
+{
+	galsnd_sb_state_t *s = &g->s;
+	const float dt = g->dt;
+	static const float g0 = (float)(1.0 / SB_VOL_MIX_R1 + 1.0 / SB_VOL_MIX_R3 + 1.0 / SB_R82 + 1.0 / SB_R83 +
+	                                1.0 / SB_R85 + 1.0 / SB_R80 + 1.0 / R91);
+	static const float inv_r[4] = { (float)(1.0 / SB_R82), (float)(1.0 / SB_R83), (float)(1.0 / SB_R85),
+	                                (float)(1.0 / SB_R80) };
+	// (the channels in the order NOISE_3 / 2V, NOISE_2 / 4V+8V, NOISE_1 / 128H)
+	static const uint8_t en_of[3] = { 2, 1, 0 }, clk_of[3] = { 0, 2, 1 };
+	for (int k = 0; k < n; k++) {
+		// ---- NOISE: the LFSR, latched by three D flip-flops (NODE_152: 2V, NODE_201: 128H, NODE_205: 4V + 8V)
+		s->lfsr_acc += g->lfsr_step;
+		while (s->lfsr_acc >= 0x10000) {
+			s->lfsr_acc -= 0x10000;
+			s->lfsr = ((s->lfsr << 1) | s->lfsr_fb) & 0x1ffff;
+			s->lfsr_fb = (uint8_t)(((s->lfsr >> 4) ^ ~(s->lfsr >> 16)) & 1);
+		}
+		for (int i = 0; i < 3; i++) {
+			s->sq_left[i] -= g->sdt;
+			while (s->sq_left[i] <= 0) {
+				s->sq_ff[i] ^= 1;
+				s->sq_left[i] += g->sq_half[i];
+			}
+			if (!s->dff_clk[i] && s->sq_ff[i])   // (low to high)
+				s->dff_q[i] = s->lfsr_fb;
+			s->dff_clk[i] = s->sq_ff[i];
+		}
+		const float noise152 = (float)s->dff_q[0];
+		// ---- PITCH
+		if (s->pitch != 255) {
+			s->note_frac += (uint32_t)g->note_clocks;
+			int clocks = (int)(s->note_frac >> 16);
+			s->note_frac &= 0xffff;
+			while (clocks > 0) {
+				const int left = 256 - s->note_c1;
+				if (clocks >= left) {
+					clocks -= left;
+					s->note_c1 = s->pitch;
+					s->note_c2 = (s->note_c2 + 1) & 15;
+				} else {
+					s->note_c1 += clocks;
+					clocks = 0;
+				}
+			}
+		} else
+			s->note_frac = (s->note_frac + (uint32_t)g->note_clocks) & 0xffff;
+		const float b0 = (s->note_c2 & 1) ? TTL_OUT : 0, b2 = (s->note_c2 & 4) ? TTL_OUT : 0,
+		            b3 = (s->note_c2 & 8) ? TTL_OUT : 0;
+		// ---- the noise channels: RCDISC5 gated by a latched noise, the band pass
+		float vbp[3];
+		for (int c = 0; c < 3; c++) {
+			float u = (s->noise_en[en_of[c]] ? TTL_OUT : 0) - 0.7f;
+			if (u < 0) u = 0;
+			float diff = u - s->rc_vcap[c];
+			float vin;
+			if (s->dff_q[clk_of[c]]) {
+				if (diff < 0)
+					diff *= g->e_rc[c];
+				s->rc_vcap[c] += diff;
+				vin = s->rc_vcap[c];
+			} else {
+				if (diff > 0)
+					s->rc_vcap[c] = u;
+				vin = 0;
+			}
+			const float vref = (float)SB_VREF;
+			float *bp = s->bp[c];
+			const float v = ((vin - vref) * g->bp_r1[c] + (0 - vref) * g->bp_r2[c]) * g->bp_rtot[c];
+			float vo = -g->bp_a1[c] * bp[2] - g->bp_a2[c] * bp[3] + g->bp_b0[c] * v - g->bp_b0[c] * bp[1] + vref;
+			bp[1] = bp[0];
+			bp[0] = v;
+			bp[3] = bp[2];
+			if (vo > 5.0f - 1.5f) vo = 5.0f - 1.5f;
+			if (vo < 0) vo = 0;
+			bp[2] = vo - vref;
+			vbp[c] = vo;
+		}
+		// ---- FIRE (as galaxian's, the noise from NODE_152)
+		float v182;
+		{
+			const float v171 = s->fire ? TTL_OUT : 0, v172 = s->fire ? 0 : TTL_OUT;
+			s->fire_rc += (v172 - s->fire_rc) * g->e_fire_rc;
+			const float v178 = (float)(1.0 / (1.0 / R46 + 1.0 / R48)) *
+			                   (noise152 * TTL_OUT * (float)(1.0 / R46) + s->fire_rc * (float)(1.0 / R48));
+			const float v181 = astable(&s->fire555, v178, g->fire_t_chg, g->fire_t_dis, g->fire_e_chg, g->fire_e_dis,
+			                           1.0f, 0, dt, g->inv_dt);
+			float u = v171 - 0.7f;
+			if (u < 0) u = 0;
+			float diff = u - s->fire_vcap;
+			if (v181 != 0) {
+				if (diff < 0)
+					diff *= g->e_fire;
+				s->fire_vcap += diff;
+				v182 = s->fire_vcap;
+			} else {
+				if (diff > 0)
+					s->fire_vcap = u;
+				v182 = 0;
+			}
+		}
+		// ---- sbhoei_mixer_desc: 133_00, 133_02 (VOL1), 133_02, 133_03 (VOL2), 157, 203, 204, 182; rF R91
+		float gt = g0;
+		float i = b0 * (float)(1.0 / SB_VOL_MIX_R1) + b2 * (float)(1.0 / SB_VOL_MIX_R3);
+		if (s->vol[0]) {
+			i += b2 * (float)(1.0 / SB_VOL_MIX_R2);
+			gt += (float)(1.0 / SB_VOL_MIX_R2);
+		}
+		if (s->vol[1]) {
+			i += b3 * (float)(1.0 / SB_VOL_MIX_R4);
+			gt += (float)(1.0 / SB_VOL_MIX_R4);
+		}
+		const float vm[4] = { vbp[0], vbp[2], vbp[1], v182 };   // (157, 203, 204, 182)
+		for (int c = 0; c < 4; c++) {
+			s->mix_c[c] += (vm[c] - s->mix_c[c]) * g->e_mix[c];
+			i += (vm[c] - s->mix_c[c]) * inv_r[c];
+		}
+		float v = i / gt;
+		s->amp_c += (v - s->amp_c) * g->e_amp;
 		v -= s->amp_c;
 		out[k] += (int32_t)(v * g->out_gain);
 	}

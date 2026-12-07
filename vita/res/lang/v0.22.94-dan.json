@@ -1,0 +1,11 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Board Maker": "Kortproducent",
+  "Game Maker": "Spilproducent",
+  "Others": "Andre",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Hvordan spillisten grupperes: system, kortproducent, år, genre, udgiver eller alle spil"
+ }
+}

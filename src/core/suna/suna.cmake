@@ -4,5 +4,7 @@ set(RBX_SUNA_DIR ${RBX_CORE_DIR}/suna)
 list(APPEND RBX_CORE_SOURCES
   ${RBX_SUNA_DIR}/suna_module.c
   ${RBX_SUNA_DIR}/boards/suna8.c
+  ${RBX_SUNA_DIR}/boards/suna16.c
+  ${RBX_SUNA_DIR}/boards/goindol.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_SUNA)

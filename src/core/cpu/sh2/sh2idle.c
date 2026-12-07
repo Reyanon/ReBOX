@@ -8,7 +8,7 @@
 static int plain_page(const sh2_t *c, uint32_t a)
 {
 	const uint32_t p = (a & 0x07ffffff) >> SH2_PAGE_SHIFT;
-	return !(a & 3) && ((a >> 28) == 0 || (a >> 28) == 2) && c->rd[p] && c->wr[p];
+	return !(a & 3) && ((a >> 28) == 0 || (a >> 28) == 2) && c->rd[p] && sh2_wr_host(c, a & 0x07ffffff);   // (the JIT's hooked pages too)
 }
 
 // rounds that fit in the slice, leaving more than one round to the interpreter; 0 = none (calibrating)
@@ -23,6 +23,20 @@ static int32_t rounds(sh2_idle_loop *l, const sh2_t *c)
 	}
 	const int32_t k = (c->icount - l->iter - 2) / l->iter;
 	return k > 0 ? k : 0;
+}
+
+// poll: the value at flag keeps the loop going (its exit branch not taken)
+static int poll_goes_on(sh2_t *c, const sh2_idle_loop *l)
+{
+	int32_t v;
+	if (l->rx == 0)
+		v = (int8_t)sh2_read8(c, l->flag);
+	else if (l->rx == 1)
+		v = (int16_t)sh2_read16(c, l->flag);
+	else
+		v = (int32_t)sh2_read32(c, l->flag);
+	const int t = l->rc == 0x11 ? v >= 0 : l->rc == 0x15 ? v > 0 : v == 0;
+	return t != l->rbt;
 }
 
 static void idle_cb(sh2_t *c)
@@ -42,6 +56,15 @@ static void idle_cb(sh2_t *c)
 		if (!c->delay)
 			return;
 		if (sh2_read32(c, l->cnt) != sh2_read32(c, l->flag)) {   // (the loop ends: no round measured across it)
+			l->last_end = -1;
+			return;
+		}
+		if ((k = rounds(l, c)) == 0)
+			return;
+	} else if (l->kind == 3) {
+		if (!c->delay)
+			return;
+		if (!poll_goes_on(c, l)) {   // (the loop ends: no round measured across it)
 			l->last_end = -1;
 			return;
 		}
@@ -138,13 +161,42 @@ static int match_cmp(sh2_t *c, uint32_t top, sh2_idle_loop *l)
 	return plain_page(c, l->cnt) && plain_page(c, l->flag);
 }
 
+// poll: L: MOV.L @(disp,PC),Ra / MOV.B|W|L @Ra,Rb / CMP/PZ Rb | CMP/PL Rb | TST Rb,Rb / BT|BF out / BRA L / NOP
+static int match_poll(sh2_t *c, uint32_t top, sh2_idle_loop *l)
+{
+	uint16_t op[6];
+	for (int i = 0; i < 6; i++)
+		op[i] = sh2_read16(c, top + 2u * (uint32_t)i);
+	if ((op[0] & 0xf000) != 0xd000 || (op[1] & 0xf00c) != 0x6000 || (op[1] & 3) == 3 || op[4] != 0xaffa ||
+	    op[5] != 0x0009)
+		return 0;
+	const uint16_t ra = (op[0] >> 8) & 15, rb = (op[1] >> 8) & 15;
+	if (((op[1] >> 4) & 15) != ra || ra == rb)
+		return 0;
+	if (op[2] != (0x4011 | rb << 8) && op[2] != (0x4015 | rb << 8) && op[2] != (0x2008 | rb << 8 | rb << 4))
+		return 0;
+	if ((op[3] & 0xfd00) != 0x8900 || (int8_t)(op[3] & 0xff) < 0)   // (BT / BF forward: out of the loop)
+		return 0;
+	memset(l, 0, sizeof(*l));
+	l->top = top;
+	l->kind = 3;
+	l->last_end = -1;
+	l->flag = pc_const(c, top, op[0]);
+	l->rx = op[1] & 3;
+	l->rc = (op[2] & 0xf000) == 0x2000 ? 0x08 : op[2] & 0xff;
+	l->rbt = (op[3] & 0xff00) == 0x8900;
+	if ((l->rx == 1 && (l->flag & 1)) || (l->rx == 2 && (l->flag & 3)))
+		return 0;
+	return plain_page(c, l->flag & ~3u);
+}
+
 void sh2_idle_learn(sh2_idle_t *s, sh2_t *c)
 {
 	if (s->off)
 		return;
 	const uint32_t pc = c->pc & ~1u;
 	for (int i = 0; i < 4; i++)
-		if (pc - s->l[i].top < (s->l[i].kind == 2 ? 20u : 16u))
+		if (pc - s->l[i].top < (s->l[i].kind == 2 ? 20u : s->l[i].kind == 3 ? 12u : 16u))
 			return;
 	sh2_idle_loop l;
 	int found = 0;
@@ -152,6 +204,8 @@ void sh2_idle_learn(sh2_idle_t *s, sh2_t *c)
 		found = match_count(c, top, &l);
 	for (uint32_t top = pc - 18; top <= pc && !found; top += 2)
 		found = match_cmp(c, top, &l);
+	for (uint32_t top = pc - 10; s->poll && top <= pc && !found; top += 2)
+		found = match_poll(c, top, &l);
 	if (!found) {
 		for (uint32_t top = pc - 2; top <= pc && !found; top += 2)   // (spin: pc at the BRA or its slot)
 			if (sh2_read16(c, top) == 0xaffe && sh2_read16(c, top + 2) == 0x0009) {

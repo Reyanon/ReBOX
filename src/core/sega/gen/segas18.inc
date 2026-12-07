@@ -2454,12 +2454,12 @@ static const rbx_ipt_field segas18_ipf_lghost[] = {
 	{ 0x1, 0x1, RBX_IPT_CONFIG, 1, 0, 0, "Correct P1/P3 Gun Offsets", 50, 2, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog segas18_ipa_lghost[] = {
-	{ 32, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 33, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 34, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 35, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 36, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 37, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 32, 50, 5, 5, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 33, 50, 5, 5, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 34, 50, 5, 5, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 35, 50, 5, 5, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 36, 50, 5, 5, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 37, 50, 5, 5, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segas18_ipp_lghost[] = {

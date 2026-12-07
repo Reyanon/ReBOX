@@ -26,6 +26,8 @@ enum {
 	SIA_YOSAKDON,    // SN76477 + invaders samples (yosakdon_state::sh_port_1_w / 2)
 	SIA_DARTHVDR,    // SN76477 + invaders samples (darthvdr_08_w)
 	SIA_ROLLINGC,    // invadpt2 + rollingc_sh_port_w
+	SIA_SHUTTLEI,    // SN76477 + invaders samples (shuttlei_state::sh_port_1_w / 2)
+	SIA_CANE,        // cane_audio: DISCRETE_NOTE music, the 555 one-shot noise burst (the SN76477's share is ~0)
 	SIA_NONE
 };
 

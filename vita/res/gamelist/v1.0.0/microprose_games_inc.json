@@ -1,0 +1,62 @@
+{
+"name":"Microprose Games Inc.",
+"order":100,
+"games":[
+{
+"rompath":"/roms/botss.zip",
+"title":"Battle of the Solar System (rev. 1.1a 7/23/92)",
+"board":"micro3d.cpp",
+"publisher":"Microprose Games Inc.",
+"year":"1992",
+"genre":"Shooter",
+"port":"micro3d",
+"marquee":"/marquee/botss.png",
+"snap":"/snap/botss.png",
+"video":"/video/botss.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/f15se.zip",
+"title":"F-15 Strike Eagle (rev. 2.2 02/25/91, 29K ver. 3.1f)",
+"board":"micro3d.cpp",
+"publisher":"Microprose Games Inc.",
+"year":"1991",
+"genre":"Shooter",
+"port":"micro3d",
+"marquee":"/marquee/f15se.png",
+"snap":"/snap/f15se.png",
+"video":"/video/f15se.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/stankatk.zip",
+"title":"Super Tank Attack (prototype rev. 1.12)",
+"board":"micro3d.cpp",
+"publisher":"Microprose Games Inc.",
+"year":"1992",
+"genre":"Shooter",
+"port":"micro3d",
+"marquee":"/marquee/stankatk.png",
+"snap":"/snap/stankatk.png",
+"video":"/video/stankatk.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/tankbatl.zip",
+"title":"Tank Battle (prototype rev. 4/21/92)",
+"board":"micro3d.cpp",
+"publisher":"Microprose Games Inc.",
+"year":"1992",
+"genre":"Shooter",
+"port":"micro3d",
+"marquee":"/marquee/tankbatl.png",
+"snap":"/snap/tankbatl.png",
+"video":"/video/tankbatl.mp4",
+"description":null,
+"moved":true
+}
+]
+}

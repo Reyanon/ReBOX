@@ -203,3 +203,128 @@ void vsg_layer_line(const vsg_layer *l, int y, int x0, int x1, uint16_t *bm, uin
 		mx = (flipx ? mx - n : mx + n) & wmask;
 	}
 }
+
+void vsg_op_add(vsg_oplist *o, int gfx, uint32_t code, uint32_t color, int fx, int fy, int sx, int sy, uint32_t zx,
+                uint32_t zy, int use_pri, uint32_t pmask)
+{
+	const int dw = (int)((zx * 16 + 0x8000) >> 16), dh = (int)((zy * 16 + 0x8000) >> 16);
+	if (dw < 1 || dh < 1 || sx > o->vx1 || sx + dw - 1 < o->vx0 || sy > o->vy1 || sy + dh - 1 < o->vy0 || o->n >= o->cap)
+		return;
+	vsg_op *p = &o->ops[o->n++];
+	p->sx = (int16_t)sx;
+	p->sy = (int16_t)sy;
+	p->gfx = (uint8_t)gfx;
+	p->flags = (uint8_t)((fx ? 1 : 0) | (fy ? 2 : 0) | (use_pri ? 4 : 0));
+	p->color = (uint16_t)color;
+	p->code = code;
+	p->zx = zx;
+	p->zy = zy;
+	p->pmask = pmask;
+}
+
+void vsg_op_draw(const vsg_oplist *o, const vsg_t *gfx, const vsg_target *t, int maxh)
+{
+	const vsg_op *p = o->ops;
+	for (int i = 0; i < o->n; i++, p++) {
+		if (p->sy > t->cy1 || p->sy + maxh < t->cy0)
+			continue;
+		vsg_zoom(&gfx[p->gfx], t, p->code, p->color, p->flags & 1, (p->flags >> 1) & 1, p->sx, p->sy, p->zx, p->zy,
+		         (p->flags >> 2) & 1, p->pmask);
+	}
+}
+
+void vsg_spr2(vsg_oplist *o, int gfx, const uint16_t *ram, int palbank, int pri_param, int flip, int pritype, int xoffs,
+              int yoffs, uint32_t (*tile)(uint32_t map))
+{
+	int first = 4 * ram[0x1fe];
+	first &= 0x1ff;
+	if (first > 0x200 - 4)
+		first = 0x200 - 4;
+	const int pdraw = pritype == 0 || pritype == 1 || pritype == 2;
+	const int start = pdraw ? 0x200 - 8 : first, end = pdraw ? first - 4 : 0x200 - 4, inc = pdraw ? -4 : 4;
+	for (int a = start; a != end; a += inc) {
+		const uint16_t *r = ram + a;
+		if (!(r[2] & 0x0080))
+			continue;
+		int oy = r[0] & 0x01ff, zoomy = (r[0] & 0xf000) >> 12;
+		int ox = r[1] & 0x01ff, zoomx = (r[1] & 0xf000) >> 12;
+		const int xsize = (r[2] & 0x0700) >> 8, flipx = (r[2] >> 11) & 1;
+		const int ysize = (r[2] & 0x7000) >> 12, flipy = (r[2] >> 15) & 1;
+		uint32_t color = r[2] & 0x000f;
+		const uint32_t pri = r[2] & 0x0010;
+		uint32_t map = r[3];
+		ox += xoffs;
+		oy += yoffs;
+		if ((pritype == 0 || pritype == 1 || pritype == 3) && (int)(pri >> 4) != pri_param)
+			continue;
+		uint32_t usepri = 0;
+		if (pritype == 0)
+			usepri = pri ? 0 : 2;
+		else if (pritype == 1)
+			usepri = pri ? 2 : 0;
+		else if (pritype == 2)
+			usepri = (uint32_t)pri_param;
+		int fx = flipx, fy = flipy;
+		if (flip) {
+			ox = 308 - ox;
+			oy = 208 - oy;
+			fx = !fx;
+			fy = !fy;
+		}
+		color += 16 * (uint32_t)palbank;
+		zoomx = 32 - zoomx;
+		zoomy = 32 - zoomy;
+		const uint32_t zx = (uint32_t)zoomx << 11, zy = (uint32_t)zoomy << 11;
+		for (int y = 0; y <= ysize; y++) {
+			const int cy = flipy ? ysize - y : y;
+			const int sy = ((oy + zoomy * (flip ? -cy : cy) / 2 + 16) & 0x1ff) - 16;
+			for (int x = 0; x <= xsize; x++) {
+				const int cx = flipx ? xsize - x : x;
+				const int sx = ((ox + zoomx * (flip ? -cx : cx) / 2 + 16) & 0x1ff) - 16;
+				const uint32_t curr = tile ? tile(map) : map;
+				map++;
+				vsg_op_add(o, gfx, curr, color, fx, fy, sx, sy, zx, zy, pdraw, usepri);
+				vsg_op_add(o, gfx, curr, color, fx, fy, sx - 0x200, sy, zx, zy, pdraw, usepri);
+				vsg_op_add(o, gfx, curr, color, fx, fy, sx, sy - 0x200, zx, zy, pdraw, usepri);
+				vsg_op_add(o, gfx, curr, color, fx, fy, sx - 0x200, sy - 0x200, zx, zy, pdraw, usepri);
+			}
+			if (xsize == 2) map += 1;
+			if (xsize == 4) map += 3;
+			if (xsize == 5) map += 2;
+			if (xsize == 6) map += 1;
+		}
+	}
+}
+
+void vsg_spr1(vsg_oplist *o, int gfx, const uint16_t *ram, int ram_words, int xoffs, int yoffs, uint32_t pal_mask,
+              uint32_t pal_base, uint32_t (*tile)(uint32_t map))
+{
+	int end;
+	for (end = 0; end < ram_words / 8; end++)   // (spriteram_bytes / 16)
+		if (ram[end] & 0x4000)
+			break;
+	for (int offs = 0; offs < end; offs++) {
+		if (ram[offs] & 0x8000)
+			continue;
+		const uint16_t *r = ram + 4 * (ram[offs] & 0x03ff);   // (get_sprite_attributes)
+		const int oy = (r[0] & 0x01ff) + yoffs, ysize = (r[0] & 0x0e00) >> 9, zoomy = 32 - ((r[0] & 0xf000) >> 12);
+		const int ox = (r[1] & 0x01ff) + xoffs, xsize = (r[1] & 0x0e00) >> 9, zoomx = 32 - ((r[1] & 0xf000) >> 12);
+		const int flipx = (r[2] >> 14) & 1, flipy = (r[2] >> 15) & 1;
+		const uint32_t color = (((uint32_t)(r[2] & 0x3f00) >> 8) & pal_mask) + pal_base;
+		uint32_t map = (uint32_t)(r[2] & 1) << 16 | r[3];
+		const uint32_t zx = (uint32_t)zoomx << 11, zy = (uint32_t)zoomy << 11;
+		const int ystart = flipy ? ysize : 0, yend = flipy ? -1 : ysize + 1, yinc = flipy ? -1 : 1;
+		const int xstart = flipx ? xsize : 0, xend = flipx ? -1 : xsize + 1, xinc = flipx ? -1 : 1;
+		for (int yc = ystart; yc != yend; yc += yinc) {
+			const int yo = oy + yc * zoomy / 2;
+			for (int xc = xstart; xc != xend; xc += xinc) {
+				const uint32_t code = tile ? tile(map++) : map++;
+				const int xo = ox + xc * zoomx / 2;
+				vsg_op_add(o, gfx, code, color, flipx, flipy, xo, yo, zx, zy, 0, 0);
+				vsg_op_add(o, gfx, code, color, flipx, flipy, -0x200 + xo, yo, zx, zy, 0, 0);
+				vsg_op_add(o, gfx, code, color, flipx, flipy, xo, -0x200 + yo, zx, zy, 0, 0);
+				vsg_op_add(o, gfx, code, color, flipx, flipy, -0x200 + xo, -0x200 + yo, zx, zy, 0, 0);
+			}
+		}
+	}
+}

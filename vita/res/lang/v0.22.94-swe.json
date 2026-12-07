@@ -1,0 +1,11 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Board Maker": "Kortillverkare",
+  "Game Maker": "Speltillverkare",
+  "Others": "Övriga",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Hur spellistan grupperas: system, kortillverkare, år, genre, utgivare eller alla spel"
+ }
+}

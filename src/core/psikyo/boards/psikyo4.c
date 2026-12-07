@@ -338,6 +338,7 @@ static int p4_supported(const char *machine) { return !strcmp(machine, "ps4big")
 static void p4_exit(void)
 {
 	rbx_video_wait_idle();
+	sh2_release();
 	eepser_nv_save(&s_eeprom);
 	rbx_ym_exit(0);
 	free(s_snap);

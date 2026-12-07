@@ -86,7 +86,12 @@ static void update_gun(void)
 	for (int p = 0; p < 2; p++)
 		for (int axis = 0; axis < 2; axis++) {
 			int *g = &s_gun[p * 2 + axis];
-			int v = *g + rbx_analog(p + 1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
+			int v;
+			// (the frontend's aim, ADR-425: the value read; x is kept before its PORT_REVERSE)
+			if (rbx_gun_abs(p + 1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X, &v))
+				v = axis ? v : 255 - v;
+			else
+				v = *g + rbx_analog(p + 1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
 			*g = v < 0 ? 0 : v > 255 ? 255 : v;
 			if (p == 1 && *g != 0x80)
 				s_port_p2_active = 1;

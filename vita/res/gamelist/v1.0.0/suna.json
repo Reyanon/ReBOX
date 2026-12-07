@@ -1,0 +1,128 @@
+{
+"name":"SunA",
+"order":35,
+"games":[
+{
+"rompath":"/roms/bssoccer.zip",
+"title":"Back Street Soccer (KRB-0031 PCB)",
+"board":"16 Bit",
+"publisher":"SunA",
+"year":"1996",
+"genre":"Sports",
+"marquee":"/marquee/bssoccer.png",
+"snap":"/snap/bssoccer.png",
+"video":"/video/bssoccer.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bssoccera.zip",
+"title":"Back Street Soccer (KRB-0032A PCB)",
+"board":"16 Bit",
+"publisher":"SunA",
+"year":"1996",
+"genre":"Sports",
+"marquee":"/marquee/bssoccera.png",
+"snap":"/snap/bssoccera.png",
+"video":"/video/bssoccera.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bestbest.zip",
+"title":"Best Of Best",
+"board":"16 Bit",
+"publisher":"SunA",
+"year":"1994",
+"genre":"Fighter",
+"marquee":"/marquee/bestbest.png",
+"snap":"/snap/bestbest.png",
+"video":"/video/bestbest.mp4",
+"description":null
+},
+{
+"rompath":"/roms/goindolj.zip",
+"title":"Goindol (SunA, Japan)",
+"board":"8 Bit",
+"publisher":"SunA",
+"year":"1987",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/goindolj.png",
+"snap":"/snap/goindolj.png",
+"video":"/video/goindolj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/goindolu.zip",
+"title":"Goindol (SunA, US)",
+"board":"8 Bit",
+"publisher":"SunA",
+"year":"1987",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/goindolu.png",
+"snap":"/snap/goindolu.png",
+"video":"/video/goindolu.mp4",
+"description":null
+},
+{
+"rompath":"/roms/goindol.zip",
+"title":"Goindol (SunA, World)",
+"board":"8 Bit",
+"publisher":"SunA",
+"year":"1987",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/goindol.png",
+"snap":"/snap/goindol.png",
+"video":"/video/goindol.mp4",
+"description":null
+},
+{
+"rompath":"/roms/homo.zip",
+"title":"Homo",
+"board":"8 Bit",
+"publisher":"Bootleg",
+"year":"1987",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/homo.png",
+"snap":"/snap/homo.png",
+"video":"/video/homo.mp4",
+"description":null
+},
+{
+"rompath":"/roms/sunaq.zip",
+"title":"SunA Quiz 6000 Academy (940620-6)",
+"board":"16 Bit",
+"publisher":"SunA",
+"year":"1994",
+"genre":"Quiz",
+"marquee":"/marquee/sunaq.png",
+"snap":"/snap/sunaq.png",
+"video":"/video/sunaq.mp4",
+"description":null
+},
+{
+"rompath":"/roms/uballoon.zip",
+"title":"Ultra Balloon",
+"board":"16 Bit",
+"publisher":"SunA",
+"year":"1996",
+"genre":"Platform",
+"marquee":"/marquee/uballoon.png",
+"snap":"/snap/uballoon.png",
+"video":"/video/uballoon.mp4",
+"description":null
+},
+{
+"rompath":"/roms/go2000.zip",
+"title":"Go 2000",
+"board":"go2000.cpp",
+"publisher":"SunA",
+"year":"2000",
+"genre":"Tabletop",
+"port":"go2000",
+"marquee":"/marquee/go2000.png",
+"snap":"/snap/go2000.png",
+"video":"/video/go2000.mp4",
+"description":null,
+"moved":true
+}
+]
+}

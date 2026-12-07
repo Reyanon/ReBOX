@@ -18,6 +18,9 @@ typedef struct {
 enum {
 	ZGFX_16x8_PLANAR64,     // MAME tile16x8_layout: planes at bits 0/16/32/48 of each 64-bit row (othunder, topspeed)
 	ZGFX_16x16_PACKED_LSB,  // gfx_16x16x4_packed_lsb (wgp, slapshot low bits)
+	ZGFX_16x16_PLANAR64,    // 16x16, planes at bits 0/16/32/48 of each 64-bit row (gunbustr, superchs)
+	ZGFX_16x16x5_FRAC5,     // 16x16 5bpp, plane n in fifth 4 - n of the region, 32 bytes a tile (undrfire)
+	ZGFX_16x16x5_FRAC5R,    // the same with plane n in fifth n (groundfx)
 };
 
 int zoomgfx_decode(zoomgfx_t *g, const uint8_t *src, uint32_t size, int layout);

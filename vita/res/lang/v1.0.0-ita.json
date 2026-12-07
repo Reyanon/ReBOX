@@ -1,0 +1,15 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Details": "Dettagli",
+  "Author": "Autore",
+  "Minimum version": "Versione minima",
+  "Size": "Dimensione",
+  "Install": "Installa",
+  "Delete": "Elimina",
+  "Delete %s?": "Eliminare %s?",
+  "No description": "Nessuna descrizione"
+ }
+}

@@ -30,6 +30,11 @@ typedef struct {
 	// configuration
 	uint32_t clock;
 	int16_t volume_table[32];
+	// (not saved) render's reciprocals of clock / rate and one more (rq_rate: the rate they are for, 0 none)
+	uint32_t rq_rate;
+	int32_t rq_d;
+	int32_t rq_k[2];
+	uint64_t rq_m[2];
 } c6280_t;
 
 #define C6280_STATE_SIZE ((uint32_t)offsetof(c6280_t, clock))
@@ -39,6 +44,8 @@ void c6280_reset(c6280_t *c);
 void c6280_w(c6280_t *c, int offset, uint8_t data);
 // n samples at rate: out[i] += (left + right) * gain / 256 (MAME's stream values x 32768)
 void c6280_render(c6280_t *c, int32_t *out, int n, uint32_t rate, int gain);
+// the same with the sides apart: out_l[i] += left * gain / 256, out_r[i] += right * gain / 256
+void c6280_render_lr(c6280_t *c, int32_t *out_l, int32_t *out_r, int n, uint32_t rate, int gain);
 
 #ifdef __cplusplus
 }

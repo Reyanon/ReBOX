@@ -6,5 +6,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_YUNSUNG_DIR}/boards/yunsun16.c
   ${RBX_YUNSUNG_DIR}/boards/nmg5.c
   ${RBX_YUNSUNG_DIR}/boards/paradise.c
+  ${RBX_YUNSUNG_DIR}/boards/yunsung8.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_YUNSUNG)

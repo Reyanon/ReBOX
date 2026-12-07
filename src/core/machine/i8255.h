@@ -33,5 +33,6 @@ void i8255_write(i8255_t *p, int offset, uint8_t data);
 void i8255_pc2_w(i8255_t *p, int state);
 void i8255_pc4_w(i8255_t *p, int state);
 void i8255_pc6_w(i8255_t *p, int state);   // (port A's /ACK in mode 1 output)
+uint8_t i8255_acka_r(i8255_t *p);   // (port A read with the PC6 strobe: MAME acka_r)
 
 #endif

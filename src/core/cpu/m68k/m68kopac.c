@@ -3470,7 +3470,7 @@ void m68k_op_asr_8_r(void)
 
 	if(shift != 0)
 	{
-		USE_CYCLES(shift<<CYC_SHIFT);
+		USE_CYCLES(M68K_SHIFT_CYCLES(shift));
 
 		if(shift < 8)
 		{
@@ -3522,7 +3522,7 @@ void m68k_op_asr_16_r(void)
 
 	if(shift != 0)
 	{
-		USE_CYCLES(shift<<CYC_SHIFT);
+		USE_CYCLES(M68K_SHIFT_CYCLES(shift));
 
 		if(shift < 16)
 		{
@@ -3574,7 +3574,7 @@ void m68k_op_asr_32_r(void)
 
 	if(shift != 0)
 	{
-		USE_CYCLES(shift<<CYC_SHIFT);
+		USE_CYCLES(M68K_SHIFT_CYCLES(shift));
 
 		if(shift < 32)
 		{
@@ -3803,7 +3803,7 @@ void m68k_op_asl_8_r(void)
 
 	if(shift != 0)
 	{
-		USE_CYCLES(shift<<CYC_SHIFT);
+		USE_CYCLES(M68K_SHIFT_CYCLES(shift));
 
 		if(shift < 8)
 		{
@@ -3840,7 +3840,7 @@ void m68k_op_asl_16_r(void)
 
 	if(shift != 0)
 	{
-		USE_CYCLES(shift<<CYC_SHIFT);
+		USE_CYCLES(M68K_SHIFT_CYCLES(shift));
 
 		if(shift < 16)
 		{
@@ -3877,7 +3877,7 @@ void m68k_op_asl_32_r(void)
 
 	if(shift != 0)
 	{
-		USE_CYCLES(shift<<CYC_SHIFT);
+		USE_CYCLES(M68K_SHIFT_CYCLES(shift));
 
 		if(shift < 32)
 		{

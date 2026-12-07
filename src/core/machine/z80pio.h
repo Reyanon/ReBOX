@@ -37,5 +37,10 @@ void z80pio_write(z80pio_t *p, int offset, uint8_t data);
 uint8_t z80pio_port_read(z80pio_t *p, int index);          // (the port's output pins)
 void z80pio_strobe(z80pio_t *p, int index, int state);
 int z80pio_int_state(const z80pio_t *p);                   // (the INT output)
+// the daisy chain (MAME z80daisy_irq_state / irq_ack / irq_reti; Z80CTC_DAISY_INT / _IEO values: 1 / 2)
+int z80pio_irq_state(const z80pio_t *p);
+int z80pio_irq_ack(z80pio_t *p);             // the vector; the port goes under service
+uint8_t z80pio_irq_vector(const z80pio_t *p);   // the vector an acknowledge now would give (no state change)
+void z80pio_irq_reti(z80pio_t *p);
 
 #endif

@@ -44,21 +44,28 @@ extern int (*rbx_m68k_vector_hook)(int level); /* ReBOX: the vector of a vectore
 /* ReBOX: reads of directly mapped memory (ROM, RAM pages of m68k_bus) inline, the call only for handlers and
  * misaligned words (m68k_bus.c does the same; the macros below make every read in the core use these) */
 #include "../m68k_bus.h"
-static inline unsigned int rbx_m68k_rd8(unsigned int a)
+/* ReBOX: the memory and instruction stream accessors forced inline (ADR-400): in the large opcode files GCC's unit
+ * growth limit left them out of line, a call for every opcode fetch and operand. -DRBX_M68K_NOFORCEINLINE: as before */
+#ifdef RBX_M68K_NOFORCEINLINE
+#define RBX_FI static inline
+#else
+#define RBX_FI static inline __attribute__((always_inline))
+#endif
+RBX_FI unsigned int rbx_m68k_rd8(unsigned int a)
 {
 	const uint8_t *p = m68k_bus_cur->rd[(a & 0xffffff) >> M68K_PAGE_BITS];
 	if (p)
 		return p[(a & ((1u << M68K_PAGE_BITS) - 1)) ^ M68K_BYTE_XOR];
 	return (m68k_read_memory_8)(a);
 }
-static inline unsigned int rbx_m68k_rd16(unsigned int a)
+RBX_FI unsigned int rbx_m68k_rd16(unsigned int a)
 {
 	const uint8_t *p = m68k_bus_cur->rd[(a & 0xffffff) >> M68K_PAGE_BITS];
 	if (p && !(a & 1))
 		return *(const uint16_t *)(p + (a & ((1u << M68K_PAGE_BITS) - 1)));
 	return (m68k_read_memory_16)(a);
 }
-static inline unsigned int rbx_m68k_rd32(unsigned int a)
+RBX_FI unsigned int rbx_m68k_rd32(unsigned int a)
 {
 	const unsigned int off = a & ((1u << M68K_PAGE_BITS) - 1);
 	const uint8_t *p = m68k_bus_cur->rd[(a & 0xffffff) >> M68K_PAGE_BITS];
@@ -66,7 +73,7 @@ static inline unsigned int rbx_m68k_rd32(unsigned int a)
 		return (unsigned int)*(const uint16_t *)(p + off) << 16 | *(const uint16_t *)(p + off + 2);
 	return (m68k_read_memory_32)(a);
 }
-static inline void rbx_m68k_wr8(unsigned int a, unsigned int v)
+RBX_FI void rbx_m68k_wr8(unsigned int a, unsigned int v)
 {
 	uint8_t *p = m68k_bus_cur->wr[(a & 0xffffff) >> M68K_PAGE_BITS];
 	if (p)
@@ -74,7 +81,7 @@ static inline void rbx_m68k_wr8(unsigned int a, unsigned int v)
 	else
 		(m68k_write_memory_8)(a, v);
 }
-static inline void rbx_m68k_wr16(unsigned int a, unsigned int v)
+RBX_FI void rbx_m68k_wr16(unsigned int a, unsigned int v)
 {
 	uint8_t *p = m68k_bus_cur->wr[(a & 0xffffff) >> M68K_PAGE_BITS];
 	if (p && !(a & 1))
@@ -82,7 +89,7 @@ static inline void rbx_m68k_wr16(unsigned int a, unsigned int v)
 	else
 		(m68k_write_memory_16)(a, v);
 }
-static inline void rbx_m68k_wr32(unsigned int a, unsigned int v)
+RBX_FI void rbx_m68k_wr32(unsigned int a, unsigned int v)
 {
 	const unsigned int off = a & ((1u << M68K_PAGE_BITS) - 1);
 	uint8_t *p = m68k_bus_cur->wr[(a & 0xffffff) >> M68K_PAGE_BITS];
@@ -93,14 +100,14 @@ static inline void rbx_m68k_wr32(unsigned int a, unsigned int v)
 		(m68k_write_memory_32)(a, v);
 }
 /* ReBOX: the instruction stream from the decrypted opcodes where the board has them (m68k_bus_t.op) */
-static inline unsigned int rbx_m68k_op16(unsigned int a)
+RBX_FI unsigned int rbx_m68k_op16(unsigned int a)
 {
 	a &= 0xffffff;
 	if (a < m68k_bus_cur->op_size && !(a & 1))
 		return *(const uint16_t *)(m68k_bus_cur->op + a);
 	return rbx_m68k_rd16(a);
 }
-static inline unsigned int rbx_m68k_op8(unsigned int a)
+RBX_FI unsigned int rbx_m68k_op8(unsigned int a)
 {
 	a &= 0xffffff;
 	if (a < m68k_bus_cur->op_size) {
@@ -836,6 +843,11 @@ static inline unsigned int rbx_m68k_op8(unsigned int a)
    clocks (the table's 4; SUBQ.W #, An already 8); on the 68020 MOVEM.L regs,-(An) in 3 clocks a register as
    MAME's 68EC020 runs it (traced; the table's 4) */
 extern int m68ki_mame_timing;
+/* ReBOX: the clocks a shift / rotate count adds: none on MAME's 68020 (m68ki_shift_cycles counts them from the 68030
+   on only; the table's shift << CYC_SHIFT with CYC_SHIFT 0 still adds one a bit), with m68k_set_mame_timing(4 | n)
+   (opt-in: the 68020 boards ported before keep their times) */
+extern int m68ki_mame_shift020;
+#define M68K_SHIFT_CYCLES(SHIFT) ((m68ki_mame_shift020 && CPU_TYPE_IS_EC020_PLUS(CPU_TYPE)) ? 0 : (SHIFT) << CYC_SHIFT)
 static inline int m68ki_divu_cycles(unsigned int dividend, unsigned short divisor)
 {
 	if ((unsigned short)(dividend >> 16) >= divisor)
@@ -1010,18 +1022,18 @@ extern uint           m68ki_aerr_write_mode;
 extern uint           m68ki_aerr_fc;
 
 /* Read data immediately after the program counter */
-INLINE uint m68ki_read_imm_16(void);
-INLINE uint m68ki_read_imm_32(void);
+RBX_FI uint m68ki_read_imm_16(void);
+RBX_FI uint m68ki_read_imm_32(void);
 
 /* Read data with specific function code */
-INLINE uint m68ki_read_8_fc  (uint address, uint fc);
-INLINE uint m68ki_read_16_fc (uint address, uint fc);
-INLINE uint m68ki_read_32_fc (uint address, uint fc);
+RBX_FI uint m68ki_read_8_fc  (uint address, uint fc);
+RBX_FI uint m68ki_read_16_fc (uint address, uint fc);
+RBX_FI uint m68ki_read_32_fc (uint address, uint fc);
 
 /* Write data with specific function code */
-INLINE void m68ki_write_8_fc (uint address, uint fc, uint value);
-INLINE void m68ki_write_16_fc(uint address, uint fc, uint value);
-INLINE void m68ki_write_32_fc(uint address, uint fc, uint value);
+RBX_FI void m68ki_write_8_fc (uint address, uint fc, uint value);
+RBX_FI void m68ki_write_16_fc(uint address, uint fc, uint value);
+RBX_FI void m68ki_write_32_fc(uint address, uint fc, uint value);
 #if M68K_SIMULATE_PD_WRITES
 INLINE void m68ki_write_32_pd_fc(uint address, uint fc, uint value);
 #endif /* M68K_SIMULATE_PD_WRITES */
@@ -1139,7 +1151,7 @@ char* m68ki_disassemble_quick(unsigned int pc, unsigned int cpu_type);
 /* Handles all immediate reads, does address error check, function code setting,
  * and prefetching if they are enabled in m68kconf.h
  */
-INLINE uint m68ki_read_imm_16(void)
+RBX_FI uint m68ki_read_imm_16(void)
 {
 	m68ki_set_fc(FLAG_S | FUNCTION_CODE_USER_PROGRAM); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error(REG_PC, MODE_READ, FLAG_S | FUNCTION_CODE_USER_PROGRAM); /* auto-disable (see m68kcpu.h) */
@@ -1156,7 +1168,7 @@ INLINE uint m68ki_read_imm_16(void)
 	return m68k_read_immediate_16(ADDRESS_68K(REG_PC-2));
 #endif /* M68K_EMULATE_PREFETCH */
 }
-INLINE uint m68ki_read_imm_32(void)
+RBX_FI uint m68ki_read_imm_32(void)
 {
 #if M68K_EMULATE_PREFETCH
 	uint temp_val;
@@ -1197,36 +1209,36 @@ INLINE uint m68ki_read_imm_32(void)
  * These functions will also check for address error and set the function
  * code if they are enabled in m68kconf.h.
  */
-INLINE uint m68ki_read_8_fc(uint address, uint fc)
+RBX_FI uint m68ki_read_8_fc(uint address, uint fc)
 {
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	return m68k_read_memory_8(ADDRESS_68K(address));
 }
-INLINE uint m68ki_read_16_fc(uint address, uint fc)
+RBX_FI uint m68ki_read_16_fc(uint address, uint fc)
 {
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error(address, MODE_READ, fc); /* auto-disable (see m68kcpu.h) */
 	return m68k_read_memory_16(ADDRESS_68K(address));
 }
-INLINE uint m68ki_read_32_fc(uint address, uint fc)
+RBX_FI uint m68ki_read_32_fc(uint address, uint fc)
 {
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error(address, MODE_READ, fc); /* auto-disable (see m68kcpu.h) */
 	return m68k_read_memory_32(ADDRESS_68K(address));
 }
 
-INLINE void m68ki_write_8_fc(uint address, uint fc, uint value)
+RBX_FI void m68ki_write_8_fc(uint address, uint fc, uint value)
 {
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68k_write_memory_8(ADDRESS_68K(address), value);
 }
-INLINE void m68ki_write_16_fc(uint address, uint fc, uint value)
+RBX_FI void m68ki_write_16_fc(uint address, uint fc, uint value)
 {
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error(address, MODE_WRITE, fc); /* auto-disable (see m68kcpu.h) */
 	m68k_write_memory_16(ADDRESS_68K(address), value);
 }
-INLINE void m68ki_write_32_fc(uint address, uint fc, uint value)
+RBX_FI void m68ki_write_32_fc(uint address, uint fc, uint value)
 {
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error(address, MODE_WRITE, fc); /* auto-disable (see m68kcpu.h) */

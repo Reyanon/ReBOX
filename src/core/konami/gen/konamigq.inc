@@ -82,12 +82,12 @@ static const rbx_ipt_field konamigq_ipf_konamigq[] = {
 	{ 0x4, 0x0, RBX_IPT_OUTPUT, 1, 0, 0, "", 12, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamigq_ipa_konamigq[] = {
-	{ 0, 25, 15, 15, 0x7d, 0x1bc, 0 },
-	{ 1, 25, 15, 15, 0x0, 0xef, 0 },
-	{ 2, 25, 15, 15, 0x7d, 0x1bc, 0 },
-	{ 3, 25, 15, 15, 0x0, 0xef, 0 },
-	{ 4, 25, 15, 15, 0x7d, 0x1bc, 0 },
-	{ 5, 25, 15, 15, 0x0, 0xef, 0 },
+	{ 0, 25, 15, 15, 0x7d, 0x1bc, 0, 1, 1.0f, 0.0f },
+	{ 1, 25, 15, 15, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
+	{ 2, 25, 15, 15, 0x7d, 0x1bc, 0, 1, 1.0f, 0.0f },
+	{ 3, 25, 15, 15, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
+	{ 4, 25, 15, 15, 0x7d, 0x1bc, 0, 1, 1.0f, 0.0f },
+	{ 5, 25, 15, 15, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigq_ipp_konamigq[] = {

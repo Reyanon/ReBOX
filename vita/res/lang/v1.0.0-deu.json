@@ -1,0 +1,15 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Details": "Details",
+  "Author": "Autor",
+  "Minimum version": "Mindestversion",
+  "Size": "Größe",
+  "Install": "Installieren",
+  "Delete": "Löschen",
+  "Delete %s?": "%s löschen?",
+  "No description": "Keine Beschreibung"
+ }
+}

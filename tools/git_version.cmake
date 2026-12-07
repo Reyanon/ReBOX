@@ -1,6 +1,6 @@
 # Generate a version header from git on every build (shown in options About, shared by Vita/PSP).
 # Usage: cmake -DSRC=<repo root> -DOUT=<rbx_version.h> -P tools/git_version.cmake
-# Version = latest tag vX.Y.Z plus N commits since: vX.Y.(Z+N) (last digit rises every commit even without tags).
+# (before 1.0.0) Version = latest tag vX.Y.Z plus N commits since: vX.Y.(Z+N) (last digit rises every commit even without tags).
 # Without tags: v0.<count / 100>.<count % 100> of the total commit count (778: v0.7.78). Uncommitted changes append
 # -dirty (with a tag).
 # The file is not rewritten if the content is unchanged (avoids recompiling)
@@ -12,7 +12,24 @@ endif()
 set(VER "unknown")
 set(DATE "")
 find_package(Git QUIET)
-if(GIT_FOUND)
+# (user 12-07: release numbers from 1.0.0 on — the VERSION file at the root holds the release being made: 1.0.0, then
+# 1.1.0 for the next release and 1.1.x for its minor ones. A release build (-DRELEASE=ON) is "v<VERSION>"; other builds
+# "v<VERSION>-dev.<commits since VERSION changed>", which the app's update check skips)
+if(EXISTS "${SRC}/VERSION")
+  file(STRINGS "${SRC}/VERSION" FILEV LIMIT_COUNT 1)
+  string(STRIP "${FILEV}" FILEV)
+  set(VER "v${FILEV}")
+  if(NOT RELEASE AND GIT_FOUND)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" log -1 --format=%H -- VERSION
+      WORKING_DIRECTORY "${SRC}" OUTPUT_VARIABLE VH OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    set(VN 0)
+    if(VH)
+      execute_process(COMMAND "${GIT_EXECUTABLE}" rev-list --count "${VH}..HEAD"
+        WORKING_DIRECTORY "${SRC}" OUTPUT_VARIABLE VN OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+    set(VER "v${FILEV}-dev.${VN}")
+  endif()
+elseif(GIT_FOUND)
   execute_process(COMMAND "${GIT_EXECUTABLE}" describe --tags --match "v[0-9]*" --long --dirty
     WORKING_DIRECTORY "${SRC}" OUTPUT_VARIABLE OUTV RESULT_VARIABLE RC
     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -29,6 +46,8 @@ if(GIT_FOUND)
       set(VER "v0.${MINOR}.${PATCH}")
     endif()
   endif()
+endif()
+if(GIT_FOUND)
   execute_process(COMMAND "${GIT_EXECUTABLE}" log -1 --format=%cd --date=short
     WORKING_DIRECTORY "${SRC}" OUTPUT_VARIABLE OUTD RESULT_VARIABLE RC
     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)

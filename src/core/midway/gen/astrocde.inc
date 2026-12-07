@@ -796,8 +796,8 @@ static const rbx_ipt_field astrocde_ipf_seawolf2[] = {
 	{ 0x80, 0x80, RBX_IPT_DIPSWITCH, 1, 0, 1, "Service Mode", 18, 2, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog astrocde_ipa_seawolf2[] = {
-	{ 0, 20, 4, 0, 0x0, 0x3f, 0 },
-	{ 3, 20, 4, 0, 0x0, 0x3f, 0 },
+	{ 0, 20, 4, 0, 0x0, 0x3f, 0, 1, 2.0f, -0.4f },
+	{ 3, 20, 4, 0, 0x0, 0x3f, 0, 1, 2.0f, -0.45f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port astrocde_ipp_seawolf2[] = {

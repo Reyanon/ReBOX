@@ -1,0 +1,66 @@
+{
+"name":"Yun Sung",
+"order":30,
+"games":[
+{
+"rompath":"/roms/cannball.zip",
+"title":"Cannon Ball (Yun Sung, horizontal)",
+"board":"Yun Sung",
+"publisher":"Yun Sung",
+"year":"1995",
+"genre":"Puzzle",
+"marquee":"/marquee/cannball.png",
+"snap":"/snap/cannball.png",
+"video":"/video/cannball.mp4",
+"description":null
+},
+{
+"rompath":"/roms/cannballv.zip",
+"title":"Cannon Ball (Yun Sung, vertical)",
+"board":"Yun Sung",
+"publisher":"Yun Sung",
+"year":"1995",
+"genre":"Puzzle",
+"marquee":"/marquee/cannballv.png",
+"snap":"/snap/cannballv.png",
+"video":"/video/cannballv.mp4",
+"description":null
+},
+{
+"rompath":"/roms/magix.zip",
+"title":"Magix / Rock",
+"board":"Yun Sung",
+"publisher":"Yun Sung",
+"year":"1995",
+"genre":"Puzzle",
+"marquee":"/marquee/magix.png",
+"snap":"/snap/magix.png",
+"video":"/video/magix.mp4",
+"description":null
+},
+{
+"rompath":"/roms/magixb.zip",
+"title":"Magix / Rock (no copyright message)",
+"board":"Yun Sung",
+"publisher":"Yun Sung",
+"year":"1995",
+"genre":"Puzzle",
+"marquee":"/marquee/magixb.png",
+"snap":"/snap/magixb.png",
+"video":"/video/magixb.mp4",
+"description":null
+},
+{
+"rompath":"/roms/rocktris.zip",
+"title":"Rock Tris",
+"board":"Yun Sung",
+"publisher":"Yun Sung",
+"year":"1994?",
+"genre":"Puzzle",
+"marquee":"/marquee/rocktris.png",
+"snap":"/snap/rocktris.png",
+"video":"/video/rocktris.mp4",
+"description":null
+}
+]
+}

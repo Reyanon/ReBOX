@@ -366,3 +366,12 @@ void i8255_pc6_w(i8255_t *p, int state)
 	    !p->obf[PORT_A] && !state)
 		set_obf(p, PORT_A, 1);
 }
+
+// acka_r: port A read with the PC6 strobe (pa_r: the output latch in output mode, else 0xff)
+uint8_t i8255_acka_r(i8255_t *p)
+{
+	i8255_pc6_w(p, 0);
+	const uint8_t data = port_mode(p, PORT_A) == MODE_OUTPUT ? p->output[PORT_A] : 0xff;
+	i8255_pc6_w(p, 1);
+	return data;
+}

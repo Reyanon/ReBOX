@@ -43,7 +43,7 @@ static rbx_gfx s_tx, s_fgt, s_bgt, s_sp16, s_sp32;
 static uint32_t s_pens[0x400];
 static uint8_t s_dmode[16];       // 0 draw, 1 shadow, 2 none
 static uint16_t s_shadow_lo, s_shadow_hi, s_shadow_add;   // shadow: pens in [lo, hi) get add (tdfever) or | 0x200
-static int s_nym, s_ym_type[2], s_ym_gain[2];
+static int s_nym, s_ym_type[2], s_ym_gain[2], s_ym_async;
 static const uint8_t *s_ym2rom;
 static uint32_t s_ym2rom_size;
 static ay8910_t s_ay[2];
@@ -52,6 +52,11 @@ static int32_t s_mix[4096];
 static int s_port[16], s_port_dsw1, s_port_dsw2, s_port_bonus, s_port_rot[2], s_port_tb[4], s_port_joymode;
 static uint32_t s_cust[16];       // the IPT_CUSTOM / IPT_POSITIONAL bits of IN0..IN9, DSW1 (10), DSW2 (11)
 static rbx_rotary s_rot[2];
+static int s_rotgame;             // a rotary joystick (MAME IPT_POSITIONAL in IN1 or P1ROT)
+// the player's facing in RAM (found with the harness: the byte that steps once a click, 8 directions; a growing value
+// turns clockwise): in tx (fd00 ...) or spr (e000 ...), its value >> sh minus up = clockwise from up. NULL: not known
+// (spr: the object list is written to two halves 0x300 apart a frame each, the other half 0xff)
+static struct { const uint8_t *mem[2]; uint8_t sh, up, dbl; } s_face;
 static uint32_t s_ay_rate;
 
 static struct snk_state {
@@ -272,6 +277,7 @@ typedef struct { uint16_t lo, hi; uint8_t *base; } span_t;
 static span_t s_span[2][12];
 static int s_nspan[2];
 static uint16_t s_romend[2];
+static const uint8_t *s_rmap[2][256];
 
 static void span(int cpu, uint16_t lo, uint16_t hi, uint8_t *base)
 {
@@ -356,6 +362,25 @@ static void maps_setup(void)
 		}
 		s_romend[0] = s_romend[1] = 0xc000;
 		break;
+	}
+	// the read maps (z80 read_map): what ab_r reads without a side effect, page by page — the ROM below romend (whole
+	// pages of it), and the RAM spans from 0xd000 up (no machine's io_r handles an address there)
+	for (int c = 0; c < 2; c++) {
+		for (int pg = 0; pg < 256; pg++) {
+			const uint32_t a = (uint32_t)pg << 8;
+			const uint8_t *p = NULL;
+			if (a < s_romend[c]) {
+				if (a + 0xff < s_romend[c] && a + 0xff < s_rom_size[c])
+					p = s_rom[c] + a;
+			} else if (a >= 0xd000)
+				for (int i = 0; i < s_nspan[c]; i++)
+					if (a >= s_span[c][i].lo && a + 0xff <= s_span[c][i].hi) {
+						p = s_span[c][i].base + (a - s_span[c][i].lo);
+						break;
+					}
+			s_rmap[c][pg] = p;
+		}
+		s_cpu[c].read_map = s_rmap[c];
 	}
 }
 
@@ -1189,8 +1214,11 @@ static void run_ab(unsigned long t)
 static void sn_frame(void)
 {
 	rbx_audio.frame_mhz = FPS_MHZ;
-	for (int p = 0; p < 2; p++)   // (the rotary joysticks: 12 positions a turn)
-		b.rot_val[p] = rbx_rotary_turn(&s_rot[p], p + 1, 12, b.rot_val[p], 1, 12, -1);
+	for (int p = 0; p < 2; p++) {   // (the rotary joysticks: 12 positions a turn, a step a click: 8 directions)
+		const uint8_t *m = s_face.mem[p];
+		const int f = m ? (((s_face.dbl && m[0] == 0xff ? m[0x300] : m[0]) >> s_face.sh) - s_face.up) & 7 : -1;
+		b.rot_val[p] = rbx_rotary_turn(&s_rot[p], p + 1, 12, b.rot_val[p], 1, f >= 0 ? 8 : 12, f);
+	}
 	b.irq[0] = b.irq[1] = 1;   // (irq0_line_hold at vblank)
 	int n = 0;
 	const int ay = s_s <= S_HAL21;
@@ -1231,6 +1259,9 @@ static void sn_frame(void)
 		}
 	}
 	vblank_capture();
+	if (!ay && s_ym_async)
+		for (int k = 0; k < s_nym; k++)
+			rbx_ym_async_take(k, s_mix, n);
 	for (int i = 0; i < n; i++)
 		rbx_audio_put(s_mix[i]);
 	memset(s_mix, 0, sizeof(int32_t) * (size_t)n);
@@ -1428,6 +1459,32 @@ static int sn_init(const rbx_game *g)
 			if (g->fields[i].type == RBX_IPT_CUSTOM || g->fields[i].type == RBX_IPT_POSITIONAL)
 				s_cust[n] |= g->fields[i].mask;
 	}
+	// the rotary joysticks on the right stick (its left / right, or the frontend's Rotate keys: a step a click; where
+	// the facing is known the stick aims, rbx_rotary_turn)
+	s_rotgame = (s_port[1] >= 0 && rbx_port_has(s_port[1], RBX_IPT_POSITIONAL)) ||
+	            (s_port_rot[0] >= 0 && rbx_port_has(s_port_rot[0], RBX_IPT_POSITIONAL));
+	rbx_set_rstick_dial(s_rotgame);
+	memset(&s_face, 0, sizeof(s_face));
+	if (s_rotgame) {
+		static const struct { const char *set; uint8_t tx, sh, up; uint16_t off[2]; } faces[] = {
+			{ "ikari", 1, 0, 4, { 0x5b2, 0x602 } }, { "victroad", 1, 0, 2, { 0x5b2, 0x602 } },
+			{ "tnk3", 1, 0, 0, { 0x543, 0 } },   // (P2 not found: 0 = not known)
+			{ "bermudat", 0, 0, 0, { 0x041, 0x055 } }, { "bermudatj", 0, 0, 0, { 0x041, 0x055 } },
+			{ "worldwar", 0, 0, 0, { 0x041, 0x049 } }, { "bermudata", 0, 0, 0, { 0x041, 0x049 } },
+			{ "gwar", 0, 1, 0, { 0x00d, 0x019 } },
+		};
+		const char *pn = g->parent && g->parent[0] ? g->parent : g->set;
+		for (unsigned k = 0; k < sizeof(faces) / sizeof(faces[0]); k++)
+			if (!strcmp(g->set, faces[k].set) || (!strcmp(pn, faces[k].set) && strcmp(faces[k].set, "bermudat") &&
+			                                      strcmp(faces[k].set, "worldwar"))) {
+				for (int p = 0; p < 2; p++)
+					s_face.mem[p] = faces[k].off[p] ? (faces[k].tx ? b.tx : b.spr) + faces[k].off[p] : NULL;
+				s_face.sh = faces[k].sh;
+				s_face.up = faces[k].up;
+				s_face.dbl = !faces[k].tx;
+				break;
+			}
+	}
 	// sound
 	s_nym = 0;
 	s_ym_type[0] = s_ym_type[1] = -1;
@@ -1467,6 +1524,17 @@ static int sn_init(const rbx_game *g)
 			}
 			s_nym++;
 		}
+		// the chips' samples on the rbx_aux worker (the YM3526 / YM3812 / Y8950 here keep the timers and status; the same
+		// samples). RBX_SNK_NOTHREAD=1 keeps them on this thread
+		s_ym_async = !getenv("RBX_SNK_NOTHREAD");
+		for (int k = 0; k < s_nym && s_ym_async; k++)
+			if (rbx_ym_set_async(k, 1)) {
+				rbx_fail("%s: out of memory", g->set);
+				sn_exit();
+				return -1;
+			}
+		if (s_ym_async && s_nym > 1)
+			rbx_ym_async_help(1);
 	}
 	s_snap = calloc(1, sizeof(*s_snap));
 	const uint32_t rate = s_s <= S_HAL21 ? s_ay_rate : rbx_ym_rate(0);

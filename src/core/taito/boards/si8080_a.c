@@ -13,12 +13,16 @@
         data to max1, count2 to max2, 7492 transform, R1 DAC), followed by one-pole filters.
       - polaris and schaser discrete effects: noise (17-bit LFSR) and oscillators gated and enveloped like the
         circuits describe (enable / decay times from the RC values), without the op-amp models.
+      - cane (cane_discrete): the nodes as MAME (DISCRETE_NOTE at H64 into the 10k / 0.1uF CR filter, VR2; the noise
+        at 1280 Hz clamped to 0 .. 5 V times the 50 ms falling edge one-shot, VR3; the SN76477 (sound/sn76477.c, its
+        cane configuration, the VCO voltage ramp of vco_voltage_timer every 1 ms) x 0.5 x VR1; gated by SX0).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "si8080.h"
 #include "../../rbx.h"
 #include "../../zip.h"
 #include "../../sound/samples.h"
+#include "../../sound/sn76477.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -26,6 +30,9 @@
 #include <string.h>
 
 #define FS ((double)SIA_RATE)
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 #define NCHAN 6
 #define MAXSAMP 16
 
@@ -78,6 +85,15 @@ typedef struct {
 } sia_state_t;
 
 static sia_state_t A;
+
+// cane_discrete (saved apart: the other boards' state keeps its size)
+static struct {
+	double t_left, vcap, countdown, phase, noise;
+	int count1, count2;
+	uint8_t data, snd_en, en555, last_trig, os_state, vco_run, pad[2];
+	uint32_t rng, vco_n;   // (vco_n: samples since the port 3 write, the timer's base)
+} C;
+static sn76477_t s_csn;
 static int s_board = SIA_NONE;
 static sample_t s_samp[MAXSAMP];
 static int s_nsamp;
@@ -310,7 +326,7 @@ int sia_init(int board, const char *set)
 	case SIA_OZMAWARS:
 		load_samples("ozmawars", ozmawars_names, ozmawars_synth);
 		break;
-	case SIA_SCHASER: case SIA_CRASHRD: case SIA_POLARIS: case SIA_NONE:
+	case SIA_SCHASER: case SIA_CRASHRD: case SIA_POLARIS: case SIA_NONE: case SIA_CANE:
 		break;
 	default:
 		load_samples("invaders", invaders_names, invaders_synth);
@@ -358,6 +374,28 @@ void sia_reset(void)
 	if (s_board == SIA_SCHASER || s_board == SIA_CRASHRD)
 		A.mute = 1;   // schaser_sh reset writes 0 to both ports: sound disabled
 	A.plane_f = 700;
+	memset(&C, 0, sizeof(C));   // (dss_note reset: count1 = the data (0), count2 = 0)
+	C.rng = 1;
+	if (s_board == SIA_CANE) {   // cane_audio_device::device_add_mconfig
+		sn76477_init(&s_csn, SIA_RATE);
+		s_csn.amplitude_res = 100 + 20e3;
+		s_csn.noise_clock_res = 39e3;
+		s_csn.noise_filter_res = 1e3;
+		s_csn.noise_filter_cap = 1000e-12;
+		s_csn.decay_res = 1e6;
+		s_csn.attack_decay_cap = 1e-6;
+		s_csn.attack_res = 47e3;
+		s_csn.feedback_res = 4.7e3;
+		s_csn.vco_voltage = 0;
+		s_csn.vco_cap = 3300e-12;
+		s_csn.vco_res = 100e3;
+		s_csn.pitch_voltage = 5.0;
+		s_csn.slf_cap = 1e-6;
+		s_csn.slf_res = 33e3;
+		s_csn.one_shot_cap = 10e-6;
+		s_csn.one_shot_res = 100e3;
+		sn76477_start(&s_csn, 0, 0, 0, 1, 0, 0, 0);
+	}
 }
 
 // ---- port handlers (MAME 8080bw_a.cpp / mw8080bw_a.cpp) ----
@@ -567,6 +605,21 @@ void sia_write(int which, uint8_t data, sia_latch *l)
 			A.port2_last = data;
 		}
 		break;
+	case SIA_SHUTTLEI:
+		if (which == 1) {
+			if (BIT(r1, 0)) sample_start(4, 4, 0);   // Fleet move
+			if (BIT(r1, 1)) sample_start(5, 8, 0);   // Extra Tank
+			A.sn_on = BIT(data, 2);                  // UFO (enable_w(data & 0x04 ? 0 : 1))
+			A.port1_last = data;
+		} else {
+			switch (data) {
+			case 0x23: sample_start(2, 2, 0); break;   // Hit
+			case 0x2b: sample_start(0, 0, 0); break;   // Shoot
+			case 0xa3: sample_start(3, 7, 0); break;   // Hit UFO
+			case 0xab: sample_start(1, 1, 0); break;   // Death
+			}
+		}
+		break;
 	case SIA_DARTHVDR:   // darthvdr_08_w (A.lupin3_step: m_fleet_step)
 		A.mute = !BIT(data, 0);
 		if (BIT(r1, 1)) sample_start(0, 0, 0);   // Shoot
@@ -696,6 +749,21 @@ void sia_write(int which, uint8_t data, sia_latch *l)
 			if (A.sx[9] && A.sx[10]) A.env_hit2 = 1.0;
 		}
 		break;
+	case SIA_CANE:
+		if (which == 1) {   // sh_port_1_w: SX0 the mixer's enable, SX4 the 555 trigger, SX1-SX3 the SN76477 mixer
+			C.snd_en = BIT(data, 0);
+			C.en555 = BIT(data, 4);
+			sn76477_enable_w(&s_csn, 1);
+			sn76477_mixer_w(&s_csn, BIT(data, 2), BIT(data, 3), BIT(data, 1));
+			C.vco_run = 1;   // (the VCO timer restarted: 1 kHz from now, the charge from now)
+			C.vco_n = 0;
+			s_csn.vco_voltage = 0;
+			sn76477_enable_w(&s_csn, 0);
+		} else {   // music_w
+			sn76477_enable_w(&s_csn, 1);
+			C.data = data;
+		}
+		break;
 	default:
 		break;
 	}
@@ -804,10 +872,71 @@ static float polaris_step(void)
 	return A.sx[5] ? hp_run(&A.pol_out_hp, out) : 0.0f;
 }
 
+static float cane_step(void)
+{
+	// DISCRETE_NOISE (1280 Hz, amplitude 1) -> DISCRETE_CLAMP 0 .. 5
+	if (C.phase > 2.0 * M_PI) {
+		C.rng = C.rng * 1103515245u + 12345u;
+		const int nv = (int)((C.rng >> 16) & 0x7fff) - 16384;
+		C.noise = 0.5 * (nv > 0 ? nv / 16383.0 : nv / 16384.0);
+	}
+	C.phase = fmod(C.phase, 2.0 * M_PI) + 2.0 * M_PI * 1280.0 / FS;
+	const double clamped = C.noise < 0 ? 0 : C.noise;
+	// DISCRETE_ONESHOT: falling edge, retriggered, 50 ms
+	int do_count = C.os_state;
+	const int trig = C.en555 != 0;
+	if (trig != C.last_trig) {
+		C.last_trig = (uint8_t)trig;
+		if (!trig) {
+			if (!C.os_state) {
+				C.os_state = 1;
+				C.countdown = 0.05;
+			} else {
+				C.countdown = 0.05;
+				do_count = 0;
+			}
+		}
+	}
+	double os = C.os_state ? 1.0 : 0.0;
+	if (do_count) {
+		C.countdown -= 1.0 / FS;
+		if (C.countdown <= 0) {
+			os = 0;
+			C.countdown = 0;
+			C.os_state = 0;
+		}
+	}
+	const double sfx = clamped * os * (0.33 * 60000 * 0.70);
+	// DISCRETE_NOTE (H64 = 19.968 MHz / 16, max1 255, max2 1) -> DISCRETE_CRFILTER (10k, 0.1uF) x VR2
+	const double t_clock = 16.0 / 19968000.0;
+	const double cycles = (C.t_left + 1.0 / FS) / t_clock;
+	const int inc = (int)cycles;
+	C.t_left = (cycles - inc) * t_clock;
+	if (C.data != 255)
+		for (int i = 0; i < inc; i++)
+			if (++C.count1 > 255) {
+				C.count1 = C.data;
+				C.count2 ^= 1;
+			}
+	const double note = C.count2 - C.vcap;
+	C.vcap += note * (1.0 - exp(-1.0 / (FS * 10e3 * 0.1e-6)));
+	const double music = note * (0.33 * 60000 * 0.90);
+	// vco_voltage_timer every 1 ms: 5 (1 - exp(-t / 47))
+	if (C.vco_run && ++C.vco_n % (uint32_t)(SIA_RATE / 1000) == 0)
+		s_csn.vco_voltage = 5.0 * (1.0 - exp(-(C.vco_n / FS) / 47.0));
+	float sn;
+	sn76477_render(&s_csn, &sn, 1);
+	const double ex = sn * 32768.0 * 0.5 * (0.33 * 6 * 0.80);
+	return C.snd_en ? (float)(sfx + ex + music) : 0.0f;
+}
+
 int16_t sia_sample(void)
 {
 	float out = 0;
 	switch (s_board) {
+	case SIA_CANE:
+		out = cane_step();
+		break;
 	case SIA_SCHASER: case SIA_CRASHRD:
 		out = schaser_step();
 		break;
@@ -834,7 +963,8 @@ int16_t sia_sample(void)
 		out = (float)mix * (s_board == SIA_LRESCUE ? 0.75f : 1.0f) * 0.7f;
 		if (s_board == SIA_INVADERS || s_board == SIA_INVADPT2 || s_board == SIA_SPCEWARS || s_board == SIA_SCHASERCV ||
 		    s_board == SIA_BALLBOMB || s_board == SIA_INDIANBT || s_board == SIA_INDIANBTBR || s_board == SIA_LUPIN3 ||
-		    s_board == SIA_SPACERNG || s_board == SIA_YOSAKDON || s_board == SIA_DARTHVDR || s_board == SIA_ROLLINGC)
+		    s_board == SIA_SPACERNG || s_board == SIA_YOSAKDON || s_board == SIA_DARTHVDR || s_board == SIA_ROLLINGC ||
+		    s_board == SIA_SHUTTLEI)
 			out += sn_saucer() * 16000.0f;
 		if (s_board == SIA_SPCEWARS || s_board == SIA_LRESCUE || s_board == SIA_SCHASERCV)
 			out += hp_run(&A.spk_hp, A.speaker ? 1.0f : 0.0f) * 32767.0f * 0.25f;
@@ -852,5 +982,11 @@ int16_t sia_sample(void)
 int sia_state(void *ctx, int load)
 {
 	(void)load;
-	return rbx_state_io(ctx, "sia", &A, sizeof(A));
+	int rc = rbx_state_io(ctx, "sia", &A, sizeof(A));
+	if (s_board == SIA_CANE) {
+		rc |= rbx_state_io(ctx, "sia_cane", &C, sizeof(C));
+		rc |= rbx_state_io(ctx, "sia_cane_sn", (uint8_t *)&s_csn + SN76477_STATE_OFFSET, (uint32_t)SN76477_STATE_SIZE);
+		rc |= rbx_state_io(ctx, "sia_cane_vco", &s_csn.vco_voltage, sizeof(s_csn.vco_voltage));
+	}
+	return rc;
 }

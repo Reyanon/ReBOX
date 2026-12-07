@@ -13,6 +13,7 @@
 #include <psp2/display.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
+#include <psp2/io/dirent.h>
 #include <psp2/kernel/cpu.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>
@@ -72,7 +73,7 @@ static int rom_dir_known(const char *const *v, int n, const char *d)
 int rbx_rom_dirs_refresh(const char *const **dirs)
 {
 	const int nset = rbx_folder_count(RBX_FOLDER_ROM);
-	const char **v = (const char **)malloc((size_t)(2 + nset + ROM_DIRS_LIST) * sizeof(*v));
+	const char **v = (const char **)malloc((size_t)(3 + nset + ROM_DIRS_LIST) * sizeof(*v));
 	if (!v) {
 		if (dirs)
 			*dirs = k_rom_dirs;
@@ -90,6 +91,18 @@ int rbx_rom_dirs_refresh(const char *const **dirs)
 			break;
 		v[n++] = c;
 		RBX_LOG("roms: also in %s (Settings)", d);
+	}
+	{	// ReSys12's ROM folder (ADR-404, Namco System 12 on its core): found there without copying
+		static const char rs12[] = "ux0:data/resys12/roms/";
+		const SceUID dd = sceIoDopen(rs12);
+		if (dd >= 0) {
+			sceIoDclose(dd);
+			char *c = rom_dir_known(v, n, rs12) ? NULL : strdup(rs12);
+			if (c) {
+				v[n++] = c;
+				RBX_LOG("roms: also in %s (ReSys12)", rs12);
+			}
+		}
 	}
 	const int m = n;
 	const char *gl[ROM_DIRS_LIST];
@@ -130,7 +143,9 @@ unsigned int _newlib_heap_size_user = 152 * 1024 * 1024;
 #define BIG_MAX 512
 static struct { void *p; SceUID uid; } s_big[BIG_MAX];
 static int s_big_cdram;   // (MB of them in CDRAM)
-#define BIG_RESERVE (16u << 20)
+// (ADR-540: 8 MB, was 16: with 108 MB of user memory free a 96 MB region (kf2k3pcb's sprites) must fit when the
+// heap's largest hole is 56 MB after tekken3)
+#define BIG_RESERVE (8u << 20)
 static void *big_alloc(size_t size, int last)
 {
 	static const SceKernelMemBlockType types[] = { SCE_KERNEL_MEMBLOCK_TYPE_USER_RW,
@@ -187,6 +202,7 @@ SceUID g_render_tid = -1;
 static SceUID s_main_tid = -1;
 volatile uint32_t g_core_wait_us[3];
 static uint32_t s_wait_site_us[6];   // the emulation thread's, by rbx_wait_site
+static uint32_t s_post_help_us;      // (log builds) the emulation thread's band drawing after its frames, summed
 static void core_wait(void)
 {
 	const int site = rbx_wait_site();
@@ -220,17 +236,28 @@ static void *jit_alloc(unsigned size)
 // (ReST-V ADR-043: the VM domain opened once by a thread and left open; only the written bytes synced. Each thread
 // that writes code opens it once: the ADSP JIT compiles on the sound worker, the TMS34010's on the emulation thread,
 // and the worker's first block written without it crashed, issue #26)
+static SceUID s_jit_opened[8];
+static int s_jit_opened_n;
 static void jit_write_begin(void)
 {
-	static SceUID opened[8];
-	static int n;
 	const SceUID me = sceKernelGetThreadId();
-	for (int i = 0; i < n; i++)
-		if (opened[i] == me)
+	for (int i = 0; i < s_jit_opened_n; i++)
+		if (s_jit_opened[i] == me)
 			return;
 	sceKernelOpenVMDomain();
-	if (n < 8)
-		opened[n++] = me;
+	if (s_jit_opened_n < 8)
+		s_jit_opened[s_jit_opened_n++] = me;
+}
+// game end (main thread, the game's worker threads already gone): the domain is held by one thread at a time, and the
+// main thread lives on, so it gives it up here; else the next game's loader thread could not open it (System 12's
+// rbx_init writes the code block there: ADR-407)
+static void jit_game_end(void)
+{
+	const SceUID me = sceKernelGetThreadId();
+	for (int i = 0; i < s_jit_opened_n; i++)
+		if (s_jit_opened[i] == me)
+			sceKernelCloseVMDomain();
+	s_jit_opened_n = 0;
 }
 static void jit_write_end(void *code, unsigned size)
 {
@@ -380,6 +407,19 @@ static int load_thread(SceSize args, void *argp)
 {
 	(void)args;
 	(void)argp;
+#ifdef RBX_ENABLE_LOG
+	{   // (ADR-4ub: the memory beyond the heap for the core's memory blocks, as the game starts)
+		SceKernelFreeMemorySizeInfo fm;
+		fm.size = sizeof(fm);
+		int live = 0;
+		for (int i = 0; i < BIG_MAX; i++)
+			live += s_big[i].p != NULL;
+		if (sceKernelGetFreeMemorySize(&fm) >= 0)
+			RBX_LOG("load: free user %u KB cdram %u KB phycont %u KB (heap %u KB; big blocks still held %d, %d "
+				"of them cdram)", fm.size_user >> 10, fm.size_cdram >> 10, fm.size_phycont >> 10,
+				_newlib_heap_size_user >> 10, live, s_big_cdram);
+	}
+#endif
 	s_ld.rc = rbx_init(&s_ld.cfg->c);
 	__atomic_store_n(&s_ld.done, 1, __ATOMIC_RELEASE);
 	return sceKernelExitDeleteThread(0);
@@ -566,14 +606,25 @@ enum { GAME_LIST, GAME_EXIT };
 static char s_notice[256]; // shown in the game list next time (a game that did not start)
 
 // one game from loading to its end. Returns GAME_LIST (back to the game list) or GAME_EXIT (the app exits)
+#ifdef RBX_MEMTRACK   // (the leak finder: the blocks a game left, by caller)
+void rbx_memtrack_begin(void);
+void rbx_memtrack_report(const char *tag);
+#define HM(tag) do { if (!strcmp(tag, "a_enter")) rbx_memtrack_begin(); else if (!strcmp(tag, "k_core")) rbx_memtrack_report(tag); } while (0)
+#elif defined(RBX_HEAPMARK)   // (the heap in use at the game's steps: what a game leaves behind)
+#define HM(tag) RBX_LOG("heapmark %s %u", tag, (unsigned)mallinfo().uordblks)
+#else
+#define HM(tag) ((void)0)
+#endif
 static int run_game(const rbx_game_found *game)
 {
+	HM("a_enter");
 	const char *set = rbx_core_game_set(game->game);
 	RBX_LOG("game: %s", set);
 	// the loading screen first (the game's settings are read under it, written once the game is up)
 	rbx_loading_title(rbx_core_game_title(game->game));
 	rbx_loading_progress(0);
 	rbx_settings_load_game(set);
+	HM("b_settings");
 	fe_config cfg = {
 		.c = {
 			.set = set,
@@ -622,12 +673,14 @@ static int run_game(const rbx_game_found *game)
 	}
 #endif
 	(void)t_load;
+	HM("c_core");
 	rbx_loading_set(950);
 	rbx_settings_save(); // remember last game (even without opening the menu)
 	// (the call outside RBX_LOG: release builds drop the macro and its arguments, and no cheats were read)
 	const int ncheats = rbx_core_cheats_load(RBX_DATA_DIR "cheats/");
 	RBX_LOG("core: cheats %d (" RBX_DATA_DIR "cheats/)", ncheats);
 	(void)ncheats;
+	HM("c1_cheats");
 	if (g_settings.dip_count > 0)
 		rbx_core_dip_set_raw(g_settings.dip, g_settings.dip_count);
 	rbx_core_set_start_stage(g_settings.start_stage);
@@ -639,23 +692,31 @@ static int run_game(const rbx_game_found *game)
 	rbx_present_set_board(rbx_game_board(rbx_running_game()));   // (the frame buffer's Auto: on for the CV1000)
 	rbx_video_set_screen(sw, sh, sflags);
 	rbx_fps_reset_frames();
+	HM("c2_screen");
 	rbx_menu_set_game(set, rbx_core_game_name(), rbx_core_button_count());
+	HM("c3_menuset");
 #ifdef RBX_ENABLE_LOG
 	rbx_menu_bench();
 #endif
+	HM("c4_bench");
 	rbx_loading_progress(1000);
 	rbx_loading_done();
+	HM("d_loaded");
 
 	if (rbx_video_init() != 0) {
 		snprintf(s_notice, sizeof(s_notice), T("%s did not start\nvideo init failed"), set);
 		rbx_video_fini();
 		rbx_core_exit();
+		jit_game_end();
 		return GAME_LIST;
 	}
 	// bezel artwork (user artwork/<set>.png, else the parent set, else the app's blank artwork)
 	rbx_video_set_art(set, rbx_core_game_parent(game->game));
 	rbx_video_set_marquee(set, rbx_core_game_parent(game->game));
+	HM("e_video");
 	rbx_audio_init();
+	// (ADR-460) the sound carried over a stall only on the Cave boards (user 12-07: elsewhere it drags)
+	rbx_audio_set_gap(!strcmp(rbx_module_id(rbx_game_module(game->game)), "cave"));
 	rbx_medal_start(); // (medal games: cabinet panels beside the picture)
 	s_ym_worker = 0;
 	if (cfg.render_threaded && rbx_video_start_render_thread() != 0)
@@ -666,6 +727,7 @@ static int run_game(const rbx_game_found *game)
 		s_ym_worker = 1;
 	rbx_sampler_start();   // (the data folder's "prof" / "profhi": the emulation thread's activity sampled, ADR-155)
 	rbx_threads_start_io();   // (a game reading a ROM region from its file: the reads ahead on a worker, ADR-160)
+	HM("f_threads");
 	frame_buffer_apply(&cfg);   // (ADR-195: the present thread, before the first frame)
 
 	const int alen = RBX_RESAMPLE_MAX_IN; // (stereo samples per frame at most: about 800 at 48kHz, several frames' after a late worker)
@@ -694,6 +756,7 @@ static int run_game(const rbx_game_found *game)
 		// options screen: the game is paused while open and the menu is drawn over the last frame
 		if (!menu_open && rbx_menu_should_open(buttons | (rbx_touch_menu_take() ? (SCE_CTRL_SELECT | SCE_CTRL_START) : 0))) {
 			rbx_present_drain();   // (ADR-195: the frames posted shown; the menu draws on this thread)
+			rbx_core_paused();     // (ADR-574: a driver's file writes that would stall play)
 			menu_open = 1;
 			RBX_LOG("menu: open f%llu", (unsigned long long)emu_frames);
 			rbx_fps_hide(); // (it covered the menu, e.g. Done of the touch layout editor)
@@ -841,7 +904,29 @@ static int run_game(const rbx_game_found *game)
 		{
 			const int n = rbx_core_run_frame(fb, pitch, audio, alen);
 			rbx_prof_set(RBX_PA_FE_AUDIO);
+#ifdef RBX_ENABLE_LOG
+			{   // (the push's own time: its share in the sampler's "fe audio" looked large for ~800 pairs)
+				static uint64_t sum_a;
+				static uint32_t max_a, cnt_a, in_a;
+				const uint64_t ta = rbx_time_us();
+				rbx_audio_push(audio, n);
+				const uint32_t da = (uint32_t)(rbx_time_us() - ta);
+				sum_a += da;
+				in_a += (uint32_t)n;
+				if (da > max_a)
+					max_a = da;
+				if (++cnt_a == 600) {
+					extern uint32_t g_audio_push_us[2];
+					RBX_LOG("fe audio: push %.1f us a frame (max %u; resample %.1f, gain %.1f), %.0f pairs in", sum_a / 600.0,
+					        (unsigned)max_a, g_audio_push_us[0] / 600.0, g_audio_push_us[1] / 600.0, in_a / 600.0);
+					g_audio_push_us[0] = g_audio_push_us[1] = 0;
+					sum_a = 0;
+					max_a = cnt_a = in_a = 0;
+				}
+			}
+#else
 			rbx_audio_push(audio, n);
+#endif
 			rbx_prof_set(RBX_PA_FRONT);
 			{   // (a board that narrows its screen while running: show that part of the buffer)
 				int vw, vh, vf;
@@ -850,30 +935,44 @@ static int run_game(const rbx_game_found *game)
 			}
 		}
 		emu_frames++;
+		if (cfg.render_threaded)
+			rbx_video_render_follow();   // (ADR-446: the board may move the render thread between CPU0 and CPU2)
 		{
 			const uint32_t w = g_core_wait_us[0];
 			g_core_wait_us[0] = 0;
 			const uint32_t all = (uint32_t)(rbx_time_us() - t0);
 			rbx_perf_record(RBX_PERF_EMU, all > w ? all - w : 0);
 			rbx_perf_record(RBX_PERF_SOUND, w);
+			// (the emulation thread's drawing for the render thread while it waited for it: in the busy "emu" slot)
+			const uint32_t help = rbx_emu_help_us;
+			rbx_emu_help_us = 0;
 #ifdef RBX_ENABLE_LOG
 			if (w > 8000)   // (a long wait: on what)
-				RBX_LOG("wait: f%u %.1f ms: render %.1f aux %.1f aux2 %.1f aux3 %.1f driver %.1f other %.1f", (unsigned)emu_frames,
-					w / 1000.0, s_wait_site_us[1] / 1000.0, s_wait_site_us[2] / 1000.0, s_wait_site_us[3] / 1000.0,
-					s_wait_site_us[4] / 1000.0, s_wait_site_us[5] / 1000.0, s_wait_site_us[0] / 1000.0);
+				RBX_LOG("wait: f%u %.1f ms: render %.1f aux %.1f aux2 %.1f aux3 %.1f driver %.1f other %.1f (help %.1f)",
+					(unsigned)emu_frames, w / 1000.0, s_wait_site_us[1] / 1000.0, s_wait_site_us[2] / 1000.0,
+					s_wait_site_us[3] / 1000.0, s_wait_site_us[4] / 1000.0, s_wait_site_us[5] / 1000.0,
+					s_wait_site_us[0] / 1000.0, help / 1000.0);
+			else if (all - w > 17000 && help > 1000)   // (a long busy frame that drew for the render thread)
+				RBX_LOG("busy: f%u %.1f ms, of it drawing for the render thread %.1f, waits %.1f", (unsigned)emu_frames,
+					(all - w) / 1000.0, help / 1000.0, w / 1000.0);
 			{	// (the emulation thread's waits by site, averaged over 300 frames: what the "sound" slot of the perf is)
-				static uint64_t sum[6];
+				static uint64_t sum[6], sum_h;
 				static unsigned nf;
 				for (int i = 0; i < 6; i++)
 					sum[i] += s_wait_site_us[i];
+				sum_h += help;
 				if (++nf == 300) {
-					RBX_LOG("waits: render %.2f aux %.2f aux2 %.2f aux3 %.2f driver %.2f other %.2f ms/frame",
-						sum[1] / 300000.0, sum[2] / 300000.0, sum[3] / 300000.0, sum[4] / 300000.0, sum[5] / 300000.0,
-						sum[0] / 300000.0);
+					RBX_LOG("waits: render %.2f aux %.2f aux2 %.2f aux3 %.2f driver %.2f other %.2f ms/frame; help %.2f in the "
+						"frame, %.2f after it", sum[1] / 300000.0, sum[2] / 300000.0, sum[3] / 300000.0, sum[4] / 300000.0,
+						sum[5] / 300000.0, sum[0] / 300000.0, sum_h / 300000.0, s_post_help_us / 300000.0);
 					memset(sum, 0, sizeof(sum));
+					sum_h = 0;
+					s_post_help_us = 0;
 					nf = 0;
 				}
 			}
+#else
+			(void)help;
 #endif
 			memset(s_wait_site_us, 0, sizeof(s_wait_site_us));
 		}
@@ -901,8 +1000,14 @@ static int run_game(const rbx_game_found *game)
 		// core, a frame shown late now and then: Scramble Spirits 57 fps in light scenes; the helpers draw them)
 		if (cfg.render_threaded && !rbx_render_help_cpu1() && rbx_time_us() - t0 < RENDER_HELP_US) {
 			rbx_prof_set(RBX_PA_VIDEO_OUT);   // (the sampled activity, ADR-155)
+#ifdef RBX_ENABLE_LOG
+			const uint64_t th = rbx_time_us();
+#endif
 			while (rbx_render_help_one(1))
 				;
+#ifdef RBX_ENABLE_LOG
+			s_post_help_us += (uint32_t)(rbx_time_us() - th);   // (outside the perf slots: the "waits" line's "after")
+#endif
 		}
 	show:;
 		const uint64_t tf0 = rbx_time_us();
@@ -996,23 +1101,31 @@ static int run_game(const rbx_game_found *game)
 	// starts from scratch, as a fresh launch would; the harness checks it hashes the same, RBX_PRERUN)
 	// (the present thread first, ADR-195: it draws the layers hidden below and may wait for the render thread's frame;
 	// the frames posted are shown)
+	HM("g_end");
 	rbx_present_stop();
 	rbx_audio_set_extra_frames(0);
 	rbx_present_set_board(NULL);
+	HM("g1_present");
 	rbx_menu_hide();
 	rbx_fps_hide();
 	rbx_medal_stop();
 	rbx_touch_overlay_update(1);
+	HM("g2_hide");
 	rbx_sampler_stop();
 	rbx_threads_stop_io();
 	rbx_threads_stop();
 	rbx_video_stop_render_thread();
+	HM("h_stopped");
 	s_ym_worker = 0;
 	rbx_input_release();
 	free(audio);
 	rbx_audio_fini();
+	HM("i_audio");
 	rbx_video_fini();
+	HM("j_video");
 	rbx_core_exit();
+	jit_game_end();
+	HM("k_core");
 	{
 		SceKernelFreeMemorySizeInfo fm;
 		fm.size = sizeof(fm);

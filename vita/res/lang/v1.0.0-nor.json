@@ -1,0 +1,15 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Details": "Detaljer",
+  "Author": "Forfatter",
+  "Minimum version": "Minste versjon",
+  "Size": "Størrelse",
+  "Install": "Installer",
+  "Delete": "Slett",
+  "Delete %s?": "Slette %s?",
+  "No description": "Ingen beskrivelse"
+ }
+}

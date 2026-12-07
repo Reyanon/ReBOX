@@ -461,6 +461,29 @@ static inline uint8_t v30_rd_op(nec_t *S, uint32_t a)
 #undef ADDR
 #undef XA_ON
 
+// V20 (the V30's instructions, its own cycle counts and prefetch queue)
+#define NEC_CORE_V33 0
+#define NEC_CORE_V35 0
+#define NEC_CORE_V20 1
+#define PFX(n) v20_##n
+#define ADDR(S, a) NEC_V_ADDR(a)
+#define XA_ON(S) 0
+static inline uint8_t v20_rd_op(nec_t *S, uint32_t a)
+{
+	a &= 0xfffff;
+	const uint8_t *p = S->omap[a >> 12];
+	if (!p)
+		p = S->rmap[a >> 12];
+	return p ? p[a & 0xfff] : S->read8(a);
+}
+#include "nec_core.inc"
+#undef NEC_CORE_V33
+#undef NEC_CORE_V35
+#undef NEC_CORE_V20
+#undef PFX
+#undef ADDR
+#undef XA_ON
+
 // V33
 #define NEC_CORE_V33 1
 #define NEC_CORE_V35 0
@@ -660,7 +683,7 @@ static int nec_idle_probe(nec_t *c, int64_t end)
 		if (idle_rep(c))
 			break;
 		c->slice = 1;
-		const int used = c->chip == NEC_V33 ? v33_run(c, 1) : v30_run(c, 1);
+		const int used = c->chip == NEC_V33 ? v33_run(c, 1) : c->chip == NEC_V20 ? v20_run(c, 1) : v30_run(c, 1);
 		c->total += used;
 		c->slice = 0;
 		c->ic = 0;
@@ -872,7 +895,7 @@ void nec_run_until(nec_t *c, int64_t end)
 			int64_t n64 = end - c->total;
 			const int n = n64 > 0x40000000 ? 0x40000000 : (int)n64;
 			c->slice = n;
-			c->total += c->chip == NEC_V33 ? v33_run(c, n) : v30_run(c, n);
+			c->total += c->chip == NEC_V33 ? v33_run(c, n) : c->chip == NEC_V20 ? v20_run(c, n) : v30_run(c, n);
 			c->slice = 0;
 			c->ic = 0;
 			if (c->stop) {   // (1: a handler's abort; 2: a polling loop to probe, nec_idle_probe)

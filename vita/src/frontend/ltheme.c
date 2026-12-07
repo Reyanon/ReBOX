@@ -356,6 +356,17 @@ void rbx_lt_defaults(rbx_ltheme *t)
 	t->rsnap.op = 1.0f;
 	t->star = 1;
 	t->scrollbar = 1;
+	t->index = 1;
+	t->idx_size = 32;
+	t->idx_zoom = 1;
+	t->idx_zmax = 1.45f;
+	t->idx_zmin = 0.6f;
+	t->idx_op = 0.8f;
+	t->idx_sop = 0.4f;
+	t->idx_sc = 1.0f;
+	t->idx_ssc = 0.8f;
+	t->idx_rad = 0.34f;
+	t->idx_fill = t->idx_border = t->idx_color = t->idx_focus = col_k(RBX_LT_C_NONE);
 	t->fade = 20;
 	t->row_indent = 48;
 	t->row_inset = 12;
@@ -393,6 +404,7 @@ void rbx_lt_defaults(rbx_ltheme *t)
 	t->ft_text_scale = 1.0f;
 	t->ft_x = 16;
 	t->ft_gap = 8;
+	t->ft_y = -1;
 	for (int o = 0; o < RBX_LT_O_COUNT; o++) {
 		t->obj[o].z = 20 + o;
 		t->obj[o].border = o == RBX_LT_O_SNAP;
@@ -722,6 +734,27 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		}
 		t->star = j_bool(l, "star", 1);
 		t->scrollbar = j_bool(l, "scrollbar", 1);
+		{	// "index": true / false (unset: shown), or { "show", "size", "zoom", "zoom_max", "zoom_min", "opacity",
+			// "scroll_opacity", "text_scale", "scroll_text_scale", "radius", "fill", "border", "color", "focus" }
+			const int ix = j_obj(l, "index");
+			if (ix >= 0) {
+				t->index = j_bool(ix, "show", 1);
+				t->idx_size = j_int(ix, "size", 32, 20, 60);
+				t->idx_zoom = j_bool(ix, "zoom", 1);
+				t->idx_zmax = j_float(ix, "zoom_max", 1.45f, 1.0f, 2.0f);
+				t->idx_zmin = j_float(ix, "zoom_min", 0.6f, 0.3f, 1.0f);
+				t->idx_op = j_float(ix, "opacity", 0.8f, 0.1f, 1.0f);
+				t->idx_sop = j_float(ix, "scroll_opacity", 0.4f, 0.1f, 1.0f);
+				t->idx_sc = j_float(ix, "text_scale", 1.0f, 0.5f, 2.0f);
+				t->idx_ssc = j_float(ix, "scroll_text_scale", 0.8f, 0.5f, 2.0f);
+				t->idx_rad = j_float(ix, "radius", 0.34f, 0.0f, 0.5f);
+				t->idx_fill = j_col(ix, "fill", t->idx_fill);
+				t->idx_border = j_col(ix, "border", t->idx_border);
+				t->idx_color = j_col(ix, "color", t->idx_color);
+				t->idx_focus = j_col(ix, "focus", t->idx_focus);
+			} else
+				t->index = j_bool(l, "index", 1);   // (false only hides it)
+		}
 		t->fade = j_int(l, "fade", 20, 0, 60);
 		t->row_upper = j_bool(l, "uppercase", 0);
 		t->row_indent = j_int(l, "text_indent", 48, 8, 200);
@@ -775,6 +808,7 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 			t->ft_align = pick(j_str(o, "align"), al, 3, 0);
 			t->ft_x = j_int(o, "x", 16, 0, SCR_W - 40);
 			t->ft_gap = j_int(o, "gap", 8, 0, 80);
+			t->ft_y = j_int(o, "y", -1, -1, SCR_H - 20);   // (the buttons' row anywhere on the screen; unset: in the band)
 			t->ft_upper = j_bool(o, "uppercase", 0);
 		}
 		t->ft_band = j_col(o, "band", t->ft_band);
@@ -951,12 +985,12 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		t->bgs_hide = j_int(o, "hide_ui_after", 0, 0, 600);
 	}
 	{	// "group": the list's grouping (machine, year, genre, publisher, all) set when the theme is put in use; "lock": fixed
-		static const char *const gm[6] = { "machine", "year", "genre", "publisher", "all", "hardware" };   // (settings.h RBX_GROUP_*)
+		static const char *const gm[8] = { "machine", "year", "genre", "publisher", "all", "hardware", "maker", "gamemaker" };   // (settings.h RBX_GROUP_*)
 		const int g = j_get(root, "group");
 		if (g >= 0 && s_j[g].type == J_STR)
-			t->grp_mode = pick(s_j[g].str, gm, 6, -1);
+			t->grp_mode = pick(s_j[g].str, gm, 8, -1);
 		else if (g >= 0 && s_j[g].type == J_OBJ) {
-			t->grp_mode = pick(j_str(g, "mode"), gm, 6, -1);
+			t->grp_mode = pick(j_str(g, "mode"), gm, 8, -1);
 			t->grp_lock = t->grp_mode >= 0 && j_bool(g, "lock", 0);
 		}
 	}

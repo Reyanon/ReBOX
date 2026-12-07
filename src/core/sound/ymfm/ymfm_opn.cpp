@@ -1322,6 +1322,25 @@ void ym2608::write(uint32_t offset, uint8_t data)
 //  generate - generate one sample of sound
 //-------------------------------------------------
 
+// ReBOX: as generate() without the output (the timers aside, what a read sees: the ADPCM-B status bits)
+void ym2608::clock_status(uint32_t numsamples)
+{
+	uint32_t clocks = 0;
+	for (uint32_t samp = 0; samp < numsamples; samp++)
+	{
+		const uint32_t idx = m_ssg_resampler.sampindex() + samp;
+		const uint32_t n = (m_fm_samples_per_output != 0) ? (idx % m_fm_samples_per_output == 0 ? 1 : 0)
+		                                                  : (idx % 3 == 0 || idx % 3 == 1 ? 1 : 0);
+		for (uint32_t k = 0; k < n; k++)
+		{
+			clocks++;
+			m_adpcm_b.clock();
+		}
+	}
+	m_fm.count_clocks(clocks);
+	m_ssg_resampler.advance(numsamples);
+}
+
 void ym2608::generate(output_data *output, uint32_t numsamples)
 {
 	// FM output is just repeated the prescale number of times; note that

@@ -77,6 +77,7 @@ typedef struct {
 	float pre_highlight_factor;   // (set_highlight_factor: 0 the default 1 / 0.6)
 	int pre_shadow_red;         // (surpratk's palette_w: the shadow pens with only red at 0.6)
 	int pre_k245_prishadow;     // (K053244 set_priority_shadows(true))
+	int pre_tile_mirror;        // (the layers drawn with K056832_DRAW_FLAG_MIRROR: lethal)
 	k053250_t *k53250;    // (the sub layer 1 a K053250: metamrph; NULL none)
 	// (the sub layer 1 a K053936 ROZ (K053936GP_0_zoom_draw) the board draws into the RGB frame: dadandrn, gaiapols;
 	// frame: the visible area (VIS_W wide from VIS_X0, VIS_Y0), colorbase: the K055555's SUB1 palette index)

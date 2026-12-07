@@ -990,10 +990,10 @@ static const rbx_ipt_field viper_ipf_jpark3[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 24, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog viper_ipa_jpark3[] = {
-	{ 34, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 36, 15, 1, 1, 0x20, 0x1af, 0 },
-	{ 38, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 40, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 34, 15, 1, 1, 0xe0, 0x510, 0, 1, 1.0f, 0.0f },
+	{ 36, 15, 1, 1, 0x20, 0x1af, 0, 2, 1.0f, 0.0f },
+	{ 38, 15, 1, 1, 0xe0, 0x510, 0, 1, 1.0f, 0.0f },
+	{ 40, 15, 1, 1, 0x20, 0x1af, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_jpark3[] = {
@@ -1332,10 +1332,10 @@ static const rbx_ipt_field viper_ipf_mocapglf[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog viper_ipa_mocapglf[] = {
-	{ 36, 15, 1, 1, 0x0, 0xffff, 0 },
-	{ 37, 15, 1, 1, 0x0, 0xffff, 0 },
-	{ 38, 15, 1, 1, 0x0, 0xffff, 0 },
-	{ 39, 15, 1, 1, 0x0, 0xffff, 0 },
+	{ 36, 15, 1, 1, 0x0, 0xffff, 0, 2, -1.0f, 0.0f },
+	{ 37, 15, 1, 1, 0x0, 0xffff, 0, 1, 1.0f, 0.0f },
+	{ 38, 15, 1, 1, 0x0, 0xffff, 0, 2, -1.0f, 0.0f },
+	{ 39, 15, 1, 1, 0x0, 0xffff, 0, 1, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_mocapglf[] = {
@@ -1451,10 +1451,10 @@ static const rbx_ipt_field viper_ipf_p911[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog viper_ipa_p911[] = {
-	{ 37, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 39, 15, 1, 1, 0x20, 0x1af, 0 },
-	{ 41, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 43, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 37, 15, 1, 1, 0xe0, 0x510, 0, 2, -1.0f, 0.0f },
+	{ 39, 15, 1, 1, 0x20, 0x1af, 0, 1, 1.0f, 0.0f },
+	{ 41, 15, 1, 1, 0xe0, 0x510, 0, 2, -1.0f, 0.0f },
+	{ 43, 15, 1, 1, 0x20, 0x1af, 0, 1, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_p911[] = {
@@ -1570,10 +1570,10 @@ static const rbx_ipt_field viper_ipf_p9112[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog viper_ipa_p9112[] = {
-	{ 37, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 39, 15, 1, 1, 0x20, 0x1af, 0 },
-	{ 41, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 43, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 37, 15, 1, 1, 0xe0, 0x510, 0, 2, -1.0f, 0.0f },
+	{ 39, 15, 1, 1, 0x20, 0x1af, 0, 1, 1.0f, 0.0f },
+	{ 41, 15, 1, 1, 0xe0, 0x510, 0, 2, -1.0f, 0.0f },
+	{ 43, 15, 1, 1, 0x20, 0x1af, 0, 1, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_p9112[] = {
@@ -2356,10 +2356,10 @@ static const rbx_ipt_field viper_ipf_wcombat2p[] = {
 	{ 0xffff, 0xffff, RBX_IPT_UNUSED, 1, 0, 0, "", 38, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog viper_ipa_wcombat2p[] = {
-	{ 37, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 39, 15, 1, 1, 0x20, 0x1af, 0 },
-	{ 41, 15, 1, 1, 0xe0, 0x510, 0 },
-	{ 43, 15, 1, 1, 0x20, 0x1af, 0 },
+	{ 37, 15, 1, 1, 0xe0, 0x510, 0, 1, 1.0f, 0.0f },
+	{ 39, 15, 1, 1, 0x20, 0x1af, 0, 2, 1.0f, 0.0f },
+	{ 41, 15, 1, 1, 0xe0, 0x510, 0, 1, 1.0f, 0.0f },
+	{ 43, 15, 1, 1, 0x20, 0x1af, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port viper_ipp_wcombat2p[] = {

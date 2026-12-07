@@ -1,0 +1,48 @@
+{
+"name":"Enerdyne Technologies Inc.",
+"order":100,
+"games":[
+{
+"rompath":"/roms/amspdwy.zip",
+"title":"American Speedway (set 1)",
+"board":"amspdwy.cpp",
+"publisher":"Enerdyne Technologies Inc.",
+"year":"1987",
+"genre":"Driving",
+"port":"amspdwy",
+"marquee":"/marquee/amspdwy.png",
+"snap":"/snap/amspdwy.png",
+"video":"/video/amspdwy.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/promutrv.zip",
+"title":"Progressive Music Trivia (Question set 1)",
+"board":"ettrivia.cpp",
+"publisher":"Enerdyne Technologies Inc.",
+"year":"1985",
+"genre":"Quiz",
+"port":"ettrivia",
+"marquee":"/marquee/promutrv.png",
+"snap":"/snap/promutrv.png",
+"video":"/video/promutrv.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/strvmstr.zip",
+"title":"Super Trivia Master",
+"board":"ettrivia.cpp",
+"publisher":"Enerdyne Technologies Inc.",
+"year":"1986",
+"genre":"Quiz",
+"port":"ettrivia",
+"marquee":"/marquee/strvmstr.png",
+"snap":"/snap/strvmstr.png",
+"video":"/video/strvmstr.mp4",
+"description":null,
+"moved":true
+}
+]
+}

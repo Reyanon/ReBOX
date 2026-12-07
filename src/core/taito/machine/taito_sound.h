@@ -9,7 +9,7 @@
 #define RBX_TAITO_SOUND_H
 
 #include <stdint.h>
-#include "taitosnd.h"
+#include "../../machine/taitosnd.h"
 #include "../../sound/rbx_ym.h"
 
 enum {

@@ -18,7 +18,7 @@ typedef struct {
 
 // Fill out with all games in board order (table order), look up "<set>.zip" in dirs (first folder found, names
 // case-insensitive). Up to 16 folders. *npresent = games with ROMs
-#define RBX_GAMES_MAX 8192   // (1179 sets on 11-03: the list cut the last boards at 1024; 4117 on 11-09 cut at 4096)
+#define RBX_GAMES_MAX 16384   // (1179 sets on 11-03: the list cut the last boards at 1024; 4117 on 11-09 cut at 4096; 12-05: 8029 sets + the boards not ported yet cut at 8192)
 int rbx_games_scan(const char *const *dirs, int ndirs, rbx_game_found *out, int max, int *npresent);
 // the folders' zip names kept in files in dir (made by every folder read); use: rbx_games_scan takes the names from them
 // when there (a folder of 40,848 zips takes ~135 s to read on the Vita), else reads the folder

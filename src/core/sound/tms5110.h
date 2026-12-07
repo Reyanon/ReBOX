@@ -7,7 +7,7 @@
     One output sample is 80 chip clocks (MAME's stream at clock / 80); tms5110_process makes n samples as MAME's
     put_int(.., 32768) in 16-bit units. The caller keeps the order of pin writes and samples (MAME brings the
     stream up to date before every ctl_w / pdc_w).
-    Left out: the other variants' tables (TMC0281, CD2801 ...), the M58817 status, ctl_r.
+    Left out: the other variants' tables (TMC0281D, CD2801 ...), the M58817 status. The TMS5100 (T0280B / T0281A table) for Century CVS.
 */
 #ifndef RBX_TMS5110_H
 #define RBX_TMS5110_H
@@ -38,12 +38,16 @@ typedef struct tms5110_t {
 	void *user;
 	void (*m0)(void *user, int state);
 	int (*data)(void *user);
+	const void *coeff;   // (the variant's tables: TMS5110A unless tms5110_set_tms5100)
 } tms5110_t;
 
 #define TMS5110_STATE_SIZE ((uint32_t)offsetof(tms5110_t, state_end))
 
 void tms5110_init(tms5110_t *t);   // (device_start + device_reset; set the callbacks after)
 void tms5110_reset(tms5110_t *t);
+// the TMS5100 (TMC0281) instead: MAME's T0280B_0281A_coeff tables (after tms5110_init)
+void tms5110_set_tms5100(tms5110_t *t);
+uint8_t tms5110_ctl_r(const tms5110_t *t);   // (MAME ctl_r; bring the samples up to date first)
 void tms5110_ctl_w(tms5110_t *t, uint8_t data);
 void tms5110_pdc_w(tms5110_t *t, int state);
 void tms5110_process(tms5110_t *t, int16_t *out, int n);

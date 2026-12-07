@@ -1,0 +1,48 @@
+{
+"name":"Cal Omega",
+"order":100,
+"games":[
+{
+"rompath":"/roms/comg175.zip",
+"title":"Cal Omega - Game 17.51 (Gaming Draw Poker, Sch 07-0T)",
+"board":"calomega.cpp",
+"publisher":"Cal Omega",
+"year":"1984",
+"genre":"Gambling",
+"port":"calomega",
+"marquee":"/marquee/comg175.png",
+"snap":"/snap/comg175.png",
+"video":"/video/comg175.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/comg239.zip",
+"title":"Cal Omega - Game 23.9 (Gaming Draw Poker)",
+"board":"calomega.cpp",
+"publisher":"Cal Omega",
+"year":"1985",
+"genre":"Gambling",
+"port":"calomega",
+"marquee":"/marquee/comg239.png",
+"snap":"/snap/comg239.png",
+"video":"/video/comg239.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/comg240.zip",
+"title":"Cal Omega - Game 24.0 (Gaming Draw Poker, hold)",
+"board":"calomega.cpp",
+"publisher":"Cal Omega",
+"year":"1985",
+"genre":"Gambling",
+"port":"calomega",
+"marquee":"/marquee/comg240.png",
+"snap":"/snap/comg240.png",
+"video":"/video/comg240.mp4",
+"description":null,
+"moved":true
+}
+]
+}

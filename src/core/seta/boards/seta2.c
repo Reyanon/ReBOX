@@ -1124,8 +1124,11 @@ static void read_controls(void)
 {
 	if (s_m->kind == K_SAMSHOOT)
 		for (int p = 0; p < 2; p++) {   // (PORT_MINMAX(0x25, 0xc5) and (0x0800, 0xf800))
-			int x = s_st.gun[p][0] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_X);
-			int y = s_st.gun[p][1] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_Y);
+			int x, y;   // (the frontend's aim, else the moves)
+			if (!rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_X, &x))
+				x = s_st.gun[p][0] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_X);
+			if (!rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_Y, &y))
+				y = s_st.gun[p][1] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_Y);
 			s_st.gun[p][0] = x < 0x25 ? 0x25 : x > 0xc5 ? 0xc5 : x;
 			s_st.gun[p][1] = y < 0x08 ? 0x08 : y > 0xf8 ? 0xf8 : y;
 		}

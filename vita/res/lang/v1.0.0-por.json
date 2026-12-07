@@ -1,0 +1,15 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Details": "Detalhes",
+  "Author": "Autor",
+  "Minimum version": "Versão mínima",
+  "Size": "Tamanho",
+  "Install": "Instalar",
+  "Delete": "Excluir",
+  "Delete %s?": "Excluir %s?",
+  "No description": "Sem descrição"
+ }
+}

@@ -831,8 +831,11 @@ static void guns(void)
 {
 	if (!s_has_gun)
 		return;
-	int x = t->gunx + rbx_analog_dpad(1, RBX_IPT_LIGHTGUN_X, 4);
-	int y = t->guny + rbx_analog_dpad(1, RBX_IPT_LIGHTGUN_Y, 4);
+	int x, y;   // (the frontend's aim, else the moves)
+	if (!rbx_gun_abs(1, RBX_IPT_LIGHTGUN_X, &x))
+		x = t->gunx + rbx_analog_dpad(1, RBX_IPT_LIGHTGUN_X, 4);
+	if (!rbx_gun_abs(1, RBX_IPT_LIGHTGUN_Y, &y))
+		y = t->guny + rbx_analog_dpad(1, RBX_IPT_LIGHTGUN_Y, 4);
 	t->gunx = x < 0 ? 0 : x > 255 ? 255 : x;
 	t->guny = y < 0 ? 0 : y > 239 ? 239 : y;
 }

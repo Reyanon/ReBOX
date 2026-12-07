@@ -45,7 +45,35 @@ int tc0100scn_init(tc0100scn_t *c, const uint8_t *gfx, uint32_t size, int layout
 	c->screen_w = 320;
 	c->screen_h = 256;
 	c->pen_base = 0;
+	c->col_shift = 4;
 	tc0100scn_reset(c);
+	return 0;
+}
+
+int tc0620scc_init(tc0100scn_t *c, const uint8_t *lo, uint32_t lo_size, const uint8_t *hi, uint32_t hi_size)
+{
+	// MAME tc0620scc_device::device_start: the low 4 bits from gfx_8x8x4_packed_msb, bits 4-5 from the "hi_gfx" 2bpp
+	// layout (bit pair per pixel, MSB first), colour granularity 64
+	if (tc0100scn_init(c, lo, lo_size, TC0100SCN_4BPP))
+		return -1;
+	uint8_t *t = c->owned, *used = t + (size_t)c->ntiles * 64;
+	for (uint32_t i = 0; i < c->ntiles; i++) {
+		uint8_t *d = t + (size_t)i * 64, any = 0, all = 1;
+		for (int y = 0; y < 8; y++)
+			for (int x = 0; x < 8; x++) {
+				uint32_t o = i * 128 + y * 16 + x * 2;   // bit offset
+				uint8_t h = 0;
+				if (hi && (o >> 3) < hi_size)
+					h = (uint8_t)(((hi[o >> 3] >> (7 - (o & 7))) & 1) << 5 | ((hi[o >> 3] >> (6 - (o & 7))) & 1) << 4);
+				uint8_t p = (uint8_t)(d[y * 8 + x] | h);
+				d[y * 8 + x] = p;
+				any |= p;
+				if (!p)
+					all = 0;
+			}
+		used[i] = (uint8_t)((any != 0) | all << 1);
+	}
+	c->col_shift = 6;
 	return 0;
 }
 
@@ -85,7 +113,7 @@ static inline uint32_t tile_code(const tc0100scn_t *c, uint32_t code)
 
 // one run of a tile row: full = every pixel (opaque draw or a tile without pen 0), else pen 0 transparent
 static inline void put_run(uint16_t *d, uint8_t *p, const uint8_t *src, int px, int step, int fx, uint16_t col, int run,
-                           uint8_t prio, int full)
+                           uint8_t prio, int full, uint8_t keep)
 {
 	if (full) {
 		if (step > 0 && !fx)
@@ -94,23 +122,23 @@ static inline void put_run(uint16_t *d, uint8_t *p, const uint8_t *src, int px, 
 		else
 			for (int i = 0; i < run; i++, px += step)
 				d[i] = (uint16_t)(col | src[px ^ fx]);
-		if (prio)
+		if (prio || !keep)
 			for (int i = 0; i < run; i++)
-				p[i] |= prio;
+				p[i] = (uint8_t)((p[i] & keep) | prio);
 		return;
 	}
 	for (int i = 0; i < run; i++, px += step) {
 		uint8_t pen = src[px ^ fx];
 		if (pen) {
 			d[i] = (uint16_t)(col | pen);
-			p[i] |= prio;
+			p[i] = (uint8_t)((p[i] & keep) | prio);
 		}
 	}
 }
 
 // one screen row of a ROM tile layer: logical tilemap row ly, column lx (stepping +1 / -1)
 static void bg_row(const tc0100scn_t *c, const uint16_t *map, int cols, int wmask, int ly, int lx, int step, int colbank,
-                   uint16_t *d, uint8_t *p, int n, uint8_t prio, int opaque)
+                   uint16_t *d, uint8_t *p, int n, uint8_t prio, int opaque, uint8_t keep)
 {
 	const uint16_t *row = map + (ly >> 3) * cols * 2;
 	int py = ly & 7;
@@ -127,8 +155,8 @@ static void bg_row(const tc0100scn_t *c, const uint16_t *map, int cols, int wmas
 			uint16_t attr = e[0];
 			int fx = (attr & 0x4000) ? 7 : 0, fy = (attr & 0x8000) ? 7 : 0;
 			const uint8_t *src = c->tiles + (size_t)code * 64 + ((py ^ fy) << 3);
-			uint16_t col = (uint16_t)(((((attr & 0xff) + colbank) & 0xff) << 4) + c->pen_base);
-			put_run(d + x, p + x, src, px, step, fx, col, run, prio, opaque || (used & 2));
+			uint16_t col = (uint16_t)(((((attr & 0xff) + colbank) & 0xff) << c->col_shift) + c->pen_base);
+			put_run(d + x, p + x, src, px, step, fx, col, run, prio, opaque || (used & 2), keep);
 		}
 		x += run;
 		lx = (lx + step * run) & wmask;
@@ -137,7 +165,7 @@ static void bg_row(const tc0100scn_t *c, const uint16_t *map, int cols, int wmas
 
 // one screen row of the text layer (2bpp characters in RAM)
 static void tx_row(const tc0100scn_t *c, const uint16_t *map, const uint16_t *chars, int cols, int wmask, int ly, int lx,
-                   int step, uint16_t *d, uint8_t *p, int n, uint8_t prio, int opaque)
+                   int step, uint16_t *d, uint8_t *p, int n, uint8_t prio, int opaque, uint8_t keep)
 {
 	const uint16_t *row = map + (ly >> 3) * cols;
 	int py = ly & 7;
@@ -151,13 +179,13 @@ static void tx_row(const tc0100scn_t *c, const uint16_t *map, const uint16_t *ch
 		int fx = (attr & 0x4000) ? 7 : 0, fy = (attr & 0x8000) ? 7 : 0;
 		uint16_t w = chars[(attr & 0xff) * 8 + (py ^ fy)];
 		if (w || opaque) {
-			uint16_t col = (uint16_t)(((((attr & 0x3f00) >> 8) + c->tx_colbank) << 4) + c->pen_base);
+			uint16_t col = (uint16_t)(((((attr & 0x3f00) >> 8) + c->tx_colbank) << c->col_shift) + c->pen_base);
 			for (int i = 0; i < run; i++, px += step) {
 				int b = px ^ fx;
 				int pen = ((w >> (15 - b)) & 1) << 1 | ((w >> (7 - b)) & 1);
 				if (pen || opaque) {
 					d[x + i] = (uint16_t)(col | pen);
-					p[x + i] |= prio;
+					p[x + i] = (uint8_t)((p[x + i] & keep) | prio);
 				}
 			}
 		}
@@ -176,6 +204,7 @@ int tc0100scn_draw_ex(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pr
                       uint8_t priority, int flags)
 {
 	const int opaque = flags & TC0100SCN_OPAQUE;
+	const uint8_t keep = (flags & TC0100SCN_PRI_SET) ? 0 : 0xff;
 	int disable = c->ctrl[6] & 0xf7;
 	int dbl = (c->ctrl[6] & 0x10) >> 4;
 	int flip = c->ctrl[7] & 1;
@@ -214,7 +243,7 @@ int tc0100scn_draw_ex(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pr
 				int rs = scrollx - (int16_t)bgscroll[(ly - scrolly) & 0x1ff];
 				lx = (sw - 1 - bg_dxf + rs) & wmask;
 			}
-			bg_row(c, c->ram, cols, wmask, ly, lx, flip ? -1 : 1, c->bg_colbank[0], bm + r * pitch, pri + r * pitch, n, priority, opaque);
+			bg_row(c, c->ram, cols, wmask, ly, lx, flip ? -1 : 1, c->bg_colbank[0], bm + r * pitch, pri + r * pitch, n, priority, opaque, keep);
 		}
 		return 0;
 	}
@@ -251,8 +280,8 @@ int tc0100scn_draw_ex(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pr
 					uint16_t attr = e[0];
 					int fx = (attr & 0x4000) ? 7 : 0, fy = (attr & 0x8000) ? 7 : 0;
 					const uint8_t *src = c->tiles + (size_t)code * 64 + (((ly & 7) ^ fy) << 3);
-					uint16_t col = (uint16_t)(((((attr & 0xff) + c->bg_colbank[1]) & 0xff) << 4) + c->pen_base);
-					put_run(d + x, p + x, src, lx & 7, flip ? -1 : 1, fx, col, run, priority, opaque || (used & 2));
+					uint16_t col = (uint16_t)(((((attr & 0xff) + c->bg_colbank[1]) & 0xff) << c->col_shift) + c->pen_base);
+					put_run(d + x, p + x, src, lx & 7, flip ? -1 : 1, fx, col, run, priority, opaque || (used & 2), keep);
 				}
 				x += run;
 				src_x = (src_x + run) & wmask;
@@ -301,14 +330,14 @@ int tc0100scn_draw_ex(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pr
 					const uint16_t w = chars[(attr & 0xff) * 8 + (py ^ fy)];
 					if (!w)
 						continue;
-					const uint16_t col = (uint16_t)(((((attr & 0x3f00) >> 8) + c->tx_colbank) << 4) + c->pen_base);
+					const uint16_t col = (uint16_t)(((((attr & 0x3f00) >> 8) + c->tx_colbank) << c->col_shift) + c->pen_base);
 					const int xa = xs < 0 ? 0 : xs, xb = xs + 8 > n ? n : xs + 8;
 					for (int x = xa; x < xb; x++) {
 						const int b = (x - xs) ^ fx;
 						const int pen = ((w >> (15 - b)) & 1) << 1 | ((w >> (7 - b)) & 1);
 						if (pen) {
 							d[x] = (uint16_t)(col | pen);
-							p[x] |= priority;
+							p[x] = (uint8_t)((p[x] & keep) | priority);
 						}
 					}
 				}
@@ -324,7 +353,7 @@ int tc0100scn_draw_ex(const tc0100scn_t *c, int layer, uint16_t *bm, uint8_t *pr
 				ly = (sh - 1 - sy - tx_dyf + scrolly) & (TH - 1);
 				lx = (sw - 1 - tx_dxf + scrollx) & (TW - 1);
 			}
-			tx_row(c, map, chars, tcols, TW - 1, ly, lx, flip ? -1 : 1, bm + r * pitch, pri + r * pitch, n, priority, opaque);
+			tx_row(c, map, chars, tcols, TW - 1, ly, lx, flip ? -1 : 1, bm + r * pitch, pri + r * pitch, n, priority, opaque, keep);
 		}
 		return 0;
 	}

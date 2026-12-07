@@ -16,6 +16,7 @@ typedef struct {
 	const char *parent;   // a user's set: the built-in game it is made from (ADR-235: rbx_user_game_add), else NULL
 	const char *port;   // a game of a board not ported yet: its MAME driver (shown greyed, not started), else NULL
 	int tab;
+	int moved;   // ("moved": true, a later list's entry of a set put in another tab: kept over the earlier ones)
 	int seq;   // (load order: of two entries of the same set the ported one is kept, then the earlier one)
 } rbx_list_entry;
 

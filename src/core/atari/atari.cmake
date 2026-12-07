@@ -5,6 +5,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_ATARI_DIR}/atari_module.c
   ${RBX_ATARI_DIR}/boards/gauntlet.c
   ${RBX_ATARI_DIR}/boards/atarisy1.c
+  ${RBX_ATARI_DIR}/boards/atarisy2.c
   ${RBX_ATARI_DIR}/boards/klax.c
   ${RBX_ATARI_DIR}/boards/rampart.c
   ${RBX_ATARI_DIR}/boards/xybots.c
@@ -32,5 +33,15 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_ATARI_DIR}/machine/atarixga.c
   ${RBX_ATARI_DIR}/boards/atarivad.c
   ${RBX_ATARI_DIR}/boards/arcadecl.c
+  ${RBX_ATARI_DIR}/video/avgdvg.c
+  ${RBX_ATARI_DIR}/boards/asteroid.c
+  ${RBX_ATARI_DIR}/boards/asteroid_snd.c
+  ${RBX_ATARI_DIR}/boards/bwidow.c
+  ${RBX_ATARI_DIR}/boards/tempest.c
+  ${RBX_ATARI_DIR}/boards/bzone.c
+  ${RBX_ATARI_DIR}/boards/bzone_snd.c
+  ${RBX_ATARI_DIR}/boards/starwars.c
+  ${RBX_ATARI_DIR}/boards/mhavoc.c
+  ${RBX_ATARI_DIR}/machine/mathbox.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_ATARI)

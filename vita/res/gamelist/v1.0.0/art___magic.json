@@ -1,0 +1,48 @@
+{
+"name":"Art & Magic",
+"order":100,
+"games":[
+{
+"rompath":"/roms/cheesech.zip",
+"title":"Cheese Chase",
+"board":"artmagic.cpp",
+"publisher":"Art & Magic",
+"year":"1994",
+"genre":"Maze",
+"port":"artmagic",
+"marquee":"/marquee/cheesech.png",
+"snap":"/snap/cheesech.png",
+"video":"/video/cheesech.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/stonebal.zip",
+"title":"Stone Ball (4 Players, v1-20 13/12/1994)",
+"board":"artmagic.cpp",
+"publisher":"Art & Magic",
+"year":"1994",
+"genre":"Sports",
+"port":"artmagic",
+"marquee":"/marquee/stonebal.png",
+"snap":"/snap/stonebal.png",
+"video":"/video/stonebal.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/ultennis.zip",
+"title":"Ultimate Tennis",
+"board":"artmagic.cpp",
+"publisher":"Art & Magic",
+"year":"1993",
+"genre":"Sports",
+"port":"artmagic",
+"marquee":"/marquee/ultennis.png",
+"snap":"/snap/ultennis.png",
+"video":"/video/ultennis.mp4",
+"description":null,
+"moved":true
+}
+]
+}

@@ -51,6 +51,7 @@ void upd7759_init(upd7759_t *u, const uint8_t *rom, uint32_t rom_size, uint32_t 
 	u->start = 1;
 	u->md = 1;
 	u->timer_left = -1;
+	u->offset_shift = 1;
 	upd7759_reset(u);
 }
 
@@ -118,13 +119,13 @@ static void advance_state(upd7759_t *u)   // (the stand alone mode: the sample o
 		u->state = STATE_ADDR_MSB;
 		break;
 	case STATE_ADDR_MSB:
-		u->offset = (uint32_t)(u->slave ? u->fifo_in : read_byte(u, (uint32_t)u->req_sample * 2 + 5)) << (8 + 1);
+		u->offset = (uint32_t)(u->slave ? u->fifo_in : read_byte(u, (uint32_t)u->req_sample * 2 + 5)) << (8 + u->offset_shift);
 		u->drq = 1;
 		u->clocks_left = 44;
 		u->state = STATE_ADDR_LSB;
 		break;
 	case STATE_ADDR_LSB:
-		u->offset |= (uint32_t)(u->slave ? u->fifo_in : read_byte(u, (uint32_t)u->req_sample * 2 + 6)) << 1;
+		u->offset |= (uint32_t)(u->slave ? u->fifo_in : read_byte(u, (uint32_t)u->req_sample * 2 + 6)) << u->offset_shift;
 		u->drq = 1;
 		u->clocks_left = 36;
 		u->state = STATE_DUMMY2;

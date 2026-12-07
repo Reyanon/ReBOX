@@ -18,6 +18,7 @@
 #define K055673_LAYOUT_053245 10  // (a K053244/053245: its spritelayout, 4 bpp)
 #define K055673_LAYOUT_051960 11  // (a K051960: its spritelayout, 4 bpp; the MIA one is the K053245's)
 #define K055673_LAYOUT_GRADIUS3 12   // (a K051960: spritelayout_gradius3, 4 bpp)
+#define K055673_LAYOUT_053245_6 13   // (two K053244s on a K053245: spritelayout_6bpp, Lethal Enforcers)
 
 typedef struct k055673_s k055673_t;
 struct k055673_s {

@@ -10,6 +10,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/rbx_games.c
   ${RBX_CORE_DIR}/cpu/m68k_bus.c
   ${RBX_CORE_DIR}/cpu/m68k_spin.c
+  ${RBX_CORE_DIR}/cpu/m68k_idle.c
   ${RBX_CORE_DIR}/cpu/m68k/m68kcpu.c
   ${RBX_CORE_DIR}/cpu/m68k/m68kops.c
   ${RBX_CORE_DIR}/cpu/m68k/m68kopac.c
@@ -19,11 +20,16 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/cpu/nec/nec.c
   ${RBX_CORE_DIR}/cpu/nec/irem_cpu.c
   ${RBX_CORE_DIR}/cpu/i8080/i8080.c
+  ${RBX_CORE_DIR}/cpu/hmcs40/hmcs40.c
   ${RBX_CORE_DIR}/cpu/upd7810/upd7810.c
   ${RBX_CORE_DIR}/cpu/m6809/m6809.c
   ${RBX_CORE_DIR}/cpu/hd6309/hd6309.c
   ${RBX_CORE_DIR}/cpu/konami/konami.c
   ${RBX_CORE_DIR}/cpu/m6502/m6502.c
+  ${RBX_CORE_DIR}/cpu/s2650/s2650.c
+  ${RBX_CORE_DIR}/cpu/ccpu/ccpu.c
+  ${RBX_CORE_DIR}/cpu/i86/i86.c
+  ${RBX_CORE_DIR}/cpu/i86/i186.c
   ${RBX_CORE_DIR}/cpu/m740/m740.c
   ${RBX_CORE_DIR}/cpu/m37710/m37710.c
   ${RBX_CORE_DIR}/cpu/arm/arm.c
@@ -62,6 +68,8 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/sound/ymfm/ymfm_pcm.cpp
   ${RBX_CORE_DIR}/machine/eeprom93c46.c
   ${RBX_CORE_DIR}/machine/eepromser.c
+  ${RBX_CORE_DIR}/machine/i2cmem.c
+  ${RBX_CORE_DIR}/machine/s3c2410.c
   ${RBX_CORE_DIR}/machine/tmp68301.c
   ${RBX_CORE_DIR}/machine/i8255.c
   ${RBX_CORE_DIR}/machine/z80pio.c
@@ -70,9 +78,15 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/machine/ptm6840.c
   ${RBX_CORE_DIR}/machine/segacrpt.c
   ${RBX_CORE_DIR}/machine/taito68705.c
+  ${RBX_CORE_DIR}/machine/timeplt_snd.c
+  ${RBX_CORE_DIR}/machine/via6522.c
+  ${RBX_CORE_DIR}/machine/mos6532.c
   ${RBX_CORE_DIR}/video/x1_001.c
+  ${RBX_CORE_DIR}/video/vector.c
   ${RBX_CORE_DIR}/sound/ay8910.c
   ${RBX_CORE_DIR}/sound/samples.c
+  ${RBX_CORE_DIR}/sound/votrax.c
+  ${RBX_CORE_DIR}/sound/sp0250.c
   ${RBX_CORE_DIR}/sound/sn76477.c
   ${RBX_CORE_DIR}/cpu/m6800/m6801.c
   ${RBX_CORE_DIR}/cpu/m6805/m68705.c
@@ -82,22 +96,29 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/cpu/m68k_multi.c
   ${RBX_CORE_DIR}/video/gfxlayout.c
   ${RBX_CORE_DIR}/video/decospr.c
+  ${RBX_CORE_DIR}/video/huc6270.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kcpu.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kops.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopac.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopdm.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopnz.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68k_bus.c
+  ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68k_spin.c
   ${RBX_CORE_DIR}/sound/es5505.c
   ${RBX_CORE_DIR}/sound/es5506.c
   ${RBX_CORE_DIR}/cpu/upd7725/upd7725.c
   ${RBX_CORE_DIR}/sound/es5510.c
   ${RBX_CORE_DIR}/video/zoomgfx.c
+  ${RBX_CORE_DIR}/video/k051316.c
   ${RBX_CORE_DIR}/sound/msm5232.c
   ${RBX_CORE_DIR}/cpu/mcs51/mcs51.c
   ${RBX_CORE_DIR}/cpu/e132xs/e132xs.c
   ${RBX_CORE_DIR}/sound/qs1000.c
   ${RBX_CORE_DIR}/cpu/tlcs90/tlcs90.c
+  ${RBX_CORE_DIR}/cpu/t11/t11.c
+  ${RBX_CORE_DIR}/cpu/tlcs900/tlcs900.c
+  ${RBX_CORE_DIR}/sound/lc82310.c
+  ${RBX_CORE_DIR}/sound/mp3_audio.c
   ${RBX_CORE_DIR}/cpu/mb88xx/mb88xx.c
   ${RBX_CORE_DIR}/sound/sn76496.c
   ${RBX_CORE_DIR}/sound/ymz280b.c
@@ -110,6 +131,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/cpu/i386/i386.c
   ${RBX_CORE_DIR}/sound/ymf271.c
   ${RBX_CORE_DIR}/machine/fifo7200.c
+  ${RBX_CORE_DIR}/machine/taitosnd.c
   ${RBX_CORE_DIR}/machine/intelfsh.c
   ${RBX_CORE_DIR}/machine/ds2404.c
 )
@@ -155,6 +177,8 @@ include(${RBX_CORE_DIR}/upl/upl.cmake)
 include(${RBX_CORE_DIR}/exidy/exidy.cmake)
 include(${RBX_CORE_DIR}/playmark/playmark.cmake)
 include(${RBX_CORE_DIR}/nichibutsu/nichibutsu.cmake)
+include(${RBX_CORE_DIR}/sony/sony.cmake)
+include(${RBX_CORE_DIR}/psx/psx.cmake)   # (after the modules: their PS1 boards, ADR-464)
 
 add_library(rbx_core STATIC ${RBX_CORE_SOURCES})
 target_compile_definitions(rbx_core PRIVATE ${RBX_CORE_MODULE_DEFS})
@@ -166,9 +190,10 @@ set_source_files_properties(
   ${RBX_CORE_DIR}/cpu/m68k/m68kopdm.c ${RBX_CORE_DIR}/cpu/m68k/m68kopnz.c ${RBX_CORE_DIR}/cpu/z80/z80.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kcpu.c ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kops.c
   ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopac.c ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopdm.c
-  ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopnz.c
+  ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68kopnz.c ${RBX_CORE_DIR}/cpu/m68k_snd/snd_m68k_spin.c
   ${RBX_CORE_DIR}/sound/ymfm/ymfm_opn.cpp ${RBX_CORE_DIR}/sound/ymfm/ymfm_opm.cpp
   ${RBX_CORE_DIR}/sound/ymfm/ymfm_adpcm.cpp ${RBX_CORE_DIR}/sound/ymfm/ymfm_ssg.cpp
   ${RBX_CORE_DIR}/sound/ymfm/ymfm_opl.cpp ${RBX_CORE_DIR}/sound/ymfm/ymfm_pcm.cpp
+  ${RBX_CORE_DIR}/sound/mp3_audio.c
   PROPERTIES COMPILE_OPTIONS "-w")
 target_compile_options(rbx_core PRIVATE -fno-strict-aliasing $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)

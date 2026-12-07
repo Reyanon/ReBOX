@@ -1,0 +1,102 @@
+{
+"name":"Dooyong",
+"order":25,
+"games":[
+{
+"rompath":"/roms/gundealr.zip",
+"title":"Gun Dealer",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/gundealr.png",
+"snap":"/snap/gundealr.png",
+"video":"/video/gundealr.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gundealra.zip",
+"title":"Gun Dealer (alt card set)",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/gundealra.png",
+"snap":"/snap/gundealra.png",
+"video":"/video/gundealra.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gundealrt.zip",
+"title":"Gun Dealer (Japan)",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/gundealrt.png",
+"snap":"/snap/gundealrt.png",
+"video":"/video/gundealrt.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gundealrbl.zip",
+"title":"Gun Dealer (Yam! Yam!? hardware, set 1)",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/gundealrbl.png",
+"snap":"/snap/gundealrbl.png",
+"video":"/video/gundealrbl.mp4",
+"description":null
+},
+{
+"rompath":"/roms/gundealrbl2.zip",
+"title":"Gun Dealer (Yam! Yam!? hardware, set 2)",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/gundealrbl2.png",
+"snap":"/snap/gundealrbl2.png",
+"video":"/video/gundealrbl2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/wiseguy.zip",
+"title":"Wise Guy",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/wiseguy.png",
+"snap":"/snap/wiseguy.png",
+"video":"/video/wiseguy.mp4",
+"description":null
+},
+{
+"rompath":"/roms/yamyamk.zip",
+"title":"Yam! Yam! (Korea)",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Puzzle",
+"marquee":"/marquee/yamyamk.png",
+"snap":"/snap/yamyamk.png",
+"video":"/video/yamyamk.mp4",
+"description":null
+},
+{
+"rompath":"/roms/yamyam.zip",
+"title":"Yam! Yam!?",
+"board":"Gun Dealer",
+"publisher":"Dooyong",
+"year":"1990",
+"genre":"Maze",
+"marquee":"/marquee/yamyam.png",
+"snap":"/snap/yamyam.png",
+"video":"/video/yamyam.mp4",
+"description":null
+}
+]
+}

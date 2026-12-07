@@ -1400,7 +1400,10 @@ static void nb_frame(void)
 	rbx_audio.frame_mhz = FRAME_MHZ;
 	for (int i = 0; i < 4; i++)   // (the light guns: the pointer's moves)
 		if (s_port_gun[i] >= 0) {
-			int v = b.gun[i] + rbx_analog(i / 2 + 1, (i & 1) ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
+			const int t = (i & 1) ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X;
+			int v;
+			if (!rbx_gun_abs(i / 2 + 1, t, &v))   // (the frontend's aim, else its moves)
+				v = b.gun[i] + rbx_analog(i / 2 + 1, t);
 			b.gun[i] = v < 0 ? 0 : v > 255 ? 255 : v;
 		}
 	b.mcu_frame0 = s_mcu.cycles;

@@ -1,0 +1,11 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Board Maker": "Producent płyty",
+  "Game Maker": "Producent gry",
+  "Others": "Inni",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Grupowanie listy gier: maszyna, producent płyty, rok, gatunek, wydawca lub wszystkie gry"
+ }
+}

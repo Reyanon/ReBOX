@@ -3008,10 +3008,10 @@ static const rbx_ipt_field midyunit_ipf_term2[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog midyunit_ipa_term2[] = {
-	{ 36, 20, 10, 0, 0x0, 0xff, 1 },
-	{ 37, 20, 10, 0, 0x0, 0xff, 0 },
-	{ 38, 20, 10, 0, 0x0, 0xff, 1 },
-	{ 39, 20, 10, 0, 0x0, 0xff, 0 },
+	{ 36, 20, 10, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 37, 20, 10, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 38, 20, 10, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 39, 20, 10, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port midyunit_ipp_term2[] = {

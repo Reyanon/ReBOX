@@ -498,9 +498,9 @@ static void draw_fg(uint16_t *bm, int pitch)
 	for (int y = VBEND; y < VBSTART; y++) {
 		uint16_t *d = bm + (y - VBEND) * pitch;
 		const int ty = flip ? 255 - y : y;
-		for (int x = 0; x < 256; x++) {
-			const int tx = flip ? 255 - x : x;
-			const int idx = (ty >> 3) * 32 + (tx >> 3);
+		for (int c8 = 0; c8 < 32; c8++) {   // (a tile's 8 pixels at once: x = c8 * 8 + i, tx = flip ? 255 - x : x)
+			const int tcol = flip ? 31 - c8 : c8;
+			const int idx = (ty >> 3) * 32 + tcol;
 			uint32_t code = s_snap->videoram[idx];
 			int color;
 			if (s_congo) {
@@ -509,10 +509,15 @@ static void draw_fg(uint16_t *bm, int pitch)
 			} else if (s_m == M_RAZMATAZE)
 				color = s_color_codes[code] & 0x0f;
 			else
-				color = s_color_codes[(tx >> 3) + 32 * ((ty >> 3) / 4)] & 0x0f;
-			const uint8_t p = s_txg[(code % s_ntx) * 64 + (ty & 7) * 8 + (tx & 7)];
-			if (p)
-				d[x] = (uint16_t)(offset + color * 8 + p);
+				color = s_color_codes[tcol + 32 * ((ty >> 3) / 4)] & 0x0f;
+			const uint8_t *row = s_txg + (code % s_ntx) * 64 + (ty & 7) * 8;
+			const uint16_t base = (uint16_t)(offset + color * 8);
+			uint16_t *o = d + c8 * 8;
+			for (int i = 0; i < 8; i++) {
+				const uint8_t p = row[flip ? 7 - i : i];
+				if (p)
+					o[i] = (uint16_t)(base + p);
+			}
 		}
 	}
 }
@@ -632,6 +637,8 @@ static void zx_frame(void)
 	vblank_capture();
 	if (t->int_enabled)
 		t->irq = 1;
+	if (s_usb)
+		usb_flush(s_usbd);   // (the frame's sound all out of the worker)
 	for (int i = 0; i < s_mix_n; i++)
 		rbx_audio_put(s_mix[i]);
 	s_mix_n = 0;
@@ -730,6 +737,8 @@ static void zx_reset(void)
 static void zx_exit(void)
 {
 	rbx_video_wait_idle();
+	if (s_usbd)
+		usb_set_thread(s_usbd, 0);
 	for (int i = 0; i < NCH; i++) {
 		free(s_samp[i]);
 		s_samp[i] = NULL;
@@ -942,6 +951,7 @@ static int zx_init(const rbx_game *g)
 			return -1;
 		}
 		usb_init(s_usbd, urom, usb_put);
+		usb_set_thread(s_usbd, 1);   // (its sound on the rbx_aux worker)
 		rate = USB_RATE;
 	} else if (s_congo) {
 		sset = "congo";

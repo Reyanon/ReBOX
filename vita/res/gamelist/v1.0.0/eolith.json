@@ -1,0 +1,62 @@
+{
+"name":"Eolith",
+"order":24,
+"games":[
+{
+"rompath":"/roms/bballoon.zip",
+"title":"BnB Arcade (V1.0005 World)",
+"board":"Eolith",
+"publisher":"Eolith",
+"year":"2003",
+"genre":"Maze",
+"port":"Eolith Ghost",
+"marquee":"/marquee/bballoon.png",
+"snap":"/snap/bballoon.png",
+"video":"/video/bballoon.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/crazywar.zip",
+"title":"Crazy War",
+"board":"vegaeo.cpp",
+"publisher":"Eolith",
+"year":"2002",
+"genre":"Maze",
+"port":"vegaeo",
+"marquee":"/marquee/crazywar.png",
+"snap":"/snap/crazywar.png",
+"video":"/video/crazywar.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/hapytour.zip",
+"title":"Happy Tour (V1.12)",
+"board":"Eolith",
+"publisher":"GAV Company",
+"year":"2005",
+"genre":"Puzzle",
+"port":"Eolith Ghost",
+"marquee":"/marquee/hapytour.png",
+"snap":"/snap/hapytour.png",
+"video":"/video/hapytour.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/touryuu.zip",
+"title":"Touryuumon (V1.1, Apr 14 2005)",
+"board":"ghosteo.cpp",
+"publisher":"Yuki Enterprise",
+"year":"2005",
+"genre":"Tabletop",
+"port":"ghosteo",
+"marquee":"/marquee/touryuu.png",
+"snap":"/snap/touryuu.png",
+"video":"/video/touryuu.mp4",
+"description":null,
+"moved":true
+}
+]
+}

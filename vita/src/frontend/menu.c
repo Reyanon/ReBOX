@@ -524,7 +524,8 @@ enum { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_CONTROLS, PAGE_DIPS, PAGE_CHEA
 	PAGE_TOUCH, PAGE_TEDIT, PAGE_PORT, PAGE_STICK, PAGE_SETTINGS, PAGE_FOLDERS, PAGE_BIOS, PAGE_CONTENT, PAGE_SOUND,
 	PAGE_FOLDER_LIST,
 	PAGE_GENERAL,   // (General Key Mapping: MAME's general inputs, Controls' first row)
-	PAGE_THEME };   // (Settings > Theme: the UI theme and its own settings, user 11-29)
+	PAGE_THEME,
+	PAGE_AIM };     // (Controls > Gun / Wheel / Lever: the running game's, ADR-425)   // (Settings > Theme: the UI theme and its own settings, user 11-29)
 // Sound (user 11-26, issue #3): the level-following gain on or off, the volume
 enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // the Settings page (user 11-22) and its sub-pages (user 11-25): Folders (ROM, snap, marquee: 11-24), BIOS (Neo Geo: its
@@ -577,8 +578,8 @@ static int main_list(int *k)
 		k[n++] = M_DISPLAY;
 		k[n++] = M_SOUND;
 		k[n++] = M_CONTROLS;
-		k[n++] = M_CONTENT;   // (Content Download: the list's options only, user 11-25)
-		k[n++] = M_SETTINGS;   // (above Refresh ROM list; Group, Sort and Clones in it, user 12-01)
+		k[n++] = M_SETTINGS;   // (Group, Sort and Clones in it, user 12-01)
+		k[n++] = M_CONTENT;   // (Content Download: the list's options only, user 11-25; right above Refresh ROM list, 12-07)
 		k[n++] = M_REFRESH;
 		k[n++] = M_ABOUT;
 		k[n++] = M_EXIT;   // (user 11-15: the app can be closed from the list's options too; no Back: START / the
@@ -686,7 +687,9 @@ static int disp_kind(int row)
 // Turbo page: turbo key, turbo button, turbo speed, back (the port's). Touch page: on, show, edit, clear, back
 enum { CK_ACT, CK_TURBO_KEY, CK_TURBO_BTN, CK_TURBO_SPEED, CK_TURBO, CK_STICK, CK_CONFIRM, CK_COMBO, CK_DEFAULTS, CK_BACK,
 	CK_TOUCH, CK_T_ON, CK_T_SHOW, CK_T_EDIT, CK_T_CLEAR, CK_PORT1, CK_PORT2, CK_DEVICE, CK_BIND_ALL, CK_RESET_PORT, CK_ENGINE,
-	CK_SMAP_SET, CK_SMAP_DIR, CK_ACT2, CK_GENERAL, CK_GLOBAL };
+	CK_SMAP_SET, CK_SMAP_DIR, CK_ACT2, CK_GENERAL, CK_GLOBAL,
+	// (the Gun / Wheel / Lever page, ADR-425: only for a game that has one)
+	CK_AIM, CK_G_TOUCH, CK_G_FIRE, CK_G_RELOAD, CK_G_STICK, CK_G_MODE, CK_G_SENS, CK_G_CROSS, CK_W_STICK, CK_L_STICK };
 // Analog sticks page: per stick its row and the four directions; act = the row (stick = act / STICK_ROWS)
 #define STICK_ROWS (1 + RBX_SDIR_COUNT)
 #define STICK_PAGE_ROWS (2 * STICK_ROWS + 1)
@@ -714,6 +717,43 @@ static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK
 // its device None until one is picked); only a hand-added one without a controller can be deleted (Delete on its row)
 static int p2_shown(void) { return re_pad_player_shown(1) || g_settings.p2_added; }
 static int p2_deletable(void) { return g_settings.p2_added && !re_pad_player_shown(1); }
+// the running game's gun / wheel / lever (Controls > Gun, Wheel, Lever: shown only for such a game, not in list options)
+// the page's player's (s_kp, 1P / 2P Controller > Gun: each player its own, ADR-426)
+static int aim_shown(void) { return s_list_mode || s_kp > 1 ? 0 : rbx_core_aim_player(s_kp); }
+static rbx_aim_cfg *aimc(void) { return &g_settings.aim[s_kp & 1]; }
+// the Gun / Wheel / Lever page's rows (what the game has), then Back
+static int aim_list(int *k)
+{
+	const int a = aim_shown();
+	int n = 0;
+	if (a & RBX_AIM_GUN) {
+		static const int g[] = { CK_G_TOUCH, CK_G_FIRE, CK_G_RELOAD, CK_G_STICK, CK_G_MODE, CK_G_SENS, CK_G_CROSS };
+		for (int j = 0; j < (int)(sizeof(g) / sizeof(g[0])); j++)
+			k[n++] = g[j];
+	}
+	if (a & RBX_AIM_WHEEL)
+		k[n++] = CK_W_STICK;
+	if (a & RBX_AIM_LEVER)
+		k[n++] = CK_L_STICK;
+	k[n++] = CK_BACK;
+	return n;
+}
+#define AIM_ROWS 10
+// the controller page's row and the page's name: what the game has
+static const char *aim_name(void)
+{
+	const int a = aim_shown();
+	return (a & RBX_AIM_GUN) ? "Gun" : (a & RBX_AIM_WHEEL) && (a & RBX_AIM_LEVER) ? "Wheel / lever" :
+		(a & RBX_AIM_WHEEL) ? "Wheel" : "Lever";
+}
+static const char *aim_title(void)
+{
+	const int a = aim_shown();
+	const int p2 = s_kp & 1;
+	return (a & RBX_AIM_GUN) ? (p2 ? "2P GUN" : "1P GUN") : (a & RBX_AIM_WHEEL) && (a & RBX_AIM_LEVER) ?
+		(p2 ? "2P WHEEL / LEVER" : "1P WHEEL / LEVER") : (a & RBX_AIM_WHEEL) ? (p2 ? "2P WHEEL" : "1P WHEEL") :
+		(p2 ? "2P LEVER" : "1P LEVER");
+}
 // Controls rows now: Port 2 only while it is shown (p2_shown), Use global controls only in a game. k may be NULL
 static int ctrl_list(int *k)
 {
@@ -730,9 +770,12 @@ static int ctrl_list(int *k)
 static int ctrl_rows(void) { return ctrl_list(NULL); }
 // Port page: rows before the buttons, and after the buttons, coin and start
 static const int s_port_head[] = { CK_DEVICE, CK_STICK, CK_BIND_ALL };
-static const int s_port_tail[] = { CK_TURBO, CK_COMBO, CK_RESET_PORT, CK_BACK };
+static const int s_port_tail[] = { CK_AIM, CK_TURBO, CK_COMBO, CK_RESET_PORT, CK_BACK };
 #define PORT_HEAD ((int)(sizeof(s_port_head) / sizeof(s_port_head[0])))
-#define PORT_TAIL ((int)(sizeof(s_port_tail) / sizeof(s_port_tail[0])))
+#define PORT_TAIL_ALL ((int)(sizeof(s_port_tail) / sizeof(s_port_tail[0])))
+// (CK_AIM, Gun / Wheel / Lever: only while the running game has one for this player)
+#define PORT_TAIL (PORT_TAIL_ALL - (aim_shown() ? 0 : 1))
+#define PORT_TAIL_AT(j) s_port_tail[(j) + (aim_shown() ? 0 : 1)]
 // the player reads no device (Device None, or its controller away with nothing free): its page has only Device and Back
 // (the controls belong to a device: with none there is nothing to set)
 static int port_none(void) { return re_pad_port(s_kp) < 0; }
@@ -758,15 +801,18 @@ static int ctrl_twin(void) { return !s_list_mode && rbx_core_twin_stick(); }
 // the running game's pedals of the page's player (user 12-03: a player's controls, each controller its own keys)
 static int ctrl_pedals(void) { return s_list_mode || s_kp > 1 ? 0 : rbx_core_pedals(s_kp + 1); }
 static int ctrl_npedals(void) { return __builtin_popcount((unsigned)ctrl_pedals()); }
-static int ctrl_acts(void) { return ctrl_buttons() + (ctrl_twin() ? 4 : 0) + ctrl_npedals() + 2; }
+// a rotary joystick or dial (rbx_core_spin) on the second stick: only its left / right (Rotate / Dial Left, Right)
+static int ctrl_spin(void) { return ctrl_twin() ? rbx_core_spin() : 0; }
+static int ctrl_rows2(void) { return ctrl_twin() ? (ctrl_spin() ? 2 : 4) : 0; }
+static int ctrl_acts(void) { return ctrl_buttons() + ctrl_rows2() + ctrl_npedals() + 2; }
 // the actions on the page: the game's buttons, its second joystick (twin-stick games), its pedals, coin, start
 static int act_of(int j)
 {
-	const int b = ctrl_buttons(), r = ctrl_twin() ? 4 : 0, np = ctrl_npedals();
+	const int b = ctrl_buttons(), r = ctrl_rows2(), np = ctrl_npedals();
 	if (j < b)
 		return button_act(j);
 	if (j < b + r)
-		return RBX_ACT_R_UP + (j - b);
+		return (r == 2 ? RBX_ACT_R_LEFT : RBX_ACT_R_UP) + (j - b);
 	if (j < b + r + np) {
 		for (int k = 0, i = 0; k < 3; k++)
 			if ((ctrl_pedals() >> k) & 1 && i++ == j - b - r)
@@ -810,7 +856,7 @@ static int port_kind(int i, int *act)
 		}
 		i -= 1 + ne;
 	}
-	return i < PORT_TAIL ? s_port_tail[i] : CK_BACK;
+	return i < PORT_TAIL ? PORT_TAIL_AT(i) : CK_BACK;
 }
 // row of a key action on the Port page
 static int port_row_of_act(int act)
@@ -839,7 +885,7 @@ static int port_row_of(int kind)
 		if (s_port_head[j] == kind)
 			return j;
 	for (int j = 0; j < PORT_TAIL; j++)
-		if (s_port_tail[j] == kind)
+		if (PORT_TAIL_AT(j) == kind)
 			return PORT_HEAD + act_rows() + j;
 	return 0;
 }
@@ -855,6 +901,11 @@ static int row_kind(int i, int *act)
 	}
 	if (s_page == PAGE_PORT)
 		return port_kind(i, act);
+	if (s_page == PAGE_AIM) {
+		int k[AIM_ROWS];
+		const int n = aim_list(k);
+		return i >= 0 && i < n ? k[i] : CK_BACK;
+	}
 	if (s_page == PAGE_TOUCH) {
 		static const int k[5] = { CK_T_ON, CK_T_SHOW, CK_T_EDIT, CK_T_CLEAR, CK_BACK };
 		return i >= 0 && i < 5 ? k[i] : CK_BACK;
@@ -864,7 +915,7 @@ static int row_kind(int i, int *act)
 	return i >= 0 && i < n ? k[i] : CK_BACK;
 }
 #define CTRL_PAGE (s_page == PAGE_CONTROLS || s_page == PAGE_TURBO || s_page == PAGE_TOUCH || s_page == PAGE_PORT || \
-	s_page == PAGE_STICK)
+	s_page == PAGE_STICK || s_page == PAGE_AIM)
 static const char *act_name(int act)
 {
 	static const char *const n[RBX_ACT_COUNT] = { "Button 1", "Button 2", "Coin", "Start", "Button 3", "Button 4", "Button 5",
@@ -872,6 +923,17 @@ static const char *act_name(int act)
 	// a button's name in the running game: MAME's ("Button 2 (R Paddle Forward)") or a pedal it works ("Button 1 (Pedal)")
 	const int b = act == RBX_ACT_ATTACK ? 0 : act == RBX_ACT_JUMP ? 1 : act >= RBX_ACT_B3 && act <= RBX_ACT_B6 ? act - RBX_ACT_B3 + 2 : -1;
 	const char *what = b >= 0 && !s_list_mode ? rbx_core_button_label(b) : NULL;
+	const int sp = (act == RBX_ACT_R_LEFT || act == RBX_ACT_R_RIGHT) ? ctrl_spin() : 0;
+	if (sp) {   // (Button 5 / 6's key turns it too while the game has no such button: input.c)
+		static char ns[2][64];
+		const int r = act == RBX_ACT_R_RIGHT, bk = prt()->keymap[r ? RBX_ACT_B6 : RBX_ACT_B5];
+		const char *nm = T(sp == 1 ? (r ? "Rotate Right" : "Rotate Left") : (r ? "Dial Right" : "Dial Left"));
+		if (s_nbuttons < (r ? 6 : 5) && bk < RBX_KEY_COUNT)
+			snprintf(ns[r], sizeof(ns[r]), "%s (+ %s)", nm, T(rbx_key_name(bk)));
+		else
+			snprintf(ns[r], sizeof(ns[r]), "%s", nm);
+		return ns[r];
+	}
 	if (what) {
 		static char nb[6][64];
 		snprintf(nb[b], sizeof(nb[b]), "%s (%s)", T(n[act]), T(what));
@@ -964,7 +1026,7 @@ static int combo_index(int mask) // key mask -> choice index (0 if not a pair)
 
 // ---- duplicate keys: one Vita key that drives two different things in the running game (list options: the 6-button
 // layout). func = what the key presses
-enum { KF_TURBO = 16, KF_COMBO = 32 };
+enum { KF_TURBO = 16, KF_COMBO = 32, KF_GUN = 128 };   // (KF_GUN, + 1: a gun's trigger, reload key)
 typedef struct { int key, func; const char *what; } KeyUse;
 static int key_uses(KeyUse *u)
 {
@@ -991,7 +1053,8 @@ static int key_uses(KeyUse *u)
 static const char *key_clash(int key, int func)
 {
 	KeyUse u[64];
-	const int n = key >= 0 && key < RBX_KEY_COUNT ? key_uses(u) : 0;
+	// (a gun's trigger and reload keys take their key from the player's other uses in a gun game: no duplicate)
+	const int n = key >= 0 && key < RBX_KEY_COUNT && func < KF_GUN ? key_uses(u) : 0;
 	for (int j = 0; j < n; j++)
 		if (u[j].key == key && u[j].func != func)
 			return u[j].what;
@@ -1004,6 +1067,8 @@ static int row_key(int kind, int act, int *key, int *func)
 	case CK_ACT: *key = prt()->keymap[act]; *func = act; return 1;
 	case CK_ACT2: *key = prt()->keyx[ACT2_ACT(act)][ACT2_X(act)]; *func = ACT2_ACT(act); return 1;
 	case CK_TURBO_KEY: *key = prt()->turbo_key; *func = KF_TURBO; return 1;
+	case CK_G_FIRE: *key = aimc()->gun_fire; *func = KF_GUN; return 1;
+	case CK_G_RELOAD: *key = aimc()->gun_reload; *func = KF_GUN + 1; return 1;
 	default: return 0;
 	}
 }
@@ -1019,9 +1084,17 @@ static void row_set_key(int kind, int act, int key)
 			prt()->keyx[ACT2_ACT(act)][ACT2_X(act)] = key;
 	} else if (kind == CK_TURBO_KEY)
 		prt()->turbo_key = key;
+	else if (kind == CK_G_FIRE)
+		aimc()->gun_fire = key;
+	else if (kind == CK_G_RELOAD)
+		aimc()->gun_reload = key;
 }
 // name of such a row
-static const char *row_key_name(int kind, int act) { return kind == CK_ACT ? act_name(act) : kind == CK_ACT2 ? act_name(ACT2_ACT(act)) : "Turbo key"; }
+static const char *row_key_name(int kind, int act)
+{
+	return kind == CK_ACT ? act_name(act) : kind == CK_ACT2 ? act_name(ACT2_ACT(act)) : kind == CK_G_FIRE ? "Gun trigger" :
+		kind == CK_G_RELOAD ? "Reload" : "Turbo key";
+}
 // notice after a key change that made a duplicate (not while the choice window steps to a value)
 static int s_quiet;
 static void warn_clash(int key, int func)
@@ -1086,6 +1159,16 @@ static const char *row_help(int kind)
 	case CK_T_SHOW: return "The touch buttons are drawn over the game";
 	case CK_T_EDIT: return "Add, move and resize touch buttons and give them keys";
 	case CK_T_CLEAR: return "Remove every touch button (press twice)";
+	case CK_AIM: return "Light gun, wheel and lever controls";
+	case CK_G_TOUCH: return "Touch the screen to aim and fire";
+	case CK_G_FIRE: return "The key that fires the gun (None: off). Confirm, then press the key. Square: None";
+	case CK_G_RELOAD: return "The key that fires off the screen (None: off). Confirm, then press the key. Square: None";
+	case CK_G_STICK: return "The stick that aims the gun";
+	case CK_G_MODE: return "Position: where the stick points. Move: the stick moves the aim";
+	case CK_G_SENS: return "How fast the aim follows the stick";
+	case CK_G_CROSS: return "The aim point drawn over the game";
+	case CK_W_STICK: return "The stick that turns the wheel (the d-pad turns it too)";
+	case CK_L_STICK: return "The stick that moves the lever (the d-pad moves it too)";
 	default: return NULL;
 	}
 }
@@ -1113,7 +1196,7 @@ static const char *page_row_help(void)
 		case M_EXIT: return "Close the app";
 		case M_BACK: return "Close the options";
 		case M_REFRESH: return "Read the ROM folders again (ROMs copied while the app runs)";
-		case M_GROUP: return "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)";
+		case M_GROUP: return "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games";
 		case M_SORT: return "The games' order: by name, A to Z or Z to A";
 		case M_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
 		}
@@ -1146,7 +1229,7 @@ static const char *page_row_help(void)
 		case SET_BIOS: return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
 		case SET_THEME: return "The game list's theme, its music and sounds, and the Theme Store";
 		case SET_LANG: return "The language of the menus and messages";
-		case SET_GROUP: return "How the game list is grouped: machine, year, genre, publisher, all the games, or hardware (every maker's)";
+		case SET_GROUP: return "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games";
 		case SET_SORT: return "The games' order: by name, A to Z or Z to A";
 		case SET_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
 		case SET_CLONE_PICK: return "On: playing a game with clones first shows the parent and its clones to choose from";
@@ -1317,6 +1400,12 @@ static const char *const s_about[] = {
 	"  https://github.com/superzazu/z80",
 	"ymfm - Yamaha FM sound chips (BSD-3-Clause)",
 	"  https://github.com/aaronsgiles/ymfm",
+	"PCSX-ReARMed - PlayStation core for the PS1-based boards",
+	"  (GPL-2.0-or-later files only)",
+	"  https://github.com/notaz/pcsx_rearmed",
+	"taiHEN - kernel hooks of the helper module (PS button, CPU3)",
+	"  https://github.com/yifanlu/taiHEN",
+	"CoreUnlocker80000H - the fourth CPU core unlock method",
 	"catver.ini - game genres (MAME_SupportFiles, AntoPISA)",
 	"  https://github.com/AntoPISA/MAME_SupportFiles",
 	"RePad - Bluetooth controllers (MIT)",
@@ -1387,6 +1476,11 @@ void rbx_menu_states_changed(void)
 		char path[128];
 		SceIoStat st;
 		rbx_state_path(k, path, sizeof(path));
+		if (s_set[0] && rbx_core_state_pending(path)) {   // (saved, its file still being written: now)
+			s_slot_used[k] = 1;
+			sceRtcGetCurrentClock(&s_slot_time[k], 0);   // (UTC, as a file's mtime)
+			continue;
+		}
 		s_slot_used[k] = s_set[0] && sceIoGetstat(path, &st) >= 0 && st.st_size > 0;
 		if (s_slot_used[k])
 			s_slot_time[k] = st.st_mtime;
@@ -1557,6 +1651,7 @@ static int page_items(void)
 	case PAGE_TURBO: return 4;
 	case PAGE_STICK: return STICK_PAGE_ROWS;
 	case PAGE_TOUCH: return 5;
+	case PAGE_AIM: { int k[AIM_ROWS]; return aim_list(k); }
 	case PAGE_PORT: return port_rows();
 	case PAGE_TEDIT: return 1;
 	case PAGE_COMBO: return COMBO_ROWS;
@@ -1631,6 +1726,11 @@ static void page_back(void)
 	if (from == PAGE_TURBO || from == PAGE_COMBO || from == PAGE_STICK) {
 		go_page(PAGE_PORT);
 		s_sel = port_row_of(from == PAGE_TURBO ? CK_TURBO : from == PAGE_COMBO ? CK_COMBO : CK_STICK);
+		return;
+	}
+	if (from == PAGE_AIM) {   // (a player's Gun page: back to its controller page)
+		go_page(PAGE_PORT);
+		s_sel = port_row_of(CK_AIM);
 		return;
 	}
 	if (from == PAGE_TOUCH || from == PAGE_PORT || from == PAGE_GENERAL) {
@@ -1751,7 +1851,20 @@ static void apply_video(void)
 }
 
 static void change(int dir);
-static const char *const s_group_name[RBX_GROUP_COUNT] = { "Machine", "Year", "Genre", "Publisher", "All", "Hardware" };
+static const char *const s_group_name[RBX_GROUP_COUNT] = { "Machine", "Year", "Genre", "Publisher", "All", "Hardware",
+	"Board Maker", "Game Maker" };
+// the groupings offered, in their order (Hardware no longer: user 12-05; Maker after Machine: user 12-06; Board Maker
+// then Game Maker, user 12-06)
+// (Game Maker hidden for now, user 12-07: the Game Maker filter looked wrong, hide it)
+static const int s_group_order[RBX_GROUP_SHOWN] = { RBX_GROUP_MACHINE, RBX_GROUP_MAKER, RBX_GROUP_YEAR,
+	RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL };
+static int group_pos(int g)
+{
+	for (int i = 0; i < RBX_GROUP_SHOWN; i++)
+		if (s_group_order[i] == g)
+			return i;
+	return 0;
+}
 static const char *const s_sort_name[2] = { "Name A-Z", "Name Z-A" };
 static const char *const s_clones_name[2] = { "Show", "Hide" };
 static void engine_pick(int engine);
@@ -1810,11 +1923,11 @@ static int item_choices(const char **out, int *cur, const char **title)
 	*title = "";
 	s_choice_kind = CH_TEXT;
 	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_GROUP) {
-		for (int i = 0; i < RBX_GROUP_COUNT; i++)
-			out[i] = s_group_name[i];
-		*cur = g_settings.list_group;
+		for (int i = 0; i < RBX_GROUP_SHOWN; i++)
+			out[i] = s_group_name[s_group_order[i]];
+		*cur = group_pos(g_settings.list_group);
 		*title = "Group games by";
-		return RBX_GROUP_COUNT;
+		return RBX_GROUP_SHOWN;
 	}
 	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_SORT) {
 		out[0] = s_sort_name[0];
@@ -1893,7 +2006,7 @@ static int item_choices(const char **out, int *cur, const char **title)
 		int key, func;
 		if (row_key(k, act, &key, &func)) {
 			// buttons 3-6 and the turbo key can also be None
-			const int with_none = k == CK_TURBO_KEY || (k == CK_ACT && act >= RBX_ACT_B3);
+			const int with_none = k == CK_TURBO_KEY || k == CK_G_FIRE || k == CK_G_RELOAD || (k == CK_ACT && act >= RBX_ACT_B3);
 			n = RBX_KEY_COUNT + with_none;
 			for (int i = 0; i < n; i++)
 				out[i] = rbx_key_name(i);
@@ -1939,6 +2052,26 @@ static int item_choices(const char **out, int *cur, const char **title)
 			*cur = prt()->smap[st][d];
 			snprintf(tb, sizeof(tb), T("%s stick %s"), st ? "Right" : "Left", stick_dir[d]);
 			*title = tb;
+		} else if (k == CK_G_STICK || k == CK_W_STICK || k == CK_L_STICK) {
+			n = RBX_AIM_STICK_COUNT;
+			out[RBX_AIM_LEFT] = "Left stick";
+			out[RBX_AIM_RIGHT] = "Right stick";
+			*cur = k == CK_G_STICK ? aimc()->aim_stick : k == CK_W_STICK ? aimc()->wheel_stick : aimc()->lever_stick;
+			*title = k == CK_G_STICK ? "Aim stick" : k == CK_W_STICK ? "Wheel stick" : "Lever stick";
+		} else if (k == CK_G_MODE) {
+			n = RBX_AIM_MODE_COUNT;
+			out[RBX_AIM_POSITION] = "Position";
+			out[RBX_AIM_MOVE] = "Move";
+			*cur = aimc()->aim_mode;
+			*title = "Aim mode";
+		} else if (k == CK_G_SENS) {
+			n = 10;
+			for (int i = 0; i < n; i++) {
+				snprintf(num[i], sizeof(num[i]), "%d", i + 1);
+				out[i] = num[i];
+			}
+			*cur = aimc()->gun_sens - 1;
+			*title = "Gun sensitivity";
 		}
 	} else if (s_page == PAGE_STATES && s_sel == S_SLOT) {
 		n = RBX_STATE_SLOTS < MAX_CHOICES ? RBX_STATE_SLOTS : MAX_CHOICES;
@@ -2199,6 +2332,7 @@ static void change(int dir)
 	case PAGE_TURBO:
 	case PAGE_STICK:
 	case PAGE_TOUCH:
+	case PAGE_AIM:
 	case PAGE_PORT: {
 		int act;
 		const int k = row_kind(s_sel, &act);
@@ -2232,6 +2366,27 @@ static void change(int dir)
 			g_settings.touch_show = !g_settings.touch_show;
 		else if (k == CK_CONFIRM)
 			g_settings.menu_confirm = wrap(g_settings.menu_confirm + dir, RBX_CONFIRM_COUNT);
+		else if (k == CK_G_TOUCH) {   // (one screen: one player's touch gun at a time)
+			aimc()->touch_gun = !aimc()->touch_gun;
+			if (aimc()->touch_gun)
+				g_settings.aim[!(s_kp & 1)].touch_gun = 0;
+		}
+		else if (k == CK_G_FIRE)
+			aimc()->gun_fire = wrap(aimc()->gun_fire + dir, RBX_KEY_COUNT + 1);   // + None
+		else if (k == CK_G_RELOAD)
+			aimc()->gun_reload = wrap(aimc()->gun_reload + dir, RBX_KEY_COUNT + 1);
+		else if (k == CK_G_STICK)
+			aimc()->aim_stick = wrap(aimc()->aim_stick + dir, RBX_AIM_STICK_COUNT);
+		else if (k == CK_G_MODE)
+			aimc()->aim_mode = wrap(aimc()->aim_mode + dir, RBX_AIM_MODE_COUNT);
+		else if (k == CK_G_SENS)
+			aimc()->gun_sens = wrap(aimc()->gun_sens - 1 + dir, 10) + 1;
+		else if (k == CK_G_CROSS)
+			aimc()->crosshair = !aimc()->crosshair;
+		else if (k == CK_W_STICK)
+			aimc()->wheel_stick = wrap(aimc()->wheel_stick + dir, RBX_AIM_STICK_COUNT);
+		else if (k == CK_L_STICK)
+			aimc()->lever_stick = wrap(aimc()->lever_stick + dir, RBX_AIM_STICK_COUNT);
 		else
 			return;
 		s_changed = 1;
@@ -2283,7 +2438,7 @@ static void change(int dir)
 		break;
 	case PAGE_SETTINGS:
 		if (set_kind(s_sel) == SET_GROUP) {
-			g_settings.list_group = wrap(g_settings.list_group + dir, RBX_GROUP_COUNT);
+			g_settings.list_group = s_group_order[wrap(group_pos(g_settings.list_group) + dir, RBX_GROUP_SHOWN)];
 			g_settings.list_group_own = -1;   // (the user's choice: kept when the theme changes)
 			s_changed = 1;
 		}
@@ -2308,6 +2463,8 @@ static void change(int dir)
 			s_drawn_h = 0;
 			s_changed = 1;
 		}
+		if (s_changed)   // (the Settings page's choices saved at once, user 12-07: the grouping came back as Machine after
+			rbx_settings_save();   // a restart, the app closed before the menu was and its save on close never ran)
 		break;
 	case PAGE_COMBO: {
 		if (s_sel >= RBX_COMBO_SRC)
@@ -2703,6 +2860,7 @@ static rbx_menu_result confirm(void)
 	case PAGE_TURBO:
 	case PAGE_STICK:
 	case PAGE_TOUCH:
+	case PAGE_AIM:
 	case PAGE_PORT: {
 		int act;
 		const int k = row_kind(s_sel, &act);
@@ -2742,7 +2900,8 @@ static rbx_menu_result confirm(void)
 			rbx_osd_show("Touch layout cleared");
 			break;
 		}
-		if (k == CK_TOUCH) go_page(PAGE_TOUCH);
+		if (k == CK_AIM) go_page(PAGE_AIM);
+		else if (k == CK_TOUCH) go_page(PAGE_TOUCH);
 		else if (k == CK_BACK) back_out();
 		else if (k == CK_TURBO) go_page(PAGE_TURBO);
 		else if (k == CK_STICK) go_page(PAGE_STICK);
@@ -3309,7 +3468,7 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		// from the last: a controller's L2 / R2 is also L / R in the menus, the key is L2 / R2
 		uint32_t bb = buttons, bp = pressed;
 		SceCtrlData pd;
-		if (s_page == PAGE_PORT || s_page == PAGE_TURBO) {
+		if (s_page == PAGE_PORT || s_page == PAGE_TURBO || s_page == PAGE_AIM) {
 			re_pad_read(s_kp, &pd);
 			bb = (pd.buttons & ~RBX_STICK_BITS) | rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry);
 			bp = bb & ~s_bind_prev;
@@ -3456,7 +3615,8 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		if ((pressed & SCE_CTRL_SQUARE) && CTRL_PAGE && !ps_closed) { // a key row that can be none: Square sets None
 			int act, ck, cf;
 			const int k = row_kind(s_sel, &act);
-			if (row_key(k, act, &ck, &cf) && (k == CK_TURBO_KEY || (k == CK_ACT && act >= RBX_ACT_B3))) {
+			if (row_key(k, act, &ck, &cf) && (k == CK_TURBO_KEY || k == CK_G_FIRE || k == CK_G_RELOAD ||
+			    (k == CK_ACT && act >= RBX_ACT_B3))) {
 				row_set_key(k, act, RBX_KEY_NONE);
 				s_changed = 1;
 				s_dirty = 1;
@@ -3979,12 +4139,23 @@ static void content_get(int row)
 	s_dirty = 1;
 }
 
+// (declared here for the screens below: a full-screen page closed over the game list puts the dimmed list back whole,
+// the menu then draws only round its window; user 12-07: the store left the screen bare round the menu)
+static const uint32_t *s_under;
+static void under_back(UiCanvas *c)
+{
+	if (s_under)
+		ui_blit(c, s_under);
+	else
+		ui_clear(c);
+}
+
 #include "frontend/folderbrowse.inc"
 #include "frontend/themestore.inc"
 
 // Draw the menu panel to the canvas (caller uploads). overlay = over the game list (the dimmed list kept in s_under)
 static int s_paint_x0, s_paint_y0, s_paint_x1, s_paint_y1;
-static const uint32_t *s_under; // game list options: the dimmed list under the window (NULL: just drawn in full)
+// s_under (above): game list options: the dimmed list under the window (NULL: just drawn in full)
 static int menu_anim(void) { return s_mscr != s_mtgt || (s_pop && (s_pop_pos != s_pop_tgt || s_pop_vel != 0.0f)); } // (the menu or its dropdown still moving: draw again)
 
 // A footer help longer than its line scrolls: 1 s, then 60 px/s to its end, 1 s, from the start. Between paints of the
@@ -4121,6 +4292,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 	case PAGE_STICK:
 		title = s_kp ? "2P ANALOG STICKS" : "1P ANALOG STICKS";
 		foot = "Each stick is set on its own";
+		break;
+	case PAGE_AIM:
+		title = aim_title();
 		break;
 	case PAGE_TOUCH:
 		title = "TOUCH CONTROLS";
@@ -4346,6 +4520,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		case PAGE_TURBO:
 		case PAGE_STICK:
 		case PAGE_TOUCH:
+		case PAGE_AIM:
 		case PAGE_PORT: {
 			int act, rk, rf;
 			const int k = row_kind(i, &act);
@@ -4384,6 +4559,29 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Turbo  >", NULL);
 			else if (k == CK_TOUCH)
 				item(c, px, ty, i, s_sel, "Touch controls  >", NULL);
+			else if (k == CK_AIM) {
+				char ab[48];
+				snprintf(ab, sizeof(ab), "%s  >", T(aim_name()));
+				item(c, px, ty, i, s_sel, ab, NULL);
+			} else if (k == CK_G_TOUCH)
+				item(c, px, ty, i, s_sel, "Touch gun", aimc()->touch_gun ? VAL_ON : VAL_OFF);
+			else if (k == CK_G_FIRE)
+				item_key_w(c, px, ty, i, s_sel, "Gun trigger", aimc()->gun_fire, clash);
+			else if (k == CK_G_RELOAD)
+				item_key_w(c, px, ty, i, s_sel, "Reload", aimc()->gun_reload, clash);
+			else if (k == CK_G_STICK || k == CK_W_STICK || k == CK_L_STICK) {
+				const int v = k == CK_G_STICK ? aimc()->aim_stick : k == CK_W_STICK ? aimc()->wheel_stick :
+					aimc()->lever_stick;
+				item(c, px, ty, i, s_sel, k == CK_G_STICK ? "Aim stick" : k == CK_W_STICK ? "Wheel stick" : "Lever stick",
+					v == RBX_AIM_RIGHT ? "Right stick" : "Left stick");
+			} else if (k == CK_G_MODE)
+				item(c, px, ty, i, s_sel, "Aim mode", aimc()->aim_mode == RBX_AIM_MOVE ? "Move" : "Position");
+			else if (k == CK_G_SENS) {
+				char sb[8];
+				snprintf(sb, sizeof(sb), "%d", aimc()->gun_sens);
+				item(c, px, ty, i, s_sel, "Gun sensitivity", sb);
+			} else if (k == CK_G_CROSS)
+				item(c, px, ty, i, s_sel, "Crosshair", aimc()->crosshair ? VAL_ON : VAL_OFF);
 			else if (k == CK_T_ON)
 				item(c, px, ty, i, s_sel, "Touch buttons", g_settings.touch_keys ? VAL_ON : VAL_OFF);
 			else if (k == CK_T_SHOW)
@@ -5445,7 +5643,7 @@ void rbx_fps_tick(int ran, float target_hz)
 // settings). The cursor starts on the last game; nothing starts on its own
 #define COL_GREY     (theme()->grey)
 #define COL_GREY_SEL (theme()->grey_sel)
-#define MAX_TABS 256
+#define MAX_TABS 1024   // (12-05: the Hardware grouping has every board, the ones not ported too)
 static rbx_game_found s_found[RBX_GAMES_MAX];
 static int s_gl_n;
 // the game list's header and footer heights (the UI theme's)
@@ -5486,7 +5684,7 @@ static int gl_search_match(int i);
 
 // the game's group (the left column) and maker (the tabs: a core module; searching, one tab for the results; grouped by
 // anything but the machine, one tab). Each game's groups are found once after a scan (s_gl_key)
-static const char *s_gl_key[4][RBX_GAMES_MAX];   // machine, genre, publisher, hardware (the machine with its maker)
+static const char *s_gl_key[5][RBX_GAMES_MAX];   // machine, genre, publisher, hardware (the machine with its maker), maker
 #define MAX_PUBS 512
 static char s_pub[MAX_PUBS][28];
 static int s_npub;
@@ -5496,22 +5694,31 @@ static int s_npub;
 static int gl_group(void)
 {
 	if (LT->grp_lock)   // (the theme's grouping, fixed: the options' Group row hidden)
-		return LT->grp_mode;
-	return g_settings.list_group;
+		return LT->grp_mode == RBX_GROUP_HARDWARE ? RBX_GROUP_MACHINE : LT->grp_mode;
+	return g_settings.list_group == RBX_GROUP_HARDWARE ? RBX_GROUP_MACHINE : g_settings.list_group;
 }
 // the theme's grouping put in use once when the theme is (at the start, or chosen in Settings > Theme). The user's own
 // is kept and comes back with a theme that sets none (user 12-02: the last theme's settings stayed after another)
 static void lt_apply_group(void)
 {
 	static int done_gen = -1;
+	static char done_layout[sizeof(g_settings.layout)] = "\x01";   // (none yet: the first call is the app's start)
 	if (done_gen == rbx_lt_gen())
 		return;
 	done_gen = rbx_lt_gen();
+	// only when another theme is chosen, not at every start (user 12-07: Board Maker came back as Machine after each
+	// restart, Midnight's "group": machine put in use again over the choice saved with that theme in use)
+	const int first = done_layout[0] == '\x01';
+	const int same = !strcmp(done_layout, g_settings.layout);
+	snprintf(done_layout, sizeof(done_layout), "%s", g_settings.layout);
+	if (first || same)
+		return;
 	if (LT->grp_mode >= 0 && !LT->grp_lock) {
-		if (g_settings.list_group != LT->grp_mode) {
+		const int gm = LT->grp_mode == RBX_GROUP_HARDWARE ? RBX_GROUP_MACHINE : LT->grp_mode;   // (no Hardware: user 12-05)
+		if (g_settings.list_group != gm) {
 			if (g_settings.list_group_own < 0)
 				g_settings.list_group_own = g_settings.list_group;
-			g_settings.list_group = LT->grp_mode;
+			g_settings.list_group = gm;
 			rbx_settings_save();
 		}
 	} else if (LT->grp_mode < 0 && g_settings.list_group_own >= 0) {
@@ -5620,17 +5827,122 @@ static const char *pub_name(int game)
 	memcpy(s_pub[s_npub], n, sizeof(n));
 	return s_pub[s_npub++];
 }
+// The Game Maker grouping (user 12-06): the game's own maker as the tabs (the list entry's publisher, else the core's),
+// cleaned as tools/gen_gamelist.py publisher() (no licensee or partner after "(" or "/") and of the common company words
+// ("Taito Corporation", "Data East USA", "Alpha Denshi Co.": Taito, Data East, Alpha Denshi), case ignored. A maker with
+// fewer than GM_MIN games under the filter goes in one "Others" tab (hundreds of tabs otherwise: 571 makers in the lists,
+// 12-06); more than MAX_MAKERS - 1 makers left: the fewest-games bar raised until they fit
+#define GM_MAX 1024
+#define GM_MIN 3
+#define GM_BASE 0x10000               // (gl_maker's ids: GM_BASE + the maker's index; above the modules' and the lists' tabs)
+#define GM_OTHERS (GM_BASE + GM_MAX)  // (the "Others" tab)
+static char s_gm_nm[GM_MAX][32];
+static int s_gm_n, s_gm_cnt[GM_MAX];
+static unsigned char s_gm_small[GM_MAX];   // (gl_build: under the bar, in Others)
+static short s_gl_gm[RBX_GAMES_MAX];       // each game's maker (-1: none, in Others)
+static short s_gm_hash[2 * GM_MAX];
+static void gm_clean(const char *src, char *n, size_t sz)
+{
+	static const char *const suf[] = { " corporation", " corp", " co", " ltd", " inc", " k.k", " u.s.a", " usa", " of america",
+		" america", " europe", " japan", " gmbh", " s.a", " s.l", " s.r.l", " srl", " games" };
+	snprintf(n, sz, "%s", src ? src : "");
+	n[strcspn(n, "(/")] = 0;
+	for (int again = 1; again;) {
+		again = 0;
+		size_t l = strlen(n);
+		while (l && (n[l - 1] == ' ' || n[l - 1] == ',' || n[l - 1] == '.' || n[l - 1] == '?' || n[l - 1] == '>'))
+			n[--l] = 0;
+		for (size_t k = 0; k < sizeof(suf) / sizeof(suf[0]); k++) {
+			const size_t ls = strlen(suf[k]);
+			if (l > ls && !strcasecmp(n + l - ls, suf[k])) {
+				n[l - ls] = 0;
+				again = 1;
+				break;
+			}
+		}
+	}
+	const char *b = n;
+	while (*b == ' ' || *b == '<')   // ("<unknown>")
+		b++;
+	if (!*b)
+		b = "Unknown";
+	memmove(n, b, strlen(b) + 1);
+	if (n[0] >= 'a' && n[0] <= 'z')
+		n[0] = (char)(n[0] - 32);
+}
+static int gm_index(const char *pub)
+{
+	char n[32];
+	gm_clean(pub, n, sizeof(n));
+	unsigned h = 2166136261u;
+	for (const char *q = n; *q; q++)
+		h = (h ^ (unsigned char)(*q >= 'A' && *q <= 'Z' ? *q + 32 : *q)) * 16777619u;
+	h &= 2 * GM_MAX - 1;
+	int k;
+	while ((k = s_gm_hash[h]) >= 0 && strcasecmp(s_gm_nm[k], n))
+		h = (h + 1) & (2 * GM_MAX - 1);
+	if (k >= 0)
+		return k;
+	if (s_gm_n >= GM_MAX)
+		return -1;
+	memcpy(s_gm_nm[s_gm_n], n, sizeof(n));
+	s_gm_hash[h] = (short)s_gm_n;
+	return s_gm_n++;
+}
+// board names more than one maker has (user 12-05: "Classic", "Standalone", and any name a list gives: the lists' names
+// are the user's to change): shown "name (maker)" under the Machine grouping. Case ignored
+#define BD_HASH 8192
+static struct { const char *nm; int mk; unsigned char dup; } s_bd[BD_HASH];
+static unsigned bd_slot(const char *nm)
+{
+	unsigned h = 2166136261u;
+	for (const char *q = nm; *q; q++)
+		h = (h ^ (unsigned char)(*q >= 'A' && *q <= 'Z' ? *q + 32 : *q)) * 16777619u;
+	h &= BD_HASH - 1;
+	while (s_bd[h].nm && strcasecmp(s_bd[h].nm, nm))
+		h = (h + 1) & (BD_HASH - 1);
+	return h;
+}
+static void bd_build(void)
+{
+	memset(s_bd, 0, sizeof(s_bd));
+	int used = 0;
+	for (int i = 0; i < s_gl_n; i++) {
+		const char *nm = s_gl_key[0][i];
+		if (!nm)
+			continue;
+		const int mk = s_gl_e[i] ? s_gl_e[i]->tab : rbx_game_module(s_found[i].game);
+		const unsigned h = bd_slot(nm);
+		if (!s_bd[h].nm) {
+			if (used >= BD_HASH * 3 / 4)
+				continue;
+			used++;
+			s_bd[h].nm = nm;
+			s_bd[h].mk = mk;
+		} else if (s_bd[h].mk != mk)
+			s_bd[h].dup = 1;
+	}
+}
+static int bd_dup(const char *nm) { return nm && s_bd[bd_slot(nm)].dup; }
 static void gl_keys(void)
 {
 	s_npub = 0;
+	s_gm_n = 0;
+	memset(s_gm_hash, 0xff, sizeof(s_gm_hash));
 	for (int i = 0; i < s_gl_n; i++) {
 		const int g = s_found[i].game;
 		const rbx_list_entry *e = s_gl_e[i];
-		s_gl_key[0][i] = e && e->board ? e->board : board_name(g);
+		// (a ported game whose list entry still says "port", a list made before its board was ported: the core's
+		// board, not the MAME driver's name, ADR-430)
+		const int eb = e && e->board && (!e->port || g < 0);
+		s_gl_key[0][i] = eb ? e->board : board_name(g);
 		s_gl_key[1][i] = e && e->genre ? e->genre : "Other";
 		s_gl_key[2][i] = e && e->publisher ? e->publisher : pub_name(g);
-		s_gl_key[3][i] = e && e->board ? e->board : rbx_core_game_board(g);
+		s_gl_key[3][i] = eb ? e->board : rbx_core_game_board(g);
+		s_gl_key[4][i] = e && rbx_gamelist_tabs() ? rbx_gamelist_tab(e->tab) : rbx_module_name(rbx_game_module(g));
+		s_gl_gm[i] = (short)gm_index(e && e->publisher ? e->publisher : g >= 0 ? rbx_game_maker(g) : NULL);
 	}
+	bd_build();
 }
 static const char *gl_board(int i)
 {
@@ -5642,13 +5954,18 @@ static const char *gl_board(int i)
 	case RBX_GROUP_PUBLISHER: return s_gl_key[2][i];
 	case RBX_GROUP_ALL: return "All";
 	case RBX_GROUP_HARDWARE: return s_gl_key[3][i];
-	default: return s_gl_key[0][i];
+	case RBX_GROUP_MAKER: return s_gl_key[4][i];
+	default: return s_gl_key[0][i];   // (Machine, and Game Maker: the boards under the tabs)
 	}
 }
 static int gl_maker(int i)
 {
 	if (s_search[0])
 		return -1;
+	if (gl_group() == RBX_GROUP_GMAKER) {
+		const int k = s_gl_gm[i];
+		return k < 0 || s_gm_small[k] ? GM_OTHERS : GM_BASE + k;
+	}
 	if (gl_group() != RBX_GROUP_MACHINE)
 		return -3;
 	return s_gl_e[i] ? s_gl_e[i]->tab : rbx_game_module(s_found[i].game);
@@ -5669,12 +5986,35 @@ static int gl_visible(int i)
 		return rbx_fav_is(gl_set(i));
 	return gl_playable(i);
 }
-static int s_ft_n, s_ft_x0[RBX_LT_BUTTONS + 2], s_ft_x1[RBX_LT_BUTTONS + 2]; // the footer's buttons on the screen (touch), and their pad keys
+static int s_ft_n, s_ft_y0, s_ft_y1, s_ft_x0[RBX_LT_BUTTONS + 2], s_ft_x1[RBX_LT_BUTTONS + 2]; // the footer's buttons on the screen (touch), and their pad keys
+// the footer button at (x, y) on the screen (-1: none); its row a little taller for a finger
+static int ft_at(int x, int y)
+{
+	if (y < s_ft_y0 - 6 || y >= s_ft_y1 + 6)
+		return -1;
+	for (int k = 0; k < s_ft_n; k++)
+		if (x >= s_ft_x0[k] && x < s_ft_x1[k])
+			return k;
+	return -1;
+}
 static uint32_t s_ft_key[RBX_LT_BUTTONS + 2];
 #define FT_ABOUT 0x40000000u   // (the About button: touch only, no pad key)
 #define FT_INFO  0x20000000u   // (the Info button: touch only)
 
 static const char *s_gl_tabs[MAX_TABS];
+// two groups' order (the column, the bar, L/R and the group window alike): Year by year, oldest first, a year not
+// known last; the others by name A-Z
+static int gl_tab_cmp(const char *na, const char *nb)
+{
+	if (gl_group() == RBX_GROUP_YEAR) {
+		const int ya = atoi(na), yb = atoi(nb);
+		if ((ya > 0) != (yb > 0))
+			return ya > 0 ? -1 : 1;
+		if (ya != yb)
+			return ya < yb ? -1 : 1;
+	}
+	return strcasecmp(na, nb);
+}
 static int gl_search_match(int i)
 {
 	return contains_nocase(gl_set(i), s_search) || contains_nocase(gl_title(i), s_search);
@@ -5682,7 +6022,7 @@ static int gl_search_match(int i)
 
 // The list (as RetroArch's): the makers as tabs (L/R), their systems in the left column, the system's games on the
 // right; Left / Right move the focus between the two columns (s_gl_col)
-#define MAX_MAKERS 64
+#define MAX_MAKERS 100   // (the Game Maker grouping's tabs at most, Others among them)
 static int s_gl_mk[MAX_MAKERS], s_gl_mkc;   // the tabs (module index; -1: the search results), the current one
 static int s_gl_ntabs, s_gl_tab, s_gl_nvis;           // the systems of the current maker (s_gl_tabs), the current one
 static int s_gl_col = 1;                              // focus: 0 the systems, 1 the games
@@ -5692,11 +6032,34 @@ static int s_tab_x0[MAX_MAKERS], s_tab_x1[MAX_MAKERS];   // the maker tabs on th
 static float s_tab_cur, s_tab_tgt, s_tab_max;   // (s_tab_max: the row's widest slide, from its last drawing)
 static float s_tab_vel;   // the tab row's flick: px a frame after the finger left (it goes on, slowing down, as the games)
 static int s_tab_last = -1;
+// the groupings with maker tabs: Machine (the boards' makers) and Game Maker (the games')
+static int gl_tabbed(void) { return gl_group() == RBX_GROUP_MACHINE || gl_group() == RBX_GROUP_GMAKER; }
 static const char *maker_label(int m)
 {
 	if (m == -3)
 		return s_group_name[gl_group()];
+	if (m >= GM_BASE)
+		return m - GM_BASE < s_gm_n ? s_gm_nm[m - GM_BASE] : "Others";
 	return m < 0 ? s_search_tab : rbx_gamelist_tabs() ? rbx_gamelist_tab(m) : rbx_module_name(m);
+}
+// two maker tabs' order: by name, the Game Maker grouping's "Others" last
+static int mk_cmp(int a, int b)
+{
+	if ((a == GM_OTHERS) != (b == GM_OTHERS))
+		return a == GM_OTHERS ? 1 : -1;
+	return strcasecmp(maker_label(a), maker_label(b));
+}
+// a system's name as shown: under the Machine grouping a name more than one maker has gets its maker (bd_dup) where no
+// maker tab on the screen says it (user 12-05: the group window with every maker's boards, a theme without the tabs);
+// mk = the maker's id (s_gl_mk[...]); tabbed: shown under the maker tabs
+static const char *sys_label(const char *nm, int mk, int tabbed, char *buf, size_t n)
+{
+	if (!nm)
+		return "";
+	if ((tabbed && gl_tabs()) || gl_group() != RBX_GROUP_MACHINE || mk < 0 || !bd_dup(nm))
+		return T(nm);
+	snprintf(buf, n, "%s (%s)", T(nm), T(maker_label(mk)));
+	return buf;
 }
 // the game last chosen in each system (back there: at it again)
 static struct { const char *sys; int mk, game; } s_gl_last[32];
@@ -5728,7 +6091,7 @@ static int cmp_title(const void *a, const void *b)
 }
 
 // a system's slot in s_gl_tabs by its name (the build's hash: a maker with the boards not ported yet has hundreds)
-#define SYS_HASH 1024
+#define SYS_HASH 4096
 static short s_sys_hash[SYS_HASH];
 static unsigned sys_hash(const char *n)
 {
@@ -5770,6 +6133,19 @@ static int gl_build(int *idx, int want, int *sel)
 		want = -1;
 	s_gl_nmk = 0;
 	s_gl_nvis = 0;
+	if (gl_group() == RBX_GROUP_GMAKER && !s_search[0]) {   // (the makers with few games under the filter: Others)
+		memset(s_gm_cnt, 0, sizeof(s_gm_cnt));
+		for (int i = 0; i < s_gl_n; i++)
+			if (s_gl_gm[i] >= 0 && gl_visible(i))
+				s_gm_cnt[s_gl_gm[i]]++;
+		for (int min = GM_MIN;; min++) {
+			int tabs = 0;
+			for (int k = 0; k < s_gm_n; k++)
+				tabs += (s_gm_small[k] = s_gm_cnt[k] < min) == 0;
+			if (tabs < MAX_MAKERS)
+				break;
+		}
+	}
 	for (int i = 0; i < s_gl_n; i++) {
 		if (!gl_visible(i))
 			continue;
@@ -5782,7 +6158,7 @@ static int gl_build(int *idx, int want, int *sel)
 			s_gl_mk[s_gl_nmk++] = m;
 	}
 	for (int a = 1; a < s_gl_nmk; a++)   // (the maker tabs by name, user 11-12)
-		for (int b = a; b > 0 && strcasecmp(maker_label(s_gl_mk[b]), maker_label(s_gl_mk[b - 1])) < 0; b--) {
+		for (int b = a; b > 0 && mk_cmp(s_gl_mk[b], s_gl_mk[b - 1]) < 0; b--) {
 			const int k = s_gl_mk[b];
 			s_gl_mk[b] = s_gl_mk[b - 1];
 			s_gl_mk[b - 1] = k;
@@ -5821,9 +6197,10 @@ static int gl_build(int *idx, int want, int *sel)
 		if (y && y < y0s[t]) y0s[t] = y;
 		if (y > y1s[t]) y1s[t] = y;
 	}
-	if (gl_group() == RBX_GROUP_GENRE || gl_group() == RBX_GROUP_PUBLISHER || gl_group() == RBX_GROUP_HARDWARE) {   // (names: in order)
+	if (gl_group() != RBX_GROUP_ALL) {   // (user 12-06: the column, the bar and L/R in the group window's order:
+		// names A-Z, years oldest first with a year not known last, as gpk_cmp_key)
 		for (int a = 1; a < s_gl_ntabs; a++)
-			for (int b = a; b > 0 && strcmp(s_gl_tabs[b], s_gl_tabs[b - 1]) < 0; b--) {
+			for (int b = a; b > 0 && gl_tab_cmp(s_gl_tabs[b], s_gl_tabs[b - 1]) < 0; b--) {
 				const char *nm = s_gl_tabs[b];
 				s_gl_tabs[b] = s_gl_tabs[b - 1];
 				s_gl_tabs[b - 1] = nm;
@@ -5872,7 +6249,7 @@ static int gl_goto(int *idx, int *sel, int mkc, int tab)
 // too (a clone whose parent is not listed stays: it would be gone altogether). Not a user's set (ADR-235: its list
 // "parent" is the game it is made from, it is the user's own choice) nor a game of a board not ported yet (the list
 // gives no parent for those). The parents found by a hash of the listed sets' names
-#define CLONE_HASH 16384   // (a power of two over RBX_GAMES_MAX)
+#define CLONE_HASH 32768   // (a power of two over RBX_GAMES_MAX)
 static unsigned clone_hash(const char *n)   // (FNV-1a, as sys_hash, all its bits)
 {
 	unsigned h = 2166136261u;
@@ -6001,15 +6378,23 @@ static int gl_scan(const char *const *dirs, int ndirs)
 			m++;
 		}
 		s_gl_n = m;
-		// the games of the boards not ported yet (user 11-20): every list entry with "port", greyed and never started
+		// the games of the boards not ported yet (user 11-20): every list entry with "port", greyed and never started.
+		// Not an entry a ported game took above (ADR-430: a list made before its board was ported, user 12-06: Point
+		// Blank 2 listed twice, the game and its grey "not ported" row)
+		unsigned char *taken = listed ? (unsigned char *)calloc((size_t)rbx_gamelist_count(), 1) : NULL;
+		const rbx_list_entry *e0 = rbx_gamelist_at(0);
+		for (int i = 0; taken && i < s_gl_n; i++)
+			if (s_gl_e[i] && s_gl_e[i]->port)
+				taken[s_gl_e[i] - e0] = 1;
 		for (int k = 0; listed && k < rbx_gamelist_count() && s_gl_n < RBX_GAMES_MAX; k++) {
 			const rbx_list_entry *e = rbx_gamelist_at(k);
-			if (!e->port)
+			if (!e->port || (taken && taken[k]))
 				continue;
 			memset(&s_found[s_gl_n], 0, sizeof(s_found[0]));
 			s_found[s_gl_n].game = -1;
 			s_gl_e[s_gl_n++] = e;
 		}
+		free(taken);
 	}
 	gl_mark_clones();
 	int nplay = 0;
@@ -6172,7 +6557,9 @@ static void gl_groupbar(UiCanvas *c, int tab_h)
 	ui_text(c, r[0] + r[2] - 34 - pw, by - 1, COL_DIM, 0.7f, pos);
 	char nb[96];
 	const int room = r[2] - 2 * 40 - pw - 10;
-	const char *nm = fit_text(s_gl_tabs[s_gl_tab], sc, room, nb, sizeof(nb));
+	char lb[96];
+	const char *nm = fit_text(sys_label(s_gl_tabs[s_gl_tab], s_gl_nmk ? s_gl_mk[s_gl_mkc] : -1, 1, lb, sizeof(lb)), sc, room, nb,
+	                          sizeof(nb));
 	ui_text(c, r[0] + 36 + (room - ui_text_width(sc, nm)) / 2, by, COL_TEXT, sc, nm);
 }
 // a strip canvas at least w x h (the layout theme may want bigger rows than those made: a new one then, the smaller kept
@@ -6191,7 +6578,9 @@ static UiCanvas *cv_fit(UiCanvas *cv, int *cw, int *ch, int w, int h)
 }
 // the settings button at the footer's right (touch; START too)
 #define GEAR_CX  (SCREEN_W - 32)
-#define GEAR_CY  (SCREEN_H - GL_FOOT / 2)
+#define FT_BH    (GL_FOOT - 13)   // the footer buttons' height, their top (the theme's footer.y, else in the band)
+#define FT_BY    (LT->ft_y >= 0 ? LT->ft_y : SCREEN_H - GL_FOOT + (GL_FOOT - FT_BH) / 2)
+#define GEAR_CY  (FT_BY + FT_BH / 2)
 #define GEAR_R   13
 // The systems column looks and scrolls as the games do: the same rows (GL_LINE, the bar, its shadow, the font and
 // colours), the same fades at its top and bottom, strips the GPU places (sys_tex). s_sys_scr, the first row shown,
@@ -6239,8 +6628,9 @@ static void sys_row(UiCanvas *c, int ty, int t, int var)
 	const int ox = s_sys_ox;
 	if (var)
 		foc_bar(c, ox + 12, ty - 7 - (GL_BAR) / 2, SYS_W - 4 - 24, GL_BAR, var == 4 ? 4 : 3);
+	char lb[96];
 	ui_text_clip(c, ox + 28, ty + (int)((LT->sys_scale - 1.0f) * 8.0f), lt_col(var ? LT->sys_active : LT->sys_color), LT->sys_scale,
-		T(s_gl_tabs[t]), ox + 28, ox + SYS_W - 16);
+		sys_label(s_gl_tabs[t], s_gl_nmk ? s_gl_mk[s_gl_mkc] : -1, 1, lb, sizeof(lb)), ox + 28, ox + SYS_W - 16);
 }
 static int sys_var(int t) { return t != s_gl_tab ? 0 : s_gl_col == 0 ? 1 : 4; }
 // the systems column's scroll bar (display only), as the games' one, 5 px wide just left of the line between the columns;
@@ -6383,6 +6773,230 @@ static void gl_scrollbar(UiCanvas *c, int n, float scr, float rows_f, int la, in
 	rrect(c, tx, by, 5, bh, 2, COL_THUMB);
 }
 
+// the list's quick index (user 12-04): a column left of the scroll bar with the first characters the list's titles have
+// ('#' for signs, 0..9, A..Z; the other way round with the list sorted Z to A), the one in the band's middle the
+// focus, the ones near it bigger. Hidden while the keys move the cursor. While a finger scrolls the list: 40%, small
+// letters with no boxes, the cursor's character in the middle. A finger on the column: opaque, buttons with borders;
+// a drag turns the column (the list's cursor on the first game of the middle character as it changes), a tap brings
+// that button to the middle. A theme's "index": false: none
+#define IDX_NC   37      // the characters: signs, 0..9, A..Z
+#define IDX_CW   ((int)((float)LT->idx_size * (LT->idx_zoom ? LT->idx_zmax : 1.0f)) + 8)   // the strip's width (the middle button, its border)
+#define IDX_X    (BAR_X - IDX_CW - 2)
+#define IDX_CWMAX 128    // (its canvas: the widest a theme makes it)
+static int s_idx_first[IDX_NC];        // each character's first row in the list (-1: none)
+static int s_idx_cls[IDX_NC], s_idx_m; // the buttons' characters, top to bottom, and their count
+static int s_idx_cur = -1, s_idx_ver;  // the cursor's character; changes counted (the strip drawn again)
+static float s_idx_pos, s_idx_vel;     // the button in the middle (in buttons, eased) and the column's glide
+static int s_idx_snap = -1;            // a tapped button going to the middle
+static int s_idx_drive, s_idx_done = -1;   // the finger turned the column: the middle button moves the list (the last applied)
+static float s_idx_a, s_idx_lvl;       // its opacity now, and the one kept a moment after the finger left
+static uint64_t s_idx_t;               // when it was last wanted
+// the sizes: g(d) for a button d buttons from the middle, 1.45 there down to 0.6 at the ends (a bell, sigma 1.8), a finger on it only (40%: one size, user 12-04);
+// the buttons' centres apart by the base pitch times g, so the big ones have wider gaps (a button 32 x g, its step 44 x g)
+#define IDX_SIG 1.8f
+static float idx_base(void) { return s_idx_lvl >= 1.0f ? (float)LT->idx_size * 1.375f : 30.0f * LT->idx_ssc; }
+static float idx_g(float d) { return s_idx_lvl < 1.0f || !LT->idx_zoom ? 1.0f : LT->idx_zmin + (LT->idx_zmax - LT->idx_zmin) * expf(-d * d / (2.0f * IDX_SIG * IDX_SIG)); }
+// a button's centre from the middle (px) for x buttons from it: the base pitch times the integral of g
+static float idx_y(float x) { return s_idx_lvl < 1.0f || !LT->idx_zoom ? idx_base() * x : idx_base() * (LT->idx_zmin * x + (LT->idx_zmax - LT->idx_zmin) * IDX_SIG * 1.2533141f * erff(x / (IDX_SIG * 1.4142136f))); }
+static float idx_pitch(void) { return idx_base() * idx_g(0.0f); }   // (at the middle: a finger's drag in buttons)
+static int idx_class(const char *t)
+{
+	int ch = t ? (unsigned char)t[0] : 0;
+	if (ch >= 'a' && ch <= 'z')
+		ch -= 'a' - 'A';
+	return ch >= '0' && ch <= '9' ? ch - '0' + 1 : ch >= 'A' && ch <= 'Z' ? ch - 'A' + 11 : 0;
+}
+static char idx_char(int k) { return (char)(k == 0 ? '#' : k <= 10 ? '0' + k - 1 : 'A' + k - 11); }
+// the characters' first rows (again when the list changed) and the cursor's character
+static void idx_update(const int *idx, int n, int sel)
+{
+	static int k_n = -1, k_a, k_m, k_b, k_sort;
+	if (n != k_n || k_sort != g_settings.list_sort || (n && (idx[0] != k_a || idx[n / 2] != k_m || idx[n - 1] != k_b))) {
+		k_n = n;
+		k_sort = g_settings.list_sort;
+		k_a = n ? idx[0] : 0;
+		k_m = n ? idx[n / 2] : 0;
+		k_b = n ? idx[n - 1] : 0;
+		for (int k = 0; k < IDX_NC; k++)
+			s_idx_first[k] = -1;
+		for (int i = 0; i < n; i++) {
+			const int k = idx_class(gl_title(idx[i]));
+			if (s_idx_first[k] < 0)
+				s_idx_first[k] = i;
+		}
+		s_idx_m = 0;
+		for (int q = 0; q < IDX_NC; q++) {
+			const int k = g_settings.list_sort ? IDX_NC - 1 - q : q;
+			if (s_idx_first[k] >= 0)
+				s_idx_cls[s_idx_m++] = k;
+		}
+		s_idx_drive = 0;
+		s_idx_snap = -1;
+		s_idx_ver++;
+	}
+	const int cur = n && sel >= 0 && sel < n ? idx_class(gl_title(idx[sel])) : -1;
+	if (cur != s_idx_cur) {
+		s_idx_cur = cur;
+		s_idx_ver++;
+	}
+}
+// the button under screen row y (-1: none)
+static int idx_at(int la, int lb, int y)
+{
+	const float dy = (float)y - (float)(la + lb) * 0.5f;
+	int best = -1;
+	float bd = 0.0f;
+	for (int p = 0; p < s_idx_m; p++) {
+		const float x = (float)p - s_idx_pos, e = fabsf(idx_y(x) - dy);
+		if (e < idx_base() * idx_g(x) * 0.5f + 2.0f && (best < 0 || e < bd)) {
+			best = p;
+			bd = e;
+		}
+	}
+	return best;
+}
+// a rounded box with smooth (anti-aliased) corners, filled, with a border of t px over it (t 0: none)
+static uint32_t col_k(uint32_t col, float k)
+{
+	const unsigned a = (unsigned)((float)(col >> 24) * k + 0.5f);
+	return (col & 0xFFFFFFu) | (a << 24);
+}
+static void aa_rrect(UiCanvas *c, int x, int y, int w, int h, float r, uint32_t fill, int t, uint32_t edge)
+{
+	if (r * 2.0f > (float)w) r = (float)w * 0.5f;
+	if (r * 2.0f > (float)h) r = (float)h * 0.5f;
+	const int ri = (int)ceilf(r);
+	ui_rect(c, x, y + ri, w, h - 2 * ri, fill);
+	ui_rect(c, x + ri, y, w - 2 * ri, ri, fill);
+	ui_rect(c, x + ri, y + h - ri, w - 2 * ri, ri, fill);
+	if (t > 0) {
+		ui_rect(c, x, y + ri, t, h - 2 * ri, edge);
+		ui_rect(c, x + w - t, y + ri, t, h - 2 * ri, edge);
+		ui_rect(c, x + ri, y, w - 2 * ri, t, edge);
+		ui_rect(c, x + ri, y + h - t, w - 2 * ri, t, edge);
+	}
+	for (int yy = 0; yy < ri; yy++)
+		for (int xx = 0; xx < ri; xx++) {
+			const float dx = fmaxf(r - ((float)xx + 0.5f), 0.0f), dy = fmaxf(r - ((float)yy + 0.5f), 0.0f);   // (from the corner's centre)
+			const float d = sqrtf(dx * dx + dy * dy);
+			float cf = r - d + 0.5f, ci = (r - (float)t) - d + 0.5f;
+			cf = cf < 0.0f ? 0.0f : cf > 1.0f ? 1.0f : cf;
+			ci = t <= 0 ? cf : ci < 0.0f ? 0.0f : ci > 1.0f ? 1.0f : ci;
+			if (cf <= 0.0f)
+				continue;
+			const int px[4] = { x + xx, x + w - 1 - xx, x + xx, x + w - 1 - xx }, py[4] = { y + yy, y + yy, y + h - 1 - yy, y + h - 1 - yy };
+			for (int k = 0; k < 4; k++) {
+				ui_rect(c, px[k], py[k], 1, 1, col_k(fill, cf));
+				if (t > 0 && cf - ci > 0.0f)
+					ui_rect(c, px[k], py[k], 1, 1, col_k(edge, cf - ci));
+			}
+		}
+}
+// the buttons, the canvas's top at the band's top (la)
+static void gl_index(UiCanvas *c, int la, int lb)
+{
+	const float cy = (float)(lb - la) * 0.5f;
+	const int big = s_idx_lvl >= 1.0f, mid = (int)floorf(s_idx_pos + 0.5f);
+	for (int p = 0; p < s_idx_m; p++) {
+		const float x = (float)p - s_idx_pos, y = cy + idx_y(x), g = idx_g(x);   // (bigger near the middle)
+		if (y < -40.0f || y > (float)(lb - la) + 40.0f)
+			continue;
+		const char s[2] = { idx_char(s_idx_cls[p]), 0 };
+		const int on = p == mid;
+		const float sc = (big ? LT->idx_sc : LT->idx_ssc) * g;
+		const uint32_t fc = LT->idx_focus.kind == RBX_LT_C_NONE ? theme()->focus_bright : lt_col(LT->idx_focus);
+		if (big) {
+			const int w = (int)((float)LT->idx_size * g + 0.5f), x0 = (IDX_CW - w) / 2, by = (int)(y + 0.5f) - w / 2;
+			const uint32_t fill = LT->idx_fill.kind == RBX_LT_C_NONE ? (COL_PANEL & 0xFFFFFFu) | (on ? 0xF0000000u : 0xE0000000u) : lt_col(LT->idx_fill);
+			const uint32_t bd = LT->idx_border.kind == RBX_LT_C_NONE ? (COL_EDGE & 0xFFFFFFu) | 0x90000000u : lt_col(LT->idx_border);
+			aa_rrect(c, x0, by, w, w, (float)w * LT->idx_rad, fill, on ? 2 : 1, on ? fc : bd);   // (the theme's, else its palette's)
+		}
+		ui_text(c, (IDX_CW - ui_text_width(sc, s)) / 2, (int)(y + 7.0f * sc + 0.5f), on ? fc :
+			lt_col(LT->idx_color.kind == RBX_LT_C_NONE ? LT->row_color : LT->idx_color), sc, s);
+	}
+}
+// the button of the cursor's character (-1: none)
+static int idx_cur_btn(void)
+{
+	for (int p = 0; p < s_idx_m; p++)
+		if (s_idx_cls[p] == s_idx_cur)
+			return p;
+	return -1;
+}
+// once a frame, after the touch: on (the list idle, the theme's), held (a finger on the column), scrolling (a finger
+// scrolling the rows, or their glide), keys (a button pressed: hidden at once). *sel: the list's cursor, moved when the
+// finger turned the column. Returns 1 while it changes on screen, | 2 when it moved the cursor
+static int idx_frame(const int *idx, int n, int *sel, int on, int held, int scrolling, int keys)
+{
+	const uint64_t now = rbx_time_us();
+	const float a0 = s_idx_a, p0 = s_idx_pos, l0 = s_idx_lvl;
+	int r = 0;
+	idx_update(idx, n, *sel);
+	if (!on || !n || !s_idx_m || (keys && !held)) {
+		s_idx_a = s_idx_lvl = 0.0f;
+		s_idx_t = 0;
+		s_idx_vel = 0.0f;
+		s_idx_snap = -1;
+		s_idx_drive = 0;
+	} else {
+		if (held) {
+			s_idx_lvl = 1.0f;
+			s_idx_t = now;
+			if (!s_idx_drive)
+				s_idx_done = idx_cur_btn();
+			s_idx_drive = 1;
+		} else if (scrolling && (s_idx_lvl < 0.4f || now - s_idx_t > 600000)) {   // (40% a moment after the finger left)
+			s_idx_lvl = 0.4f;
+			s_idx_drive = 0;
+		}
+		if (scrolling || (s_idx_drive && (s_idx_vel != 0.0f || s_idx_snap >= 0)))
+			s_idx_t = now;
+		const float want = s_idx_t && now - s_idx_t < 1200000 ? (s_idx_lvl >= 1.0f ? LT->idx_op : LT->idx_sop) : 0.0f;   // (the theme's: 80% / 40%)
+		s_idx_a += (want - s_idx_a) * (want > s_idx_a ? 0.35f : 0.15f);
+		if (fabsf(want - s_idx_a) < 0.02f)
+			s_idx_a = want;
+		if (s_idx_a <= 0.0f) {
+			s_idx_drive = 0;
+			s_idx_lvl = 0.0f;
+		}
+		if (held) {
+			s_idx_snap = -1;
+		} else if (s_idx_drive && s_idx_vel != 0.0f) {   // the column's glide after a flick, then to the nearest button
+			s_idx_pos += s_idx_vel;
+			s_idx_vel *= 0.9f;
+			if (fabsf(s_idx_vel) < 0.03f || s_idx_pos <= 0.0f || s_idx_pos >= (float)(s_idx_m - 1)) {
+				s_idx_vel = 0.0f;
+				s_idx_snap = (int)floorf(s_idx_pos + 0.5f);
+			}
+		} else {
+			const int t = s_idx_drive ? (s_idx_snap >= 0 ? s_idx_snap : (int)floorf(s_idx_pos + 0.5f)) : idx_cur_btn();
+			if (t >= 0) {   // (eased to it; the cursor's character at once while the column was hidden)
+				s_idx_pos = s_idx_a <= 0.0f && !s_idx_drive ? (float)t : s_idx_pos + ((float)t - s_idx_pos) * 0.3f;
+				if (fabsf((float)t - s_idx_pos) < 0.01f) {
+					s_idx_pos = (float)t;
+					s_idx_snap = -1;
+				}
+			}
+		}
+	}
+	if (s_idx_pos > (float)(s_idx_m - 1)) s_idx_pos = (float)(s_idx_m - 1);
+	if (s_idx_pos < 0.0f) s_idx_pos = 0.0f;
+	if (s_idx_drive) {   // the middle button (a tapped one: at once) moves the list's cursor
+		const int mid = s_idx_snap >= 0 ? s_idx_snap : (int)floorf(s_idx_pos + 0.5f);
+		if (mid >= 0 && mid < s_idx_m && mid != s_idx_done) {
+			s_idx_done = mid;
+			const int i = s_idx_first[s_idx_cls[mid]];
+			if (i >= 0 && i < n && i != *sel) {
+				*sel = i;
+				r |= 2;
+			}
+		}
+	}
+	if (s_idx_a != a0 || (s_idx_a > 0.0f && (s_idx_pos != p0 || s_idx_lvl != l0)))
+		r |= 1;
+	return r;
+}
+
 // the list's header: the app name in its colours, the version, "maker : system" (while searching "Search : the
 // words"), the position in the list, the filter with its count (2026-11-04, user: the maker and the board in the title)
 // the battery in the header (from ReST-V / ReSys12): the charge (0..100) | 0x100 while charging, -1 with none (PS TV, or
@@ -6424,54 +7038,31 @@ static void battery(UiCanvas *c, int x, int y, int pct, int chg, uint32_t col)
 			ui_rect(c, bx + bolt[r][0], by + r, bolt[r][1], 1, COL_STAR);
 	}
 }
-// the header's count (user 12-02): the games with a ROM / all the emulated games of the view (the search, all games, or
-// the maker's system), whatever the filter shows; kept until the view changes
-static void gl_view_counts(int *have, int *total)
+// the header's count (user 12-06): the games of the list as the filter shows it, those with a ROM / all of them (was the
+// view's emulated games whatever the filter, user 12-02: "the total of the current filter, owned ROMs / all ROMs")
+static void gl_view_counts(const int *idx, int n, int *have, int *total)
 {
-	static int k_n = -1, k_mk, k_tab, k_all, k_clones, h, t;
-	static char k_search[sizeof(s_search)];
-	const int m = s_gl_nmk ? s_gl_mk[s_gl_mkc] : -2, all = gl_group() == RBX_GROUP_ALL;
-	if (k_n != s_gl_n || k_mk != m || k_tab != s_gl_tab || k_all != all || k_clones != g_settings.list_clones ||
-	    strcmp(k_search, s_search)) {
-		k_n = s_gl_n;
-		k_mk = m;
-		k_tab = s_gl_tab;
-		k_all = all;
-		k_clones = g_settings.list_clones;
-		snprintf(k_search, sizeof(k_search), "%s", s_search);
-		h = t = 0;
-		for (int i = 0; i < s_gl_n; i++) {
-			if (g_settings.list_clones && s_gl_clone[i])
-				continue;
-			if (s_search[0]) {
-				if (!gl_search_match(i))
-					continue;
-			} else if (!all && (!s_gl_ntabs || gl_maker(i) != m || strcmp(gl_board(i), s_gl_tabs[s_gl_tab])))
-				continue;
-			if (s_found[i].game < 0 || !s_found[i].supported)   // (user 12-02: the boards not ported, and the sets
-				continue;                                        // not supported, out of the total)
-			t++;
-			h += gl_playable(i);
-		}
-	}
+	int h = 0;
+	for (int k = 0; k < n; k++)
+		h += gl_playable(idx[k]);
 	*have = h;
-	*total = t;
+	*total = n;
 }
 
-static void gl_header(UiCanvas *c, int n, int sel)
+static void gl_header(UiCanvas *c, const int *idx, int n, int sel)
 {
 	char title[160];
 	if (!LT->hdr_show)
 		return;
 	{   // (not the position: the games with a ROM / all, user 12-02)
 		int have, total;
-		gl_view_counts(&have, &total);
+		gl_view_counts(idx, n, &have, &total);
 		sel = have - 1;
 		n = total;
 	}
 	const int base = GL_HDR * 32 / 56;   // (user 11-22: the text in the middle of the header band)
 	const int tx = LT->hdr_title_x + draw_brand(c, LT->hdr_title_x, base, 1.1f);   // (the name always shown, user 11-29)
-	const char *mk = s_gl_nmk ? maker_label(s_gl_mk[s_gl_mkc]) : NULL;
+	const char *mk = s_gl_nmk ? T(maker_label(s_gl_mk[s_gl_mkc])) : NULL;
 	const char *bd = s_gl_ntabs ? s_gl_tabs[s_gl_tab] : NULL;
 	if (s_search[0])
 		snprintf(title, sizeof(title), " (" RBX_VERSION ") - %s : %s (%d/%d)", T("Search"), s_search, n ? sel + 1 : 0, n);
@@ -6603,15 +7194,64 @@ static void upd_progress(const char *stage, int pct) // (called while the update
 // ---- the clone picker (user 12-03, from a player's idea): with Clones Hide and Clone picker On, playing a parent that
 // has clones shows the parent and its clones in a window; the one chosen is played. The list's update window's place
 // (upd 2): every other input waits while it is open
-#define CPK_MAX 128
-#define CPK_VIS 10
-#define CPK_W 760
-#define CPK_ROW 34
-static int s_cpk_g[CPK_MAX], s_cpk_n, s_cpk_sel, s_cpk_scr;
+#define CPK_MAX 1024   // (the group list too: every maker's boards under the Machine grouping)
+#define CPK_VIS POP_VIS   // (user 12-05: the options' choice window's look and feel: its rows, focus, scroll bar)
+#define CPK_W 880   // (user 12-05: wider, the clones' long names)
+#define CPK_ROW LINE_H
+static int s_cpk_g[CPK_MAX], s_cpk_n, s_cpk_sel;
+static float s_cpk_pos, s_cpk_vel;   // (the first row shown, in rows: a finger drags it and it glides after a flick)
+static int s_cpk_drag;
+static int s_cpk_touched = -1;   // (the row a tap chose: a second tap on it plays; the first tap only chooses, user 12-05)
+static int s_cpk_grp;   // (user 12-05: the same window lists the maker's groups, opened by a tap on the group bar's name;
+                        // a tap on a group goes to it at once. s_cpk_g holds the group numbers)
+// the window's place
+static void cpk_geom(int *mx, int *my, int *mh)
+{
+	const int vis = s_cpk_n < CPK_VIS ? s_cpk_n : CPK_VIS;
+	*mh = 64 + vis * CPK_ROW + 12 + 30;   // (the choice window's, a help line below the rows)
+	*mx = (SCREEN_W - CPK_W) / 2;
+	*my = (SCREEN_H - *mh) / 2;
+}
+static float cpk_max(void) { return s_cpk_n > CPK_VIS ? (float)(s_cpk_n - CPK_VIS) : 0.0f; }
+// a frame: the glide after a flick, within the ends
+static void cpk_step(void)
+{
+	if (!s_cpk_drag && s_cpk_vel != 0.0f) {
+		s_cpk_pos += s_cpk_vel;
+		s_cpk_vel *= 0.92f;
+		if (fabsf(s_cpk_vel) < 0.01f)
+			s_cpk_vel = 0.0f;
+	}
+	if (s_cpk_pos < 0.0f) { s_cpk_pos = 0.0f; s_cpk_vel = 0.0f; }
+	if (s_cpk_pos > cpk_max()) { s_cpk_pos = cpk_max(); s_cpk_vel = 0.0f; }
+}
+// a tap at x, y: on a row, that version (tapped again when chosen: played, 1); outside the window: closed (-1)
+static int cpk_tap(int x, int y)
+{
+	int mx, my, mh;
+	cpk_geom(&mx, &my, &mh);
+	if (x < mx || x >= mx + CPK_W || y < my || y >= my + mh)
+		return -1;
+	const int vis = s_cpk_n < CPK_VIS ? s_cpk_n : CPK_VIS;
+	if (y < my + 60 || y >= my + 60 + vis * CPK_ROW)
+		return 0;
+	const int k = (int)floorf(s_cpk_pos + (float)(y - my - 60) / CPK_ROW);
+	if (k < 0 || k >= s_cpk_n)
+		return 0;
+	if (s_cpk_grp || (k == s_cpk_sel && k == s_cpk_touched)) {
+		s_cpk_sel = k;
+		return 1;
+	}
+	s_cpk_sel = s_cpk_touched = k;
+	return 0;
+}
 // the parent g and its clones in s_cpk_g (the parent first, the clones by name); returns how many clones there are
 static int cpk_build(int g)
 {
-	s_cpk_n = s_cpk_sel = s_cpk_scr = 0;
+	s_cpk_grp = 0;
+	s_cpk_n = s_cpk_sel = s_cpk_drag = 0;
+	s_cpk_touched = -1;
+	s_cpk_pos = s_cpk_vel = 0.0f;
 	if (g < 0 || g >= s_gl_n || gl_unported(g) || s_found[g].game < 0)
 		return 0;
 	const char *ps = gl_set(g);
@@ -6631,31 +7271,269 @@ static int cpk_build(int g)
 	}
 	return s_cpk_n - 1;
 }
+// the current maker's groups in the window, the current one chosen and in sight. Under the Machine grouping with more
+// than one maker (user 12-05: "all the boards, not the chosen maker's only"): every maker's boards in the makers' order,
+// each maker's as its group bar orders them (the current one's as they are), s_gpk_mk / s_gpk_nm the maker and board
+static int s_gpk_all;
+static short s_gpk_mk[CPK_MAX];
+static const char *s_gpk_nm[CPK_MAX];
+static void gpk_maker_boards(int t)   // (the boards of maker tab t appended, newest first as gl_build orders them)
+{
+	const int m = s_gl_mk[t], from = s_cpk_n;
+	static int y0s[CPK_MAX], y1s[CPK_MAX];
+	for (int i = 0; i < s_gl_n; i++) {
+		if (!gl_visible(i) || gl_maker(i) != m)
+			continue;
+		const char *bd = gl_board(i);
+		int k = from;
+		while (k < s_cpk_n && s_gpk_nm[k] != bd && strcmp(s_gpk_nm[k], bd))
+			k++;
+		if (k == s_cpk_n) {
+			if (s_cpk_n >= CPK_MAX)
+				continue;
+			s_cpk_g[s_cpk_n] = s_cpk_n;
+			s_gpk_mk[s_cpk_n] = (short)t;
+			s_gpk_nm[s_cpk_n] = bd;
+			y0s[s_cpk_n] = 9999;
+			y1s[s_cpk_n] = 0;
+			s_cpk_n++;
+		}
+		int y = atoi(s_gl_e[i] && s_gl_e[i]->year ? s_gl_e[i]->year : gl_unported(i) ? "" : rbx_game_year(s_found[i].game));
+		if (y > 0 && y < 1000)
+			y *= 10;
+		if (y && y < y0s[k]) y0s[k] = y;
+		if (y > y1s[k]) y1s[k] = y;
+	}
+	for (int a = from + 1; a < s_cpk_n; a++)   // (the key gl_build sorts by: Standalone, Classic last)
+		for (int b = a; b > from; b--) {
+			const char *nb = s_gpk_nm[b], *na = s_gpk_nm[b - 1];
+			const int lb = !strcmp(nb, "Standalone") ? 1 : !strcmp(nb, "Classic") ? 2 : 0;
+			const int la = !strcmp(na, "Standalone") ? 1 : !strcmp(na, "Classic") ? 2 : 0;
+			const long kb = lb * 100000000L + (9999 - y0s[b]) * 10000L + (9999 - y1s[b]);
+			const long ka = la * 100000000L + (9999 - y0s[b - 1]) * 10000L + (9999 - y1s[b - 1]);
+			if (kb >= ka)
+				break;
+			s_gpk_nm[b] = na; s_gpk_nm[b - 1] = nb;
+			int ty = y0s[b]; y0s[b] = y0s[b - 1]; y0s[b - 1] = ty;
+			ty = y1s[b]; y1s[b] = y1s[b - 1]; y1s[b - 1] = ty;
+		}
+}
+// the group window's order by the grouping (user 12-05): Machine, Genre, Publisher by name A-Z, Year by year (oldest
+// first, a year not known last); the current group kept focused
+static const char *gpk_row_name(int k) { return s_gpk_all ? s_gpk_nm[k] : s_gl_tabs[s_cpk_g[k]]; }
+static int gpk_cmp_key(int a, int b)
+{
+	const int c = gl_tab_cmp(gpk_row_name(a), gpk_row_name(b));
+	if (c)
+		return c;
+	if (s_gpk_all && s_gpk_mk[a] != s_gpk_mk[b])
+		return mk_cmp(s_gl_mk[s_gpk_mk[a]], s_gl_mk[s_gpk_mk[b]]);
+	return a - b;
+}
+static void gpk_sort(void)
+{
+	if (gl_group() == RBX_GROUP_ALL || s_cpk_n < 2)
+		return;
+	static short ord[CPK_MAX];
+	for (int k = 0; k < s_cpk_n; k++)
+		ord[k] = (short)k;
+	for (int a = 1; a < s_cpk_n; a++)   // (insertion sort: stable, a thousand rows at most, once at the opening)
+		for (int b = a; b > 0 && gpk_cmp_key(ord[b], ord[b - 1]) < 0; b--) {
+			const short t = ord[b];
+			ord[b] = ord[b - 1];
+			ord[b - 1] = t;
+		}
+	static int g2[CPK_MAX];
+	static short mk2[CPK_MAX];
+	static const char *nm2[CPK_MAX];
+	int sel = s_cpk_sel;
+	for (int k = 0; k < s_cpk_n; k++) {
+		g2[k] = s_cpk_g[ord[k]];
+		mk2[k] = s_gpk_mk[ord[k]];
+		nm2[k] = s_gpk_nm[ord[k]];
+		if (ord[k] == s_cpk_sel)
+			sel = k;
+	}
+	for (int k = 0; k < s_cpk_n; k++) {
+		s_cpk_g[k] = s_gpk_all ? k : g2[k];
+		s_gpk_mk[k] = mk2[k];
+		s_gpk_nm[k] = nm2[k];
+	}
+	s_cpk_sel = sel;
+}
+static void gpk_build(void)
+{
+	s_cpk_n = s_cpk_drag = 0;
+	s_cpk_touched = -1;
+	s_cpk_vel = 0.0f;
+	s_gpk_all = gl_tabbed() && s_gl_nmk > 1 && !s_search[0];
+	s_cpk_sel = 0;
+	if (s_gpk_all) {
+		for (int t = 0; t < s_gl_nmk; t++) {
+			if (t != s_gl_mkc) {
+				gpk_maker_boards(t);
+				continue;
+			}
+			for (int k = 0; k < s_gl_ntabs && s_cpk_n < CPK_MAX; k++) {   // (the current maker's: as its bar has them)
+				if (k == s_gl_tab)
+					s_cpk_sel = s_cpk_n;
+				s_cpk_g[s_cpk_n] = s_cpk_n;
+				s_gpk_mk[s_cpk_n] = (short)t;
+				s_gpk_nm[s_cpk_n] = s_gl_tabs[k];
+				s_cpk_n++;
+			}
+		}
+	} else {
+		for (int t = 0; t < s_gl_ntabs && s_cpk_n < CPK_MAX; t++)
+			s_cpk_g[s_cpk_n++] = t;
+		s_cpk_sel = s_gl_tab < s_cpk_n ? s_gl_tab : 0;
+	}
+	gpk_sort();
+	s_cpk_pos = (float)s_cpk_sel - CPK_VIS / 2;
+	if (s_cpk_pos > cpk_max())
+		s_cpk_pos = cpk_max();
+	if (s_cpk_pos < 0.0f)
+		s_cpk_pos = 0.0f;
+	s_cpk_grp = 1;
+	RBX_LOG("gpk: open, grouping %d, makers %d (maker %d), groups %d, all %d, rows %d", gl_group(), s_gl_nmk, s_gl_mkc,
+	        s_gl_ntabs, s_gpk_all, s_cpk_n);
+}
+// the focused row's name wider than its room scrolls as the list's titles do (user 12-05): the theme's hold and speed;
+// s_cpk_mq set while it moves (the picker drawn again each frame)
+// (the window drawn without that name is kept: each frame then only the name's band is put back and the name drawn at
+// its new place, cpk_name_band; the whole window each frame took 24 ms on the Vita)
+#define CPK_SC 0.9f   // (the names 2 px smaller, user 12-05)
+static int s_cpk_mq, s_cpk_mq_sel = -1;
+static uint64_t s_cpk_mq_t0;
+static struct { char t[200]; int x0, x1, y, over; uint32_t col; } s_cpk_nm;
+static int s_cpk_ra, s_cpk_rb = SCREEN_H;   // (the rows' area: the band cut there)
+static void cpk_band_y(int *y0, int *y1)
+{
+	*y0 = s_cpk_nm.y - 24 < s_cpk_ra ? s_cpk_ra : s_cpk_nm.y - 24;
+	*y1 = s_cpk_nm.y + 10 > s_cpk_rb ? s_cpk_rb : s_cpk_nm.y + 10;
+}
+static int cpk_name_off(void)
+{
+	const int64_t hold = LT->mq_hold, run = (int64_t)s_cpk_nm.over * 1000 / LT->mq_speed;
+	const int64_t ms = (int64_t)((rbx_time_us() - s_cpk_mq_t0) / 1000) % (hold + run + hold + 1);
+	return ms < hold ? 0 : ms < hold + run ? (int)((ms - hold) * LT->mq_speed / 1000) : s_cpk_nm.over;
+}
+// a row's name from x0 cut at x1; the focused one wider than that is left for cpk_name_band (s_cpk_mq set)
+static void cpk_name(UiCanvas *c, int k, int x0, int y, uint32_t col, const char *t, int x1)
+{
+	if (k == s_cpk_sel) {
+		if (k != s_cpk_mq_sel) {
+			s_cpk_mq_sel = k;
+			s_cpk_mq_t0 = rbx_time_us();
+		}
+		const int over = ui_text_width(CPK_SC, t) - (x1 - x0);
+		if (over > 0) {
+			s_cpk_mq = 1;
+			snprintf(s_cpk_nm.t, sizeof(s_cpk_nm.t), "%s", t);
+			s_cpk_nm.x0 = x0;
+			s_cpk_nm.x1 = x1;
+			s_cpk_nm.y = y;
+			s_cpk_nm.over = over;
+			s_cpk_nm.col = col;
+			return;
+		}
+	}
+	ui_text_clip(c, x0, y, col, CPK_SC, t, x0, x1);
+}
+// the scrolling name: its band put back from the window kept without it (img), the name at its place now
+static void cpk_name_band(UiCanvas *c, const uint32_t *img)
+{
+	int y0, y1;
+	cpk_band_y(&y0, &y1);
+	if (y1 <= y0)
+		return;
+	const int x0 = s_cpk_nm.x0, x1 = s_cpk_nm.x1;
+	if (img)
+		for (int y = y0; y < y1; y++)
+			memcpy(ui_pixels(c) + (size_t)y * SCREEN_W + x0, img + (size_t)y * SCREEN_W + x0, (size_t)(x1 - x0) * 4);
+	ui_touch_rect(c, x0, y0, x1 - x0, y1 - y0);
+	ui_clip_y(c, y0, y1);
+	ui_text_clip(c, x0 - cpk_name_off(), s_cpk_nm.y, s_cpk_nm.col, CPK_SC, s_cpk_nm.t, x0, x1);
+	ui_clip_y(c, 0, SCREEN_H);
+}
+// after cpk_draw: the scrolling name's band kept without it, then the name drawn
+static uint32_t *s_cpk_img;   // (a screen's size: only the band's pixels are used)
+static void cpk_keep(UiCanvas *c)
+{
+	if (!s_cpk_mq)
+		return;
+	if (!s_cpk_img)
+		s_cpk_img = (uint32_t *)malloc((size_t)SCREEN_W * SCREEN_H * 4);
+	int y0, y1;
+	cpk_band_y(&y0, &y1);
+	if (s_cpk_img)
+		for (int y = y0; y < y1; y++)
+			memcpy(s_cpk_img + (size_t)y * SCREEN_W + s_cpk_nm.x0, ui_pixels(c) + (size_t)y * SCREEN_W + s_cpk_nm.x0,
+			       (size_t)(s_cpk_nm.x1 - s_cpk_nm.x0) * 4);
+	cpk_name_band(c, NULL);
+}
 static void cpk_draw(UiCanvas *c, int o_ok)
 {
-	const int vis = s_cpk_n < CPK_VIS ? s_cpk_n : CPK_VIS;
-	const int mh = 96 + vis * CPK_ROW + 40, mx = (SCREEN_W - CPK_W) / 2, my = (SCREEN_H - mh) / 2;
-	window_box(c, mx, my, CPK_W, mh, COL_SEL, COL_PANEL);
-	ui_text(c, mx + 24, my + 40, COL_TEXT, 1.0f, "Choose a version");
-	for (int r = 0; r < vis && s_cpk_scr + r < s_cpk_n; r++) {
-		const int k = s_cpk_scr + r, g = s_cpk_g[k], y = my + 64 + r * CPK_ROW;
-		const int on = k == s_cpk_sel, have = gl_playable(g);
-		if (on)
-			rrect(c, mx + 16, y, CPK_W - 48, CPK_ROW - 4, 6, COL_SEL);
+	s_cpk_mq = 0;
+	const int vis = s_cpk_n < CPK_VIS ? s_cpk_n : CPK_VIS, plh = CPK_ROW;
+	int mx, my, mh;
+	cpk_geom(&mx, &my, &mh);
+	const int ww = CPK_W;
+	window_box(c, mx, my, ww, mh, COL_SEL, COL_PANEL);   // (as the options' choice window: title, line, rows)
+	ui_text(c, mx + 24, my + 38, COL_TEXT, 1.0f, T(s_cpk_grp ? "Choose a group" : "Choose a version"));
+	ui_rect(c, mx + 20, my + 50, ww - 40, 1, COL_DIM);
+	if (s_cpk_n > vis) {   // the scroll bar: its track, the part shown
+		const float maxp = cpk_max();
+		const int tx = mx + ww - 14, t0 = my + 62, th = vis * plh - 4;
+		rrect(c, tx, t0, 5, th, 2, theme()->bar_track);
+		const float pp = s_cpk_pos < 0 ? 0 : s_cpk_pos > maxp ? maxp : s_cpk_pos;
+		const int bh = th * vis / s_cpk_n < 16 ? 16 : th * vis / s_cpk_n, by0 = t0 + (int)((float)(th - bh) * pp / maxp);
+		rrect(c, tx, by0, 5, bh, 2, COL_THUMB);
+	}
+	const int ra = my + 60, rb = my + 60 + vis * plh, scr = (int)floorf(s_cpk_pos * plh + 0.5f);
+	ui_clip_y(c, ra, rb);   // (the rows scroll under the title line and above the buttons)
+	s_cpk_ra = ra;
+	s_cpk_rb = rb;
+	for (int k = scr / plh - 1; k <= (scr + vis * plh) / plh && k < s_cpk_n; k++) {
+		if (k < 0)
+			continue;
+		const int g = s_cpk_g[k], ty = ra + k * plh - scr + plh / 2 + 7, by = ty - 7 - (plh - 6) / 2;
+		const int on = k == s_cpk_sel;
+		if (on) {
+			rrect(c, mx + 12, by + 3, ww - 24 - 12, plh - 6, 6, theme()->shade);
+			rrect(c, mx + 12, by, ww - 24 - 12, plh - 6, 6, COL_HILITE);
+			if (by >= ra && by + plh - 6 <= rb)   // (its outline only while the row is all in view: it blinks)
+				focus_at(c, mx + 12, by, ww - 24 - 12, plh - 6);
+		}
+		if (s_cpk_grp) {   // (a group: its name; its maker, or its place, at the right)
+			char pos[48];
+			if (s_gpk_all)   // (its maker; nothing otherwise: a place number meant nothing, user 12-05)
+				snprintf(pos, sizeof(pos), "%s", T(maker_label(s_gl_mk[s_gpk_mk[g]])));
+			else
+				pos[0] = 0;
+			const int pw = ui_text_width(0.8f, pos);
+			char dn[96];   // (as the group bar shows them)
+			const char *lbl = s_gpk_all ? sys_label(s_gpk_nm[g], s_gl_mk[s_gpk_mk[g]], 0, dn, sizeof(dn))
+			                            : sys_label(s_gl_tabs[g], s_gl_nmk ? s_gl_mk[s_gl_mkc] : -1, 1, dn, sizeof(dn));
+			cpk_name(c, k, mx + 44, ty, on ? COL_SEL : COL_TEXT, lbl, mx + ww - 52 - pw);
+			ui_text(c, mx + ww - 40 - pw, ty, COL_DIM, 0.8f, pos);
+			continue;
+		}
+		const int have = gl_playable(g);
 		char t[200];
 		snprintf(t, sizeof(t), "%s%s", gl_title(g), k == 0 ? T("  (parent)") : "");
-		ui_text_clip(c, mx + 28, y + 23, on ? COL_PANEL : have ? COL_TEXT : COL_DIM, 0.85f, t, mx + 28, mx + CPK_W - 150);
-		ui_text(c, mx + CPK_W - 140, y + 23, on ? COL_PANEL : COL_DIM, 0.75f, gl_set(g));
+		const char *set = gl_set(g);
+		const int sw = ui_text_width(0.8f, set);
+		cpk_name(c, k, mx + 44, ty, on ? COL_SEL : have ? COL_TEXT : COL_DIM, t, mx + ww - 52 - sw);
+		ui_text(c, mx + ww - 40 - sw, ty, COL_DIM, 0.8f, set);
 	}
-	if (s_cpk_n > CPK_VIS) { // scroll bar
-		const int th = CPK_VIS * CPK_ROW, ty = my + 64;
-		int bh = th * CPK_VIS / s_cpk_n, by = ty + th * s_cpk_scr / s_cpk_n;
-		if (bh < 16) bh = 16;
-		rrect(c, mx + CPK_W - 22, ty, 5, th, 2, UI_RGBA(0xFF, 0xFF, 0xFF, 0x18));
-		rrect(c, mx + CPK_W - 22, by, 5, bh, 2, COL_THUMB);
-	}
-	text_keys(c, mx + 24, my + mh - 16, COL_DIM, o_ok ? "Up/Down: choose   " G_CIR ": play   " G_CRO ": close"
-	                                                  : "Up/Down: choose   " G_CRO ": play   " G_CIR ": close");
+	ui_clip_y(c, 0, SCREEN_H);
+	if (s_cpk_grp)   // (the help line, as the options show theirs: no buttons, user 12-05)
+		text_keys(c, mx + 24, my + mh - 16, COL_DIM, o_ok ? "Up/Down: choose   " G_CIR ": open   " G_CRO ": close"
+		                                                  : "Up/Down: choose   " G_CRO ": open   " G_CIR ": close");
+	else
+		text_keys(c, mx + 24, my + mh - 16, COL_DIM, o_ok ? "Up/Down: choose   " G_CIR ": play   " G_CRO ": close"
+		                                                  : "Up/Down: choose   " G_CRO ": play   " G_CIR ": close");
 }
 
 // ---- the game's Info (user 11-22): the list's rows hidden, the game's list entry faded in over them; the description,
@@ -6716,7 +7594,7 @@ static const char *gl_pub(int g)
 static const char *gl_board_name(int g)
 {
 	const rbx_list_entry *e = s_gl_e[g];
-	return e && e->board ? e->board : gl_unported(g) ? "" : board_name(s_found[g].game);
+	return e && e->board && (!e->port || gl_unported(g)) ? e->board : gl_unported(g) ? "" : board_name(s_found[g].game);
 }
 static const char *gl_year(int g)
 {
@@ -7156,11 +8034,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	float scr = -1, tgt = 0; // list scroll (rows): drawn position easing to the target
 	// touch: down at (t_x0, t_y0), last y, moved past a tap, began over the games; drag: the games scrolled by touch
 	// (the cursor follows the rows on screen), vel: rows a frame after the finger left
-	int t_down = 0, t_x0 = 0, t_y0 = 0, t_last = 0, t_moved = 0, t_list = 0, t_sys = 0, t_idle = 0, t_stop = 0, drag = 0;
+	int t_down = 0, t_x0 = 0, t_y0 = 0, t_last = 0, t_moved = 0, t_list = 0, t_sys = 0, t_idle = 0, t_stop = 0, drag = 0, t_idx = 0, t_idx_p = -1;
 	int t_tab = 0, t_lastx = 0;   // (the touch began on the maker tab row; its last x)
 	float vel = 0;
 	static uint32_t *under; // the dimmed list under the options window
 	int under_ok = 0;
+	static uint32_t *cpk_under;   // (the dimmed list under the picker, kept: each frame then only the window is drawn)
+	int cpk_ok = 0;
 	int mq_sel = -1, mq_card = 0, mq_tw = 0, mq_gen = -1; // scrolling title of the selected row (marquee): its game, grown, width
 	uint64_t mq_t0 = 0;                       // (when it was focused)
 	int pn_g = -2;   // (the game the layout theme's texts show)
@@ -7170,6 +8050,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	s_gl_ntabs = s_gl_tab = 0;
 	s_list_mode = 0;
 	lt_apply_group();
+	group0 = gl_group();   // (as the list is made now: not made again on the first frame)
+	lgen0 = rbx_lt_gen();
 	int n = gl_build(idx, want, &sel);
 	ui_clear(c); // whole canvas the first time (what loading/menu left there)
 	char msg[256] = { 0 };
@@ -7209,6 +8091,24 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			n = gl_build(idx, w2, &sel);
 			scr = -1; // (new list: no scroll animation)
 			snprintf(msg, sizeof(msg), T("ROM list refreshed: %d game%s ready\nin %s"), np, np == 1 || !rbx_lang_english() ? "" : "s", rom_dir);
+			dirty = 1;
+		}
+		// another grouping, layout, order or clones (the options, a theme, a settings page): the list made again at once, the
+		// same game in its group (user 12-05: after Machine -> Publisher the group window still had the makers' boards and
+		// L/R found no games until something else made the list again)
+		if (!s_list_mode && (gl_group() != group0 || rbx_lt_gen() != lgen0 || g_settings.list_sort != sort0 ||
+		                     g_settings.list_clones != clones0)) {
+			RBX_LOG("list: made again (grouping %d -> %d)", group0, gl_group());
+			sort0 = g_settings.list_sort;
+			clones0 = g_settings.list_clones;
+			group0 = gl_group();
+			lgen0 = rbx_lt_gen();
+			lt_snap_media();
+			s_gl_tab = s_gl_mkc = 0;
+			n = gl_build(idx, n ? gl_unclone(idx[sel]) : -1, &sel);
+			scr = -1;
+			s_sys_scr = -1;
+			fast_ok = 0;
 			dirty = 1;
 		}
 		if (s_rc_state >= 2) {   // (the ROM folders read behind the list: changed, the list made again, the cursor kept)
@@ -7357,6 +8257,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			s_prev_buttons = b;
 			dirty = 1;
 		}
+		const uint32_t lr_prev0 = prev;   // (the L/R hold below: a new press, not a repeat)
 		uint32_t pressed = key_repeat(b, b & ~prev, &rep);
 		prev = b;
 		if (pressed)
@@ -7371,6 +8272,37 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			lt = s_gl_tab;
 			lm = s_gl_mkc;
 			lc = s_gl_col;
+		}
+		{	// (user 12-05) L or R held 2 s with the group bar: the groups' window. A shorter press acts at its release
+			// (the group before / after, as before); its repeats wait meanwhile
+			static uint32_t lr_key;
+			static uint64_t lr_t0;
+			static int lr_done;
+			const uint32_t lr = SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER;
+			if (!s_list_mode && !upd && !msg[0] && n && gl_bar() && s_gl_ntabs > 1) {
+				if (!lr_key && (b & ~lr_prev0 & lr)) {
+					lr_key = (pressed & SCE_CTRL_LTRIGGER) ? SCE_CTRL_LTRIGGER : SCE_CTRL_RTRIGGER;
+					lr_t0 = rbx_time_us();
+					lr_done = 0;
+				}
+				pressed &= ~lr;
+				if (lr_key) {
+					if (b & lr_key) {
+						dirty = 1;   // (the loop goes on while it is held)
+						if (!lr_done && rbx_time_us() - lr_t0 >= 2000000) {
+							gpk_build();
+							upd = 2;
+							dirty = 1;
+							lr_done = 1;
+						}
+					} else {
+						if (!lr_done)
+							pressed |= lr_key;
+						lr_key = 0;
+					}
+				}
+			} else
+				lr_key = 0;
 		}
 		if (!s_list_mode && !upd && !msg[0])   // the UI theme's buttons for the list's actions
 			pressed = lt_controls(pressed, ok, back);
@@ -7399,7 +8331,18 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_sys_vel = 0;
 				s_sys_fling = 0;
 				t_idle = idle; // (a finger that closed the options is not a tap on the list)
+				s_cpk_drag = upd == 2;   // (the clone picker: its rows dragged, a tap chooses)
+				if (s_cpk_drag)   // (the focus moves at the finger's release, as the options' rows do: user 12-05)
+					s_cpk_vel = 0.0f;
 				t_list = idle && tx[0] >= GL_X && tx[0] < BAR_X + 16 && ty[0] >= la_t && ty[0] < lb_t;
+				idx_update(idx, n, sel);
+				t_idx = idle && LT->index && n && s_idx_a > 0.1f && s_idx_m && tx[0] >= IDX_X && tx[0] < IDX_X + IDX_CW + 8 &&
+				        ty[0] >= la_t && ty[0] < lb_t;
+				if (t_idx) {   // (the index shown: a finger on it is not a drag of the rows nor a tap on a row; the button
+					t_list = 0;   // under it as drawn now, before the column grows)
+					s_idx_vel = 0;
+					t_idx_p = idx_at(la_t, lb_t, ty[0]);
+				}
 				t_tab = idle && gl_tabs() && ty[0] >= TAB_Y && ty[0] < TAB_Y + LT->tab_h;
 				t_lastx = tx[0];
 				t_sys = idle && !gl_all() && tx[0] >= SYS_X && tx[0] < SYS_X + SYS_W && ty[0] >= SYS_A(la_t) && ty[0] < SYS_B(lb_t);
@@ -7430,9 +8373,46 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						s_sys_vel = s_sys_vel * 0.5f - sd * 0.5f;
 					s_sys_drag = 1;
 				}
+				if (t_moved && s_cpk_drag) {   // (the clone picker's rows follow the finger)
+					const float d = (float)(ty[0] - t_last) / CPK_ROW;
+					s_cpk_pos -= d;
+					if (!s_touch_held)
+						s_cpk_vel = s_cpk_vel * 0.5f - d * 0.5f;
+				}
+				if (t_moved && t_idx) {   // (the index's column follows the finger, in buttons)
+					const float d = (float)(ty[0] - t_last) / idx_pitch();
+					s_idx_pos -= d;
+					if (!s_touch_held)
+						s_idx_vel = s_idx_vel * 0.5f - d * 0.5f;
+				}
 				t_last = ty[0];
 			} else if (t_down) {
 				t_down = 0;
+				if (t_idx) {   // the index: a tap on a button puts the cursor on the first game of its character
+					if (!t_moved && !t_stop)
+						s_idx_snap = t_idx_p;   // (a tap: that button to the middle, the list to it)
+					else
+						s_idx_vel = flick_boost(s_idx_vel);
+					t_moved = 1;   // (not a tap on the list)
+				}
+				t_idx = 0;
+				if (s_cpk_drag) {   // the clone picker: a flick glides, a tap chooses (again: plays), outside closes
+					s_cpk_drag = 0;
+					if (upd == 2) {
+						if (t_moved)
+							s_cpk_vel = flick_boost(s_cpk_vel);
+						else {
+							const int r = cpk_tap(t_x0, t_y0);
+							RBX_LOG("cpk: tap %d,%d -> %d, chosen %d", t_x0, t_y0, r, s_cpk_sel);
+							dirty = 1;
+							if (r > 0)
+								pressed |= ok;
+							else if (r < 0)
+								pressed |= back;
+						}
+					}
+					t_moved = 1;   // (not a tap on anything else)
+				}
 				if (t_moved && drag)
 					vel = flick_boost(vel);
 				if (t_moved && t_tab)   // (in rows of the list's height: the same boost as its flicks)
@@ -7448,13 +8428,12 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					; // (it only stopped the list)
 				else if (!t_moved && msg[0])
 					pressed |= ok;   // (closes it)
-				else if (!t_moved && info_on && t_y0 >= fb_t) {   // (the Info's footer buttons and the settings button)
-					const int gdx = t_x0 - GEAR_CX, gdy = t_y0 - GEAR_CY;
+				else if (!t_moved && info_on && (t_y0 >= fb_t || ft_at(t_x0, t_y0) >= 0)) {   // (the Info's footer buttons and the
+					const int gdx = t_x0 - GEAR_CX, gdy = t_y0 - GEAR_CY;                     // settings button)
 					if (gdx * gdx + gdy * gdy < 30 * 30)
 						pressed |= SCE_CTRL_START;
-					for (int k = 0; k < s_ft_n; k++)
-						if (t_x0 >= s_ft_x0[k] && t_x0 < s_ft_x1[k])
-							pressed |= s_ft_key[k];
+					else if (ft_at(t_x0, t_y0) >= 0)
+						pressed |= s_ft_key[ft_at(t_x0, t_y0)];
 				} else if (!t_moved && idle && t_idle) {
 					const int x = t_x0, y = t_y0;
 					const int gdx = x - GEAR_CX, gdy = y - GEAR_CY;
@@ -7462,10 +8441,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						pressed |= SCE_CTRL_START;
 					else if (y < GL_HDR)
 						; // (the header: the battery now; the filter is the footer's SELECT pill)
-					else if (y >= fb_t) { // the footer's buttons
-						for (int k = 0; k < s_ft_n; k++)
-							if (x >= s_ft_x0[k] && x < s_ft_x1[k])
-								pressed |= s_ft_key[k];
+					else if (ft_at(x, y) >= 0 || y >= fb_t) { // the footer's buttons (where the theme puts them)
+						if (ft_at(x, y) >= 0)
+							pressed |= s_ft_key[ft_at(x, y)];
 					} else if (gl_tabs() && y >= TAB_Y && y < TAB_Y + LT->tab_h) {   // a maker tab
 						for (int t = 0; t < s_gl_nmk; t++)
 							if (x >= s_tab_x0[t] && x < s_tab_x1[t] && t != s_gl_mkc) {
@@ -7474,13 +8452,20 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 								n = gl_goto(idx, &sel, t, 0);
 								scr = -1;
 							}
-					} else if (gl_bar() && s_gl_ntabs > 1 && gb_hit(gl_tabs() ? LT->tab_h : 0, x, y)) {   // the group bar: a side
+					} else if (gl_bar() && (s_gl_ntabs > 1 || (gl_tabbed() && s_gl_nmk > 1)) &&
+					           gb_hit(gl_tabs() ? LT->tab_h : 0, x, y)) {   // the group bar: a side
 						if (n)
 							gl_last_set(idx[sel]);
 						int r[4];
 						gb_rect(gl_tabs() ? LT->tab_h : 0, r);
-						n = gl_goto(idx, &sel, s_gl_mkc, wrap(s_gl_tab + (x < r[0] + r[2] / 2 ? -1 : 1), s_gl_ntabs));
-						scr = -1;
+						if (x >= r[0] + 36 && x < r[0] + r[2] - 36) {   // (the name: the groups' window, user 12-05)
+							gpk_build();
+							upd = 2;
+							dirty = 1;   // (drawn now: without it the window was open but not on the screen until an input)
+						} else if (s_gl_ntabs > 1) {   // (the arrows: the group before / after, as before)
+							n = gl_goto(idx, &sel, s_gl_mkc, wrap(s_gl_tab + (x < r[0] + r[2] / 2 ? -1 : 1), s_gl_ntabs));
+							scr = -1;
+						}
 					} else if (y >= SYS_A(la_t) && y < SYS_B(lb_t) && x >= SYS_X && x < SYS_X + SYS_W && !gl_all()) {   // a system
 						const int t = (int)floorf((float)(y - SYS_A(la_t) - GL_LPAD) / GL_LINE + s_sys_scr);
 						if (t >= 0 && t < s_gl_ntabs) {
@@ -7512,6 +8497,17 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 							drag = 0;
 						}
 					}
+				}
+			}
+			{
+				const int r = idx_frame(idx, n, &sel, idle && LT->index, t_down && t_idx,
+				                        (t_down && t_moved && t_list) || (drag && vel != 0.0f), (pressed & ~(SCE_CTRL_START | SCE_CTRL_SELECT)) != 0);
+				if (r)
+					dirty = 1;
+				if (r & 2) {
+					s_gl_col = 1;
+					drag = 0;
+					vel = 0;
 				}
 			}
 			if (tn || t_down)
@@ -7616,18 +8612,73 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			s_upd_scroll = s_upd_btn = 0;
 			dirty = 1;
 		}
+#ifdef RBX_ENABLE_LOG
+		{   // (test: the data folder's "cpkopen": the picker of the first game with clones, once; its taps logged)
+			static int cpk_test;
+			SceIoStat cst;
+			if (!cpk_test && !upd && n && gl_bar() && s_gl_ntabs > 1 && sceIoGetstat(RBX_DATA_DIR "gpkopen", &cst) >= 0) {
+				cpk_test = 1;   // (the groups' window instead)
+				gpk_build();
+				upd = 2;
+				RBX_LOG("gpk: test open, %d groups", s_cpk_n);
+			}
+			if (!cpk_test && !upd && n && (cpk_test = 1) && sceIoGetstat(RBX_DATA_DIR "cpkopen", &cst) >= 0) {
+				for (int i = 0; i < s_gl_n; i++)
+					if (cpk_build(i) > 0) {
+						upd = 2;
+						RBX_LOG("cpk: test open %s, %d versions", gl_set(i), s_cpk_n);
+						break;
+					}
+			}
+		}
+#endif
 		if (upd == 2) {   // the clone picker
 			if ((pressed & SCE_CTRL_UP) && s_cpk_n) s_cpk_sel = wrap(s_cpk_sel - 1, s_cpk_n);
 			if ((pressed & SCE_CTRL_DOWN) && s_cpk_n) s_cpk_sel = wrap(s_cpk_sel + 1, s_cpk_n);
 			if (pressed & SCE_CTRL_LEFT) s_cpk_sel = s_cpk_sel >= CPK_VIS ? s_cpk_sel - CPK_VIS : 0;
 			if ((pressed & SCE_CTRL_RIGHT) && s_cpk_n) s_cpk_sel = s_cpk_sel + CPK_VIS < s_cpk_n ? s_cpk_sel + CPK_VIS : s_cpk_n - 1;
-			if (s_cpk_sel < s_cpk_scr) s_cpk_scr = s_cpk_sel;
-			if (s_cpk_sel >= s_cpk_scr + CPK_VIS) s_cpk_scr = s_cpk_sel - CPK_VIS + 1;
+			if (pressed & (SCE_CTRL_UP | SCE_CTRL_DOWN | SCE_CTRL_LEFT | SCE_CTRL_RIGHT)) {   // (the chosen row in sight)
+				s_cpk_vel = 0.0f;
+				s_cpk_touched = -1;
+				if ((float)s_cpk_sel < s_cpk_pos) s_cpk_pos = (float)s_cpk_sel;
+				if ((float)s_cpk_sel > s_cpk_pos + CPK_VIS - 1) s_cpk_pos = (float)(s_cpk_sel - CPK_VIS + 1);
+			}
+			if (s_cpk_drag || s_cpk_vel != 0.0f || pressed)
+				dirty = 1;
+			cpk_step();
 			if (pressed & back)
 				upd = 0;
-			else if ((pressed & ok) && s_cpk_n) {
+			else if ((pressed & ok) && s_cpk_n && s_cpk_grp) {   // (a group chosen: the list goes to it)
+				upd = 0;
+				s_cpk_grp = 0;
+				dirty = 1;
+				if (s_gpk_all) {   // (a board of any maker: its maker's tab first, then the board among its groups)
+					const int mk = s_gpk_mk[s_cpk_sel];
+					const char *nm = s_gpk_nm[s_cpk_sel];
+					if (mk != s_gl_mkc || strcmp(s_gl_tabs[s_gl_tab], nm)) {
+						if (n)
+							gl_last_set(idx[sel]);
+						if (mk != s_gl_mkc)
+							n = gl_goto(idx, &sel, mk, 0);
+						for (int t = 0; t < s_gl_ntabs; t++)
+							if (!strcmp(s_gl_tabs[t], nm)) {
+								if (t != s_gl_tab)
+									n = gl_goto(idx, &sel, s_gl_mkc, t);
+								break;
+							}
+						scr = -1;
+					}
+				} else if (s_cpk_g[s_cpk_sel] != s_gl_tab) {
+					if (n)
+						gl_last_set(idx[sel]);
+					n = gl_goto(idx, &sel, s_gl_mkc, s_cpk_g[s_cpk_sel]);
+					scr = -1;
+				}
+				RBX_LOG("gpk: group %d", s_cpk_sel);
+			} else if ((pressed & ok) && s_cpk_n) {
 				upd = 0;
 				pick_go = s_cpk_g[s_cpk_sel];   // (played below, as a game chosen in the list)
+				RBX_LOG("cpk: play %d (pressed 0x%08x)", s_cpk_sel, (unsigned)pressed);
 			}
 		} else if (upd) {
 			extern int rbx_update_auto;
@@ -7668,20 +8719,6 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_page = PAGE_MAIN;
 				ui_clear(c);
 				lt_apply_group();
-				if (gl_group() != group0 || rbx_lt_gen() != lgen0 || g_settings.list_sort != sort0 ||
-				    g_settings.list_clones != clones0) {   // (another grouping, layout, order or clones: the same game, in its group)
-					sort0 = g_settings.list_sort;
-					clones0 = g_settings.list_clones;
-					group0 = gl_group();
-					lgen0 = rbx_lt_gen();
-					lt_snap_media();
-					s_gl_tab = s_gl_mkc = 0;
-					n = gl_build(idx, n ? gl_unclone(idx[sel]) : -1, &sel);
-					scr = -1;
-					s_sys_scr = -1;
-					fast_ok = 0;
-					dirty = 1;
-				}
 			}
 			if (mr == RBX_MENU_EXIT) {   // (Exit in the list's options: no game, main closes the app)
 				focus_off();
@@ -7752,6 +8789,19 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					gl_last_set(idx[sel]);
 				n = gl_goto(idx, &sel, wrap(s_gl_mkc + ((pressed & SCE_CTRL_LTRIGGER) ? -1 : 1), s_gl_nmk), 0);
 				scr = -1;
+			} else if (pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER)) {   // (user 12-06) L/R with nothing else to do (no
+				// maker tabs): a page, in the games or in the groups column
+				const int up = (pressed & SCE_CTRL_LTRIGGER) != 0;
+				if (s_gl_col == 0 && s_gl_ntabs > 1) {
+					const int t = up ? (s_gl_tab >= 9 ? s_gl_tab - 9 : 0) : (s_gl_tab + 9 < s_gl_ntabs ? s_gl_tab + 9 : s_gl_ntabs - 1);
+					if (t != s_gl_tab) {
+						if (n)
+							gl_last_set(idx[sel]);
+						n = gl_goto(idx, &sel, s_gl_mkc, t);
+						scr = -1;
+					}
+				} else if (n)
+					sel = up ? (sel >= 9 ? sel - 9 : 0) : (sel + 9 < n ? sel + 9 : n - 1);
 			} else if (pressed & SCE_CTRL_SELECT) { // filter: Playable -> All -> Favorites (current game kept if visible)
 				g_settings.list_filter = wrap(g_settings.list_filter + 1, RBX_LIST_FILTER_COUNT);
 				auto_all = 0;
@@ -7891,8 +8941,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			if (seen_gen != s_theme_gen) {
 				seen_gen = s_theme_gen;
 				under_ok = 0;
+				cpk_ok = 0;
 				dirty = 1;
 			}
+		}
+		if (upd != 2 && cpk_ok) {   // (the picker closed: the list as it is now)
+			cpk_ok = 0;
+			dirty = 1;
 		}
 		if (!s_list_mode && under_ok) { // options closed: the list is drawn again in full
 			under_ok = 0;
@@ -8092,6 +9147,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			fast_ok = 0;
 			rbx_video_strips(NULL, 0, 0, 0);
 		}
+		if (!full && upd == 2 && cpk_ok && s_cpk_mq && !msg[0] && !s_list_mode) {   // (the picker's name scrolling: its band)
+			cpk_name_band(c, s_cpk_img);
+			ui_commit(c);
+		}
 		if (full) {
 			dirty = 0;
 			const int w = SCREEN_W;
@@ -8104,6 +9163,10 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			if (s_list_mode && under_ok) {
 				// options over the list: menu_paint puts back the dimmed list kept when they opened, around the window
 				s_under = under;
+			} else if (upd == 2 && cpk_ok && !msg[0]) {   // (the picker: the list kept when it opened, the window over it)
+				memcpy(ui_pixels(c), cpk_under, (size_t)SCREEN_W * SCREEN_H * 4);
+				cpk_draw(c, o_ok);
+				cpk_keep(c);
 			} else {
 				ui_fill_rows(c, bgf, 0, 0, SCREEN_W, SCREEN_H);
 				const int rw = GL_W; // (the games' column, left of the scroll bar)
@@ -8136,7 +9199,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				pn_g = n ? idx[sel] : -1;
 				if (!fast && !info_on)
 					gl_scrollbar(c, n, scr, rows_f, la, lb, 0, 0);
-				gl_header(c, n, sel);
+				gl_header(c, idx, n, sel);
 				{ // the maker tabs: the current one bright with an accent underline; a row wider than the screen slides so
 				  // the current tab stays in view (arrows at the ends that have more)
 					int tws[MAX_MAKERS], total = 0, cx0 = 0;
@@ -8258,7 +9321,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						snprintf(f[fn], sizeof(f[fn]), "D-pad  %s", T("Prev/Next"));
 						fk[fn++] = 0;
 					}
-					const int bh = GL_FOOT - 13, by = SCREEN_H - GL_FOOT + (GL_FOOT - bh) / 2, bpad = 12;
+					const int bh = FT_BH, by = FT_BY, bpad = 12;
+					s_ft_y0 = by;
+					s_ft_y1 = by + bh;
 					s_ft_n = LT->ft_show ? fn : 0;
 					s_keys_sc = 0.8f * LT->ft_text_scale;
 					for (int k = 0; LT->ft_upper && k < s_ft_n; k++)   // (the words in capitals, the theme's)
@@ -8301,7 +9366,16 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				}
 				if (upd == 2) {
 					ui_rect(c, 0, 0, SCREEN_W, SCREEN_H, COL_BG);   // (the list dimmed under it, as the options do: user 12-03)
+					if (!msg[0]) {   // (kept: the window's scrolling redraws only the window, user 12-05 "the scroll stutters")
+						if (!cpk_under)
+							cpk_under = (uint32_t *)malloc((size_t)SCREEN_W * SCREEN_H * 4);
+						if (cpk_under) {
+							memcpy(cpk_under, ui_pixels(c), (size_t)SCREEN_W * SCREEN_H * 4);
+							cpk_ok = 1;
+						}
+					}
 					cpk_draw(c, o_ok);
+					cpk_keep(c);
 				}
 				else if (upd)
 					upd_draw(c, o_ok);
@@ -8337,7 +9411,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			}
 			if (!full && (hdr_sel != sel || hdr_bat != bat)) { // the position or the battery in the header
 				ui_fill_rows(c, see ? theme_rows_see() : bgr, 0, 0, SCREEN_W, GL_HDR - 8);   // (see is in the key: as drawn)
-				gl_header(c, n, sel);
+				gl_header(c, idx, n, sel);
 				drawn = 1;
 			}
 			static UiCanvas *bar_cv; // the scroll bar: a strip of its own (with the header in the canvas, one copy spanned both)
@@ -8347,6 +9421,24 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				ui_clear(bar_cv);
 				gl_scrollbar(bar_cv, n, scr, rows_f, la, lb, BAR_X, la);
 				ui_commit(bar_cv);
+			}
+			static UiCanvas *idx_cv; // the index: a strip of its own, drawn again as it turns (its buttons' sizes change)
+			static int idx_ver = -1, idx_gen = -1, idx_la = -1, idx_lb = -1;
+			static float idx_pos = -1.0f, idx_lvl = -1.0f;
+			if (!idx_cv)
+				idx_cv = ui_canvas(-1, 0, 0, IDX_CWMAX, SCREEN_H);
+			idx_update(idx, n, sel);
+			if (idx_cv && LT->index && s_idx_a > 0.0f && (idx_ver != s_idx_ver || idx_gen != s_theme_gen + rbx_lt_gen() ||
+			    idx_pos != s_idx_pos || idx_lvl != s_idx_lvl || idx_la != la || idx_lb != lb)) {
+				ui_clear(idx_cv);
+				gl_index(idx_cv, la, lb);
+				ui_commit(idx_cv);
+				idx_ver = s_idx_ver;
+				idx_gen = s_theme_gen + rbx_lt_gen();
+				idx_pos = s_idx_pos;
+				idx_lvl = s_idx_lvl;
+				idx_la = la;
+				idx_lb = lb;
 			}
 			hdr_sel = sel;
 			hdr_bat = bat;
@@ -8436,6 +9528,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					st[ns++] = (ReiStrip){ ui_tex(fade_cv[e]), GL_X, e ? lb - fade : la, 0, 0, ldim };
 			if (bar_cv && ui_tex(bar_cv) && ns < RBX_NSTRIP)
 				st[ns++] = (ReiStrip){ ui_tex(bar_cv), BAR_X, la, 0, 0, ldim };
+			if (LT->index && n && s_idx_a > 0.0f && idx_cv && ui_tex(idx_cv) && ns < RBX_NSTRIP)   // (its opacity: the strip's)
+				st[ns++] = (ReiStrip){ ui_tex(idx_cv), IDX_X, la, la + 2, lb - 2,
+					255 - (int)(s_idx_a * (float)(255 - ldim) + 0.5f), 1 };   // (over the focus)
 			const int sa = SYS_A(la), sb = SYS_B(lb);   // (the column's band)
 			sys_ease(sa, sb, 1);   // the systems column: its rows as strips, its focus while it has it
 			{	// its scroll bar (user 11-20), left of the line between the columns, when its rows do not all fit

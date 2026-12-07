@@ -1,0 +1,15 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Details": "Détails",
+  "Author": "Auteur",
+  "Minimum version": "Version minimale",
+  "Size": "Taille",
+  "Install": "Installer",
+  "Delete": "Supprimer",
+  "Delete %s?": "Supprimer %s ?",
+  "No description": "Aucune description"
+ }
+}

@@ -5938,10 +5938,10 @@ static const rbx_ipt_field seta_ipf_zombraid[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog seta_ipa_zombraid[] = {
-	{ 35, 25, 15, 15, 0x0, 0xff, 1 },
-	{ 36, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 37, 25, 15, 15, 0x0, 0xff, 1 },
-	{ 38, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 35, 25, 15, 15, 0x0, 0xff, 1, 1, -1.0f, 0.0f },
+	{ 36, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 37, 25, 15, 15, 0x0, 0xff, 1, 1, -1.0f, 0.0f },
+	{ 38, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta_ipp_zombraid[] = {

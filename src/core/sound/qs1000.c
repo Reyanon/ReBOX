@@ -196,7 +196,18 @@ static uint8_t cpu_port_in(void *user, int port)
 static uint8_t cpu_xdata_r(void *user, uint16_t a)
 {
 	qs1000_t *q = (qs1000_t *)user;
-	return a < 0x100 ? q->st.ram[a] : 0;
+	if (a < 0x100)
+		return q->st.ram[a];
+	return q->xdata_r ? q->xdata_r(q->user, a) : 0;   // (a board's bank installed over the data space)
+}
+
+static void cpu_port_out(void *user, int port, uint8_t data)
+{
+	qs1000_t *q = (qs1000_t *)user;
+	if (port == 1 && q->p1_out)
+		q->p1_out(q->user, data);
+	else if (port == 3 && q->p3_out)
+		q->p3_out(q->user, data);
 }
 
 static void cpu_xdata_w(void *user, uint16_t a, uint8_t v)
@@ -225,6 +236,7 @@ void qs1000_init(qs1000_t *q, uint32_t clock, const uint8_t *cpu_rom, uint32_t c
 	mcs51_init(&q->cpu, cpu_rom, cpu_rom_size);
 	q->cpu.is_8052 = 1;
 	q->cpu.port_in = cpu_port_in;
+	q->cpu.port_out = cpu_port_out;
 	q->cpu.xdata_r = cpu_xdata_r;
 	q->cpu.xdata_w = cpu_xdata_w;
 	q->cpu.uart_tx = cpu_uart_tx;   // (the receiver needs the serial port on)

@@ -1478,8 +1478,11 @@ static void read_controls(void)
 		if (!s_st.ud_resety && dy) s_st.ud_y = (uint16_t)(s_st.ud_y + dy);
 	} else if (s_kind == K_GDFS) {
 		for (int p = 0; p < 2; p++) {
-			int x = s_st.gun[p][0] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_X);
-			int y = s_st.gun[p][1] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_Y);
+			int x, y;   // (the frontend's aim, else the moves)
+			if (!rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_X, &x))
+				x = s_st.gun[p][0] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_X);
+			if (!rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_Y, &y))
+				y = s_st.gun[p][1] + rbx_analog(p + 1, RBX_IPT_LIGHTGUN_Y);
 			s_st.gun[p][0] = x < 0 ? 0 : x > 0xff ? 0xff : x;
 			s_st.gun[p][1] = y < 0 ? 0 : y > 0xff ? 0xff : y;
 		}
@@ -1853,6 +1856,7 @@ static int ssv_state(void *ctx, int load)
 		rc |= rbx_state_io(ctx, "nv", s_nv, s_m->nv_size);
 	rc |= rbx_state_io(ctx, "st", &s_st, sizeof(s_st));
 	rc |= rbx_state_io(ctx, "es5506", &s_es, ES5506_STATE_SIZE);
+	es5506_state_loaded(&s_es);   // (after a save too: harmless)
 	rc |= rbx_state_io(ctx, "bands", s_bands, sizeof(s_bands));
 	int nb[2] = { s_nbands, s_band_y };
 	rc |= rbx_state_io(ctx, "nbands", nb, sizeof(nb));

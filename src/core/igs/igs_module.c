@@ -7,24 +7,31 @@
 
 #include "gen/pgm.inc"
 #include "gen/pgm2.inc"
+#include "gen/lordgun.inc"
 
 extern const rbx_driver rbx_drv_pgm;
 extern const rbx_driver rbx_drv_pgm2;
+extern const rbx_driver rbx_drv_lordgun;
 
 static const rbx_board_tab s_boards[] = {
 	{ pgm_games, PGM_GAME_COUNT, &rbx_drv_pgm },
 	{ pgm2_games, PGM2_GAME_COUNT, &rbx_drv_pgm2 },
+	{ lordgun_games, LORDGUN_GAME_COUNT, &rbx_drv_lordgun },
 };
 
-static const char *const s_groups[] = { "PGM", "PGM2" };
+static const char *const s_groups[] = { "PGM", "PGM2", "IGS" };
 
 static int group(const rbx_game *g)
 {
+	if (!strcmp(g->board, "IGS Lord of Gun"))
+		return 2;
 	return !strcmp(g->board, "IGS PGM2");
 }
 
 static int board_order(const char *board)
 {
+	if (!strcmp(board, "IGS Lord of Gun"))
+		return 2;
 	return !strcmp(board, "IGS PGM2");
 }
 

@@ -6,6 +6,63 @@
 #include <stdlib.h>
 #include <string.h>
 
+// (ADR-521) the byte-aligned layouts: every plane's 8 pixels of a row in one ROM byte, most significant bit first
+// (planes, rows and the character step on byte boundaries, x in runs of 8 consecutive bits). A byte's bits spread
+// to the 8 pixels by a table, a plane at a time: the same pixels as the bit loop below, which tested each pixel's
+// bit of each plane with 64-bit sums (lordgun's 21 MB of tiles and sprites: 10 s of the Vita's driver init)
+static int byte_aligned(const rbx_gfx_layout *l)
+{
+	if (l->width % 8 || l->planes > 8 || l->charincrement % 8)
+		return 0;
+	for (int p = 0; p < l->planes; p++)
+		if (l->planeoffs[p] % 8)
+			return 0;
+	for (int y = 0; y < l->height; y++)
+		if (l->yoffs[y] % 8)
+			return 0;
+	for (int x = 0; x < l->width; x++)
+		if (l->xoffs[x] != l->xoffs[x & ~7] + (uint32_t)(x & 7) || l->xoffs[x & ~7] % 8)
+			return 0;
+	return 1;
+}
+static void decode_bytes(rbx_gfx *g, const rbx_gfx_layout *l, const uint8_t *rom, uint32_t n)
+{
+	// (32-bit halves, as the Vita's ARM shifts them in one instruction: lo = pixels 0-3 from bits 7-4, hi = pixels 4-7
+	// from bits 3-0; byte i of each the pixel's bit, in memory order)
+	uint32_t lo[256], hi[256];
+	for (int b = 0; b < 256; b++) {
+		uint8_t px[8];
+		for (int i = 0; i < 8; i++)
+			px[i] = (uint8_t)((b >> (7 - i)) & 1);
+		memcpy(&lo[b], px, 4);
+		memcpy(&hi[b], px + 4, 4);
+	}
+	const int w = l->width, h = l->height, np = l->planes, groups = w / 8;
+	const size_t px = (size_t)w * h;
+	uint32_t po[8];   // (the planes' byte offsets, the most significant plane first)
+	for (int p = 0; p < np; p++)
+		po[p] = l->planeoffs[p] >> 3;
+	for (uint32_t c = 0; c < n; c++) {
+		uint8_t *d = g->pix + (size_t)c * px;
+		const uint64_t base = (uint64_t)c * l->charincrement;
+		uint32_t any = 0;
+		for (int y = 0; y < h; y++)
+			for (int k = 0; k < groups; k++, d += 8) {
+				const uint8_t *s = rom + ((base + l->yoffs[y] + l->xoffs[k * 8]) >> 3);
+				uint32_t a = 0, b = 0;
+				for (int p = 0; p < np; p++) {
+					const uint8_t v = s[po[p]];
+					a = a << 1 | lo[v];
+					b = b << 1 | hi[v];
+				}
+				memcpy(d, &a, 4);
+				memcpy(d + 4, &b, 4);
+				any |= a | b;
+			}
+		g->used[c] = any != 0;
+	}
+}
+
 int rbx_gfx_decode(rbx_gfx *g, const rbx_gfx_layout *l, const uint8_t *rom, uint32_t size)
 {
 	memset(g, 0, sizeof(*g));
@@ -20,6 +77,10 @@ int rbx_gfx_decode(rbx_gfx *g, const rbx_gfx_layout *l, const uint8_t *rom, uint
 	g->count = n;
 	g->width = l->width;
 	g->height = l->height;
+	if (byte_aligned(l)) {
+		decode_bytes(g, l, rom, n);
+		return 0;
+	}
 	for (uint32_t c = 0; c < n; c++) {
 		uint8_t *d = g->pix + (size_t)c * px, any = 0;
 		uint64_t base = (uint64_t)c * l->charincrement;

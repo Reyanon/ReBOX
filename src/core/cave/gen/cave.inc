@@ -2431,10 +2431,10 @@ static const rbx_ipt_field cave_ipf_ppsatan[] = {
 	{ 0xffff, 0x18, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog cave_ipa_ppsatan[] = {
-	{ 11, 35, 8, 8, 0x0, 0x13f, 0 },
-	{ 13, 35, 8, 8, 0x0, 0xdf, 0 },
-	{ 14, 35, 8, 8, 0x0, 0x13f, 0 },
-	{ 16, 35, 8, 8, 0x0, 0xdf, 0 },
+	{ 11, 35, 8, 8, 0x0, 0x13f, 0, 1, 0.8875f, 0.0f },
+	{ 13, 35, 8, 8, 0x0, 0xdf, 0, 2, 0.839286f, 0.0f },
+	{ 14, 35, 8, 8, 0x0, 0x13f, 0, 1, 0.8875f, 0.0f },
+	{ 16, 35, 8, 8, 0x0, 0xdf, 0, 2, 0.839286f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port cave_ipp_ppsatan[] = {

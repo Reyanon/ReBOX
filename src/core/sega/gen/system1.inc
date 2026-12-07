@@ -4764,8 +4764,8 @@ static const rbx_ipt_field system1_ipf_shtngmst[] = {
 	{ 0xf0, 0x60, RBX_IPT_CONFIG, 1, 0, 0, "Gun X Offset", 62, 16, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog system1_ipa_shtngmst[] = {
-	{ 18, 48, 8, 8, 0x0, 0xfe, 0 },
-	{ 19, 64, 8, 8, 0x10, 0xf0, 1 },
+	{ 18, 48, 8, 8, 0x0, 0xfe, 0, 1, 1.0f, 0.0f },
+	{ 19, 64, 8, 8, 0x10, 0xf0, 1, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port system1_ipp_shtngmst[] = {

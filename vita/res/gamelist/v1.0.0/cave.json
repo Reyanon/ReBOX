@@ -1,0 +1,123 @@
+{
+"name":"Cave",
+"order":7,
+"games":[
+{
+"rompath":"/roms/cellage.zip",
+"title":"Cellage",
+"board":"Cave",
+"publisher":"Yujin",
+"year":"1996",
+"genre":"Quiz",
+"port":"Cave 68000",
+"marquee":"/marquee/cellage.png",
+"snap":"/snap/cellage.png",
+"video":"/video/cellage.mp4",
+"description":null
+},
+{
+"rompath":"/roms/jumbogod.zip",
+"title":"Jumbo Godzilla",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1995",
+"genre":"Medal Game",
+"port":"Cave 68000",
+"marquee":"/marquee/jumbogod.png",
+"snap":"/snap/jumbogod.png",
+"video":"/video/jumbogod.mp4",
+"description":null
+},
+{
+"rompath":"/roms/paccarn.zip",
+"title":"Pac-Carnival",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1996",
+"genre":"Medal Game",
+"port":"Cave 68000",
+"marquee":"/marquee/paccarn.png",
+"snap":"/snap/paccarn.png",
+"video":"/video/paccarn.mp4",
+"description":null
+},
+{
+"rompath":"/roms/paceight.zip",
+"title":"Pac-Eight",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1996",
+"genre":"Slot Machine",
+"port":"Cave 68000",
+"marquee":"/marquee/paceight.png",
+"snap":"/snap/paceight.png",
+"video":"/video/paceight.mp4",
+"description":null
+},
+{
+"rompath":"/roms/pacslot.zip",
+"title":"Pac-Slot",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1996",
+"genre":"Slot Machine",
+"port":"Cave 68000",
+"marquee":"/marquee/pacslot.png",
+"snap":"/snap/pacslot.png",
+"video":"/video/pacslot.mp4",
+"description":null
+},
+{
+"rompath":"/roms/ppsatan.zip",
+"title":"Poka Poka Satan (Japan)",
+"board":"Cave",
+"publisher":"Kato Seisakujo Co., Ltd.",
+"year":"1996",
+"genre":"Whac-A-Mole",
+"port":"Cave 68000",
+"marquee":"/marquee/ppsatan.png",
+"snap":"/snap/ppsatan.png",
+"video":"/video/ppsatan.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tekkenbs.zip",
+"title":"Tekken Battle Scratch",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1998",
+"genre":"Medal Game",
+"port":"Cave 68000",
+"marquee":"/marquee/tekkenbs.png",
+"snap":"/snap/tekkenbs.png",
+"video":"/video/tekkenbs.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tekkencw.zip",
+"title":"Tekken Card World",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1997",
+"genre":"Medal Game",
+"port":"Cave 68000",
+"marquee":"/marquee/tekkencw.png",
+"snap":"/snap/tekkencw.png",
+"video":"/video/tekkencw.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tjumpman.zip",
+"title":"Tobikose! Jumpman",
+"board":"Cave",
+"publisher":"Namco",
+"year":"1999",
+"genre":"Medal Game",
+"port":"Cave 68000",
+"marquee":"/marquee/tjumpman.png",
+"snap":"/snap/tjumpman.png",
+"video":"/video/tjumpman.mp4",
+"description":null
+}
+]
+}

@@ -7,15 +7,18 @@
 #include "gen/yunsun16.inc"
 #include "gen/nmg5.inc"
 #include "gen/paradise.inc"
+#include "gen/yunsung8.inc"
 
 extern const rbx_driver rbx_drv_yunsun16;
 extern const rbx_driver rbx_drv_nmg5;
 extern const rbx_driver rbx_drv_paradise;
+extern const rbx_driver rbx_drv_yunsung8;
 
 static const rbx_board_tab s_boards[] = {
 	{ yunsun16_games, YUNSUN16_GAME_COUNT, &rbx_drv_yunsun16 },
 	{ nmg5_games, NMG5_GAME_COUNT, &rbx_drv_nmg5 },
 	{ paradise_games, PARADISE_GAME_COUNT, &rbx_drv_paradise },
+	{ yunsung8_games, YUNSUNG8_GAME_COUNT, &rbx_drv_yunsung8 },
 };
 
 static const char *const s_groups[] = { "Yun Sung" };

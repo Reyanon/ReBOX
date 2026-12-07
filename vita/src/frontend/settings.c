@@ -45,6 +45,8 @@ rbx_settings g_settings = {
 	.rotate = RBX_ROT_AUTO,
 	.touch_keys = 1,
 	.touch_show = 1,
+	.aim = { { RBX_AIM_LEFT, RBX_AIM_POSITION, 5, 1, 0, RBX_KEY_R, RBX_KEY_L, RBX_AIM_LEFT, RBX_AIM_RIGHT },   // (ReSys12's)
+		{ RBX_AIM_LEFT, RBX_AIM_POSITION, 5, 1, 0, RBX_KEY_R, RBX_KEY_L, RBX_AIM_LEFT, RBX_AIM_RIGHT } },
 	.theme = RBX_THEME_GRAPHITE,   // (the owner's choice, 2026-11-23)
 	.snd_normalize = 0,   // (user 11-26: off by default)
 	.snd_volume = 100,
@@ -104,12 +106,27 @@ void rbx_settings_default_port(int port)
 	memset(p->combo, 0, sizeof(p->combo));
 }
 
+void rbx_settings_default_aim(rbx_aim_cfg *a)
+{
+	a->aim_stick = RBX_AIM_LEFT;
+	a->aim_mode = RBX_AIM_POSITION;
+	a->gun_sens = 5;
+	a->crosshair = 1;
+	a->touch_gun = 0;
+	a->gun_fire = RBX_KEY_R;
+	a->gun_reload = RBX_KEY_L;
+	a->wheel_stick = RBX_AIM_LEFT;
+	a->lever_stick = RBX_AIM_RIGHT;
+}
+
 void rbx_settings_default_keys(void)
 {
 	for (int i = 0; i < RBX_PROFILES; i++)
 		rbx_settings_default_port(i);
 	g_settings.touch_keys = 1;
 	g_settings.touch_show = 1;
+	rbx_settings_default_aim(&g_settings.aim[0]);
+	rbx_settings_default_aim(&g_settings.aim[1]);
 }
 
 // a player's controls: the profile of the device it reads now
@@ -325,6 +342,7 @@ typedef struct {
 	int show_fps, aspect, filter, scan_type, scan_strength, border, border_color, rotate, art_opacity;
 	rbx_port port[RBX_PROFILES];
 	int touch_keys, touch_show;
+	rbx_aim_cfg aim[2];
 	int frame_buffer;
 } game_part;
 static game_part s_global;   // values from the global settings file (written back to it while per-game settings are on)
@@ -337,7 +355,7 @@ static void part_get(game_part *g)
 	g->border = g_settings.border; g->border_color = g_settings.border_color; g->art_opacity = g_settings.art_opacity;
 	memcpy(g->port, g_settings.port, sizeof(g->port));
 	g->rotate = g_settings.rotate;
-	g->touch_keys = g_settings.touch_keys; g->touch_show = g_settings.touch_show;
+	g->touch_keys = g_settings.touch_keys; g->touch_show = g_settings.touch_show; memcpy(g->aim, g_settings.aim, sizeof(g->aim));
 	g->frame_buffer = g_settings.frame_buffer;
 }
 static void part_set(const game_part *g)
@@ -347,7 +365,7 @@ static void part_set(const game_part *g)
 	g_settings.border = g->border; g_settings.border_color = g->border_color; g_settings.art_opacity = g->art_opacity;
 	memcpy(g_settings.port, g->port, sizeof(g->port));
 	g_settings.rotate = g->rotate;
-	g_settings.touch_keys = g->touch_keys; g_settings.touch_show = g->touch_show;
+	g_settings.touch_keys = g->touch_keys; g_settings.touch_show = g->touch_show; memcpy(g_settings.aim, g->aim, sizeof(g->aim));
 	g_settings.frame_buffer = g->frame_buffer;
 }
 // A game's own controls (issue #25: controls changed in a game's menu are that game's): <set>_keys.cfg, the ports and the
@@ -361,7 +379,8 @@ static void keys_path(char *buf, int len)
 static int keys_differ(void)
 {
 	return memcmp(g_settings.port, s_global.port, sizeof(s_global.port)) != 0 ||
-		g_settings.touch_keys != s_global.touch_keys || g_settings.touch_show != s_global.touch_show;
+		g_settings.touch_keys != s_global.touch_keys || g_settings.touch_show != s_global.touch_show ||
+		memcmp(g_settings.aim, s_global.aim, sizeof(s_global.aim)) != 0;
 }
 // the global controls back in use
 static void keys_restore(void)
@@ -369,6 +388,7 @@ static void keys_restore(void)
 	memcpy(g_settings.port, s_global.port, sizeof(s_global.port));
 	g_settings.touch_keys = s_global.touch_keys;
 	g_settings.touch_show = s_global.touch_show;
+	memcpy(g_settings.aim, s_global.aim, sizeof(s_global.aim));
 }
 // the values in use become the global ones (not while the game has its own settings; in a game not the controls: those
 // are the game's)
@@ -382,6 +402,7 @@ static void global_take(void)
 		memcpy(g.port, s_global.port, sizeof(g.port));
 		g.touch_keys = s_global.touch_keys;
 		g.touch_show = s_global.touch_show;
+		memcpy(g.aim, s_global.aim, sizeof(g.aim));
 	}
 	s_global = g;
 }
@@ -503,9 +524,43 @@ static int read_port(const char *key, int val)
 	}
 	return 1;
 }
+// the gun / wheel / lever lines (with the controls; a file from before them keeps the defaults). 1 if recognized
+// (each player's own: "p1." / "p2." first; a line without it, from a file of before them, is 1P's, ADR-426)
+static int read_aim(const char *key, int val)
+{
+	rbx_aim_cfg *a = &g_settings.aim[0];
+	if (key[0] == 'p' && (key[1] == '1' || key[1] == '2') && key[2] == '.') {
+		a = &g_settings.aim[key[1] - '1'];
+		key += 3;
+	}
+	if (!strcmp(key, "aim_stick")) a->aim_stick = clampi(val, 0, RBX_AIM_STICK_COUNT - 1);
+	else if (!strcmp(key, "aim_mode")) a->aim_mode = clampi(val, 0, RBX_AIM_MODE_COUNT - 1);
+	else if (!strcmp(key, "gun_sens")) a->gun_sens = clampi(val, 1, 10);
+	else if (!strcmp(key, "crosshair")) a->crosshair = val != 0;
+	else if (!strcmp(key, "touch_gun")) a->touch_gun = val != 0;
+	else if (!strcmp(key, "gun_fire")) a->gun_fire = clampi(val, 0, RBX_KEY_NONE);
+	else if (!strcmp(key, "gun_reload")) a->gun_reload = clampi(val, 0, RBX_KEY_NONE);
+	else if (!strcmp(key, "wheel_stick")) a->wheel_stick = clampi(val, 0, RBX_AIM_STICK_COUNT - 1);
+	else if (!strcmp(key, "lever_stick")) a->lever_stick = clampi(val, 0, RBX_AIM_STICK_COUNT - 1);
+	else
+		return 0;
+	return 1;
+}
+static void write_aim(FILE *f, const rbx_aim_cfg *aim)
+{
+	for (int p = 0; p < 2; p++) {
+		const rbx_aim_cfg *a = &aim[p];
+		const int n = p + 1;
+		fprintf(f, "p%d.aim_stick=%d\np%d.aim_mode=%d\np%d.gun_sens=%d\np%d.crosshair=%d\np%d.touch_gun=%d\n", n,
+			a->aim_stick, n, a->aim_mode, n, a->gun_sens, n, a->crosshair, n, a->touch_gun);
+		fprintf(f, "p%d.gun_fire=%d\np%d.gun_reload=%d\np%d.wheel_stick=%d\np%d.lever_stick=%d\n", n, a->gun_fire, n,
+			a->gun_reload, n, a->wheel_stick, n, a->lever_stick);
+	}
+}
 // One overridable line (shared by global and per-game files). Returns 1 if recognized
 static int read_part(const char *key, int val)
 {
+	if (read_aim(key, val)) return 1;
 	if (!strcmp(key, "keyver")) s_keyver = val;
 	else if (!strcmp(key, "show_fps")) g_settings.show_fps = val != 0;
 	else if (!strcmp(key, "aspect")) g_settings.aspect = clampi(val, 0, RBX_ASPECT_COUNT - 1);
@@ -526,8 +581,9 @@ static int read_part(const char *key, int val)
 	return 1;
 }
 // the controls' lines: every device's profile, then the touch buttons on / shown
-static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch_show)
+static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch_show, const rbx_aim_cfg *aim)
 {
+	write_aim(f, aim);
 	for (int i = 0; i < RBX_PROFILES; i++) {
 		const rbx_port *p = &port[i];
 		char pre[16];
@@ -557,7 +613,7 @@ static void write_part(FILE *f, const game_part *g, int ports)
 	fprintf(f, "scan_type=%d\nscan_strength=%d\n", g->scan_type, g->scan_strength);
 	fprintf(f, "border=%d\nborder_color=%d\nart_opacity=%d\n", g->border, g->border_color, g->art_opacity);
 	if (ports)
-		write_ports(f, g->port, g->touch_keys, g->touch_show);
+		write_ports(f, g->port, g->touch_keys, g->touch_show, g->aim);
 	fprintf(f, "rotate=%d\n", g->rotate);
 	fprintf(f, "frame_buffer=%d\n", g->frame_buffer);
 }
@@ -669,8 +725,19 @@ void rbx_settings_load(void)
 			g_settings.neon_list[key[9] - '0'] = val;
 #endif
 		else if (!strcmp(key, "list_filter")) g_settings.list_filter = clampi(val, 0, RBX_LIST_FILTER_COUNT - 1);
-		else if (!strcmp(key, "list_group")) g_settings.list_group = clampi(val, 0, RBX_GROUP_COUNT - 1);
-		else if (!strcmp(key, "list_group_own")) g_settings.list_group_own = clampi(val, -1, RBX_GROUP_COUNT - 1);
+		else if (!strcmp(key, "list_group")) {   // (Hardware no longer offered: Machine, user 12-05)
+			g_settings.list_group = clampi(val, 0, RBX_GROUP_COUNT - 1);
+			if (g_settings.list_group == RBX_GROUP_HARDWARE)
+				g_settings.list_group = RBX_GROUP_MACHINE;
+			if (g_settings.list_group == RBX_GROUP_GMAKER)   // (Game Maker hidden, user 12-07)
+				g_settings.list_group = RBX_GROUP_MAKER;
+		} else if (!strcmp(key, "list_group_own")) {
+			g_settings.list_group_own = clampi(val, -1, RBX_GROUP_COUNT - 1);
+			if (g_settings.list_group_own == RBX_GROUP_HARDWARE)
+				g_settings.list_group_own = RBX_GROUP_MACHINE;
+			if (g_settings.list_group_own == RBX_GROUP_GMAKER)
+				g_settings.list_group_own = RBX_GROUP_MAKER;
+		}
 		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_clones")) g_settings.list_clones = clampi(val, 0, 1);
 		else if (!strcmp(key, "clone_pick")) g_settings.clone_pick = clampi(val, 0, 1);
@@ -728,7 +795,7 @@ static int keys_load(void)
 		if (!strcmp(key, "keyver")) s_keyver = val;
 		else if (!strcmp(key, "touch_keys")) g_settings.touch_keys = val != 0;
 		else if (!strcmp(key, "touch_show")) g_settings.touch_show = val != 0;
-		else read_port(key, val);
+		else if (!read_aim(key, val)) read_port(key, val);
 	}
 	fclose(f);
 	parse_end();
@@ -748,7 +815,7 @@ static void keys_save(int force)
 		return;
 	}
 	fprintf(f, "keyver=5\n");
-	write_ports(f, g_settings.port, g_settings.touch_keys, g_settings.touch_show);
+	write_ports(f, g_settings.port, g_settings.touch_keys, g_settings.touch_show, g_settings.aim);
 	fclose(f);
 	s_keys_on = 1;
 }

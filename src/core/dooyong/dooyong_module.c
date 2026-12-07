@@ -4,20 +4,24 @@
 */
 #include "../rbx_module.h"
 
+#include <string.h>
+
 #include "gen/dooyong.inc"
+#include "gen/gundealr.inc"
 
 extern const rbx_driver rbx_drv_dooyong;
+extern const rbx_driver rbx_drv_gundealr;
 
 static const rbx_board_tab s_boards[] = {
 	{ dooyong_games, DOOYONG_GAME_COUNT, &rbx_drv_dooyong },
+	{ gundealr_games, GUNDEALR_GAME_COUNT, &rbx_drv_gundealr },
 };
 
-static const char *const s_groups[] = { "Dooyong" };
+static const char *const s_groups[] = { "Dooyong", "Gun Dealer" };
 
 static int group(const rbx_game *g)
 {
-	(void)g;
-	return 0;
+	return !strcmp(g->board, "Gun Dealer") ? 1 : 0;
 }
 
 static int board_order(const char *board)

@@ -188,7 +188,9 @@ static void update_gun(void)
 	for (int p = 0; p < 2; p++)
 		for (int axis = 0; axis < 2; axis++) {
 			int *g = &s_gun[p * 2 + axis];
-			int v = *g + rbx_analog(p + 1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
+			int v;
+			if (!rbx_gun_abs(p + 1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X, &v))   // (the frontend's aim)
+				v = *g + rbx_analog(p + 1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
 			*g = v < 0x10 ? 0x10 : v > 0xf0 ? 0xf0 : v;   // PORT_MINMAX(0x10, 0xf0)
 		}
 }

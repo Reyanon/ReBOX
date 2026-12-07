@@ -15,6 +15,9 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_KONAMI_DIR}/boards/gijoe.c
   ${RBX_KONAMI_DIR}/boards/moo.c
   ${RBX_KONAMI_DIR}/boards/asterix.c
+  ${RBX_KONAMI_DIR}/boards/lethal.c
+  ${RBX_KONAMI_DIR}/boards/hexion.c
+  ${RBX_KONAMI_DIR}/boards/divebomb.c
   ${RBX_KONAMI_DIR}/boards/dbz.c
   ${RBX_KONAMI_DIR}/boards/rungun.c
   ${RBX_KONAMI_DIR}/boards/xmen.c
@@ -72,6 +75,5 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_KONAMI_DIR}/video/k007342.c
   ${RBX_KONAMI_DIR}/machine/k051733.c
   ${RBX_KONAMI_DIR}/video/k007121.c
-  ${RBX_KONAMI_DIR}/video/k051316.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_KONAMI)

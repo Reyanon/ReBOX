@@ -16,6 +16,7 @@
 #include "../../cpu/pic16c5x/pic16c5x.h"
 #include "../../sound/rbx_ym.h"
 #include "../../sound/sn76496.h"
+#include "../../sound/okim6295.h"
 #include "../video/c2_vdp.h"
 
 #include <stddef.h>
@@ -29,7 +30,8 @@
 #define YM_CLOCK (MCLK / 7)
 #define PSG_CLOCK (MCLK / 15)
 #define PIC_CLOCK (4000000 / 4)
-#define FRAME_MHZ 59922          // MCLK / 10 / 262 / 342
+#define FRAME_MHZ_MD 59922       // MCLK / 10 / 262 / 342
+#define FRAME_MHZ s_frame_mhz    // (megadriv_ybox: set_framerate(60))
 #define LINES 262
 #define VIS_W 320
 #define VIS_H 224
@@ -43,12 +45,18 @@ extern unsigned int m68k_read_memory_8(unsigned int address);
 extern unsigned int m68k_read_memory_16(unsigned int address);
 extern void m68k_write_memory_8(unsigned int address, unsigned int value);
 
-enum { MAP_MD, MAP_BOOTLEG, MAP_MCU, MAP_SSF2, MAP_CONNY, MAP_CONNY3 };
+enum { MAP_MD, MAP_BOOTLEG, MAP_MCU, MAP_SSF2, MAP_CONNY, MAP_CONNY3, MAP_YBOX };
+// (megadriv_ybox: puckpkmn / jingling / puckpkmnb map the 0x4b2476 and 0x70001c values and drop the Z80 window's
+// writes as MAME's puckpkmnb_map, jzth its 0x710000 counter, songjang / shuifeng the protval latch)
+enum { Y_PUCKPKMN, Y_JINGLING, Y_PUCKPKMNB, Y_JZTH, Y_SONGJANG, Y_SHUIFENG };
 enum { X_NONE, X_DSW770, X_BAREK2CH, X_BAREK3, X_SONIC2MB, X_CONNY };
-enum { P_PAD1, P_PAD2, P_EXP, P_DSW, P_DSWA, P_DSWB, P_DSWC, P_IN0, P_COINS, P_NPORTS };
+enum { P_PAD1, P_PAD2, P_EXP, P_DSW, P_DSWA, P_DSWB, P_DSWC, P_IN0, P_COINS, P_YP2, P_YP1, P_YUNK, P_YDSW1, P_YDSW2,
+       P_NPORTS };
 
 // ---- configuration ----
-static int s_map, s_extra, s_6button, s_mcu, s_biohzd, s_version;
+static int s_map, s_extra, s_6button, s_mcu, s_biohzd, s_version, s_ybox;
+static okim6295_t s_oki;
+static uint32_t s_frame_mhz = FRAME_MHZ_MD;
 static uint32_t s_conny_addr, s_conny_val;
 static uint8_t *s_rom;
 static uint32_t s_rom_size;
@@ -124,6 +132,11 @@ static struct {
 	uint32_t rnd;
 	uint32_t frame;
 	uint64_t cpu_frac, z80_frac, ym_frac, psg_frac, pic_frac;
+	// megadriv_ybox: the protection, the OKI held at the YM's rate
+	int32_t protcount;
+	uint16_t protval;
+	uint32_t oki_frac;
+	int32_t oki_last;
 	uint8_t state_end;
 } *t;
 
@@ -361,6 +374,26 @@ static uint16_t board_r16(uint32_t a, int *hit)   // the bootlegs' own addresses
 	}
 	if (s_map == MAP_CONNY3 && a == s_conny_addr)
 		return (uint16_t)s_conny_val;
+	if (s_map == MAP_YBOX) {
+		if (a >= 0x700010 && a <= 0x700018) return (uint16_t)port_rd(P_YP2 + (int)((a - 0x700010) >> 1));
+		if (a == 0x700022) return oki_read(&s_oki);
+		if (s_ybox <= Y_PUCKPKMNB) {
+			if (a == 0xa10002 || a == 0xa10004 || a == 0xa11100) return 0;   // (noprw)
+			if (s_ybox != Y_PUCKPKMNB) {
+				if (a == 0x4b2476) return s_ybox == Y_JINGLING ? 0x3400 : 0x3100;
+				if (a == 0x70001c) return 0x000e;
+			}
+		}
+		if (s_ybox == Y_JZTH && a == 0x710000) {   // (bl_710000_r)
+			const int c = t->protcount;
+			t->protcount = 0;
+			return c == 4 ? 0x4 : c == 5 ? 0x5 : c == 6 ? 0xe : 0xf;
+		}
+		if (s_ybox >= Y_SONGJANG) {
+			if (a == 0x70001c) return s_ybox == Y_SHUIFENG ? 0x0031 : 0x0002;
+			if (a >= 0x400000 && a < 0x500000) return t->protval;   // (protval_r and the unhandled reads alike)
+		}
+	}
 	*hit = 0;
 	return 0;
 }
@@ -401,6 +434,8 @@ static uint16_t m_read16(uint32_t a)
 static uint8_t m_read8(uint32_t a)
 {
 	a &= 0xffffff;
+	if (s_map == MAP_YBOX && s_ybox <= Y_PUCKPKMNB && (a | 1) == 0xa11101)   // (puckpkmnb_map: noprw)
+		return 0;
 	if (a == 0xa11101)   // (the LSB of the bus status)
 		return (t->z80_has_bus || t->z80_is_reset) ? 1 : 0;
 	if (a >= 0xa00000 && a < 0xa02000)
@@ -409,6 +444,29 @@ static uint8_t m_read8(uint32_t a)
 		return z80_ok() ? rbx_ym_read(0, a & 3) : 0;
 	const uint16_t w = m_read16(a);
 	return (uint8_t)((a & 1) ? w : w >> 8);
+}
+
+// megadriv_ybox writes (1: taken)
+static int ybox_w(uint32_t a, uint16_t d, uint16_t mask)
+{
+	if (a == 0x700022) {
+		if (mask & 0xff) oki_write(&s_oki, (uint8_t)d);
+		return 1;
+	}
+	if (s_ybox <= Y_PUCKPKMNB)   // (puckpkmnb_map: nopw / noprw)
+		return (a >= 0xa00000 && a < 0xa00552) || a == 0xa10002 || a == 0xa10004 || a == 0xa11100 || a == 0xa11200;
+	if (s_ybox == Y_JZTH && a == 0x710000) {
+		t->protcount++;
+		return 1;
+	}
+	if (s_ybox >= Y_SONGJANG) {
+		if (a >= 0x01c000 && a < 0x01d000) return 1;
+		if (a >= 0x400000 && a < 0x500000) {   // (protval_w and the unhandled writes alike: data & 0xff00)
+			t->protval = d & 0xff00;
+			return 1;
+		}
+	}
+	return 0;
 }
 
 static void z80_bus_w(int on) { t->z80_has_bus = !on; }
@@ -431,6 +489,8 @@ static void m_write16(uint32_t a, uint16_t d)
 		c2vdp_write(a & 0x1f, d);
 		return;
 	}
+	if (s_map == MAP_YBOX && ybox_w(a, d, 0xffff))
+		return;
 	if (s_mcu && (a == 0x100000 || a == 0x200000 || a == 0x220000)) {   // mcu_w
 		t->in_lsb = (uint8_t)d;
 		t->in_msb = (uint8_t)(d >> 8);
@@ -462,6 +522,8 @@ static void m_write8(uint32_t a, uint8_t d)
 		c2vdp_write(a & 0x1f, (uint16_t)(d | d << 8));
 		return;
 	}
+	if (s_map == MAP_YBOX && ybox_w(a & ~1u, (uint16_t)(d << (a & 1 ? 0 : 8)), (uint16_t)(a & 1 ? 0x00ff : 0xff00)))
+		return;
 	if (s_map == MAP_CONNY3 && a == 0x820000) {   // game_bank_w
 		t->gamebank = d & 3;
 		map_conny3();
@@ -584,6 +646,8 @@ static void md_reset(void)
 	z_setup();
 	if (s_mcu)
 		pic16c5x_reset(&s_pic);
+	if (s_map == MAP_YBOX)
+		oki_reset(&s_oki);
 	s_mix_n = 0;
 	m68k_bus_irq_reset();
 	rbx_m68k_int_hook = int_taken;
@@ -613,6 +677,11 @@ static void init_scrambled(const char *init)
 	uint8_t *rom = s_rom;
 	const uint32_t n = s_rom_size;
 #define LOOP(from, to) for (uint32_t x = (from); x < (to) && x < n; x += 2)
+	if (!strcmp(init, "puckpkmn")) {   // (init_puckpkmn)
+		for (uint32_t x = 0; x < n; x++)
+			rom[x] = bitswap8(rom[x], 1, 4, 2, 0, 7, 5, 3, 6);
+		return;
+	}
 	if (!strcmp(init, "mk3mdb")) {
 		LOOP(0x000001, 0x100001) {
 			if (x & 0x80000) rom[x] = bitswap8(rom[x] ^ 0xff, 0, 3, 2, 5, 4, 6, 7, 1);
@@ -675,7 +744,11 @@ static int md_init(const rbx_game *g)
 	if (colon)
 		*colon = 0;
 	s_map = !strcmp(mach, "md_bootleg") ? MAP_BOOTLEG : !strcmp(mach, "md_boot_mcu") ? MAP_MCU : !strcmp(mach, "ssf2mdb") ? MAP_SSF2 :
-	        !strcmp(mach, "conny") ? MAP_CONNY : !strcmp(mach, "conny3in1") ? MAP_CONNY3 : MAP_MD;
+	        !strcmp(mach, "conny") ? MAP_CONNY : !strcmp(mach, "conny3in1") ? MAP_CONNY3 :
+	        !strcmp(init, "puckpkmn") ? MAP_YBOX : MAP_MD;
+	s_frame_mhz = s_map == MAP_YBOX ? 60000 : FRAME_MHZ_MD;
+	s_ybox = !strcmp(mach, "jingling") ? Y_JINGLING : !strcmp(mach, "puckpkmnb") ? Y_PUCKPKMNB : !strcmp(mach, "jzth") ? Y_JZTH :
+	         !strcmp(mach, "songjang") ? (!strcmp(g->set, "shuifeng") ? Y_SHUIFENG : Y_SONGJANG) : Y_PUCKPKMN;
 	s_6button = !strcmp(mach, "megadrvb_6b") || !strcmp(mach, "ssf2mdb");
 	s_mcu = s_map == MAP_MCU;
 	s_biohzd = !strcmp(init, "biohzdmb");
@@ -750,7 +823,18 @@ static int md_init(const rbx_game *g)
 		md_exit();
 		return -1;
 	}
-	static const char *const names[P_NPORTS] = { "PAD1", "PAD2", "EXP", "DSW", "DSWA", "DSWB", "DSWC", "IN0", "COINS" };
+	if (s_map == MAP_YBOX) {   // (OKI at 4 MHz / 4, pin 7 high, 0.25)
+		uint32_t os = 0;
+		const uint8_t *oki = rbx_region("oki", &os);
+		if (!oki) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			md_exit();
+			return -1;
+		}
+		oki_init(&s_oki, 1000000, 1, oki, os, 64);
+	}
+	static const char *const names[P_NPORTS] = { "PAD1", "PAD2", "EXP", "DSW", "DSWA", "DSWB", "DSWC", "IN0", "COINS",
+	                                             "P2", "P1", "UNK", "DSW1", "DSW2" };
 	for (int i = 0; i < P_NPORTS; i++) {
 		s_port[i] = rbx_port_find(names[i]);
 		s_cover[i] = 0;
@@ -863,6 +947,17 @@ static void md_frame(void)
 		const int m = sn76496_render(&s_psg, pc, psg, 256);   // (psg[] kept zero between lines: cleared after use)
 		for (int i = 0; i < n; i++)
 			s_mix[s_mix_n + i] += m > 0 ? psg[(i * m) / n] : 0;
+		if (s_map == MAP_YBOX) {
+			const uint32_t yr = rbx_ym_rate(0);
+			for (int i = 0; i < n; i++) {
+				t->oki_frac += s_oki.rate;
+				while (t->oki_frac >= yr) {
+					t->oki_frac -= yr;
+					t->oki_last = oki_sample(&s_oki);
+				}
+				s_mix[s_mix_n + i] += t->oki_last;
+			}
+		}
 		if (m > 0)
 			memset(psg, 0, sizeof(int32_t) * (size_t)m);
 		s_mix_n += n;
@@ -906,6 +1001,8 @@ static int md_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "md_psg", &s_psg, (uint32_t)sn76496_state_size());
 	if (s_mcu)
 		rc |= rbx_state_io(ctx, "md_pic", &s_pic, (uint32_t)pic16c5x_state_size());
+	if (s_map == MAP_YBOX)
+		rc |= rbx_state_io(ctx, "md_oki", s_oki.v, sizeof(s_oki.v) + sizeof(int));
 	rc |= rbx_ym_state(0, ctx, load);
 	if (!rc && load) {
 		if (s_map == MAP_CONNY3)
@@ -926,7 +1023,8 @@ static int md_supported(const char *machine)
 	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
 		if (!strcmp(machine, bad[i]))
 			return 0;
-	static const char *const ok[] = { "megadrvb", "md_bootleg", "md_boot_mcu", "megadrvb_6b", "ssf2mdb", "conny", "conny3in1" };
+	static const char *const ok[] = { "megadrvb", "md_bootleg", "md_boot_mcu", "megadrvb_6b", "ssf2mdb", "conny", "conny3in1",
+	                                  "puckpkmn", "jingling", "puckpkmnb", "jzth", "songjang" };
 	const size_t n = strcspn(machine, ":");
 	for (size_t i = 0; i < sizeof(ok) / sizeof(ok[0]); i++)
 		if (strlen(ok[i]) == n && !strncmp(machine, ok[i], n))

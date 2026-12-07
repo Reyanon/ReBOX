@@ -1,0 +1,11 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Board Maker": "Kortprodusent",
+  "Game Maker": "Spillprodusent",
+  "Others": "Andre",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Hvordan spillisten grupperes: maskin, kortprodusent, år, sjanger, utgiver eller alle spill"
+ }
+}

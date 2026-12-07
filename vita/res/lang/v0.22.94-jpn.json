@@ -1,0 +1,13 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Publisher": "発売元",
+  "Maker": "メーカー",
+  "Board Maker": "基板メーカー",
+  "Game Maker": "ゲームメーカー",
+  "Others": "その他",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "ゲーム一覧の分類: 基板、基板メーカー、年、ジャンル、発売元、またはすべてのゲーム"
+ }
+}

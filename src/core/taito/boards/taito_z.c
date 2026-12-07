@@ -320,6 +320,14 @@ static void read_analog(void)
 	if (s_m->kind == MZ_SPACEGUN) {
 		s_stick[1][0] = move_axis(s_stick[1][0], rbx_analog(2, RBX_IPT_LIGHTGUN_X), 0);
 		s_stick[1][1] = move_axis(s_stick[1][1], rbx_analog(2, RBX_IPT_LIGHTGUN_Y), 0);
+		// the frontend's aim (ADR-425): the guns' values (x PORT_REVERSE, 0..0xff) back to the positions
+		for (int p = 0; p < 2; p++) {
+			int v;
+			if (rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_X, &v))
+				s_stick[p][0] = 0x7f - v;
+			if (rbx_gun_abs(p + 1, RBX_IPT_LIGHTGUN_Y, &v))
+				s_stick[p][1] = v - 0x80;
+		}
 	}
 }
 

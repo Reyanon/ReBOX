@@ -387,10 +387,201 @@ int ay8910_render_ch(ay8910_t *ay, uint32_t clocks, int16_t *out, int max)
 	return n;
 }
 
+int ay8910_fast_silent = 1;
 int ay8910_render(ay8910_t *ay, uint32_t clocks, int32_t *out, int max)
 {
 	int n = 0;
 	uint32_t total = ay->frac + clocks;
+	if (total >= ay->clk_per_sample) {
+		// no register written within the call: sample_ch's loop with its state in locals and each fixed-level
+		// channel's two levels (on, off) looked up once; the same samples and the same end state
+		ay8910_env_t *e = &ay->env;
+		if (e->holding)
+			e->volume = (uint32_t)(e->step ^ e->attack);
+		uint32_t eholding = e->holding, ecount = (uint32_t)e->count, eattack = e->attack, evol = e->volume;
+		int estep = e->step;
+		const uint32_t eperiod = e->period * ay->step, emask = ay->env_step_mask;
+		int envc[3];
+		const uint8_t enable = ay->regs[AY_ENABLE];
+		const uint32_t nper = ay->regs[AY_NOISEPER] & 0x1fu, cps = ay->clk_per_sample, div = ay->divider;
+		int32_t per[3], cnt[3], von[3], voff[3];
+		uint32_t duty[3], outp[3], tm[3], nm[3], ve[3] = { 0, 0, 0 }, fixv[3];
+		const int single = ay->single;   // (the single output: the 3D mix of the channels' indices, cached as mix3d)
+		for (int c = 0; c < 3; c++) {
+			const ay8910_tone_t *t = &ay->tone[c];
+			per[c] = t->period ? (int32_t)t->period : 1;
+			cnt[c] = t->count;
+			duty[c] = t->duty_cycle;
+			outp[c] = t->output;
+			tm[c] = (enable >> c) & 1u;
+			nm[c] = (enable >> (3 + c)) & 1u;
+			envc[c] = (t->volume & 0x10) != 0;
+			fixv[c] = t->volume & 0x0fu;
+			if (t->volume & 0x10) {
+				von[c] = ay->env_table[c][e->volume];
+				voff[c] = ay->env_table[c][0];
+			} else {
+				von[c] = ay->vol_table[c][t->volume & 0x0f];
+				voff[c] = ay->vol_table[c][0];
+			}
+		}
+		uint32_t cn = ay->count_noise, pn = ay->prescale_noise, rng = ay->rng, divc = ay->div_count;
+		int32_t acc = ay->div_acc;
+		if (!envc[0] && !envc[1] && !envc[2] && !(fixv[0] | fixv[1] | fixv[2]) && cnt[0] >= 0 && cnt[1] >= 0 &&
+		    cnt[2] >= 0 && ay8910_fast_silent) {
+			// every channel at a fixed volume of 0 (a silent chip: Leland's AY in the 80186 games): the level is the
+			// same at every step, so the tone counters move on in closed form after the loop; the noise and the
+			// envelope step as in the loop below. The same samples and the same end state
+			const int32_t s = single ? mix3d(ay, 0) : voff[0] + voff[1] + voff[2];
+			uint32_t steps = 0;
+			while (total >= cps) {
+				total -= cps;
+				steps++;
+				cn = (uint8_t)(cn + 1);
+				if (cn >= nper) {
+					cn = 0;
+					pn ^= 1;
+					if (!pn)
+						rng = (rng >> 1) | (((rng ^ (rng >> 3)) & 1) << 16);
+				}
+				if (!eholding) {
+					if (++ecount >= eperiod) {
+						ecount = 0;
+						estep = (int8_t)(estep - 1);
+						if (estep < 0) {
+							if (e->hold) {
+								if (e->alternate)
+									eattack ^= emask;
+								eholding = 1;
+								estep = 0;
+							} else {
+								if (e->alternate && (estep & (int)(emask + 1)))
+									eattack ^= emask;
+								estep = (int8_t)(estep & (int)emask);
+							}
+						}
+					}
+					evol = (uint32_t)(estep ^ (int)eattack);
+				}
+				acc += s;
+				if (++divc < div)
+					continue;
+				int32_t v = acc / (int32_t)div;
+				acc = 0;
+				divc = 0;
+				v = (int32_t)(((int64_t)v * ay->gain) >> 8);
+				if (ay->dc_block) {
+					int32_t x = v << 8;
+					ay->dc += (x - ay->dc) >> 11;
+					v = (x - ay->dc) >> 8;
+				}
+				if (n < max)
+					out[n++] += v;
+			}
+			const uint32_t noise = rng & 1;
+			for (int c = 0; c < 3; c++) {
+				// (each step: count + 1, then a duty step for each whole period: after the steps, as many duty steps
+				// as whole periods in count + steps)
+				const uint32_t tot = (uint32_t)cnt[c] + steps;
+				const uint32_t w = per[c] == 1 ? tot : tot / (uint32_t)per[c];
+				cnt[c] = per[c] == 1 ? 0 : (int32_t)(tot - w * (uint32_t)per[c]);
+				if (w) {
+					duty[c] = (duty[c] - w) & 0x1f;
+					outp[c] = duty[c] & 1;
+				}
+				ve[c] = (outp[c] | tm[c]) & (noise | nm[c]);
+			}
+		} else
+		while (total >= cps) {
+			total -= cps;
+			for (int c = 0; c < 3; c++) {
+				cnt[c]++;
+				while (cnt[c] >= per[c]) {
+					duty[c] = (duty[c] - 1) & 0x1f;
+					outp[c] = duty[c] & 1;
+					cnt[c] -= per[c];
+				}
+			}
+			cn = (uint8_t)(cn + 1);
+			if (cn >= nper) {
+				cn = 0;
+				pn ^= 1;
+				if (!pn)
+					rng = (rng >> 1) | (((rng ^ (rng >> 3)) & 1) << 16);
+			}
+			const uint32_t noise = rng & 1;
+			if (!eholding) {
+				if (++ecount >= eperiod) {
+					ecount = 0;
+					estep = (int8_t)(estep - 1);
+					if (estep < 0) {
+						if (e->hold) {
+							if (e->alternate)
+								eattack ^= emask;
+							eholding = 1;
+							estep = 0;
+						} else {
+							if (e->alternate && (estep & (int)(emask + 1)))
+								eattack ^= emask;
+							estep = (int8_t)(estep & (int)emask);
+						}
+					}
+				}
+				evol = (uint32_t)(estep ^ (int)eattack);
+				for (int c = 0; c < 3; c++)
+					if (envc[c])
+						von[c] = ay->env_table[c][evol];
+			}
+			int32_t s = 0;
+			if (single) {
+				uint32_t indx = 0;
+				for (int c = 0; c < 3; c++) {
+					ve[c] = (outp[c] | tm[c]) & (noise | nm[c]);
+					if (envc[c])
+						indx |= (1u << (c + 15)) | (ve[c] ? evol << (c * 5) : 0);
+					else
+						indx |= ve[c] ? fixv[c] << (c * 5) : 0;
+				}
+				s = mix3d(ay, indx);
+			} else
+				for (int c = 0; c < 3; c++) {
+					ve[c] = (outp[c] | tm[c]) & (noise | nm[c]);
+					s += ve[c] ? von[c] : voff[c];
+				}
+			acc += s;
+			if (++divc < div)
+				continue;
+			int32_t v = acc / (int32_t)div;
+			acc = 0;
+			divc = 0;
+			v = (int32_t)(((int64_t)v * ay->gain) >> 8);
+			if (ay->dc_block) {
+				int32_t x = v << 8;
+				ay->dc += (x - ay->dc) >> 11;
+				v = (x - ay->dc) >> 8;
+			}
+			if (n < max)
+				out[n++] += v;
+		}
+		for (int c = 0; c < 3; c++) {
+			ay->tone[c].count = cnt[c];
+			ay->tone[c].duty_cycle = (uint8_t)duty[c];
+			ay->tone[c].output = (uint8_t)outp[c];
+			ay->vol_enabled[c] = (uint8_t)ve[c];
+		}
+		e->holding = (uint8_t)eholding;
+		e->count = (int32_t)ecount;
+		e->step = (int8_t)estep;
+		e->attack = (uint8_t)eattack;
+		e->volume = evol;
+		ay->count_noise = (uint8_t)cn;
+		ay->prescale_noise = (uint8_t)pn;
+		ay->rng = rng;
+		ay->div_count = divc;
+		ay->div_acc = acc;
+		ay->frac = total;
+		return n;
+	}
 	while (total >= ay->clk_per_sample) {
 		total -= ay->clk_per_sample;
 		ay->div_acc += sample(ay);

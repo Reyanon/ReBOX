@@ -2516,8 +2516,8 @@ static const rbx_ipt_field dkong_ipf_shootgal[] = {
 	{ 0x1, 0x1, RBX_IPT_CONFIG, 1, 0, 0, "Video Hardware", 16, 2, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog dkong_ipa_shootgal[] = {
-	{ 0, 50, 4, 4, 0x0, 0xff, 1 },
-	{ 1, 50, 4, 4, 0x0, 0xff, 1 },
+	{ 0, 50, 4, 4, 0x0, 0xff, 1, 1, -1.0f, -0.03125f },
+	{ 1, 50, 4, 4, 0x0, 0xff, 1, 2, -1.14286f, -0.09375f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port dkong_ipp_shootgal[] = {

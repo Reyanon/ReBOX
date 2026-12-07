@@ -9,16 +9,22 @@
     (the line buffer of the hardware: drawn a line at a time as MAME's partial updates), 256 x 224 at 60.6 Hz.
     Radar Scope's analog background (the blue level, the grid and the stars from its timing PROM) as MAME computes it.
     Sound: an i8035 (MB8884) playing tunes into a DAC, and the discrete effects (sound/dkong_snd.c); Donkey Kong 3: two
-    RP2A03 (m6502 without decimal mode + nes_apu); Jammin' (prototype): a YM2151, no sound CPU. The S2650 conversions
-    (Hunchback, Herbie, Hero, Super Bike, Eight Ball Action, Shooting Gallery, Special Forces) are not emulated.
+    RP2A03 (m6502 without decimal mode + nes_apu); Jammin' (prototype): a YM2151, no sound CPU.
+    The Seatongrove / Senko S2650 conversions (Hunchback, Herbie, Hero, Super Bike, Eight Ball Action, Shooting Gallery,
+    Special Forces): a 2650 (cpu/s2650) at 1.536 MHz on the same board, its map the Donkey Kong one moved to 0x1000 (the
+    i8257's addresses through the "user1" PROM), the protections on its ports and its FO line; Special Forces: no
+    sound CPU, an SN76496 on the 2650's data port (sound/sn76496). Shooting Gallery's extra speech board (MAME: not
+    hooked up) is not emulated.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
 #include "../../cpu/z80/z80.h"
 #include "../../cpu/mcs48/mcs48.h"
 #include "../../cpu/m6502/m6502.h"
+#include "../../cpu/s2650/s2650.h"
 #include "../../machine/eepromser.h"
 #include "../../sound/rbx_ym.h"
+#include "../../sound/sn76496.h"
 #include "../../video/gfxlayout.h"
 #include "../sound/nes_apu.h"
 #include "../sound/dkong_snd.h"
@@ -49,11 +55,19 @@ enum { PAL_DK2B, PAL_RS, PAL_RS1, PAL_DK3 };
 
 static const char *const s_mnames[] = {
 	"radarscp", "radarscp1", "dkong2b", "dk_braze", "dkongjr", "dkj_braze", "ddk_braze", "dkong3", "dkong3b",
-	"dk3_braze", "pestplce", "drakton", "drktnjr", "strtheat", "jammin", NULL
+	"dk3_braze", "pestplce", "drakton", "drktnjr", "strtheat", "jammin", "herbiedk", "s2650", "spclforc", NULL
 };
 
 // ---- configuration ----
 static int s_hw, s_map, s_aud, s_pal_kind, s_pest, s_braze, s_ddk, s_epos, s_strtheat, s_custom_const;
+// the S2650 conversions: the CPU, the protection kind, the sprite bank bit, no i8035 (spclforc), the SN76496
+enum { DK2650_HERBIEDK, DK2650_HUNCHBKD, DK2650_EIGHTACT, DK2650_SHOOTGAL, DK2650_SPCLFORC };
+static int s_s26, s_prot, s_sense_inv, s_nomcu, s_spr_mask = 0x40, s_spr_shift = 1;
+static s2650_t s_hbcpu;
+static sn76496_t s_hsn;
+static int32_t *s_snbuf;
+static int16_t s_rev_map[256];
+static struct { uint8_t loopback, prot_cnt, main_fo, irq; } s_hb;   // (saved)
 static uint8_t *s_rom, *s_snd, *s_rp[2], *s_gfx3, *s_gfx4, *s_prom, *s_dec;
 static uint32_t s_rom_size, s_snd_size, s_rp_size[2], s_gfx3_len, s_gfx4_len;
 static const uint8_t *s_codes;   // the character colour codes (PROM)
@@ -71,6 +85,53 @@ static uint16_t *s_fb, *s_snapfb;   // 256 x 224 pens
 static int32_t *s_mix, *s_apu_buf[2], *s_mix_r;
 static int s_mix_n, s_mix_cap, s_apu_cap;
 static const uint8_t *s_map_rd[256];
+
+// ---- the discrete sound on the rbx_aux worker ----
+// The board's side queues the netlist's input changes and its samples in order; the worker's job runs them (the same
+// calls in the same order as the serial way: the same samples), each sample into s_mix at its index. The frame's end
+// syncs before it hands s_mix out; a state save / load, a reset and the exit sync first
+#define DQ_RING 2048
+#define DQ_STEP 0u          // (the sample at index v)
+#define DQ_INPUT 1u         // (input v >> 8, bit v & 1)
+#define DQ_DAC 2u           // (the DAC's byte v)
+static uint32_t s_dq[DQ_RING];
+static unsigned s_dq_head, s_dq_tail;   // (the board's side, the worker's)
+static int s_dq_on;                     // (the job set: not the Donkey Kong 3 / Jamming boards)
+static void dq_job(void)
+{
+	unsigned t = s_dq_tail;
+	const unsigned h = __atomic_load_n(&s_dq_head, __ATOMIC_ACQUIRE);
+	while (t != h) {
+		const uint32_t e = s_dq[t % DQ_RING], v = e & 0x3fffffffu;
+		switch (e >> 30) {
+		case DQ_STEP: s_mix[v] = dksnd_step(&s_dks); break;
+		case DQ_INPUT: dksnd_input(&s_dks, (int)(v >> 8), (int)(v & 1)); break;
+		default: dksnd_dac(&s_dks, (uint8_t)v); break;
+		}
+		t++;
+		__atomic_store_n(&s_dq_tail, t, __ATOMIC_RELEASE);
+	}
+}
+static void dq_push(uint32_t kind, uint32_t v)
+{
+	if (s_dq_head - __atomic_load_n(&s_dq_tail, __ATOMIC_ACQUIRE) >= DQ_RING) {
+		rbx_aux_kick();
+		rbx_aux_sync();
+	}
+	s_dq[s_dq_head % DQ_RING] = kind << 30 | v;
+	__atomic_store_n(&s_dq_head, s_dq_head + 1, __ATOMIC_RELEASE);
+	if (!s_dq_on)   // (no job: run at once)
+		dq_job();
+}
+static void snd_input(int input, int bit) { dq_push(DQ_INPUT, (uint32_t)input << 8 | (bit ? 1u : 0u)); }
+static void snd_dac(uint8_t v) { dq_push(DQ_DAC, v); }
+static void dq_sync(void)
+{
+	if (s_dq_on) {
+		rbx_aux_kick();
+		rbx_aux_sync();
+	}
+}
 
 static struct dk_state {
 	uint8_t ram[0x1000], spr[0x400], vram[0x400];
@@ -106,6 +167,11 @@ static struct { uint8_t bg[HTOTAL]; } s_rs;   // (the current line's background:
 
 static void main_w(void *u, uint16_t a, uint8_t v);
 static uint8_t main_r(void *u, uint16_t a);
+static uint8_t hb_dma_r(uint16_t off);
+static void hb_dma_w(uint16_t off, uint8_t v);
+
+// the main CPU's time in CLOCK_1H clocks (the 2650 at half of it)
+static uint64_t main_now(void) { return s_s26 ? (uint64_t)s_hbcpu.cycles * 2 : (uint64_t)s_main.cyc; }
 
 // ---- latches (latch8) ----
 static inline int bit(uint8_t v, int n) { return (v >> n) & 1; }
@@ -117,11 +183,11 @@ static void l6h_bit(int n, int d)   // ls259.6h bit0_w: the sound signals
 	if (old == b.l6h || s_aud == AUD_DK3)
 		return;
 	switch (n) {
-	case 0: dksnd_input(&s_dks, DKS_S0, d); break;
-	case 1: dksnd_input(&s_dks, DKS_S1, d); break;
-	case 2: dksnd_input(&s_dks, DKS_S2, d); break;
-	case 6: if (s_aud != AUD_JR) dksnd_input(&s_dks, DKS_S6, d); break;
-	case 7: dksnd_input(&s_dks, DKS_S7, d); break;
+	case 0: snd_input(DKS_S0, d); break;
+	case 1: snd_input(DKS_S1, d); break;
+	case 2: snd_input(DKS_S2, d); break;
+	case 6: if (s_aud != AUD_JR) snd_input(DKS_S6, d); break;
+	case 7: snd_input(DKS_S7, d); break;
 	}
 }
 
@@ -140,7 +206,7 @@ static void vp2_write(uint8_t v)
 	const uint8_t old = b.lvp2;
 	b.lvp2 = v;
 	if ((old ^ v) & 0x80)
-		dksnd_input(&s_dks, DKS_DISCH, v >> 7);
+		snd_input(DKS_DISCH, v >> 7);
 }
 
 // ---- the i8035 ----
@@ -164,7 +230,7 @@ static void mcu_port_w(void *u, int port, uint8_t v)
 	(void)u;
 	if (port == 1) {
 		if (s_aud != AUD_RS1)
-			dksnd_dac(&s_dks, v);
+			snd_dac(v);
 		return;   // (Radar Scope TRS01: the M58817 speech commands, not emulated)
 	}
 	vp2_write(v);
@@ -193,7 +259,7 @@ static void mcu_ext_w(void *u, uint8_t a, uint8_t v)
 	(void)u;
 	(void)a;
 	if (s_aud == AUD_RS1)
-		dksnd_dac(&s_dks, v);
+		snd_dac(v);
 }
 
 // ---- the i8257 (dkong_state::p8257_*, reverse_rw mode) ----
@@ -230,10 +296,14 @@ static void dma_run(void)   // the transfers while a request is active: the Z80 
 		if (mode == 1)            // (verify/write: I/O to memory)
 			temp = ch == 1 ? b.dma_latch : 0;
 		else if (mode == 2)       // (read: memory to I/O)
-			temp = main_r(NULL, addr);
+			temp = s_s26 ? hb_dma_r(addr) : main_r(NULL, addr);
 		int tc = b.ch_count[ch] == 0;
-		if (mode == 1)
-			main_w(NULL, addr, temp);
+		if (mode == 1) {
+			if (s_s26)
+				hb_dma_w(addr, temp);
+			else
+				main_w(NULL, addr, temp);
+		}
 		else if (mode == 2 && ch == 0)
 			b.dma_latch = temp;
 		if (tc) {   // (advance with TC)
@@ -258,10 +328,14 @@ static void dma_run(void)   // the transfers while a request is active: the Z80 
 	}
 	// the 8257's S1-S4 a byte; the Z80 back on the bus at the scheduler's next timeslice (MAME's 1/60000 s quantum
 	// from the start of each scanline's timer: 51.2 clocks)
-	const uint64_t end = (uint64_t)s_main.cyc + (uint64_t)(4 * n + 2);
+	const uint64_t end = main_now() + (uint64_t)(4 * n + 2);
 	const uint64_t line0 = end / 192 * 192, in = (end - line0) * 5;
 	const uint64_t k = (in + 255) / 256;
-	s_main.cyc = (unsigned long)(k >= 4 ? line0 + 192 : line0 + (k * 256 + 4) / 5);
+	const uint64_t back = k >= 4 ? line0 + 192 : line0 + (k * 256 + 4) / 5;
+	if (s_s26)   // (the 2650 halted by HRQ: its clocks are half the board's)
+		s_hbcpu.cycles = (int64_t)((back + 1) / 2);
+	else
+		s_main.cyc = (unsigned long)back;
 }
 static uint8_t dma_reg_r(int offset)
 {
@@ -318,6 +392,7 @@ static void dma_reg_w(int offset, uint8_t data)
 	if (b.dma_mode & b.dma_request & 0x0f) {
 		b.dma_pending = 1;
 		z80_break = 1;
+		s_hbcpu.target = s_hbcpu.cycles;
 	}
 }
 
@@ -495,7 +570,7 @@ static void zdma_write(uint8_t data)
 // ---- the main CPU ----
 static void mcu_sync(uint64_t main_cyc)   // the i8035 caught up to the main CPU's time (its writes and reads synchronized)
 {
-	if (s_aud == AUD_DK3)
+	if (s_aud == AUD_DK3 || s_nomcu)
 		return;
 	const int64_t n = (int64_t)(main_cyc * MCU_LINE / (CLOCK_1H / LINE_HZ)) - b.mcu_cyc;
 	if (n > 0)
@@ -503,7 +578,7 @@ static void mcu_sync(uint64_t main_cyc)   // the i8035 caught up to the main CPU
 }
 static uint8_t in2_r(void)   // dkong_in2_r
 {
-	mcu_sync(s_main.cyc);
+	mcu_sync(main_now());
 	if (s_custom_const)
 		rbx_port_custom(s_port[2], 0x40, 0);
 	else
@@ -667,7 +742,7 @@ static void main_w(void *u, uint16_t a, uint8_t v)
 		return;
 	}
 	if (a == 0x7c00) {
-		mcu_sync(s_main.cyc);
+		mcu_sync(main_now());
 		b.l3d = v;
 		return;
 	}
@@ -682,14 +757,14 @@ static void main_w(void *u, uint16_t a, uint8_t v)
 		return;
 	}
 	if (a >= 0x7d00 && a <= 0x7d07) {
-		mcu_sync(s_main.cyc);
+		mcu_sync(main_now());
 		l6h_bit(a & 7, v & 1);
 		return;
 	}
 common:
 	switch (a) {
 	case 0x7d80:
-		mcu_sync(s_main.cyc);
+		mcu_sync(main_now());
 		b.snd_irq = v ? 1 : 0;
 		mcs48_set_irq(&s_mcu, b.snd_irq);
 		break;
@@ -698,7 +773,7 @@ common:
 			const uint8_t old = b.l5h;
 			b.l5h = (uint8_t)((b.l5h & ~2) | (v & 1) << 1);
 			if (old != b.l5h)
-				dksnd_input(&s_dks, DKS_S9, v & 1);
+				snd_input(DKS_S9, v & 1);
 		} else
 			b.grid_on = v & 1;
 		break;
@@ -710,6 +785,7 @@ common:
 		if (b.dma_request & b.dma_mode & 0x0f) {
 			b.dma_pending = 1;
 			z80_break = 1;
+			s_hbcpu.target = s_hbcpu.cycles;
 		}
 		break;
 	case 0x7d86: case 0x7d87: palettebank_w(a & 1, v); break;
@@ -742,6 +818,165 @@ static void main_out(z80 *z, uint8_t p, uint8_t v)
 	if (s_map == MAP_DK3 && p == 0) {
 		zdma_write(v);
 		z80_break = 1;
+	}
+}
+
+// ---- the S2650 conversions (s2650_map, s2650_io_map, s2650_data_map) ----
+static uint8_t hb_read(void *c, uint16_t a)
+{
+	(void)c;
+	a &= 0x7fff;
+	if (!(a & 0x1000))
+		return s_rom[a];
+	a &= 0x1fff;
+	if (a < 0x1400)
+		return b.spr[a & 0x3ff];
+	if (a < 0x1480)
+		return in_r(0);
+	if (a == 0x1480)
+		return in_r(1);
+	if (a >= 0x1500 && a < 0x1580)
+		return in2_r();
+	if (a == 0x1580)
+		return (uint8_t)rbx_port_read(s_port[3]);
+	if (a >= 0x1600 && a < 0x1800)
+		return b.ram[a & 0xfff];
+	if (a >= 0x1800 && a < 0x1c00)
+		return b.vram[a & 0x3ff];
+	if (a >= 0x1c00 && a < 0x1f80)
+		return b.ram[a & 0xfff];
+	if (a >= 0x1f80 && a < 0x1f90)
+		return dma_reg_r(a & 0x0f);
+	return 0;
+}
+static void hb_write(void *c, uint16_t a, uint8_t v)
+{
+	(void)c;
+	a &= 0x7fff;
+	if (!(a & 0x1000))
+		return;
+	a &= 0x1fff;
+	if (a < 0x1400) {
+		b.spr[a & 0x3ff] = v;
+		return;
+	}
+	if (a < 0x1480) {   // (ls175.3d)
+		mcu_sync(main_now());
+		b.l3d = v;
+		return;
+	}
+	if (a >= 0x1500 && a < 0x1508) {
+		mcu_sync(main_now());
+		l6h_bit(a & 7, v & 1);
+		return;
+	}
+	if (a >= 0x1600 && a < 0x1800) {
+		b.ram[a & 0xfff] = v;
+		return;
+	}
+	if (a >= 0x1800 && a < 0x1c00) {
+		b.vram[a & 0x3ff] = v;
+		return;
+	}
+	if (a >= 0x1c00 && a < 0x1f80) {
+		b.ram[a & 0xfff] = v;
+		return;
+	}
+	if (a >= 0x1f80 && a < 0x1f90) {
+		dma_reg_w(a & 0x0f, v);
+		return;
+	}
+	if (a >= 0x1580 && a < 0x1588 && a != 0x1581 && a != 0x1584)   // (dkong_audio_irq_w, flip, sprite bank, DRQ,
+		main_w(NULL, (uint16_t)(0x7d80 + (a & 7)), v);              //  palette bank: as at 0x7d80-0x7d87)
+}
+static uint8_t hb_dma_r(uint16_t off)   // hb_dma_read_byte
+{
+	const int bucket = s_rev_map[(off >> 10) & 0x3f];
+	if (bucket < 0)
+		return 0;
+	return hb_read(NULL, (uint16_t)(((bucket << 7) & 0x7c00) | (off & 0x3ff)));
+}
+static void hb_dma_w(uint16_t off, uint8_t v)
+{
+	const int bucket = s_rev_map[(off >> 10) & 0x3f];
+	if (bucket >= 0)
+		hb_write(NULL, (uint16_t)(((bucket << 7) & 0x7c00) | (off & 0x3ff)), v);
+}
+static void hb_data_w(void *c, int port, uint8_t v)   // (the data port: s2650_data_w, spclforc's SN76496)
+{
+	(void)c;
+	if (port != 1)
+		return;
+	if (s_prot == DK2650_SPCLFORC)
+		sn76496_write(&s_hsn, v);
+	else
+		s_hb.loopback = v;
+}
+static uint8_t hb_data_r(void *c, int port) { (void)c; (void)port; return 0; }
+static void hb_fo_w(void *c, int state)   // s2650_fo_w
+{
+	(void)c;
+	s_hb.main_fo = (uint8_t)(state != 0);
+	if (s_hb.main_fo)
+		s_hb.loopback = 0xfb;
+}
+static uint8_t hb_io_r(void *c, uint8_t port)   // s2650_port0_r, s2650_port1_r
+{
+	(void)c;
+	if (port == 0) {
+		switch (s_prot) {
+		case DK2650_SHOOTGAL: case DK2650_HUNCHBKD: return s_hb.main_fo ? s_hb.loopback : s_hb.loopback--;
+		case DK2650_SPCLFORC: return !s_hb.main_fo ? s_hb.loopback : s_hb.loopback--;
+		default: return 0;
+		}
+	}
+	if (port == 1) {
+		switch (s_prot) {
+		case DK2650_HUNCHBKD: return s_hb.loopback--;
+		case DK2650_EIGHTACT: case DK2650_HERBIEDK: return (s_hb.loopback & 0x80) ? s_hb.prot_cnt : ++s_hb.prot_cnt;
+		default: return 0;
+		}
+	}
+	return 0;
+}
+static void hb_io_w(void *c, uint8_t port, uint8_t v) { (void)c; (void)port; (void)v; }
+static int hb_sense(void *c)   // (the screen's vblank; herbiedk, spclforc: inverted)
+{
+	(void)c;
+	const int vbl = b.line >= VBSTART || b.line < VBEND;
+	return s_sense_inv ? !vbl : vbl;
+}
+static uint8_t hb_intack(void *c)
+{
+	(void)c;
+	s_hb.irq = 0;
+	s2650_set_irq(&s_hbcpu, 0);
+	return 0x03;
+}
+static void hb_setup(void)
+{
+	s2650_init(&s_hbcpu);
+	s_hbcpu.read = hb_read;
+	s_hbcpu.write = hb_write;
+	s_hbcpu.data_r = hb_data_r;
+	s_hbcpu.data_w = hb_data_w;
+	s_hbcpu.io_r = hb_io_r;
+	s_hbcpu.io_w = hb_io_w;
+	s_hbcpu.sense = hb_sense;
+	s_hbcpu.flag = hb_fo_w;
+	s_hbcpu.intack = hb_intack;
+	s_hbcpu.ctx = NULL;
+	for (int pg = 0; pg < 128; pg++) {
+		const int a = pg << 8;
+		s_hbcpu.rpage[pg] = NULL;
+		if (!(a & 0x1000))
+			s_hbcpu.rpage[pg] = s_rom + a;
+		else if ((a & 0x1c00) == 0x1000)
+			s_hbcpu.rpage[pg] = b.spr + (a & 0x300);
+		else if ((a & 0x1e00) == 0x1600 || ((a & 0x1c00) == 0x1c00 && (a & 0x1f00) != 0x1f00))
+			s_hbcpu.rpage[pg] = b.ram + (a & 0xf00);
+		else if ((a & 0x1c00) == 0x1800)
+			s_hbcpu.rpage[pg] = b.vram + (a & 0x300);
 	}
 }
 
@@ -803,6 +1038,8 @@ static uint32_t mame_rand(void)
 	b.rand_seed = 1664525u * b.rand_seed + 1013904223u;
 	return (b.rand_seed >> 16) | (b.rand_seed << 16);
 }
+// (the line's inputs, taken at its start: l6h bit 2, lvp2 bit 5, grid_on, flip; the worker's copy, vq_job)
+static struct { uint8_t l6h2, lvp25, grid_on, flip; } s_rsi;
 static void radarscp_step(int line_cnt)
 {
 	double diff;
@@ -811,7 +1048,7 @@ static void radarscp_step(int line_cnt)
 		if (b.sig30hz)
 			b.lfsr_5i = mame_rand() > 32767 / 2;   // (RAND_MAX of MAME's Windows build)
 	}
-	b.rflip_sig = (uint8_t)(bit(b.l6h, 2) & b.lfsr_5i);
+	b.rflip_sig = (uint8_t)(s_rsi.l6h2 & b.lfsr_5i);
 	line_cnt += (256 - 8) + 1;
 	if (line_cnt > 511)
 		line_cnt -= VTOTAL;
@@ -840,7 +1077,7 @@ static void radarscp_step(int line_cnt)
 	double vo = b.vg3 - b.vc17;
 	vo = vo + 20.0 / (20.0 + 10.0) * 5;
 	b.blue_level = (uint8_t)(int)(vo / 5.0 * 255);
-	if (b.grid_on && bit(b.lvp2, 5)) {
+	if (s_rsi.grid_on && s_rsi.lvp25) {
 		diff = 0.0 - b.cv3;
 		diff = diff - diff * exp(0.0 - (1.0 / RC32 * RS_DT));
 	} else {
@@ -865,7 +1102,7 @@ static void radarscp_scanline(int y)
 	radarscp_step(y);
 	if (y <= VBEND || y > VBSTART - 1)
 		b.counter = 0;
-	const int offset = (b.flip ^ b.rflip_sig) ? 0x000 : 0x400;
+	const int offset = (s_rsi.flip ^ b.rflip_sig) ? 0x000 : 0x400;
 	int x = 0;
 	while (x < HTOTAL) {
 		uint8_t *pixel = &s_rs.bg[x];
@@ -956,7 +1193,7 @@ static void draw_line(int y)
 		const int sy0 = sr[offs];
 		if (((sy0 + add_y + 1 + vf) & 0xf0) != 0xf0)
 			continue;
-		const uint32_t code = (uint32_t)((sr[offs + 1] & 0x7f) + ((sr[offs + 2] & 0x40) << 1));
+		const uint32_t code = (uint32_t)((sr[offs + 1] & 0x7f) + ((sr[offs + 2] & s_spr_mask) << s_spr_shift));
 		const int color = (sr[offs + 2] & 0x0f) + 16 * pbank;
 		int fx = (sr[offs + 2] & 0x80) != 0;
 		const int fy = (sr[offs + 1] & 0x80) != 0;
@@ -982,16 +1219,74 @@ static void draw_line(int y)
 			}
 		}
 	}
-	if (s_hw != HW_TKG04) {   // (radarscp_draw_background)
-		for (int x = 0; x < 256; x++) {
-			if (d[x] & 3)
-				continue;
-			if (s_hw == HW_TRS01 && ((s_gfx4[(!b.rflip_sig << 7) | (x >> 2)] >> 2) & 1))
-				continue;
-			const uint8_t k = s_rs.bg[x];
-			d[x] = (uint16_t)(k == 0 ? RS_STAR : k == 1 ? RS_GRID + b.grid_col : RS_BCK + b.blue_level);
-		}
+}
+// radarscp_draw_background: the line's background where the tiles and sprites left pen 0 (after draw_line)
+static void rs_composite(int y, int grid_col)
+{
+	uint16_t *d = s_fb + (y - VBEND) * 256;
+	for (int x = 0; x < 256; x++) {
+		if (d[x] & 3)
+			continue;
+		if (s_hw == HW_TRS01 && ((s_gfx4[(!b.rflip_sig << 7) | (x >> 2)] >> 2) & 1))
+			continue;
+		const uint8_t k = s_rs.bg[x];
+		d[x] = (uint16_t)(k == 0 ? RS_STAR : k == 1 ? RS_GRID + grid_col : RS_BCK + b.blue_level);
 	}
+}
+
+// ---- Radar Scope's background on the rbx_aux2 worker ----
+// Its analog circuit (radarscp_step: two dozen pow / exp a line) only draws: the board's side queues each line with the
+// inputs it reads, after the line's tiles and sprites; the worker steps it and draws its background in. The frame's
+// end (before the picture is taken), a state save / load and a reset sync first. Without the job (RBX_DK_NOTHREAD=1, or
+// no worker thread) each line runs at once: the same order of the same calls
+#define VQ_RING 512
+static uint32_t s_vq[VQ_RING];
+static unsigned s_vq_head, s_vq_tail;
+static int s_vq_on;
+static void rs_line(uint32_t e)
+{
+	const int y = (int)(e & 0x1ff);
+	s_rsi.l6h2 = (uint8_t)((e >> 9) & 1);
+	s_rsi.lvp25 = (uint8_t)((e >> 10) & 1);
+	s_rsi.grid_on = (uint8_t)((e >> 11) & 1);
+	s_rsi.flip = (uint8_t)((e >> 12) & 1);
+	if ((e >> 16) & 1)
+		radarscp_scanline(y);
+	if ((e >> 17) & 1)
+		rs_composite(y, (int)((e >> 13) & 7));
+}
+static void vq_job(void)
+{
+	unsigned t = s_vq_tail;
+	const unsigned h = __atomic_load_n(&s_vq_head, __ATOMIC_ACQUIRE);
+	while (t != h) {
+		rs_line(s_vq[t % VQ_RING]);
+		t++;
+		__atomic_store_n(&s_vq_tail, t, __ATOMIC_RELEASE);
+	}
+}
+static void vq_sync(void)
+{
+	if (s_vq_on) {
+		rbx_aux2_kick();
+		rbx_aux2_sync();
+	}
+}
+static void vq_push(int y, int step, int draw)
+{
+	const uint32_t e = (uint32_t)y | (uint32_t)bit(b.l6h, 2) << 9 | (uint32_t)bit(b.lvp2, 5) << 10 |
+	                   (uint32_t)(b.grid_on & 1) << 11 | (uint32_t)(b.flip & 1) << 12 | (uint32_t)(b.grid_col & 7) << 13 |
+	                   (uint32_t)step << 16 | (uint32_t)draw << 17;
+	if (!s_vq_on) {
+		rs_line(e);
+		return;
+	}
+	if (s_vq_head - __atomic_load_n(&s_vq_tail, __ATOMIC_ACQUIRE) >= VQ_RING)
+		rbx_aux2_sync();
+	s_vq[s_vq_head % VQ_RING] = e;
+	__atomic_store_n(&s_vq_head, s_vq_head + 1, __ATOMIC_RELEASE);
+	if (!(y & 7))
+		rbx_aux2_kick();
 }
 
 static void dk_render(void)
@@ -1132,6 +1427,7 @@ static void build_palette(void)
 // ---- the frame ----
 static void vblank_capture(void)
 {
+	vq_sync();
 	rbx_video_wait_idle();
 	memcpy(s_snapfb, s_fb, 256 * VIS_H * sizeof(uint16_t));
 	rbx_video_frame_done();
@@ -1139,6 +1435,16 @@ static void vblank_capture(void)
 
 static void run_main(unsigned long end)
 {
+	if (s_s26) {   // (the 2650: half the board's clocks; a DMA request ends its run)
+		const int64_t t = (int64_t)(((uint64_t)end + 1) / 2);
+		while (s_hbcpu.cycles < t) {
+			s2650_run(&s_hbcpu, t);
+			if (b.dma_pending)
+				dma_run();
+		}
+		z80_break = 0;
+		return;
+	}
 	while ((long)(s_main.cyc - end) < 0) {
 		z80_run(&s_main, end, &s_zero, 0);
 		if (z80_break) {
@@ -1153,7 +1459,10 @@ static void run_main(unsigned long end)
 
 static void line_step(int y)
 {
-	if (y == VBSTART) {
+	if (y == VBSTART && s_s26) {   // (s2650_interrupt: the IRQ at the vblank, cleared by its acknowledge)
+		s_hb.irq = 1;
+		s2650_set_irq(&s_hbcpu, 1);
+	} else if (y == VBSTART) {
 		if (b.nmi_mask && !b.nmi_line) {
 			b.nmi_line = 1;
 			z80_gen_nmi(&s_main);
@@ -1167,10 +1476,11 @@ static void line_step(int y)
 			m6502_set_nmi(&s_cpu[i], 0);
 	if (y == 0)
 		b.rs_started = 1;
-	if (s_hw != HW_TKG04 && b.rs_started)
-		radarscp_scanline(y);
-	if (y >= VBEND && y < VBSTART)
+	const int vis = y >= VBEND && y < VBSTART;
+	if (vis)
 		draw_line(y);
+	if (s_hw != HW_TKG04 && (b.rs_started || vis))   // (its step, then its background over the line drawn)
+		vq_push(y, b.rs_started, vis);
 	if (s_aud == AUD_DK3) {
 		const unsigned long zl = DK3_CLOCK / LINE_HZ;   // (250)
 		b.main_end += zl / 2;
@@ -1200,9 +1510,20 @@ static void line_step(int y)
 		b.main_end += CLOCK_1H / LINE_HZ / SLICES;   // (64)
 		run_main((unsigned long)b.main_end);
 		mcu_sync(b.main_end);
-		if (s_mix_n < s_mix_cap)
-			s_mix[s_mix_n++] = dksnd_step(&s_dks);
+		if (s_mix_n < s_mix_cap) {
+			if (s_snbuf) {   // (spclforc: the SN76496 at CLOCK_1H, 0.5)
+				int32_t sb[4] = { 0 };
+				const int n = sn76496_render(&s_hsn, CLOCK_1H / LINE_HZ / SLICES, sb, 4);
+				int32_t sum = 0;
+				for (int i = 0; i < n; i++)
+					sum += sb[i];
+				s_snbuf[s_mix_n] = n > 0 ? sum / n : 0;
+			}
+			dq_push(DQ_STEP, (uint32_t)s_mix_n++);
+		}
 	}
+	if (!(y & 7))   // (the worker started on the queue every 8 lines)
+		rbx_aux_kick();
 }
 
 static void dk_frame(void)
@@ -1230,8 +1551,9 @@ static void dk_frame(void)
 		memset(s_mix_r, 0, sizeof(int32_t) * (size_t)s_mix_n);
 		s_mix_n = 0;
 	} else {
+		dq_sync();
 		for (int i = 0; i < s_mix_n; i++)
-			rbx_audio_put(s_mix[i]);
+			rbx_audio_put(s_mix[i] + (s_snbuf ? s_snbuf[i] : 0));
 		s_mix_n = 0;
 	}
 }
@@ -1315,7 +1637,14 @@ static void dk_reset(void)
 		b.decrypt_counter = 8;
 	map_setup();
 	cpu_setup();
-	mcs48_reset(&s_mcu);
+	if (!s_nomcu)
+		mcs48_reset(&s_mcu);
+	if (s_s26) {
+		memset(&s_hb, 0, sizeof(s_hb));
+		hb_setup();
+		s2650_reset(&s_hbcpu);
+		sn76496_reset(&s_hsn);
+	}
 	if (s_aud == AUD_DK3)
 		for (int i = 0; i < 2; i++) {
 			m6502_reset(&s_cpu[i]);
@@ -1325,8 +1654,10 @@ static void dk_reset(void)
 			s_apu[i].ctx = NULL;
 			nesapu_reset(&s_apu[i], s_cpu[i].cycles);
 		}
+	dq_sync();
+	vq_sync();
 	dksnd_reset(&s_dks);
-	if (s_aud != AUD_DK3)   // (the i8035's reset wrote port 2: its latch's output reaches the netlist after the reset)
+	if (s_aud != AUD_DK3 && !s_nomcu)   // (the i8035's reset wrote port 2: its latch's output reaches the netlist after the reset)
 		dksnd_input(&s_dks, DKS_DISCH, b.lvp2 >> 7);
 	if (s_aud == AUD_JAM)
 		rbx_ym_reset(0);
@@ -1343,11 +1674,25 @@ static int machine_of(const char *m)
 	}
 	return -1;
 }
-static int dk_supported(const char *m) { return machine_of(m) >= 0; }
+static int dk_supported(const char *m)
+{
+	const int i = machine_of(m);
+	if (i >= 0 && !strncmp(s_mnames[i], "s2650", 5) && m[5] == ':' && strcmp(m + 6, "herodk"))
+		return 0;
+	return i >= 0;
+}
 
 static void dk_exit(void)
 {
 	rbx_video_wait_idle();
+	if (s_dq_on) {
+		rbx_aux_set_job(NULL);   // (syncs first)
+		s_dq_on = 0;
+	}
+	if (s_vq_on) {
+		rbx_aux2_set_job(NULL);
+		s_vq_on = 0;
+	}
 	if (s_braze)
 		eepser_nv_save(&s_eep);
 	rbx_gfx_free(&s_tiles);
@@ -1366,6 +1711,11 @@ static void dk_exit(void)
 	}
 	free(s_dec);
 	s_dec = NULL;
+	free(s_snbuf);
+	s_snbuf = NULL;
+	s_s26 = s_nomcu = 0;
+	s_spr_mask = 0x40;
+	s_spr_shift = 1;
 }
 
 static uint8_t bitswap8(uint8_t v, int b7, int b6, int b5, int b4, int b3, int b2, int b1, int b0)
@@ -1386,7 +1736,7 @@ static void drakton_decrypt(uint8_t mod, int offs, const int *bs)
 static int dk_init(const rbx_game *g)
 {
 	const int m = machine_of(g->machine);
-	if (m < 0) {
+	if (m < 0 || !dk_supported(g->machine)) {
 		rbx_fail("%s: machine %s not emulated", g->set, g->machine);
 		return -1;
 	}
@@ -1410,6 +1760,17 @@ static int dk_init(const rbx_game *g)
 	s_ddk = !strcmp(mn, "ddk_braze");
 	s_epos = !strcmp(init, "drakton") ? 1 : !strcmp(init, "strtheat") ? 2 : 0;
 	s_strtheat = s_epos == 2;
+	s_s26 = !strcmp(mn, "herbiedk") || !strcmp(mn, "s2650") || !strcmp(mn, "spclforc");
+	s_sense_inv = s_s26 && strcmp(mn, "s2650") != 0;
+	s_nomcu = !strcmp(mn, "spclforc");
+	s_spr_mask = s_nomcu ? 0x10 : 0x40;   // (screen_update_spclforc: draw_sprites(0x10, 3))
+	s_spr_shift = s_nomcu ? 3 : 1;
+	if (s_s26) {   // (MACHINE_START s2650: the protection by the set)
+		const char *st = g->set, *pa = g->parent ? g->parent : "";
+		s_prot = !strcmp(st, "herbiedk") ? DK2650_HERBIEDK :
+		         !strcmp(st, "8ballact") || !strcmp(pa, "8ballact") ? DK2650_EIGHTACT :
+		         !strcmp(st, "shootgal") ? DK2650_SHOOTGAL : s_nomcu ? DK2650_SPCLFORC : DK2650_HUNCHBKD;
+	}
 	s_rom = rbx_region("maincpu", &s_rom_size);
 	s_snd = rbx_region_opt("soundcpu", &s_snd_size);
 	s_rp[0] = rbx_region_opt("rp2a03a", &s_rp_size[0]);
@@ -1419,12 +1780,30 @@ static int dk_init(const rbx_game *g)
 	uint32_t prom_size = 0, gs1 = 0, gs2 = 0;
 	s_prom = rbx_region("proms", &prom_size);
 	const uint8_t *gfx1 = rbx_region("gfx1", &gs1), *gfx2 = rbx_region("gfx2", &gs2);
-	if (!s_rom || s_rom_size < 0x10000 || !s_prom || prom_size < (s_pal_kind == PAL_DK3 ? 0x500u : 0x300u) || !gfx1 || !gfx2 ||
+	uint32_t u1s = 0;
+	const uint8_t *user1 = s_s26 ? rbx_region_opt("user1", &u1s) : NULL;
+	if (s_s26 && (!user1 || u1s < 0x200 || !s_rom || s_rom_size < 0x8000)) {
+		rbx_fail("%s: ROM regions missing", g->set);
+		return -1;
+	}
+	if (!s_rom || s_rom_size < (s_s26 ? 0x8000u : 0x10000u) || !s_prom || prom_size < (s_pal_kind == PAL_DK3 ? 0x500u : 0x300u) || !gfx1 || !gfx2 ||
 	    (s_aud == AUD_DK3 ? (!s_rp[0] || !s_rp[1] || s_rp_size[0] < 0x10000 || s_rp_size[1] < 0x10000) :
-	     s_aud != AUD_JAM && (!s_snd || s_snd_size < 0x1000)) ||
+	     s_aud != AUD_JAM && !s_nomcu && (!s_snd || s_snd_size < 0x1000)) ||
 	    (s_hw != HW_TKG04 && !s_gfx3) || (s_hw == HW_TRS01 && (!s_gfx4 || s_gfx4_len < 0x100)) || (s_epos && s_rom_size < 0x20000)) {
 		rbx_fail("%s: ROM regions missing", g->set);
 		return -1;
+	}
+	if (s_s26) {
+		for (int i = 0; i < 256; i++)
+			s_rev_map[i] = -1;
+		for (int i = 0; i < 0x200; i++)
+			s_rev_map[user1[i]] = (int16_t)i;
+		if (!strcmp(init, "herodk"))   // (init_herodk: data lines D3 and D4 swapped outside 0x1000-0x1fff)
+			for (int a = 0; a < 0x8000; a++)
+				if (!(a & 0x1000)) {
+					const int v = s_rom[a];
+					s_rom[a] = (uint8_t)((v & 0xe7) | ((v & 0x10) >> 1) | ((v & 0x08) << 1));
+				}
 	}
 	if (!strcmp(init, "dkingjr"))   // (init_dkingjr: the colour data inverted)
 		for (int i = 0; i < 0x200; i++)
@@ -1505,6 +1884,15 @@ static int dk_init(const rbx_game *g)
 	s_snapfb = (uint16_t *)calloc(256 * VIS_H, sizeof(uint16_t));
 	s_mix_cap = DKS_RATE / 50 + 64;
 	s_mix = (int32_t *)calloc((size_t)s_mix_cap, sizeof(int32_t));
+	if (s_nomcu) {
+		sn76496_init(&s_hsn, CLOCK_1H, SN76496_CONFIG, 128, 32, 0);   // (0.5; a sample each 64 clocks)
+		s_snbuf = (int32_t *)calloc((size_t)s_mix_cap, sizeof(int32_t));
+		if (!s_snbuf) {
+			rbx_fail("%s: out of memory", g->set);
+			dk_exit();
+			return -1;
+		}
+	}
 	int arc;
 	if (s_aud == AUD_JAM) {   // (a YM2151 at CLOCK_1H, each side at 0.60)
 		rbx_ym_config yc;
@@ -1532,6 +1920,16 @@ static int dk_init(const rbx_game *g)
 		return -1;
 	}
 	b.braze_bank = 0;
+	s_dq_head = s_dq_tail = 0;
+	s_dq_on = s_aud != AUD_DK3 && s_aud != AUD_JAM && !getenv("RBX_DK_NOTHREAD");
+	if (s_dq_on)
+		rbx_aux_set_job(dq_job);   // (the discrete sound: RBX_DK_NOTHREAD=1 keeps it on this thread)
+	s_vq_head = s_vq_tail = 0;
+	s_vq_on = s_hw != HW_TKG04 && !getenv("RBX_DK_NOTHREAD");
+	if (s_vq_on) {   // (Radar Scope's background; beside the render thread, whose drawing here is a copy)
+		rbx_aux2_set_alone(RBX_AUX2_BY_RENDER);
+		rbx_aux2_set_job(vq_job);
+	}
 	dk_reset();
 	return 0;
 }
@@ -1540,6 +1938,7 @@ static int dk_state(void *ctx, int load)
 {
 	if (load)
 		rbx_video_wait_idle();
+	vq_sync();   // (the background's state is in b)
 	int rc = rbx_state_io(ctx, "dkong", &b, (uint32_t)offsetof(struct dk_state, state_end));
 	z80 c = s_main;
 	rc |= rbx_state_io(ctx, "dk_z80", &c, sizeof(c));
@@ -1566,10 +1965,17 @@ static int dk_state(void *ctx, int load)
 		rc |= rbx_ym_state(0, ctx, load);
 	} else {
 		rc |= rbx_state_io(ctx, "dk_mcu", (uint8_t *)&s_mcu + MCS48_STATE_OFFSET, (uint32_t)MCS48_STATE_SIZE);
+		dq_sync();
 		rc |= rbx_state_io(ctx, "dk_snd", &s_dks, (uint32_t)DKSND_STATE_SIZE);
 	}
 	if (s_braze)
 		rc |= eepser_state(&s_eep, ctx, load, "dk_eep");
+	if (s_s26) {
+		rc |= rbx_state_io(ctx, "dk_s2650", &s_hbcpu, S2650_STATE_SIZE);
+		rc |= rbx_state_io(ctx, "dk_hb", &s_hb, sizeof(s_hb));
+		if (s_nomcu)
+			rc |= rbx_state_io(ctx, "dk_sn", &s_hsn, sn76496_state_size());
+	}
 	if (!rc && load)
 		map_setup();
 	return rc ? -1 : 0;

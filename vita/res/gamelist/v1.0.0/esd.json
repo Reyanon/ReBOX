@@ -1,0 +1,19 @@
+{
+"name":"ESD",
+"order":29,
+"games":[
+{
+"rompath":"/roms/fantstry.zip",
+"title":"Fantasy Story (set 1)",
+"board":"ESD",
+"publisher":"Z Soft",
+"year":"2002",
+"genre":"Maze",
+"port":"ESD 16-bit",
+"marquee":"/marquee/fantstry.png",
+"snap":"/snap/fantstry.png",
+"video":"/video/fantstry.mp4",
+"description":null
+}
+]
+}

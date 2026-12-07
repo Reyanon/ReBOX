@@ -58,6 +58,9 @@ typedef struct {
 	uint32_t rom_mask;       // ROM size rounded up to a power of two, minus 1 (mirroring)
 	void (*irq)(void *user, int state);
 	void *user;
+	// optional (set by the board after ymz280b_init): the 24-bit space as four 4 MB windows (banked sample ROMs),
+	// each pointing at 4 MB; NULL = rom as above
+	const uint8_t *const *pages;
 } ymz280b_t;
 
 #define YMZ280B_STATE_SIZE offsetof(ymz280b_t, clock)

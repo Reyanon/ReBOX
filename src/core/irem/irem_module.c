@@ -25,6 +25,7 @@
 #include "gen/m14.inc"
 #include "gen/m102.inc"
 #include "gen/m119.inc"
+#include "gen/m80.inc"
 
 // (a board not ported yet: its games are in no list)
 static int none_supported(const char *machine) { (void)machine; return 0; }
@@ -42,6 +43,7 @@ extern const rbx_driver rbx_drv_olibochu;
 extern const rbx_driver rbx_drv_m10;
 extern const rbx_driver rbx_drv_m14;
 extern const rbx_driver rbx_drv_redalert;
+extern const rbx_driver rbx_drv_m80;
 extern const rbx_driver rbx_drv_m92, rbx_drv_m107, rbx_drv_m72, rbx_drv_m90;
 
 static const rbx_board_tab s_boards[] = {
@@ -64,6 +66,7 @@ static const rbx_board_tab s_boards[] = {
 	{ m14_games, M14_GAME_COUNT, &rbx_drv_m14 },
 	{ m102_games, M102_GAME_COUNT, &rbx_drv_irem_none },
 	{ m119_games, M119_GAME_COUNT, &rbx_drv_irem_none },
+	{ m80_games, M80_GAME_COUNT, &rbx_drv_m80 },
 };
 
 static const char *const s_groups[] = { "M107", "M92", "M90", "M72", "M63", "M62", "M58", "M57", "M52", "Classic" };

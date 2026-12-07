@@ -1,0 +1,88 @@
+{
+"name":"Metro",
+"order":23,
+"games":[
+{
+"rompath":"/roms/metabee.zip",
+"title":"Metabee Shot",
+"board":"Metro",
+"publisher":"Natsume",
+"year":"2001",
+"genre":"Medal Game",
+"port":"Metro",
+"marquee":"/marquee/metabee.png",
+"snap":"/snap/metabee.png",
+"video":"/video/metabee.mp4",
+"description":null
+},
+{
+"rompath":"/roms/puzzlet.zip",
+"title":"Puzzlet (Japan)",
+"board":"Metro",
+"publisher":"Unies Corporation",
+"year":"2000",
+"genre":"Puzzle",
+"port":"Metro",
+"marquee":"/marquee/puzzlet.png",
+"snap":"/snap/puzzlet.png",
+"video":"/video/puzzlet.mp4",
+"description":null
+},
+{
+"rompath":"/roms/hyprduel.zip",
+"title":"Hyper Duel (Japan set 1)",
+"board":"hyprduel.cpp",
+"publisher":"Technosoft",
+"year":"1993",
+"genre":"Shooter",
+"port":"hyprduel",
+"marquee":"/marquee/hyprduel.png",
+"snap":"/snap/hyprduel.png",
+"video":"/video/hyprduel.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/magerror.zip",
+"title":"Magical Error wo Sagase",
+"board":"hyprduel.cpp",
+"publisher":"Technosoft",
+"year":"1994",
+"genre":"Puzzle",
+"port":"hyprduel",
+"marquee":"/marquee/magerror.png",
+"snap":"/snap/magerror.png",
+"video":"/video/magerror.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/rabbit.zip",
+"title":"Rabbit (Asia 3/6)",
+"board":"rabbit.cpp",
+"publisher":"Aorn",
+"year":"1997",
+"genre":"Fighter",
+"port":"rabbit",
+"marquee":"/marquee/rabbit.png",
+"snap":"/snap/rabbit.png",
+"video":"/video/rabbit.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/tmmjprd.zip",
+"title":"Tokimeki Mahjong Paradise - Dear My Love",
+"board":"tmmjprd.cpp",
+"publisher":"Media",
+"year":"1997",
+"genre":"Tabletop",
+"port":"tmmjprd",
+"marquee":"/marquee/tmmjprd.png",
+"snap":"/snap/tmmjprd.png",
+"video":"/video/tmmjprd.mp4",
+"description":null,
+"moved":true
+}
+]
+}

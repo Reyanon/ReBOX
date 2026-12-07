@@ -1,0 +1,90 @@
+{
+"name":"Astro Corp.",
+"order":100,
+"games":[
+{
+"rompath":"/roms/magibomb.zip",
+"title":"Magic Bomb (Ver. L3.5S)",
+"board":"astrcorp.cpp",
+"publisher":"Astro Corp.",
+"year":"2001?",
+"genre":"Gambling",
+"port":"astrcorp",
+"marquee":"/marquee/magibomb.png",
+"snap":"/snap/magibomb.png",
+"video":"/video/magibomb.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/showhand.zip",
+"title":"Show Hand (Italy)",
+"board":"astrcorp.cpp",
+"publisher":"Astro Corp.",
+"year":"2000",
+"genre":"Gambling",
+"port":"astrcorp",
+"marquee":"/marquee/showhand.png",
+"snap":"/snap/showhand.png",
+"video":"/video/showhand.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/skilldrp.zip",
+"title":"Skill Drop Georgia (Ver. G1.01S, Oct 1 2002)",
+"board":"astrcorp.cpp",
+"publisher":"Astro Corp.",
+"year":"2002",
+"genre":"Arcade",
+"port":"astrcorp",
+"marquee":"/marquee/skilldrp.png",
+"snap":"/snap/skilldrp.png",
+"video":"/video/skilldrp.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/speeddrp.zip",
+"title":"Speed Drop (Ver. 1.06, Sep 3 2003)",
+"board":"astrcorp.cpp",
+"publisher":"Astro Corp.",
+"year":"2003",
+"genre":"Gambling",
+"port":"astrcorp",
+"marquee":"/marquee/speeddrp.png",
+"snap":"/snap/speeddrp.png",
+"video":"/video/speeddrp.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/astoneag.zip",
+"title":"Stone Age (Astro, Ver. EN.03.A, 2005/02/21)",
+"board":"astrcorp.cpp",
+"publisher":"Astro Corp.",
+"year":"2005",
+"genre":"Gambling",
+"port":"astrcorp",
+"marquee":"/marquee/astoneag.png",
+"snap":"/snap/astoneag.png",
+"video":"/video/astoneag.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/winbingo.zip",
+"title":"Win Win Bingo (Ver. GM.03.3, Feb 23 2006)",
+"board":"astrcorp.cpp",
+"publisher":"Astro Corp.",
+"year":"2006",
+"genre":"Gambling",
+"port":"astrcorp",
+"marquee":"/marquee/winbingo.png",
+"snap":"/snap/winbingo.png",
+"video":"/video/winbingo.mp4",
+"description":null,
+"moved":true
+}
+]
+}

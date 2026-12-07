@@ -23,6 +23,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_IREM_DIR}/boards/m107.c
   ${RBX_IREM_DIR}/boards/m72.c
   ${RBX_IREM_DIR}/boards/m90.c
+  ${RBX_IREM_DIR}/boards/m80.c
   ${RBX_IREM_DIR}/machine/irem_zsnd.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_IREM)

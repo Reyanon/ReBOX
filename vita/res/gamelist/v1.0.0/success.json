@@ -1,0 +1,90 @@
+{
+"name":"Success",
+"order":100,
+"games":[
+{
+"rompath":"/roms/big10.zip",
+"title":"Big 10 (1985, Success)",
+"board":"big10.cpp",
+"publisher":"Success",
+"year":"1985",
+"genre":"Gambling",
+"port":"big10",
+"marquee":"/marquee/big10.png",
+"snap":"/snap/big10.png",
+"video":"/video/big10.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/big10a.zip",
+"title":"Big 10 (1986, System Make)",
+"board":"big10.cpp",
+"publisher":"System Make",
+"year":"1986",
+"genre":"Gambling",
+"port":"big10",
+"marquee":"/marquee/big10a.png",
+"snap":"/snap/big10a.png",
+"video":"/video/big10a.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/kurukuru.zip",
+"title":"Kuru Kuru Pyon Pyon (Japan)",
+"board":"kurukuru.cpp",
+"publisher":"Success",
+"year":"1990",
+"genre":"Medal Game",
+"port":"kurukuru",
+"marquee":"/marquee/kurukuru.png",
+"snap":"/snap/kurukuru.png",
+"video":"/video/kurukuru.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/othello.zip",
+"title":"Othello (version 3.0)",
+"board":"othello.cpp",
+"publisher":"Success",
+"year":"1984",
+"genre":"Tabletop",
+"port":"othello",
+"marquee":"/marquee/othello.png",
+"snap":"/snap/othello.png",
+"video":"/video/othello.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/ppj.zip",
+"title":"Pyon Pyon Jump (V1.40, Japan)",
+"board":"kurukuru.cpp",
+"publisher":"Success",
+"year":"1991",
+"genre":"Medal Game",
+"port":"kurukuru",
+"marquee":"/marquee/ppj.png",
+"snap":"/snap/ppj.png",
+"video":"/video/ppj.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sothello.zip",
+"title":"Super Othello",
+"board":"sothello.cpp",
+"publisher":"Success",
+"year":"1986",
+"genre":"Tabletop",
+"port":"sothello",
+"marquee":"/marquee/sothello.png",
+"snap":"/snap/sothello.png",
+"video":"/video/sothello.mp4",
+"description":null,
+"moved":true
+}
+]
+}

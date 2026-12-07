@@ -75,6 +75,7 @@ struct mcs51_t {
 	void (*uart_tx)(void *user, int data);
 	// configuration (not saved)
 	int is_8052;               // set after mcs51_init, before mcs51_reset
+	int movx_ri_8bit;          // MOVX @Ri without P2 as the high byte (DS5002FP external_ram_iaddr)
 	const uint8_t *rom;        // program memory (internal ROM, or the external program ROM of an 8031)
 	uint32_t rom_size;         // bytes; addresses at or past the end read 0 (MAME unmapped)
 	uint8_t forced_inputs[4];

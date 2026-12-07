@@ -10,8 +10,9 @@
     attenuation (parallel 22k/10k/5.6k/3.3k against 10k, full volume when no resistor is selected), 1.5k / 1uF
     CR high-pass; the two channels are averaged to mono at 50 kHz (box-filtered DAC).
     Machines: qix (qix, qixa, qixb, qixo, qix2, complexx), zookeepbl (video ROM bank), kram3 (krame: opcode
-    decryption on the LIC cycle, MAME's partial tables). Sets with the 68705 coin MCU (mcu / zookeep machines)
-    and Slither (SN76489 sound) are not emulated yet.
+    decryption on the LIC cycle, MAME's partial tables), mcu (sdungeon, elecyoyo, kram) and zookeep: the MC68705P3
+    coin MCU at 4 MHz (qix_m.cpp qixmcu_state, cpu/m6805/m68705), run after every data CPU instruction as the other
+    CPUs. Slither (SN76489 sound) is not emulated yet.
     The emulation runs 1/60 s per frame (the CRTC frame is ~55.9 Hz); the picture is captured at VSYNC.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -19,6 +20,7 @@
 #include "../../cpu/m6809/m6809.h"
 #include "../../cpu/m6800/m6800.h"
 #include "../../machine/pia6821.h"
+#include "../../cpu/m6805/m68705.h"
 #include "../../video/mc6845.h"
 
 #include <stdio.h>
@@ -27,7 +29,7 @@
 
 #include "qix_kram3.h"
 
-enum { M_QIX, M_ZOOKEEPBL, M_KRAM3 };
+enum { M_QIX, M_ZOOKEEPBL, M_KRAM3, M_MCU, M_ZOOKEEP };
 
 typedef struct {
 	const char *name;
@@ -38,6 +40,8 @@ static const machine_t s_machines[] = {
 	{ "qix", M_QIX },
 	{ "zookeepbl", M_ZOOKEEPBL },
 	{ "kram3", M_KRAM3 },
+	{ "mcu", M_MCU },
+	{ "zookeep", M_ZOOKEEP },
 };
 
 #define MAIN_CLOCK   1250000   // 20 MHz / 4 / 4
@@ -57,6 +61,12 @@ static m6809_t s_main, s_video;
 static m6800_t s_audio;
 static pia6821_t s_pia[3], s_sndpia[3];
 static mc6845_t s_crtc;
+static m68705_t s_mcu;
+static uint8_t *s_mcurom;   // (NULL: no coin MCU)
+static struct {   // the coin MCU's side (saved apart so that the other sets' saves keep their size)
+	int64_t t;              // MCU cycles run (internal, 1 MHz)
+	uint8_t porta_out, coinctrl, pad_[6];
+} s_mst;
 
 // memory
 static uint8_t s_shared[0x400], s_mainram[0x400], s_nvram[0x400], s_palram[0x400];
@@ -162,6 +172,34 @@ static uint8_t in_in0(void *ctx) { (void)ctx; return (uint8_t)rbx_port_read(s_po
 static uint8_t in_p2(void *ctx) { (void)ctx; return (uint8_t)rbx_port_read(s_port_p2); }
 static void coinctr_w(void *ctx, uint8_t data) { (void)ctx; (void)data; }
 
+// ---- the coin MCU (qixmcu_state) ----
+static uint8_t coin_r(void *ctx) { (void)ctx; return s_mst.porta_out; }
+static void coin_w(void *ctx, uint8_t data) { (void)ctx; m68705_port_input(&s_mcu, 0, data); }
+static void coinctrl_w(void *ctx, uint8_t data)
+{
+	(void)ctx;
+	m68705_set_input(&s_mcu, M68705_IRQ_LINE, (data >> 2) & 1);
+	s_mst.coinctrl = data;
+}
+static uint8_t mcu_port_r(void *u, int n, uint8_t mask)
+{
+	(void)u;
+	(void)mask;
+	const uint8_t coin = in_coin(NULL);
+	if (n == 1)
+		return (uint8_t)((coin & 0x0f) | ((coin & 0x80) >> 3));
+	if (n == 2)
+		return (uint8_t)((s_mst.coinctrl & 0x08) | ((coin & 0x70) >> 4));
+	return 0xff;
+}
+static void mcu_port_w(void *u, int n, uint8_t data, uint8_t mask)
+{
+	(void)u;
+	(void)mask;
+	if (n == 0)
+		s_mst.porta_out = data;   // (port B: the coin lockout and counter)
+}
+
 static void sndpia0_out_a(void *ctx, uint8_t d) { (void)ctx; pia6821_porta_w(&s_sndpia[1], d); }
 static void sndpia0_ca2(void *ctx, int s) { (void)ctx; pia6821_ca1_w(&s_sndpia[1], s); }
 static void sndpia0_cb2(void *ctx, int s) { (void)ctx; s_st.flip = (uint8_t)(s != 0); }
@@ -188,6 +226,11 @@ static void pia_setup(void)
 	s_pia[2].in_a_cb = in_p2;
 	s_pia[2].out_b_cb = coinctr_w;
 	s_pia[2].ts_b = 0;
+	if (s_mcurom) {
+		s_pia[0].in_b_cb = coin_r;
+		s_pia[0].out_b_cb = coin_w;
+		s_pia[2].out_b_cb = coinctrl_w;
+	}
 	s_sndpia[0].out_a_cb = sndpia0_out_a;
 	s_sndpia[0].out_b_cb = vol_w;
 	s_sndpia[0].ts_b = 0xff;
@@ -205,6 +248,12 @@ static void pia_setup(void)
 }
 
 // ---- data CPU ----
+static void mcu_sync(int64_t t)   // (4 MHz / 4 against 1.25 MHz)
+{
+	const int64_t m = t * 4 / 5;
+	if (m > s_mst.t)
+		s_mst.t += m68705_execute(&s_mcu, (int)(m - s_mst.t));
+}
 static uint8_t main_read(void *ctx, uint16_t a)
 {
 	(void)ctx;
@@ -237,7 +286,11 @@ static void main_write(void *ctx, uint16_t a, uint8_t v)
 		else m6809_set_firq(&s_video, 1);
 		break;
 	case 4: pia6821_write(&s_sndpia[0], o, v); break;
-	case 5: pia6821_write(&s_pia[0], o, v); break;
+	case 5:   // (MAME pia_w: the coin MCU catches up before the write)
+		if (s_mcurom)
+			mcu_sync(s_main.cycles);
+		pia6821_write(&s_pia[0], o, v);
+		break;
 	case 6: pia6821_write(&s_pia[1], o, v); break;
 	case 7: pia6821_write(&s_pia[2], o, v); break;
 	}
@@ -263,7 +316,7 @@ static void map_vram(void)
 
 static void map_videobank(void)
 {
-	if (s_m->kind != M_ZOOKEEPBL)
+	if (s_m->kind != M_ZOOKEEPBL && s_m->kind != M_ZOOKEEP)
 		return;
 	const uint8_t *base = s_st.videobank ? s_vrom + 0x10000 : s_vrom + 0xa000;
 	for (int i = 0; i < 0x20; i++)
@@ -299,7 +352,7 @@ static void video_write(void *ctx, uint16_t a, uint8_t v)
 	(void)ctx;
 	switch ((a >> 10) & 0x3f) {
 	case 0x22:   // 0x8800
-		if (s_m->kind == M_ZOOKEEPBL && (a & 1)) {
+		if ((s_m->kind == M_ZOOKEEPBL || s_m->kind == M_ZOOKEEP) && (a & 1)) {
 			s_st.videobank = (v >> 2) & 1;
 			map_videobank();
 		}
@@ -500,7 +553,7 @@ static void map_cpus(void)
 		s_main.rpage[b + i] = s_main.wpage[b + i] = s_shared + i * 256;
 		s_main.rpage[b + 4 + i] = s_main.wpage[b + 4 + i] = s_mainram + i * 256;
 	}
-	for (int i = k == M_ZOOKEEPBL ? 0x80 : 0xa0; i < 0x100; i++)
+	for (int i = k == M_ZOOKEEPBL || k == M_ZOOKEEP ? 0x80 : 0xa0; i < 0x100; i++)
 		s_main.rpage[i] = s_mrom + i * 256;
 	if (k == M_KRAM3)
 		s_main.read_op = main_read_op;
@@ -552,6 +605,14 @@ static void qx_reset(void)
 	m6809_reset(&s_main);
 	m6809_reset(&s_video);
 	m6800_reset(&s_audio);
+	memset(&s_mst, 0, sizeof(s_mst));
+	if (s_mcurom) {
+		m68705_init(&s_mcu, M68705_P3, s_mcurom, 0x800);
+		s_mcu.port_r[1] = s_mcu.port_r[2] = mcu_port_r;
+		s_mcu.port_w[0] = s_mcu.port_w[1] = mcu_port_w;
+		m68705_reset(&s_mcu);
+		s_mcu.st.port_latch[1] = 0;   // (MAME's machine_start: the port B latch forced to zero)
+	}
 	s_st.next_line = line_cycles();
 }
 
@@ -569,11 +630,20 @@ static int qx_init(const rbx_game *g)
 	s_vrom = rbx_region("videocpu", &s_vrom_size);
 	s_arom = rbx_region("audiocpu", &as);
 	if (!s_mrom || !s_vrom || !s_arom || ms < 0x10000 || s_vrom_size < 0x10000 || as < 0x10000 ||
-	    (s_m->kind == M_ZOOKEEPBL && s_vrom_size < 0x12000)) {
+	    ((s_m->kind == M_ZOOKEEPBL || s_m->kind == M_ZOOKEEP) && s_vrom_size < 0x12000)) {
 		rbx_fail("%s: ROM regions missing", g->set);
 		return -1;
 	}
-	s_iobase = s_m->kind == M_ZOOKEEPBL ? 0x0000 : 0x8000;
+	s_mcurom = NULL;
+	if (s_m->kind == M_MCU || s_m->kind == M_ZOOKEEP) {
+		uint32_t cs = 0;
+		s_mcurom = rbx_region("mcu", &cs);
+		if (!s_mcurom || cs < 0x800) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			return -1;
+		}
+	}
+	s_iobase = s_m->kind == M_ZOOKEEPBL || s_m->kind == M_ZOOKEEP ? 0x0000 : 0x8000;
 	s_vram = (uint8_t *)calloc(1, 0x10000);
 	s_snap = (snap_t *)calloc(1, sizeof(snap_t));
 	if (!s_vram || !s_snap) {
@@ -664,6 +734,8 @@ static inline void sync_others(int64_t t)
 {
 	m6809_run_until(&s_video, t);
 	m6800_run_until(&s_audio, t * 73728 / 100000);
+	if (s_mcurom)
+		mcu_sync(t);
 }
 
 static void qx_frame(void)
@@ -716,6 +788,10 @@ static int qx_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "audram", s_audram, sizeof(s_audram));
 	rc |= rbx_state_io(ctx, "vram", s_vram, 0x10000);
 	rc |= rbx_state_io(ctx, "st", &s_st, sizeof(s_st));
+	if (s_mcurom) {
+		rc |= rbx_state_io(ctx, "mcu", &s_mcu.st, sizeof(s_mcu.st));
+		rc |= rbx_state_io(ctx, "mcust", &s_mst, sizeof(s_mst));
+	}
 	if (rc)
 		return -1;
 	if (load) {

@@ -16,17 +16,21 @@
 #include "gen/fixeight.inc"
 #include "gen/raizing.inc"
 #include "gen/batrider.inc"
+#include "gen/sunwise.inc"
+#include "gen/pipibibi.inc"
 #include "gen/toaplan1.inc"
 #include "gen/rallybik.inc"
 #include "gen/twincobr.inc"
 #include "gen/wardner.inc"
 #include "gen/snowbros.inc"
+#include "gen/slapfght.inc"
 
 extern const rbx_driver rbx_drv_toaplan2;
 extern const rbx_driver rbx_drv_toaplan1;
 extern const rbx_driver rbx_drv_twincobr;
 extern const rbx_driver rbx_drv_wardner;
 extern const rbx_driver rbx_drv_snowbros;
+extern const rbx_driver rbx_drv_slapfght;
 
 static const rbx_board_tab s_boards[] = {
 	{ truxton2_games, TRUXTON2_GAME_COUNT, &rbx_drv_toaplan2 },
@@ -39,14 +43,17 @@ static const rbx_board_tab s_boards[] = {
 	{ fixeight_games, FIXEIGHT_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ raizing_games, RAIZING_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ batrider_games, BATRIDER_GAME_COUNT, &rbx_drv_toaplan2 },
+	{ sunwise_games, SUNWISE_GAME_COUNT, &rbx_drv_toaplan2 },
+	{ pipibibi_games, PIPIBIBI_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ toaplan1_games, TOAPLAN1_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ rallybik_games, RALLYBIK_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ twincobr_games, TWINCOBR_GAME_COUNT, &rbx_drv_twincobr },
 	{ wardner_games, WARDNER_GAME_COUNT, &rbx_drv_wardner },
 	{ snowbros_games, SNOWBROS_GAME_COUNT, &rbx_drv_snowbros },
+	{ slapfght_games, SLAPFGHT_GAME_COUNT, &rbx_drv_slapfght },
 };
 
-static const char *const s_groups[] = { "GP9001", "Toaplan 1", "Twin Cobra", "Wardner", "Snow Bros" };
+static const char *const s_groups[] = { "GP9001", "Toaplan 1", "Twin Cobra", "Wardner", "Snow Bros", "Slap Fight" };
 
 static int group(const rbx_game *g)
 {
@@ -56,6 +63,8 @@ static int group(const rbx_game *g)
 		return 3;
 	if (!strcmp(g->board, "Snow Bros"))
 		return 4;
+	if (!strcmp(g->board, "Toaplan Slap Fight"))
+		return 5;
 	return !strcmp(g->board, "Toaplan 1") ? 1 : 0;
 }
 

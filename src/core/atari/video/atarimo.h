@@ -23,12 +23,15 @@ typedef struct {
 	uint16_t link[4], code[4], color[4], xpos[4], ypos[4], width[4], height[4], hflip[4], vflip[4], priority[4],
 	         neighbor[4], absolute[4], special[4];
 	uint16_t specialvalue;
+	uint16_t code_hi[4];   // the code's upper mask (MAME dual_entry data_upper; System 2), above the lower mask's bits
 } amo_config;
 
 typedef struct { uint8_t word, shift; uint16_t mask; } amo_param;
 
 typedef struct {
 	amo_config c;
+	amo_param codehm;
+	int code_upshift;
 	amo_param linkm, codem, colorm, xposm, yposm, widthm, heightm, hflipm, vflipm, priom, neighm, absm, specm;
 	int tilew, tileh, tilexshift, tileyshift;
 	int bitmapw, bitmaph, bitmapxmask, bitmapymask;

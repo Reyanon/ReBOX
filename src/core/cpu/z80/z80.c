@@ -83,10 +83,16 @@ static inline __attribute__((always_inline)) uint8_t nextb(z80* const z) {
   return rb(z, z->pc++);
 }
 
+// ReBOX: an opcode fetch (M1) through the board's handler when there is no op_rom (NULL: a plain read); a board that
+// needs it (MAME's AS_OPCODES handler, M1 wait states) sets it at init and clears it at exit (not saved)
+uint8_t (*z80_m1_read)(z80* z, uint16_t addr);
+
 // an opcode fetch (M1): the opcodes space where there is one
 static inline __attribute__((always_inline)) uint8_t nextop(z80* const z) {
   if (z->op_rom)
     return z->op_rom[z->pc++];
+  if (z80_m1_read)
+    return z80_m1_read(z, z->pc++);
   return rb(z, z->pc++);
 }
 
@@ -852,7 +858,7 @@ void z80_gen_int(z80* const z, uint8_t data) {
 
 // executes a non-prefixed opcode
 // (ReBOX: the body is inlined into z80_run's loop; exec_opcode stays for the other callers)
-static inline __attribute__((always_inline)) void exec_opcode_body(z80* const z, uint8_t opcode) {
+static inline __attribute__((always_inline)) void exec_opcode_body(z80* const z, uint8_t opcode, const int plain) {
   z->cyc += cyc_00[opcode];
   inc_r(z);
 
@@ -1296,10 +1302,10 @@ static inline __attribute__((always_inline)) void exec_opcode_body(z80* const z,
     z->l_ = l;
   } break; // exx
 
-  case 0xCB: exec_opcode_cb(z, nextop(z)); break;
-  case 0xED: exec_opcode_ed(z, nextop(z)); break;
-  case 0xDD: exec_opcode_ddfd(z, nextop(z), &z->ix); break;
-  case 0xFD: exec_opcode_ddfd(z, nextop(z), &z->iy); break;
+  case 0xCB: exec_opcode_cb(z, plain ? nextb(z) : nextop(z)); break;
+  case 0xED: exec_opcode_ed(z, plain ? nextb(z) : nextop(z)); break;
+  case 0xDD: exec_opcode_ddfd(z, plain ? nextb(z) : nextop(z), &z->ix); break;
+  case 0xFD: exec_opcode_ddfd(z, plain ? nextb(z) : nextop(z), &z->iy); break;
 
   default: fprintf(stderr, "unknown opcode %02X\n", opcode); break;
   }
@@ -1307,7 +1313,7 @@ static inline __attribute__((always_inline)) void exec_opcode_body(z80* const z,
 
 // executes a DD/FD opcode (IZ = IX or IY)
 void exec_opcode(z80* const z, uint8_t opcode) {
-  exec_opcode_body(z, opcode);
+  exec_opcode_body(z, opcode, 0);
 }
 
 void exec_opcode_ddfd(z80* const z, uint8_t opcode, uint16_t* const iz) {
@@ -1589,7 +1595,11 @@ void exec_opcode_ed(z80* const z, uint8_t opcode) {
   z->cyc += cyc_ed[opcode];
   inc_r(z);
   switch (opcode) {
-  case 0x47: z->i = z->a; break; // ld i,a
+  case 0x47: // ld i,a
+    z->i = z->a;
+    if (z80_ld_i_hook)   // ReBOX: MAME's refresh_cb (I on the refresh address's high byte)
+      z80_ld_i_hook(z);
+    break;
   case 0x4F: z->r = z->a; break; // ld r,a
 
   case 0x57:
@@ -1865,6 +1875,10 @@ int z80_break;
 // sets it at init and clears it at exit (not saved)
 void (*z80_reti_hook)(z80* z);
 
+// ReBOX: called after an LD I,A (ED 47) by any Z80 (NULL: none). A board reading I off the refresh address (MAME's
+// refresh_cb: Popeye's NMI enable) sets it at init and clears it at exit (not saved)
+void (*z80_ld_i_hook)(z80* z);
+
 void z80_run(z80* const z, unsigned long end, int* const line, int hold) {
   while ((long)(z->cyc - end) < 0) {
     z->int_pending = *line ? 1 : 0;
@@ -1873,8 +1887,33 @@ void z80_run(z80* const z, unsigned long end, int* const line, int hold) {
         break;
       exec_opcode(z, 0x00);
     } else
-      exec_opcode_body(z, nextop(z));
+      exec_opcode_body(z, nextop(z), 0);
     process_interrupts(z);
+    if (hold && *line && !z->int_pending)
+      *line = 0;
+    if (z80_break)
+      break;
+  }
+}
+
+// ReBOX: z80_run for a CPU whose opcodes are plain reads (no op_rom, no z80_m1_read: else it is z80_run): the same
+// steps, with the opcode fetch read through the map and process_interrupts entered only when it has something to do
+// (an EI delay, an NMI, or an INT it takes)
+void z80_run_plain(z80* const z, unsigned long end, int* const line, int hold) {
+  if (z->op_rom || z80_m1_read) {
+    z80_run(z, end, line, hold);
+    return;
+  }
+  while ((long)(z->cyc - end) < 0) {
+    z->int_pending = *line ? 1 : 0;
+    if (__builtin_expect(z->halted, 0)) {
+      if (z80_halt_skip(z, end, *line))
+        break;
+      exec_opcode(z, 0x00);
+    } else
+      exec_opcode_body(z, nextb(z), 1);
+    if (__builtin_expect(z->iff_delay | z->nmi_pending | (z->int_pending & z->iff1), 0))
+      process_interrupts(z);
     if (hold && *line && !z->int_pending)
       *line = 0;
     if (z80_break)

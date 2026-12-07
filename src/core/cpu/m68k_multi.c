@@ -81,6 +81,8 @@ void m68k_multi_switch(int cpu)
 }
 
 int m68k_multi_current(void) { return s_cur; }
+void *m68k_multi_ctx(int cpu) { return s_cpu[cpu]->ctx; }
+uint32_t *m68k_multi_pending(int cpu) { return &s_cpu[cpu]->bus.irq_pending; }
 
 void m68k_multi_reset_cpu(int cpu)
 {

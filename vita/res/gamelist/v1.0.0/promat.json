@@ -1,0 +1,62 @@
+{
+"name":"Promat",
+"order":100,
+"games":[
+{
+"rompath":"/roms/3x3puzzl.zip",
+"title":"3X3 Puzzle (Enterprise)",
+"board":"3x3puzzl.cpp",
+"publisher":"Ace Enterprise",
+"year":"1998",
+"genre":"Puzzle",
+"port":"3x3puzzl",
+"marquee":"/marquee/3x3puzzl.png",
+"snap":"/snap/3x3puzzl.png",
+"video":"/video/3x3puzzl.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/casanova.zip",
+"title":"Casanova",
+"board":"3x3puzzl.cpp",
+"publisher":"Promat",
+"year":"199?",
+"genre":"Puzzle",
+"port":"3x3puzzl",
+"marquee":"/marquee/casanova.png",
+"snap":"/snap/casanova.png",
+"video":"/video/casanova.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/gstream.zip",
+"title":"G-Stream G2020",
+"board":"gstream.cpp",
+"publisher":"Oriental Soft Japan",
+"year":"2002",
+"genre":"Shooter",
+"port":"gstream",
+"marquee":"/marquee/gstream.png",
+"snap":"/snap/gstream.png",
+"video":"/video/gstream.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/x2222.zip",
+"title":"X2222 (final debug?)",
+"board":"gstream.cpp",
+"publisher":"Oriental Soft",
+"year":"2000",
+"genre":"Shooter",
+"port":"gstream",
+"marquee":"/marquee/x2222.png",
+"snap":"/snap/x2222.png",
+"video":"/video/x2222.mp4",
+"description":null,
+"moved":true
+}
+]
+}

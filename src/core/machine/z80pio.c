@@ -33,6 +33,48 @@ int z80pio_int_state(const z80pio_t *p)
 	return 0;
 }
 
+int z80pio_irq_state(const z80pio_t *p)
+{
+	int state = 0;
+	for (int i = 0; i < 2; i++) {
+		if (p->port[i].ius)
+			return 2;   // (Z80_DAISY_IEO: under service)
+		if (p->port[i].ie && p->port[i].ip)
+			state = 1;   // (Z80_DAISY_INT)
+	}
+	return state;
+}
+
+int z80pio_irq_ack(z80pio_t *p)
+{
+	for (int i = 0; i < 2; i++)
+		if (p->port[i].ip) {
+			p->port[i].ip = 0;
+			p->port[i].ius = 1;
+			check_interrupts(p);
+			return p->port[i].vector;
+		}
+	return 0;
+}
+
+uint8_t z80pio_irq_vector(const z80pio_t *p)
+{
+	for (int i = 0; i < 2; i++)
+		if (p->port[i].ip)
+			return p->port[i].vector;
+	return 0;
+}
+
+void z80pio_irq_reti(z80pio_t *p)
+{
+	for (int i = 0; i < 2; i++)
+		if (p->port[i].ius) {
+			p->port[i].ius = 0;
+			check_interrupts(p);
+			return;
+		}
+}
+
 static void set_rdy(z80pio_t *p, int index, int state)
 {
 	z80pio_port_t *q = &p->port[index];

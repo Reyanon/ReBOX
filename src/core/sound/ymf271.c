@@ -448,17 +448,28 @@ static void init_lfo(ymf271_t *c, YMF271Slot *slot)
 	slot->lfo_step = (int)((((double)LFO_LENGTH * c->lut_lfo[slot->lfoFreq]) / 44100.0) * 256.0);
 }
 
-YMF_INLINE void update_lfo(ymf271_t *c, YMF271Slot *slot)
+YMF_INLINE void update_lfo(ymf271_t *c, YMF271Slot *slot, int sn)
 {
 	slot->lfo_phase += slot->lfo_step;
 
 	slot->lfo_amplitude = c->lut_alfo[slot->lfowave][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
-	const double pm = c->lut_plfo[slot->lfowave][slot->pms][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
 
 	// (the step depends on the phase modulation and on registers whose writes compute it again: the same modulation
 	// gives the same step, so it is made again only when the modulation changed or after any register write, reset or
 	// state load (step_gen))
-	const int sn = (int)(slot - c->slots);
+	if (slot->pms == 0)
+	{
+		// (ADR-505: no phase LFO: the table's 2^0 = 1.0 at every phase. The step made after the last write (step_gen)
+		// was made with it, the pms of then being this one: only a write, reset or load makes it again)
+		if (c->step_gen_slot[sn] != c->step_gen)
+		{
+			slot->lfo_phasemod = 1.0;
+			calculate_step(c, slot);
+			c->step_gen_slot[sn] = c->step_gen;
+		}
+		return;
+	}
+	const double pm = c->lut_plfo[slot->lfowave][slot->pms][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
 	if (pm != slot->lfo_phasemod || c->step_gen_slot[sn] != c->step_gen)
 	{
 		slot->lfo_phasemod = pm;
@@ -491,6 +502,163 @@ YMF_INLINE int64_t calculate_slot_volume(ymf271_t *c, YMF271Slot *slot)
 	return volume;
 }
 
+// (ADR-570) a slot's envelope as update_envelope, on locals: vol, st, act its volume, state and active flag, dl the
+// decay 1 level (255 - (decay1lvl << 4))
+YMF_INLINE void env_local(int32_t *vol, int32_t *st, uint8_t *act, int32_t as, int32_t d1s, int32_t d2s, int32_t rs,
+	int32_t dl)
+{
+	switch (*st)
+	{
+		case ENV_ATTACK:
+			*vol += as;
+			if (*vol >= (255 << ENV_VOLUME_SHIFT))
+			{
+				*vol = 255 << ENV_VOLUME_SHIFT;
+				*st = ENV_DECAY1;
+			}
+			break;
+		case ENV_DECAY1:
+			*vol -= d1s;
+			if (*vol <= 0)
+			{
+				*act = 0;
+				*vol = 0;
+			}
+			else if ((*vol >> ENV_VOLUME_SHIFT) <= dl)
+				*st = ENV_DECAY2;
+			break;
+		case ENV_DECAY2:
+			*vol -= d2s;
+			if (*vol <= 0)
+			{
+				*act = 0;
+				*vol = 0;
+			}
+			break;
+		case ENV_RELEASE:
+			*vol -= rs;
+			if (*vol <= 0)
+			{
+				*act = 0;
+				*vol = 0;
+			}
+			break;
+	}
+}
+
+// (ADR-570) update_pcm for a slot without LFO effects (pms 0, ams 0: the usual) and the samples from a ROM: the same
+// steps with the slot's state in locals (the mix's stores no longer make the compiler read it again each sample). The
+// LFO's phase still runs (its amplitude, seen by nothing here, set from the last phase at the end); the step made again
+// after a write (step_gen) before the first sample, as update_lfo did there (the first sample's read and envelope do
+// not use the step)
+static void update_pcm_fast(ymf271_t *c, int slotnum, int32_t *restrict mixp, int length)
+{
+	YMF271Slot *slot = &c->slots[slotnum];
+	// (ADR-572: with a phase LFO (pms) its phase runs here and the step is made again, as update_lfo, when the
+	// modulation changed or at the first sample after a write)
+	const double *const plt = slot->pms ? c->lut_plfo[slot->lfowave][slot->pms] : NULL;
+	int remake = 0;
+	if (c->step_gen_slot[slotnum] != c->step_gen)
+	{
+		if (plt)
+			remake = 1;
+		else
+		{
+			slot->lfo_phasemod = 1.0;
+			calculate_step(c, slot);
+		}
+		c->step_gen_slot[slotnum] = c->step_gen;
+	}
+	uint32_t lph = (uint32_t)slot->lfo_phase;
+	const uint32_t lstep = (uint32_t)slot->lfo_step;
+	double pmc = slot->lfo_phasemod;
+	const int32_t att0 = c->lut_attenuation[slot->ch0_level], att1 = c->lut_attenuation[slot->ch1_level];
+	const int32_t att2 = c->lut_attenuation[slot->ch2_level], att3 = c->lut_attenuation[slot->ch3_level];
+	const uint8_t *const rom = c->rom;
+	const uint32_t rmask = c->rom_mask, rsize = c->rom_size, start = slot->startaddr;
+	const uint64_t endp = (uint64_t)slot->endaddr << 16, loopp = (uint64_t)slot->loopaddr << 16;
+	const uint32_t endaddr = slot->endaddr;
+	uint32_t step = slot->step;
+	const int32_t as = slot->env_attack_step, d1s = slot->env_decay1_step, d2s = slot->env_decay2_step;
+	const int32_t rs = slot->env_release_step, dl = 255 - (slot->decay1lvl << 4);
+	const int32_t tlv = c->lut_total_level[slot->tl];
+	const int *const envt = c->lut_env_volume;
+	const int bits8 = slot->bits == 8;
+	uint64_t ptr = slot->stepptr;
+	int32_t vol = slot->volume, st = slot->env_state;
+	uint8_t act = slot->active;
+	int ended = 0;
+#define RD(a) (rmask ? rom[(a) & rmask] : (a) < rsize ? rom[a] : 0)
+	for (int i = 0; i < length; i++)
+	{
+		if ((ptr >> 16) > endaddr)
+		{
+			ptr = ptr - endp + loopp;
+			ended = 1;
+			if ((ptr >> 16) > endaddr)
+			{
+				ptr &= 0xffff;
+				ptr |= loopp;
+				if ((ptr >> 16) > endaddr)
+				{
+					ptr &= 0xffff;
+					ptr |= endp;
+				}
+			}
+		}
+		int16_t sample;
+		if (bits8)
+		{
+			const uint32_t a = (uint32_t)(start + (ptr >> 16));
+			sample = (int16_t)(RD(a) << 8);
+		}
+		else
+		{
+			const uint32_t a = (uint32_t)(start + (ptr >> 17) * 3);
+			if (ptr & 0x10000)
+				sample = (int16_t)(RD(a + 2) << 8 | ((RD(a + 1) << 4) & 0xf0));
+			else
+				sample = (int16_t)(RD(a) << 8 | (RD(a + 1) & 0xf0));
+		}
+		env_local(&vol, &st, &act, as, d1s, d2s, rs, dl);
+		if (plt)
+		{
+			lph += lstep;
+			const double pm = plt[(lph >> LFO_SHIFT) & (LFO_LENGTH-1)];
+			if (pm != pmc || remake)
+			{
+				pmc = pm;
+				remake = 0;
+				slot->lfo_phasemod = pm;
+				calculate_step(c, slot);
+				step = slot->step;
+			}
+		}
+		const int32_t fv = (int32_t)(((int64_t)envt[255 - (vol >> ENV_VOLUME_SHIFT)] * tlv) >> 16);
+		int32_t v0 = (int32_t)(((int64_t)fv * att0) >> 16), v1 = (int32_t)(((int64_t)fv * att1) >> 16);
+		int32_t v2 = (int32_t)(((int64_t)fv * att2) >> 16), v3 = (int32_t)(((int64_t)fv * att3) >> 16);
+		if (v0 > 65536) v0 = 65536;
+		if (v1 > 65536) v1 = 65536;
+		if (v2 > 65536) v2 = 65536;
+		if (v3 > 65536) v3 = 65536;
+		mixp[0] += (sample * v0) >> 16;
+		mixp[1] += (sample * v1) >> 16;
+		mixp[2] += (sample * v2) >> 16;
+		mixp[3] += (sample * v3) >> 16;
+		mixp += 4;
+		ptr += step;
+	}
+#undef RD
+	slot->stepptr = ptr;
+	slot->volume = vol;
+	slot->env_state = st;
+	slot->active = act;
+	slot->lfo_phase = (int)((uint32_t)slot->lfo_phase + (uint32_t)length * lstep);
+	slot->lfo_amplitude = c->lut_alfo[slot->lfowave][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
+	if (ended)
+		calculate_status_end(c, slotnum, true);
+}
+
 static void update_pcm(ymf271_t *c, int slotnum, int32_t *mixp, int length)
 {
 	int i;
@@ -502,6 +670,11 @@ static void update_pcm(ymf271_t *c, int slotnum, int32_t *mixp, int length)
 
 	if (!slot->active)
 	{
+		return;
+	}
+	if (slot->ams == 0 && c->rom && length > 0)
+	{
+		update_pcm_fast(c, slotnum, mixp, length);
 		return;
 	}
 
@@ -550,7 +723,7 @@ static void update_pcm(ymf271_t *c, int slotnum, int32_t *mixp, int length)
 		}
 
 		update_envelope(c, slot);
-		update_lfo(c, slot);
+		update_lfo(c, slot, slotnum);
 
 		// (final_volume and the levels fit 32 bits: 32 x 32 -> 64-bit products; a sample times a level (at most
 		// 65536) fits 32 bits)
@@ -578,40 +751,77 @@ static void update_pcm(ymf271_t *c, int slotnum, int32_t *mixp, int length)
 }
 
 // calculates the output of one FM operator
+// (ADR-505: the phase input in 32 bits: only the phase sum's low 32 bits are used, the same in unsigned 32-bit
+// arithmetic. The output and the feedback stay 64-bit: the level is not always below 2^16 + 1 (rdft: a 32-bit
+// product changed its sound), and the next operator compares its input with -1 / -2 as MAME's)
 YMF_INLINE int64_t calculate_op(ymf271_t *c, int slotnum, int64_t inp)
 {
 	YMF271Slot *slot = &c->slots[slotnum];
-	int64_t env, slot_output, slot_input = 0;
+	uint32_t slot_input = 0;
 
 	update_envelope(c, slot);
-	update_lfo(c, slot);
-	env = calculate_slot_volume(c, slot);
+	update_lfo(c, slot, slotnum);
+	const int32_t env = (int32_t)calculate_slot_volume(c, slot);
 
 	if (inp == OP_INPUT_FEEDBACK)
 	{
 		// from own feedback
-		slot_input = (slot->feedback_modulation0 + slot->feedback_modulation1) / 2;
+		slot_input = (uint32_t)((slot->feedback_modulation0 + slot->feedback_modulation1) / 2);
 		slot->feedback_modulation0 = slot->feedback_modulation1;
 	}
 	else if (inp != OP_INPUT_NONE)
 	{
 		// from previous slot output
-		slot_input = ((inp << (SIN_BITS-2)) * modulation_level[slot->feedback]);
+		slot_input = ((uint32_t)inp << (SIN_BITS-2)) * (uint32_t)modulation_level[slot->feedback];
 	}
 
-	// (the phase's bits 16-25 only: the low 32 bits of the sum; the wave (16 bits) times env (below 2^17): a
-	// 32 x 32 -> 64-bit product)
-	slot_output = c->lut_waves[slot->waveform][(((uint32_t)slot->stepptr + (uint32_t)slot_input) >> 16) & SIN_MASK];
-	slot_output = ((int64_t)(int32_t)slot_output * (int32_t)env) >> 16;
+	// (the phase's bits 16-25 only: the low 32 bits of the sum; the wave (16 bits) times env: a 32 x 32 -> 64-bit
+	// product)
+	const int32_t w = c->lut_waves[slot->waveform][(((uint32_t)slot->stepptr + slot_input) >> 16) & SIN_MASK];
 	slot->stepptr += slot->step;
 
-	return slot_output;
+	return ((int64_t)w * env) >> 16;
 }
 
 static void set_feedback(ymf271_t *c, int slotnum, int64_t inp)
 {
 	YMF271Slot *slot = &c->slots[slotnum];
 	slot->feedback_modulation1 = (((inp << (SIN_BITS-2)) * feedback_level[slot->feedback]) / 16);
+}
+
+// (ADR-505) calculate_op in 32 bits, the same values, for a group none of whose slots has ams 1: the envelope's volume
+// stays in [0, 255 << 16] (from 0 or a key on's 95 << 16, the attack clamped at the top, the decays at 0), so the
+// level (the table's value times an LFO level of at most 65536 (ams 0, 2, 3; ams 1's product wraps past 2^31 and
+// makes it larger) times the total level, each >> 16) is at most 65536 and an output (a 16-bit wave value times it
+// >> 16) in [-32768, 32767]; an input is at most two outputs' sum; the feedback values ((output << 8) * 64 / 16, also
+// from a 64-bit render before: |output| < 2^16) and their sum fit 32 bits
+YMF_INLINE int32_t calculate_op_n(ymf271_t *c, int slotnum, int32_t inp)
+{
+	YMF271Slot *slot = &c->slots[slotnum];
+	uint32_t slot_input = 0;
+
+	update_envelope(c, slot);
+	update_lfo(c, slot, slotnum);
+	const int32_t env = (int32_t)calculate_slot_volume(c, slot);
+
+	if (inp == OP_INPUT_FEEDBACK)
+	{
+		slot_input = (uint32_t)(((int32_t)slot->feedback_modulation0 + (int32_t)slot->feedback_modulation1) / 2);
+		slot->feedback_modulation0 = slot->feedback_modulation1;
+	}
+	else if (inp != OP_INPUT_NONE)
+		slot_input = ((uint32_t)inp << (SIN_BITS-2)) * (uint32_t)modulation_level[slot->feedback];
+
+	const int32_t w = c->lut_waves[slot->waveform][(((uint32_t)slot->stepptr + slot_input) >> 16) & SIN_MASK];
+	slot->stepptr += slot->step;
+
+	return (w * env) >> 16;
+}
+
+YMF_INLINE void set_feedback_n(ymf271_t *c, int slotnum, int32_t inp)
+{
+	YMF271Slot *slot = &c->slots[slotnum];
+	slot->feedback_modulation1 = (inp * (1 << (SIN_BITS-2)) * feedback_level[slot->feedback]) / 16;
 }
 
 //-------------------------------------------------
@@ -624,6 +834,1057 @@ static void set_feedback(ymf271_t *c, int slotnum, int64_t inp)
 	c->lut_attenuation[c->slots[s].ch1_level], c->lut_attenuation[c->slots[s].ch2_level], \
 	c->lut_attenuation[c->slots[s].ch3_level] }
 #define MULA(o, a) ((int64_t)(int32_t)(o) * (a))
+
+// (ADR-505) a sample of the group, its algorithm a constant where it is called (the switch out of the sample loop)
+YMF_INLINE void fm4_one(ymf271_t *c, int slot1, int slot2, int slot3, int slot4, const int alg, const int32_t *a1, const int32_t *a2, const int32_t *a3, const int32_t *a4, int32_t *mixp)
+{
+	int64_t output1 = 0, output2 = 0, output3 = 0, output4 = 0;
+	int64_t phase_mod1, phase_mod2, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]--+--[S2]--+--[S4]-->
+		case 0:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op(c, slot2, phase_mod3);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|--+--[S2]--+--[S4]-->
+		case 1:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			phase_mod2 = calculate_op(c, slot2, phase_mod3);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		// <--------|
+		// +--[S1]--|
+		//          |
+		//  --[S3]--+--[S2]--+--[S4]-->
+		case 2:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op(c, slot2, (phase_mod1 + phase_mod3) / 1);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		//          <--------|
+		//          +--[S1]--|
+		//                   |
+		//  --[S3]--+--[S2]--+--[S4]-->
+		case 3:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op(c, slot2, phase_mod3);
+			output4 = calculate_op(c, slot4, (phase_mod1 + phase_mod2) / 1);
+			break;
+
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+--[S4]-->
+		case 4:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//           --[S2]-----|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+--[S4]-->
+		case 5:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//  --[S2]-----+--[S4]--|
+		//                      |
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 6:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output3 = calculate_op(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		//  --[S2]--+--[S4]-----|
+		//                      |
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 7:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		//  --[S3]--+--[S2]--+--[S4]--|
+		//                            |
+		// <--------|                 |
+		// +--[S1]--|-----------------+-->
+		case 8:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op(c, slot2, phase_mod3);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		//          <--------|
+		//          +--[S1]--|
+		//                   |
+		//  --[S3]--|        |
+		//  --[S2]--+--[S4]--+-->
+		case 9:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//              --[S4]--|
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 10:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output3 = calculate_op(c, slot3, phase_mod1);
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, OP_INPUT_NONE);
+			break;
+
+		//           --[S4]-----|
+		//           --[S2]-----|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 11:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, OP_INPUT_NONE);
+			break;
+
+		//             |--+--[S4]--|
+		// <--------|  |--+--[S3]--|
+		// +--[S1]--|--|--+--[S2]--+-->
+		case 12:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output3 = calculate_op(c, slot3, phase_mod1);
+			output2 = calculate_op(c, slot2, phase_mod1);
+			output4 = calculate_op(c, slot4, phase_mod1);
+			break;
+
+		//  --[S3]--+--[S2]--|
+		//                   |
+		//  --[S4]-----------|
+		// <--------|        |
+		// +--[S1]--|--------+-->
+		case 13:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op(c, slot2, phase_mod3);
+			output4 = calculate_op(c, slot4, OP_INPUT_NONE);
+			break;
+
+		//  --[S2]-----+--[S4]--|
+		//                      |
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 14:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, phase_mod2);
+			break;
+
+		//  --[S4]-----|
+		//  --[S2]-----|
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 15:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op(c, slot4, OP_INPUT_NONE);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k]) +
+		                      MULA(output4, a4[k])) >> 16);
+}
+
+// (ADR-505) the same in 32 bits: no slot of the group with ams 1 (see calculate_op_n)
+YMF_INLINE void fm4_one_n(ymf271_t *c, int slot1, int slot2, int slot3, int slot4, const int alg, const int32_t *a1, const int32_t *a2, const int32_t *a3, const int32_t *a4, int32_t *mixp)
+{
+	int32_t output1 = 0, output2 = 0, output3 = 0, output4 = 0;
+	int32_t phase_mod1, phase_mod2, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]--+--[S2]--+--[S4]-->
+		case 0:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op_n(c, slot2, phase_mod3);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|--+--[S2]--+--[S4]-->
+		case 1:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			phase_mod2 = calculate_op_n(c, slot2, phase_mod3);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		// <--------|
+		// +--[S1]--|
+		//          |
+		//  --[S3]--+--[S2]--+--[S4]-->
+		case 2:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op_n(c, slot2, (phase_mod1 + phase_mod3) / 1);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		//          <--------|
+		//          +--[S1]--|
+		//                   |
+		//  --[S3]--+--[S2]--+--[S4]-->
+		case 3:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op_n(c, slot2, phase_mod3);
+			output4 = calculate_op_n(c, slot4, (phase_mod1 + phase_mod2) / 1);
+			break;
+
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+--[S4]-->
+		case 4:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//           --[S2]-----|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+--[S4]-->
+		case 5:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			phase_mod2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//  --[S2]-----+--[S4]--|
+		//                      |
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 6:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		//  --[S2]--+--[S4]-----|
+		//                      |
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 7:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			phase_mod2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		//  --[S3]--+--[S2]--+--[S4]--|
+		//                            |
+		// <--------|                 |
+		// +--[S1]--|-----------------+-->
+		case 8:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op_n(c, slot2, phase_mod3);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		//          <--------|
+		//          +--[S1]--|
+		//                   |
+		//  --[S3]--|        |
+		//  --[S2]--+--[S4]--+-->
+		case 9:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			phase_mod2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//              --[S4]--|
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 10:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, OP_INPUT_NONE);
+			break;
+
+		//           --[S4]-----|
+		//           --[S2]-----|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 11:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, OP_INPUT_NONE);
+			break;
+
+		//             |--+--[S4]--|
+		// <--------|  |--+--[S3]--|
+		// +--[S1]--|--|--+--[S2]--+-->
+		case 12:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			output2 = calculate_op_n(c, slot2, phase_mod1);
+			output4 = calculate_op_n(c, slot4, phase_mod1);
+			break;
+
+		//  --[S3]--+--[S2]--|
+		//                   |
+		//  --[S4]-----------|
+		// <--------|        |
+		// +--[S1]--|--------+-->
+		case 13:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op_n(c, slot2, phase_mod3);
+			output4 = calculate_op_n(c, slot4, OP_INPUT_NONE);
+			break;
+
+		//  --[S2]-----+--[S4]--|
+		//                      |
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 14:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			phase_mod2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, phase_mod2);
+			break;
+
+		//  --[S4]-----|
+		//  --[S2]-----|
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 15:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			output4 = calculate_op_n(c, slot4, OP_INPUT_NONE);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k]) +
+		                      MULA(output4, a4[k])) >> 16);
+}
+
+// (ADR-505) a sample of the group, its algorithm a constant where it is called (the switch out of the sample loop)
+YMF_INLINE void fm2_one(ymf271_t *c, int slot1, int slot3, const int alg, const int32_t *a1, const int32_t *a3, int32_t *mixp)
+{
+	int64_t output1 = 0, output3 = 0;
+	int64_t phase_mod1, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]-->
+		case 0:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output3 = calculate_op(c, slot3, phase_mod1);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|-->
+		case 1:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			break;
+
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 2:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			break;
+		//
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 3:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op(c, slot3, phase_mod1);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output3, a3[k])) >> 16);
+}
+
+// (ADR-505) the same in 32 bits: no slot of the group with ams 1 (see calculate_op_n)
+YMF_INLINE void fm2_one_n(ymf271_t *c, int slot1, int slot3, const int alg, const int32_t *a1, const int32_t *a3, int32_t *mixp)
+{
+	int32_t output1 = 0, output3 = 0;
+	int32_t phase_mod1, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]-->
+		case 0:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|-->
+		case 1:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			break;
+
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 2:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			break;
+		//
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 3:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output3, a3[k])) >> 16);
+}
+
+// (ADR-505) a sample of the group, its algorithm a constant where it is called (the switch out of the sample loop)
+YMF_INLINE void fm3_one(ymf271_t *c, int slot1, int slot2, int slot3, const int alg, const int32_t *a1, const int32_t *a2, const int32_t *a3, int32_t *mixp)
+{
+	int64_t output1 = 0, output2 = 0, output3 = 0;
+	int64_t phase_mod1, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]--+--[S2]-->
+		case 0:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			output2 = calculate_op(c, slot2, phase_mod3);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|--+--[S2]-->
+		case 1:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			output2 = calculate_op(c, slot2, phase_mod3);
+			break;
+
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+--[S2]-->
+		case 2:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op(c, slot2, (phase_mod1 + phase_mod3) / 1);
+			break;
+
+		//  --[S3]--+--[S2]--|
+		// <--------|        |
+		// +--[S1]--|--------+-->
+		case 3:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op(c, slot2, phase_mod3);
+			break;
+
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 4:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output3 = calculate_op(c, slot3, phase_mod1);
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			break;
+
+		//              --[S2]--|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 5:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op(c, slot3, phase_mod1);
+			set_feedback(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			break;
+
+		//  --[S2]-----|
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 6:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			break;
+
+		//              --[S2]--|
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 7:
+			phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op(c, slot3, phase_mod1);
+			output2 = calculate_op(c, slot2, OP_INPUT_NONE);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k])) >> 16);
+}
+
+// (ADR-505) the same in 32 bits: no slot of the group with ams 1 (see calculate_op_n)
+YMF_INLINE void fm3_one_n(ymf271_t *c, int slot1, int slot2, int slot3, const int alg, const int32_t *a1, const int32_t *a2, const int32_t *a3, int32_t *mixp)
+{
+	int32_t output1 = 0, output2 = 0, output3 = 0;
+	int32_t phase_mod1, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]--+--[S2]-->
+		case 0:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			output2 = calculate_op_n(c, slot2, phase_mod3);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|--+--[S2]-->
+		case 1:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			output2 = calculate_op_n(c, slot2, phase_mod3);
+			break;
+
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+--[S2]-->
+		case 2:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op_n(c, slot2, (phase_mod1 + phase_mod3) / 1);
+			break;
+
+		//  --[S3]--+--[S2]--|
+		// <--------|        |
+		// +--[S1]--|--------+-->
+		case 3:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op_n(c, slot2, phase_mod3);
+			break;
+
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 4:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			break;
+
+		//              --[S2]--|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 5:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			phase_mod3 = calculate_op_n(c, slot3, phase_mod1);
+			set_feedback_n(c, slot1, phase_mod3);
+			output3 = phase_mod3;
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			break;
+
+		//  --[S2]-----|
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 6:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op_n(c, slot3, OP_INPUT_NONE);
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			break;
+
+		//              --[S2]--|
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 7:
+			phase_mod1 = calculate_op_n(c, slot1, OP_INPUT_FEEDBACK);
+			set_feedback_n(c, slot1, phase_mod1);
+			output1 = phase_mod1;
+			output3 = calculate_op_n(c, slot3, phase_mod1);
+			output2 = calculate_op_n(c, slot2, OP_INPUT_NONE);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k])) >> 16);
+}
+
+// (ADR-570) a 4-operator group whose slots have no LFO effects (pms 0, ams 0: the usual), the slots' state in locals
+// for the render (calculate_op_n's values: the mix's stores no longer make the compiler read the slots again each
+// sample). The phase's low 32 bits run here, the full 64-bit pointer is set at the end (+ n steps); the LFO's phase
+// too, its amplitude (seen by nothing without ams) from the last phase
+typedef struct {
+	uint32_t ptr, step;
+	int32_t vol, st, as, d1s, d2s, rs, dl, tlv;
+	uint32_t modl;      // (modulation_level[feedback])
+	int32_t fbl;        // (feedback_level[feedback])
+	int64_t fm0, fm1;   // (the feedback values)
+	const int16_t *wave;
+	uint8_t act;
+} fm_op;
+
+YMF_INLINE int32_t op_fast(fm_op *o, const int *envt, int32_t inp)
+{
+	uint32_t slot_input = 0;
+	env_local(&o->vol, &o->st, &o->act, o->as, o->d1s, o->d2s, o->rs, o->dl);
+	const int32_t env = (int32_t)(((int64_t)envt[255 - (o->vol >> ENV_VOLUME_SHIFT)] * o->tlv) >> 16);
+	if (inp == OP_INPUT_FEEDBACK)
+	{
+		slot_input = (uint32_t)(((int32_t)o->fm0 + (int32_t)o->fm1) / 2);
+		o->fm0 = o->fm1;
+	}
+	else if (inp != OP_INPUT_NONE)
+		slot_input = ((uint32_t)inp << (SIN_BITS-2)) * o->modl;
+	const int32_t w = o->wave[((o->ptr + slot_input) >> 16) & SIN_MASK];
+	o->ptr += o->step;
+	return (w * env) >> 16;
+}
+
+YMF_INLINE void fb_fast(fm_op *o, int32_t inp)
+{
+	o->fm1 = (inp * (1 << (SIN_BITS-2)) * o->fbl) / 16;
+}
+
+static void fm_load(ymf271_t *c, int sn, fm_op *o)
+{
+	YMF271Slot *slot = &c->slots[sn];
+	if (c->step_gen_slot[sn] != c->step_gen && !slot->pms)   // (update_lfo's pms 0 case at the first sample, before the step is used)
+	{
+		slot->lfo_phasemod = 1.0;
+		calculate_step(c, slot);
+		c->step_gen_slot[sn] = c->step_gen;
+	}
+	o->ptr = (uint32_t)slot->stepptr;
+	o->step = slot->step;
+	o->vol = slot->volume;
+	o->st = slot->env_state;
+	o->as = slot->env_attack_step;
+	o->d1s = slot->env_decay1_step;
+	o->d2s = slot->env_decay2_step;
+	o->rs = slot->env_release_step;
+	o->dl = 255 - (slot->decay1lvl << 4);
+	o->tlv = c->lut_total_level[slot->tl];
+	o->modl = (uint32_t)modulation_level[slot->feedback];
+	o->fbl = feedback_level[slot->feedback];
+	o->fm0 = slot->feedback_modulation0;
+	o->fm1 = slot->feedback_modulation1;
+	o->wave = c->lut_waves[slot->waveform];
+	o->act = slot->active;
+}
+
+static void fm_store(ymf271_t *c, int sn, const fm_op *o, int n)
+{
+	YMF271Slot *slot = &c->slots[sn];
+	slot->stepptr += (uint64_t)slot->step * (uint32_t)n;
+	slot->volume = o->vol;
+	slot->env_state = o->st;
+	slot->active = o->act;
+	slot->feedback_modulation0 = o->fm0;
+	slot->feedback_modulation1 = o->fm1;
+	slot->lfo_phase = (int)((uint32_t)slot->lfo_phase + (uint32_t)n * (uint32_t)slot->lfo_step);
+	slot->lfo_amplitude = c->lut_alfo[slot->lfowave][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
+}
+
+// (ADR-572) the slots of such a group with a phase LFO (pms): their LFO's phase run here and the step made again, as
+// update_lfo, when the modulation changed or at the first sample after a write (before the operators of the sample
+// use it: each slot's step is its own); the full pointer from the steps' sum
+typedef struct {
+	fm_op *o;
+	YMF271Slot *slot;
+	const double *plt;
+	uint32_t lph, lstep;
+	double pmc;
+	int remake;
+	uint64_t sum;
+} fm_lfo;
+
+static int fm_lfo_load(ymf271_t *c, const int *sn, fm_op *o, fm_lfo *l)
+{
+	int n = 0;
+	for (int k = 0; k < 4; k++)
+	{
+		YMF271Slot *slot = &c->slots[sn[k]];
+		if (!slot->pms)
+			continue;
+		l[n].o = &o[k];
+		l[n].slot = slot;
+		l[n].plt = c->lut_plfo[slot->lfowave][slot->pms];
+		l[n].lph = (uint32_t)slot->lfo_phase;
+		l[n].lstep = (uint32_t)slot->lfo_step;
+		l[n].pmc = slot->lfo_phasemod;
+		l[n].remake = c->step_gen_slot[sn[k]] != c->step_gen;
+		l[n].sum = 0;
+		c->step_gen_slot[sn[k]] = c->step_gen;
+		n++;
+	}
+	return n;
+}
+
+YMF_INLINE void fm_lfo_tick(ymf271_t *c, fm_lfo *l, int n)
+{
+	for (int k = 0; k < n; k++)
+	{
+		l[k].lph += l[k].lstep;
+		const double pm = l[k].plt[(l[k].lph >> LFO_SHIFT) & (LFO_LENGTH-1)];
+		if (pm != l[k].pmc || l[k].remake)
+		{
+			l[k].pmc = pm;
+			l[k].remake = 0;
+			l[k].slot->lfo_phasemod = pm;
+			calculate_step(c, l[k].slot);
+			l[k].o->step = l[k].slot->step;
+		}
+		l[k].sum += l[k].o->step;
+	}
+}
+
+// (after fm_store: the pointers and the phase LFO's phase of the slots in it)
+static void fm_lfo_store(ymf271_t *c, const fm_lfo *l, int n, uint64_t *start)
+{
+	for (int k = 0; k < n; k++)
+	{
+		YMF271Slot *slot = l[k].slot;
+		slot->stepptr = start[k] + l[k].sum;
+		slot->lfo_phase = (int)l[k].lph;
+		slot->lfo_amplitude = c->lut_alfo[slot->lfowave][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
+	}
+}
+
+// (ADR-570) fm4_one_n on the locals
+YMF_INLINE void fm4_one_f(fm_op *o, const int *envt, const int alg, const int32_t *a1, const int32_t *a2, const int32_t *a3, const int32_t *a4, int32_t *restrict mixp)
+{
+	int32_t output1 = 0, output2 = 0, output3 = 0, output4 = 0;
+	int32_t phase_mod1, phase_mod2, phase_mod3;
+	switch (alg)
+	{
+		// <--------|
+		// +--[S1]--|--+--[S3]--+--[S2]--+--[S4]-->
+		case 0:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			phase_mod3 = op_fast(&o[2], envt, phase_mod1);
+			phase_mod2 = op_fast(&o[1], envt, phase_mod3);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		// <-----------------|
+		// +--[S1]--+--[S3]--|--+--[S2]--+--[S4]-->
+		case 1:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			phase_mod3 = op_fast(&o[2], envt, phase_mod1);
+			fb_fast(&o[0], phase_mod3);
+			phase_mod2 = op_fast(&o[1], envt, phase_mod3);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		// <--------|
+		// +--[S1]--|
+		//          |
+		//  --[S3]--+--[S2]--+--[S4]-->
+		case 2:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			phase_mod3 = op_fast(&o[2], envt, OP_INPUT_NONE);
+			phase_mod2 = op_fast(&o[1], envt, (phase_mod1 + phase_mod3) / 1);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		//          <--------|
+		//          +--[S1]--|
+		//                   |
+		//  --[S3]--+--[S2]--+--[S4]-->
+		case 3:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			phase_mod3 = op_fast(&o[2], envt, OP_INPUT_NONE);
+			phase_mod2 = op_fast(&o[1], envt, phase_mod3);
+			output4 = op_fast(&o[3], envt, (phase_mod1 + phase_mod2) / 1);
+			break;
+
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+--[S4]-->
+		case 4:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			phase_mod3 = op_fast(&o[2], envt, phase_mod1);
+			phase_mod2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//           --[S2]-----|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+--[S4]-->
+		case 5:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			phase_mod3 = op_fast(&o[2], envt, phase_mod1);
+			fb_fast(&o[0], phase_mod3);
+			phase_mod2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//  --[S2]-----+--[S4]--|
+		//                      |
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 6:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output3 = op_fast(&o[2], envt, phase_mod1);
+			phase_mod2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		//  --[S2]--+--[S4]-----|
+		//                      |
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 7:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			phase_mod3 = op_fast(&o[2], envt, phase_mod1);
+			fb_fast(&o[0], phase_mod3);
+			output3 = phase_mod3;
+			phase_mod2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		//  --[S3]--+--[S2]--+--[S4]--|
+		//                            |
+		// <--------|                 |
+		// +--[S1]--|-----------------+-->
+		case 8:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = op_fast(&o[2], envt, OP_INPUT_NONE);
+			phase_mod2 = op_fast(&o[1], envt, phase_mod3);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		//          <--------|
+		//          +--[S1]--|
+		//                   |
+		//  --[S3]--|        |
+		//  --[S2]--+--[S4]--+-->
+		case 9:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = op_fast(&o[2], envt, OP_INPUT_NONE);
+			phase_mod2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, (phase_mod3 + phase_mod2) / 1);
+			break;
+
+		//              --[S4]--|
+		//              --[S2]--|
+		// <--------|           |
+		// +--[S1]--|--+--[S3]--+-->
+		case 10:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output3 = op_fast(&o[2], envt, phase_mod1);
+			output2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, OP_INPUT_NONE);
+			break;
+
+		//           --[S4]-----|
+		//           --[S2]-----|
+		// <-----------------|  |
+		// +--[S1]--+--[S3]--|--+-->
+		case 11:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			phase_mod3 = op_fast(&o[2], envt, phase_mod1);
+			fb_fast(&o[0], phase_mod3);
+			output3 = phase_mod3;
+			output2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, OP_INPUT_NONE);
+			break;
+
+		//             |--+--[S4]--|
+		// <--------|  |--+--[S3]--|
+		// +--[S1]--|--|--+--[S2]--+-->
+		case 12:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output3 = op_fast(&o[2], envt, phase_mod1);
+			output2 = op_fast(&o[1], envt, phase_mod1);
+			output4 = op_fast(&o[3], envt, phase_mod1);
+			break;
+
+		//  --[S3]--+--[S2]--|
+		//                   |
+		//  --[S4]-----------|
+		// <--------|        |
+		// +--[S1]--|--------+-->
+		case 13:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output1 = phase_mod1;
+			phase_mod3 = op_fast(&o[2], envt, OP_INPUT_NONE);
+			output2 = op_fast(&o[1], envt, phase_mod3);
+			output4 = op_fast(&o[3], envt, OP_INPUT_NONE);
+			break;
+
+		//  --[S2]-----+--[S4]--|
+		//                      |
+		// <--------|  +--[S3]--|
+		// +--[S1]--|--|--------+-->
+		case 14:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output1 = phase_mod1;
+			output3 = op_fast(&o[2], envt, phase_mod1);
+			phase_mod2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, phase_mod2);
+			break;
+
+		//  --[S4]-----|
+		//  --[S2]-----|
+		//  --[S3]-----|
+		// <--------|  |
+		// +--[S1]--|--+-->
+		case 15:
+			phase_mod1 = op_fast(&o[0], envt, OP_INPUT_FEEDBACK);
+			fb_fast(&o[0], phase_mod1);
+			output1 = phase_mod1;
+			output3 = op_fast(&o[2], envt, OP_INPUT_NONE);
+			output2 = op_fast(&o[1], envt, OP_INPUT_NONE);
+			output4 = op_fast(&o[3], envt, OP_INPUT_NONE);
+			break;
+	}
+
+	for (int k = 0; k < 4; k++)
+		*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k]) +
+		                      MULA(output4, a4[k])) >> 16);
+}
 
 // the groups g0, g0 + gstep, ... below 12 (each group's slots are its own: groups made apart and their outputs added
 // give the same sums)
@@ -662,211 +1923,49 @@ static void render_groups(ymf271_t *c, int32_t *mix, int samples, int g0, int gs
 					ATT4(a2, slot2);
 					ATT4(a3, slot3);
 					ATT4(a4, slot4);
-					for (int i = 0; i < samples; i++)
-					{
-						int64_t output1 = 0, output2 = 0, output3 = 0, output4 = 0;
-						int64_t phase_mod1, phase_mod2, phase_mod3;
-						switch (c->slots[slot1].algorithm)
+					if (samples > 0 && !(c->slots[slot1].ams | c->slots[slot2].ams | c->slots[slot3].ams | c->slots[slot4].ams))
+					{   // (ADR-570: no amplitude LFO, the slots in locals; ADR-572: a phase LFO's steps made here)
+						fm_op o[4];
+						const int *const envt = c->lut_env_volume;
+						fm_load(c, slot1, &o[0]);
+						fm_load(c, slot2, &o[1]);
+						fm_load(c, slot3, &o[2]);
+						fm_load(c, slot4, &o[3]);
+						const int sn[4] = { slot1, slot2, slot3, slot4 };
+						fm_lfo lf[4];
+						const int nl = fm_lfo_load(c, sn, o, lf);
+						if (!nl)
 						{
-							// <--------|
-							// +--[S1]--|--+--[S3]--+--[S2]--+--[S4]-->
-							case 0:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								phase_mod2 = calculate_op(c, slot2, phase_mod3);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							// <-----------------|
-							// +--[S1]--+--[S3]--|--+--[S2]--+--[S4]-->
-							case 1:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								set_feedback(c, slot1, phase_mod3);
-								phase_mod2 = calculate_op(c, slot2, phase_mod3);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							// <--------|
-							// +--[S1]--|
-							//          |
-							//  --[S3]--+--[S2]--+--[S4]-->
-							case 2:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								phase_mod2 = calculate_op(c, slot2, (phase_mod1 + phase_mod3) / 1);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							//          <--------|
-							//          +--[S1]--|
-							//                   |
-							//  --[S3]--+--[S2]--+--[S4]-->
-							case 3:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								phase_mod2 = calculate_op(c, slot2, phase_mod3);
-								output4 = calculate_op(c, slot4, (phase_mod1 + phase_mod2) / 1);
-								break;
-
-							//              --[S2]--|
-							// <--------|           |
-							// +--[S1]--|--+--[S3]--+--[S4]-->
-							case 4:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, (phase_mod3 + phase_mod2) / 1);
-								break;
-
-							//           --[S2]-----|
-							// <-----------------|  |
-							// +--[S1]--+--[S3]--|--+--[S4]-->
-							case 5:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								set_feedback(c, slot1, phase_mod3);
-								phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, (phase_mod3 + phase_mod2) / 1);
-								break;
-
-							//  --[S2]-----+--[S4]--|
-							//                      |
-							// <--------|           |
-							// +--[S1]--|--+--[S3]--+-->
-							case 6:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output3 = calculate_op(c, slot3, phase_mod1);
-								phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							//  --[S2]--+--[S4]-----|
-							//                      |
-							// <-----------------|  |
-							// +--[S1]--+--[S3]--|--+-->
-							case 7:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								set_feedback(c, slot1, phase_mod3);
-								output3 = phase_mod3;
-								phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							//  --[S3]--+--[S2]--+--[S4]--|
-							//                            |
-							// <--------|                 |
-							// +--[S1]--|-----------------+-->
-							case 8:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								phase_mod2 = calculate_op(c, slot2, phase_mod3);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							//          <--------|
-							//          +--[S1]--|
-							//                   |
-							//  --[S3]--|        |
-							//  --[S2]--+--[S4]--+-->
-							case 9:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, (phase_mod3 + phase_mod2) / 1);
-								break;
-
-							//              --[S4]--|
-							//              --[S2]--|
-							// <--------|           |
-							// +--[S1]--|--+--[S3]--+-->
-							case 10:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output3 = calculate_op(c, slot3, phase_mod1);
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, OP_INPUT_NONE);
-								break;
-
-							//           --[S4]-----|
-							//           --[S2]-----|
-							// <-----------------|  |
-							// +--[S1]--+--[S3]--|--+-->
-							case 11:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								set_feedback(c, slot1, phase_mod3);
-								output3 = phase_mod3;
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, OP_INPUT_NONE);
-								break;
-
-							//             |--+--[S4]--|
-							// <--------|  |--+--[S3]--|
-							// +--[S1]--|--|--+--[S2]--+-->
-							case 12:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output3 = calculate_op(c, slot3, phase_mod1);
-								output2 = calculate_op(c, slot2, phase_mod1);
-								output4 = calculate_op(c, slot4, phase_mod1);
-								break;
-
-							//  --[S3]--+--[S2]--|
-							//                   |
-							//  --[S4]-----------|
-							// <--------|        |
-							// +--[S1]--|--------+-->
-							case 13:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								output2 = calculate_op(c, slot2, phase_mod3);
-								output4 = calculate_op(c, slot4, OP_INPUT_NONE);
-								break;
-
-							//  --[S2]-----+--[S4]--|
-							//                      |
-							// <--------|  +--[S3]--|
-							// +--[S1]--|--|--------+-->
-							case 14:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								output3 = calculate_op(c, slot3, phase_mod1);
-								phase_mod2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, phase_mod2);
-								break;
-
-							//  --[S4]-----|
-							//  --[S2]-----|
-							//  --[S3]-----|
-							// <--------|  |
-							// +--[S1]--|--+-->
-							case 15:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								output3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								output4 = calculate_op(c, slot4, OP_INPUT_NONE);
-								break;
+							#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm4_one_f(o, envt, k, a1, a2, a3, a4, mixp); break;
+							switch (c->slots[slot1].algorithm) { C(0) C(1) C(2) C(3) C(4) C(5) C(6) C(7) C(8) C(9) C(10) C(11) C(12) C(13) C(14) C(15) }
+							#undef C
 						}
-
-						for (int k = 0; k < 4; k++)
-							*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k]) +
-							                      MULA(output4, a4[k])) >> 16);
+						else
+						{
+							#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) { fm_lfo_tick(c, lf, nl); fm4_one_f(o, envt, k, a1, a2, a3, a4, mixp); } break;
+							switch (c->slots[slot1].algorithm) { C(0) C(1) C(2) C(3) C(4) C(5) C(6) C(7) C(8) C(9) C(10) C(11) C(12) C(13) C(14) C(15) }
+							#undef C
+						}
+						uint64_t start[4];
+						for (int k = 0; k < nl; k++)
+							start[k] = lf[k].slot->stepptr;
+						fm_store(c, slot1, &o[0], samples);
+						fm_store(c, slot2, &o[1], samples);
+						fm_store(c, slot3, &o[2], samples);
+						fm_store(c, slot4, &o[3], samples);
+						fm_lfo_store(c, lf, nl, start);
+					}
+					else if (c->slots[slot1].ams != 1 && c->slots[slot2].ams != 1 && c->slots[slot3].ams != 1 && c->slots[slot4].ams != 1)
+					{
+						#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm4_one_n(c, slot1, slot2, slot3, slot4, k, a1, a2, a3, a4, mixp); break;
+						switch (c->slots[slot1].algorithm) { C(0) C(1) C(2) C(3) C(4) C(5) C(6) C(7) C(8) C(9) C(10) C(11) C(12) C(13) C(14) C(15) }
+						#undef C
+					}
+					else
+					{
+						#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm4_one(c, slot1, slot2, slot3, slot4, k, a1, a2, a3, a4, mixp); break;
+						switch (c->slots[slot1].algorithm) { C(0) C(1) C(2) C(3) C(4) C(5) C(6) C(7) C(8) C(9) C(10) C(11) C(12) C(13) C(14) C(15) }
+						#undef C
 					}
 				}
 				break;
@@ -885,51 +1984,17 @@ static void render_groups(ymf271_t *c, int32_t *mix, int samples, int g0, int gs
 					{
 						ATT4(a1, slot1);
 						ATT4(a3, slot3);
-						for (int i = 0; i < samples; i++)
+						if (c->slots[slot1].ams != 1 && c->slots[slot3].ams != 1)
 						{
-							int64_t output1 = 0, output3 = 0;
-							int64_t phase_mod1, phase_mod3;
-							switch (c->slots[slot1].algorithm & 3)
-							{
-								// <--------|
-								// +--[S1]--|--+--[S3]-->
-								case 0:
-									phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-									set_feedback(c, slot1, phase_mod1);
-									output3 = calculate_op(c, slot3, phase_mod1);
-									break;
-
-								// <-----------------|
-								// +--[S1]--+--[S3]--|-->
-								case 1:
-									phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-									phase_mod3 = calculate_op(c, slot3, phase_mod1);
-									set_feedback(c, slot1, phase_mod3);
-									output3 = phase_mod3;
-									break;
-
-								//  --[S3]-----|
-								// <--------|  |
-								// +--[S1]--|--+-->
-								case 2:
-									phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-									set_feedback(c, slot1, phase_mod1);
-									output1 = phase_mod1;
-									output3 = calculate_op(c, slot3, OP_INPUT_NONE);
-									break;
-								//
-								// <--------|  +--[S3]--|
-								// +--[S1]--|--|--------+-->
-								case 3:
-									phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-									set_feedback(c, slot1, phase_mod1);
-									output1 = phase_mod1;
-									output3 = calculate_op(c, slot3, phase_mod1);
-									break;
-							}
-
-							for (int k = 0; k < 4; k++)
-								*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output3, a3[k])) >> 16);
+							#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm2_one_n(c, slot1, slot3, k, a1, a3, mixp); break;
+							switch (c->slots[slot1].algorithm & 3) { C(0) C(1) C(2) C(3) }
+							#undef C
+						}
+						else
+						{
+							#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm2_one(c, slot1, slot3, k, a1, a3, mixp); break;
+							switch (c->slots[slot1].algorithm & 3) { C(0) C(1) C(2) C(3) }
+							#undef C
 						}
 					}
 				}
@@ -949,98 +2014,17 @@ static void render_groups(ymf271_t *c, int32_t *mix, int samples, int g0, int gs
 					ATT4(a1, slot1);
 					ATT4(a2, slot2);
 					ATT4(a3, slot3);
-					for (int i = 0; i < samples; i++)
+					if (c->slots[slot1].ams != 1 && c->slots[slot2].ams != 1 && c->slots[slot3].ams != 1)
 					{
-						int64_t output1 = 0, output2 = 0, output3 = 0;
-						int64_t phase_mod1, phase_mod3;
-						switch (c->slots[slot1].algorithm & 7)
-						{
-							// <--------|
-							// +--[S1]--|--+--[S3]--+--[S2]-->
-							case 0:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								output2 = calculate_op(c, slot2, phase_mod3);
-								break;
-
-							// <-----------------|
-							// +--[S1]--+--[S3]--|--+--[S2]-->
-							case 1:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								set_feedback(c, slot1, phase_mod3);
-								output2 = calculate_op(c, slot2, phase_mod3);
-								break;
-
-							//  --[S3]-----|
-							// <--------|  |
-							// +--[S1]--|--+--[S2]-->
-							case 2:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								output2 = calculate_op(c, slot2, (phase_mod1 + phase_mod3) / 1);
-								break;
-
-							//  --[S3]--+--[S2]--|
-							// <--------|        |
-							// +--[S1]--|--------+-->
-							case 3:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								phase_mod3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								output2 = calculate_op(c, slot2, phase_mod3);
-								break;
-
-							//              --[S2]--|
-							// <--------|           |
-							// +--[S1]--|--+--[S3]--+-->
-							case 4:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output3 = calculate_op(c, slot3, phase_mod1);
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								break;
-
-							//              --[S2]--|
-							// <-----------------|  |
-							// +--[S1]--+--[S3]--|--+-->
-							case 5:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								phase_mod3 = calculate_op(c, slot3, phase_mod1);
-								set_feedback(c, slot1, phase_mod3);
-								output3 = phase_mod3;
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								break;
-
-							//  --[S2]-----|
-							//  --[S3]-----|
-							// <--------|  |
-							// +--[S1]--|--+-->
-							case 6:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								output3 = calculate_op(c, slot3, OP_INPUT_NONE);
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								break;
-
-							//              --[S2]--|
-							// <--------|  +--[S3]--|
-							// +--[S1]--|--|--------+-->
-							case 7:
-								phase_mod1 = calculate_op(c, slot1, OP_INPUT_FEEDBACK);
-								set_feedback(c, slot1, phase_mod1);
-								output1 = phase_mod1;
-								output3 = calculate_op(c, slot3, phase_mod1);
-								output2 = calculate_op(c, slot2, OP_INPUT_NONE);
-								break;
-						}
-
-						for (int k = 0; k < 4; k++)
-							*mixp++ += (int32_t)((MULA(output1, a1[k]) + MULA(output2, a2[k]) + MULA(output3, a3[k])) >> 16);
+						#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm3_one_n(c, slot1, slot2, slot3, k, a1, a2, a3, mixp); break;
+						switch (c->slots[slot1].algorithm & 7) { C(0) C(1) C(2) C(3) C(4) C(5) C(6) C(7) }
+						#undef C
+					}
+					else
+					{
+						#define C(k) case k: for (int i = 0; i < samples; i++, mixp += 4) fm3_one(c, slot1, slot2, slot3, k, a1, a2, a3, mixp); break;
+						switch (c->slots[slot1].algorithm & 7) { C(0) C(1) C(2) C(3) C(4) C(5) C(6) C(7) }
+						#undef C
 					}
 				}
 
@@ -1622,6 +2606,9 @@ static void init_tables(ymf271_t *c)
 			c->lut_plfo[j][5][i] = pow(2.0, (20.1699 * plfo[j]) / 1200.0);
 			c->lut_plfo[j][6][i] = pow(2.0, (40.1076 * plfo[j]) / 1200.0);
 			c->lut_plfo[j][7][i] = pow(2.0, (79.307 * plfo[j]) / 1200.0);
+			for (int k = 0; k < 8; k++)   // (ADR-572: each row's largest, for the quiet horizon)
+				if (i == 0 || c->lut_plfo[j][k][i] > c->lut_plfo_max[j][k])
+					c->lut_plfo_max[j][k] = c->lut_plfo[j][k][i];
 		}
 
 		// LFO amplitude modulation
@@ -1769,11 +2756,20 @@ static void timer_none(void *user, int which, int64_t clocks) { (void)user; (voi
 static void write_none(void *user, uint32_t addr, uint8_t data) { (void)user; (void)addr; (void)data; }
 
 // update_lfo without the amplitude (the level's part: the owner makes no samples; a save takes the workers' slots)
-YMF_INLINE void update_lfo_step(ymf271_t *c, YMF271Slot *slot)
+YMF_INLINE void update_lfo_step(ymf271_t *c, YMF271Slot *slot, int sn)
 {
 	slot->lfo_phase += slot->lfo_step;
+	if (slot->pms == 0)   // (as update_lfo)
+	{
+		if (c->step_gen_slot[sn] != c->step_gen)
+		{
+			slot->lfo_phasemod = 1.0;
+			calculate_step(c, slot);
+			c->step_gen_slot[sn] = c->step_gen;
+		}
+		return;
+	}
 	const double pm = c->lut_plfo[slot->lfowave][slot->pms][(slot->lfo_phase >> LFO_SHIFT) & (LFO_LENGTH-1)];
-	const int sn = (int)(slot - c->slots);
 	if (pm != slot->lfo_phasemod || c->step_gen_slot[sn] != c->step_gen)
 	{
 		slot->lfo_phasemod = pm;
@@ -1806,7 +2802,7 @@ static void pcm_light(ymf271_t *c, int slotnum, int length)
 			}
 		}
 		update_envelope(c, slot);
-		update_lfo_step(c, slot);
+		update_lfo_step(c, slot, slotnum);
 		slot->stepptr += slot->step;
 	}
 }
@@ -1918,13 +2914,54 @@ int ymf271_async_take(ymf271_t *c, int32_t *mix, int samples)
 	return n;
 }
 
+#ifndef VITA
+// (PC / ARM harness, testing: RBX_YMF_TRACE=file records the first chip's ROM, its state at the first render after
+// it, then its writes and renders in order, for a bench that replays them: "M" rom, "S" state, "W" offset << 8 | data,
+// "R" samples, each a byte and a 32-bit value (M, S: then that many bytes))
+#include <stdio.h>
+static FILE *s_tr;
+static int s_tr_on = -1;
+static const ymf271_t *s_tr_chip;
+static void tr_put(int k, uint32_t n, const void *p)
+{
+	const uint8_t kb = (uint8_t)k;
+	fwrite(&kb, 1, 1, s_tr);
+	fwrite(&n, 4, 1, s_tr);
+	if (p)
+		fwrite(p, 1, n, s_tr);
+}
+static int tr_ready(const ymf271_t *c)
+{
+	if (s_tr_on < 0) {
+		const char *e = getenv("RBX_YMF_TRACE");
+		s_tr_on = e && (s_tr = fopen(e, "wb")) != NULL;
+	}
+	if (!s_tr_on)
+		return 0;
+	if (!s_tr_chip) {
+		s_tr_chip = c;
+		if (c->rom)
+			tr_put('M', c->rom_size, c->rom);
+		tr_put('S', (uint32_t)YMF271_STATE_SIZE, c);
+	}
+	return s_tr_chip == c;
+}
+#endif
+
 void ymf271_render(ymf271_t *c, int32_t *mix, int samples)
 {
+#ifndef VITA
+	if (s_tr_on && tr_ready(c))
+		tr_put('R', (uint32_t)samples, NULL);
+#endif
 	if (!c->wk) {
 		render_full(c, mix, samples);
 		return;
 	}
-	for (int j = 0; j < 12; j++) {   // (the PCM slots as render_full runs them)
+	// (the PCM slots as render_full runs them. ADR-505: only those whose loop end sets an end flag (calculate_status_end:
+	// the slots 0, 4, ..., 44 = the groups 0, 4 and 8); the others' state here is seen by nothing (no sample made, a save
+	// takes the workers' slots), and a key on starts it again)
+	for (int j = 0; j < 12; j += 4) {
 		if (c->groups[j].sync == 2)
 			pcm_light(c, j + 3 * 12, samples);
 		else if (c->groups[j].sync == 3)
@@ -1935,8 +2972,105 @@ void ymf271_render(ymf271_t *c, int32_t *mix, int samples)
 	c->kick(c->sync_user);
 }
 
+#define QUIET_MAX 0x7fffffff
+// (ADR-570) an active slot whose state at a render's start decides whether it runs: the samples it surely lives
+// through (not going quiet in them). Only decreasing steps end it (volume <= 0), each at most the largest of the steps
+// its state can still take
+static int32_t gate_life(const YMF271Slot *s)
+{
+	if (!s->active)
+		return QUIET_MAX;   // (stays off: only a key on (a write) starts it)
+	int32_t dec;
+	switch (s->env_state)
+	{
+		case ENV_ATTACK:
+		case ENV_DECAY1: dec = s->env_decay1_step > s->env_decay2_step ? s->env_decay1_step : s->env_decay2_step; break;
+		case ENV_DECAY2: dec = s->env_decay2_step; break;
+		case ENV_RELEASE: dec = s->env_release_step; break;
+		default: return QUIET_MAX;
+	}
+	if (dec <= 0)
+		return s->volume > 0 || s->env_state == ENV_ATTACK ? QUIET_MAX : 0;
+	if (s->volume <= 0)
+		return 0;
+	// (the k-th decrement (k from 1) is the first at or below 0 for k = ceil(volume / dec): it happens in the sample
+	// k - 1, so the first k - 1 samples are safe)
+	return (int32_t)(((uint32_t)s->volume + (uint32_t)dec - 1) / (uint32_t)dec) - 1;
+}
+
+// (ADR-570) a PCM slot that sets an end flag: the samples before the one that loops (all when its flag is already set)
+static int32_t end_life(const ymf271_t *c, int sn)
+{
+	const YMF271Slot *s = &c->slots[sn];
+	if (!s->active || (sn & 3))
+		return QUIET_MAX;
+	const uint8_t subbit = sn / 12, bankbit = (sn % 12) >> 2;
+	if (c->end_status & (1 << (subbit + bankbit * 4)))
+		return QUIET_MAX;
+	const uint64_t lim = ((uint64_t)s->endaddr + 1) << 16;   // (the loop at the first sample whose pointer reaches it)
+	if (s->stepptr >= lim)
+		return 0;
+	uint32_t step = s->step;
+	if (s->pms || c->step_gen_slot[sn] != c->step_gen)
+	{
+		// (ADR-572: a step made again before it is used (after a write: update_lfo's at the first sample, with the
+		// phase modulation 1.0), or one that the phase LFO changes: at most the step of its row's largest modulation,
+		// calculate_step being monotonic in it)
+		YMF271Slot t = *s;
+		t.lfo_phasemod = s->pms ? c->lut_plfo_max[s->lfowave & 3][s->pms & 7] : 1.0;
+		calculate_step((ymf271_t *)c, &t);
+		step = t.step;
+	}
+	if (!step)
+		return QUIET_MAX;
+	const uint64_t k = (lim - s->stepptr + step - 1) / step;   // (the sample that loops)
+	return k > QUIET_MAX ? QUIET_MAX : (int32_t)k;
+}
+
+int32_t ymf271_quiet_horizon(const ymf271_t *c)
+{
+	int32_t h = QUIET_MAX, v;
+#define LIM(x) do { v = (x); if (v < h) h = v; } while (0)
+	for (int j = 0; j < 12; j++)
+	{
+		switch (c->groups[j].sync)
+		{
+			case 0:
+				LIM(gate_life(&c->slots[j]));
+				break;
+			case 1:
+				LIM(gate_life(&c->slots[j]));
+				LIM(gate_life(&c->slots[j + 12]));
+				break;
+			case 2:
+				LIM(gate_life(&c->slots[j]));
+				LIM(gate_life(&c->slots[j + 36]));
+				LIM(end_life(c, j + 36));
+				break;
+			case 3:
+				for (int k = 0; k < 4; k++)
+				{
+					LIM(gate_life(&c->slots[j + k * 12]));
+					LIM(end_life(c, j + k * 12));
+				}
+				break;
+		}
+	}
+#undef LIM
+	return h < 0 ? 0 : h;
+}
+
+int ymf271_quiet_for(const ymf271_t *c, int n)
+{
+	return n <= 0 || n <= ymf271_quiet_horizon(c);
+}
+
 void ymf271_write(ymf271_t *c, int offset, uint8_t data)
 {
+#ifndef VITA
+	if (s_tr_on && s_tr_chip == c)
+		tr_put('W', (uint32_t)(offset & 0xf) << 8 | data, NULL);
+#endif
 	write_core(c, offset, data);
 	if (c->wk)
 		q_push(c, (uint32_t)Q_WRITE << 30 | (uint32_t)(offset & 0xf) << 8 | data);

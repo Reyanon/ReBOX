@@ -7,17 +7,23 @@
 #include <string.h>
 
 #include "gen/docastle.inc"
+#include "gen/cosmic.inc"
 #include "gen/mrdo.inc"
 #include "gen/ladybug.inc"
+#include "gen/zerohour.inc"
 
 extern const rbx_driver rbx_drv_docastle;
+extern const rbx_driver rbx_drv_cosmic;
 extern const rbx_driver rbx_drv_mrdo;
 extern const rbx_driver rbx_drv_ladybug;
+extern const rbx_driver rbx_drv_zerohour;
 
 static const rbx_board_tab s_boards[] = {
 	{ docastle_games, DOCASTLE_GAME_COUNT, &rbx_drv_docastle },
+	{ cosmic_games, COSMIC_GAME_COUNT, &rbx_drv_cosmic },
 	{ mrdo_games, MRDO_GAME_COUNT, &rbx_drv_mrdo },
 	{ ladybug_games, LADYBUG_GAME_COUNT, &rbx_drv_ladybug },
+	{ zerohour_games, ZEROHOUR_GAME_COUNT, &rbx_drv_zerohour },
 };
 
 static const char *const s_groups[] = { "Universal", "Mr. Do!", "Lady Bug" };

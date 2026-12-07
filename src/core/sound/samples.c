@@ -95,3 +95,28 @@ int16_t *rbx_sample_load(rbx_zip *z, const char *name, uint32_t out_rate, uint32
 	free(buf);
 	return d;
 }
+
+uint32_t rbx_sample_rate(rbx_zip *z, const char *name)
+{
+	if (!z)
+		return 0;
+	char fn[64];
+	snprintf(fn, sizeof(fn), "%s.wav", name);
+	int e = rbx_zip_find(z, fn, 0, 0);
+	if (e < 0)
+		return 0;
+	uint32_t n = rbx_zip_entry_size(z, e), rate = 0;
+	uint8_t *b = (uint8_t *)malloc(n ? n : 1);
+	if (b && !rbx_zip_read(z, e, b) && n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WAVE", 4))
+		for (uint32_t p = 12; p + 8 + 16 <= n;) {
+			const uint32_t cl = (uint32_t)(b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | (uint32_t)b[p + 7] << 24);
+			if (!memcmp(b + p, "fmt ", 4) && cl >= 16) {
+				const uint8_t *c = b + p + 8;
+				rate = (uint32_t)(c[4] | c[5] << 8 | c[6] << 16 | (uint32_t)c[7] << 24);
+				break;
+			}
+			p += 8 + cl + (cl & 1);
+		}
+	free(b);
+	return rate;
+}

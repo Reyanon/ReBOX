@@ -3,8 +3,9 @@
     copyright-holders: Steve Ellenoff, R. Belmont, Ryan Holtz).
     Scope: MAME's ARM7 device (archRev 4, ARCHFLAG_T, ENDIANNESS_LITTLE) as used by IGS PGM (IGS027A / 55857x).
     Instruction semantics, flag rules, register banking, exception entry, the R15 pipeline offsets and the icount
-    deductions follow arm7_cpu_device one to one (including its quirks; see arm7.c). The MMU (translation, aborts),
-    the DRC, the disassembler, the debugger hooks and the ARMv5+/ARM9/XScale-only paths are not ported.
+    deductions follow arm7_cpu_device one to one (including its quirks; see arm7.c). The MMU (CP15 translation,
+    domains, permissions, data / prefetch aborts) is ported for the ARM9 CPUs (arm9 = 1: MAME arm9_cpu_device /
+    arm920t_cpu_device, arm7_mmu.inc). The DRC, the disassembler, the debugger hooks and the XScale-only paths are not.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #ifndef RBX_ARM7_H
@@ -44,6 +45,7 @@ enum {
 #define ARM7_L2_POOL    32                                         // 1 MB blocks that can hold mapped pages
 
 typedef struct arm7_s arm7_t;
+typedef struct { uint8_t *r[ARM7_L2_SIZE]; uint8_t *w[ARM7_L2_SIZE]; } arm7_l2_t;
 typedef struct arm7_idle_head arm7_idle_head;
 #define ARM7_IDLE_HEADS 4
 struct arm7_s {
@@ -59,7 +61,8 @@ struct arm7_s {
 	// read back, no translation is done
 	uint32_t cp15_control, cp15_tlb_base, cp15_dac, cp15_fsr[2], cp15_far, cp15_pid;
 	uint8_t pending_irq, pending_fiq, pending_und, pending_swi, pending_interrupt;
-	uint8_t pad_[3];
+	uint8_t pending_abtd, pending_abtp;   // MAME m_pendingAbtD / m_pendingAbtP (the MMU's aborts: arm9 only)
+	uint8_t pad_[1];
 	int32_t icount;            // MAME m_icount (valid inside arm7_run)
 	int64_t total_cycles;      // cycles run since reset (sum of arm7_run results)
 
@@ -77,9 +80,10 @@ struct arm7_s {
 	int arch5, tcm_use;
 	uint32_t cp15_itcm_reg, cp15_dtcm_reg;   // (archRev 5; saved by the driver)
 	int jit;   // (ReBOX: ARM code in read-only pages translated to host code: arm7_jit.inc; ARM hosts only)
-	// (the translated code's last data pages, 4 for reads and 4 for writes: tag = address >> 10, host page; cleared
-	// by arm7_map)
-	struct { uint32_t tag; uint8_t *mem; } tlb_r[4], tlb_w[4];
+	// (the translated code's data pages, ARM7_TLB_N for reads and as many for writes, by the page's low bits: tag =
+	// address >> 10, host page; cleared by arm7_map)
+#define ARM7_TLB_N 128
+	struct { uint32_t tag; uint8_t *mem; } tlb_r[ARM7_TLB_N], tlb_w[ARM7_TLB_N];
 	uint32_t writes, idle_hits;
 	struct arm7_idle_head { uint32_t pc, cnt, valid, writes, cpsr, regs[16]; int32_t stamp; } idle[4];
 	int idle_next;
@@ -101,10 +105,26 @@ struct arm7_s {
 	// called when an IRQ / FIQ is taken (MAME standard_irq_callback), with line = ARM7_IRQ_LINE / ARM7_FIRQ_LINE,
 	// before the vector instruction runs. Lets a driver drop a HOLD_LINE input. NULL = not called
 	void (*irq_ack)(void *user, int line);
-	// page tables (arm7_map): l1[addr >> 20] = 1 + index into l2[], 0 = no mapped page in that 1 MB block
+	// page tables (arm7_map): l1[addr >> 20] = 1 + index into l2[], 0 = no mapped page in that 1 MB block.
+	// With the MMU on (arm9), these hold the virtual pages translated so far (a software TLB of 1 KB pages, filled by
+	// the accesses that missed it) and the bus map given by arm7_map is kept in mmu->phys
 	uint8_t l1[ARM7_L1_SIZE];
 	int l2_used;
-	struct { uint8_t *r[ARM7_L2_SIZE]; uint8_t *w[ARM7_L2_SIZE]; } l2[ARM7_L2_POOL];
+	arm7_l2_t l2[ARM7_L2_POOL];
+	/* ---- ARM9 MMU (arm7_mmu.inc; not saved: rebuilt from the CP15 registers by arm7_post_load) ---- */
+	// arm9: MAME's ARM9 CP15 (arm9_cpu_device; arm920t_cpu_device with archRev 4) instead of the ARM7's or the 946's:
+	// the ID copro_id, translation when cp15_control bit 0 is set, the high vectors (bit 13). Set before arm7_reset
+	// (with arch5 = 1 for MAME's ARM9 archRev 5)
+	int arm9;
+	uint32_t copro_id;
+	int mmu_on;                  // translation on (cp15_control bit 0)
+	uint32_t vec_hi;             // 0xffff0000: the exception vectors at the top (MMU and cp15_control bit 13), else 0
+	uint32_t mmu_gen;            // counts the flushes of the virtual pages (the run loop's code page cache)
+	// translation turned on or off inside arm7_run: the slice's loop ends (icount 0) and arm7_run goes on with the
+	// other loop for the cycles left (mmu_resume, the icount at the switch)
+	int mmu_switch;
+	int32_t mmu_resume;
+	struct arm7_mmu_s *mmu;      // (allocated when translation first turns on; arm7_exit frees it)
 };
 
 // save state: the register block from r up to total_cycles as one blob (the bank layout follows cpsr in it)
@@ -113,8 +133,14 @@ struct arm7_s {
 // clear everything (registers, callbacks, map). Call once, then set the callbacks, map memory and arm7_reset.
 void arm7_init(arm7_t *c);
 // MAME device_reset: registers, CP15 and lines cleared, SVC mode with IRQ and FIQ masked (CPSR 0xd3), R15 = 0.
-// The memory map and callbacks are kept.
+// The memory map and callbacks are kept (translation off: the bus map back in the page tables).
 void arm7_reset(arm7_t *c);
+// free what the MMU allocated (arm9; nothing otherwise). The map and callbacks are kept, translation off.
+void arm7_exit(arm7_t *c);
+// after a state load (the register block written back): the MMU set up again from the CP15 registers (arm9)
+void arm7_post_load(arm7_t *c);
+// (arm9, translation on) bus memory written by something else than the CPU (a DMA): translated code from it thrown away
+void arm7_code_written(arm7_t *c, uint32_t pa, uint32_t len);
 // run for about `cycles` clocks (MAME execute_run: instructions until icount <= 0, so the last one may overrun).
 // Returns the clocks actually used. cycles <= 0 runs nothing and returns 0.
 int arm7_run(arm7_t *c, int cycles);
@@ -134,6 +160,12 @@ void arm7_end_timeslice(arm7_t *c);
 void arm7_jit_reset(void);
 // the blocks made and the time it took (rbx_clock_us) since the last call (a driver's log of a slow frame)
 void arm7_jit_stats(uint32_t *builds, uint32_t *us);
+// (ReBOX) event counts for a driver's log line, cleared by the reader: blocks entered from arm7_run (not chained), no
+// block there, blocks not run (the slice's end near), instructions interpreted by arm7_run, by the translated code
+// (jit_interp), accesses off the translated code's page cache (the bus callbacks), MMU walks (the walk cache missed),
+// translated code thrown away
+enum { A7C_DISP, A7C_NOBLK, A7C_NOTRUN, A7C_INTERP, A7C_JINTERP, A7C_SLOW, A7C_WALK, A7C_DROP, A7C_N };
+extern uint32_t arm7_count[A7C_N];
 // MAME eat_cycles: remove n clocks from the current slice (they count as used)
 void arm7_eat_cycles(arm7_t *c, int n);
 // MAME pc() (STATE_GENPC = R15): inside a memory handler, the address of the executing instruction

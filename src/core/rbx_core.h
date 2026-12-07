@@ -38,7 +38,16 @@ int rbx_game_players(int i);          // players with controls
 int rbx_game_buttons(int i);          // buttons of player 1
 int rbx_game_has_test(int i);         // the game has a test switch (MAME IPT_SERVICE: the board's test menu)
 int rbx_game_twin_stick(int i);       // the game has a second joystick (MAME JOYSTICKRIGHT_*: RBX_IN_RUP ..)
+// what the second stick of a twin-stick game turns: 0 = a joystick (four directions, or no second stick), 1 = a rotary
+// joystick (MAME IPT_POSITIONAL: only its left / right turn it), 2 = a dial (IPT_DIAL: left / right)
+int rbx_game_spin(int i);
 int rbx_game_pedals(int i, int player);
+// light guns, wheels and levers (ADR-425): what the game has, for the frontend's Gun / Wheel options (shown only then)
+int rbx_game_gun(int i);         // bit p - 1: player p has a light gun (MAME IPT_LIGHTGUN_X fields)
+int rbx_game_wheel(int i);       // the players with a steering wheel or paddle (MAME IPT_PADDLE): bit p = player p + 1
+int rbx_game_lever(int i);       // the players with a one-axis lever (IPT_AD_STICK_Y without AD_STICK_X: aplarail), bits
+int rbx_game_dual_stick(int i);  // player 1 has two analog sticks (two IPT_AD_STICK_X fields: gahaha; the second
+                                 // is the right stick, rbx_set_rstick)
 int rbx_game_has_input(int i, int type, int player);   // a MAME field of type (rbx.h RBX_IPT_*) for player (0: any)   // the pedals player (1..4) has: bit k = MAME IPT_PEDAL + k (RBX_IN_PEDAL1 << k)
 const char *rbx_game_button_label(int i, int b);   // button b's (0..5) name ("R Paddle Forward"), or the pedal it works ("Pedal"), or NULL
 
@@ -164,12 +173,29 @@ void rbx_set_analog(int player, int axis, int delta);  // axis 0 = x, 1 = y (tra
 // frontend turns it as the d-pad for Rotate Vertical): rotary joysticks aim with it, dials turn by it (rbx_rotary_frame,
 // rbx_dial of rbx.h). 0, 0 = centred or none
 void rbx_set_rstick(int player, int x, int y);
+// a light gun's aim from the frontend (each frame, player 0..3): x / y 0..65535 across the game's screen (left / top to
+// right / bottom, in the game's own orientation, as MAME maps a pointer onto its light gun range: PORT_MINMAX, then
+// PORT_REVERSE), RBX_GUN_OUT pointed off the screen (MAME's pointer beyond the top left: the range's minimum, reload),
+// RBX_GUN_OFF none (the gun moves by rbx_set_analog and the d-pad as before)
+#define RBX_GUN_OFF (-1)
+#define RBX_GUN_OUT (-2)
+void rbx_set_gun(int player, int x, int y);
+// a steering wheel / paddle (MAME IPT_PADDLE) and a lever (rbx_game_lever) held at a position, -32767..32767 from the
+// centre (+ = right / up), or RBX_WHEEL_OFF (rbx_set_analog and the d-pad as before). Each frame, player 0..3
+#define RBX_WHEEL_OFF (-32768)
+void rbx_set_wheel(int player, int v);
+void rbx_set_lever(int player, int v);
+// a game with two analog sticks a player (rbx_game_dual_stick): on = its second stick follows rbx_set_rstick (off: both
+// follow rbx_set_analog, as before)
+void rbx_set_dual_stick(int on);
 
 // run one frame. fb receives the visible screen (rbx_screen size, cfg bytes_per_pixel, pitch in bytes; NULL = no drawing).
 // audio receives interleaved stereo int16 at the output rate; returns the number of stereo samples written
 // (about sample_rate / fps, at most max_samples)
 int rbx_run_frame(void *fb, int pitch, int16_t *audio, int max_samples);
 void rbx_reset(void);
+// the game paused (the frontend's menu opened): a driver's work that would stall a running frame done now
+void rbx_paused(void);
 
 // render thread: with it on, rbx_run_frame does not draw (fb is ignored); a second thread loops on rbx_render_frame, which
 // waits for the frame the last rbx_run_frame captured and draws it to fb. Results are the same as drawing inline.
@@ -181,6 +207,7 @@ void rbx_render_stop(void);
 int rbx_render_help(void);
 int rbx_render_help_one(int helper);   // (rbx.h)
 int rbx_render_help_cpu1(void);   // the board asks for a second helper on the sound threads' core (rbx.h)
+int rbx_render_by_emu(void);      // the board asks for the render thread on the emulation thread's core (rbx.h)
 int rbx_video_depth(void);   // frames the emulation may post ahead of the render thread (1, or 2: show frame n - 2)
 int rbx_render_can_help(void);   // the running game splits its drawing (a helper thread is worth starting)
 // worker thread for a driver's own job (rbx.h rbx_aux_*): a thread loops on rbx_aux_run until it returns 0. Turn it on
@@ -197,7 +224,10 @@ int rbx_aux2_alone(void);   // (rbx.h rbx_aux2_set_alone: 1 = CPU3, RBX_AUX2_BY_
 #ifndef RBX_AUX2_BY_RENDER
 #define RBX_AUX2_BY_RENDER 2
 #endif
-int rbx_aux3_alone(void);     // (rbx.h rbx_aux3_set_alone: 1 = alone on CPU3, low)
+int rbx_aux3_alone(void);     // (rbx.h rbx_aux3_set_alone: 1 = alone on CPU3, low; RBX_AUX3_CPU1 = on CPU1, low)
+#ifndef RBX_AUX3_CPU1
+#define RBX_AUX3_CPU1 2
+#endif
 int rbx_aux3_has_job(void);   // (the third: rbx_set_aux3_thread / rbx_aux3_run / rbx_aux3_stop, the same way)
 void rbx_set_aux3_thread(int on);
 int rbx_aux3_run(void);
@@ -208,6 +238,7 @@ void rbx_aux3_stop(void);
 // queued, read in order; 0 = none, sleep until the wake given to rbx_set_io_wake or a short timeout). rbx_set_io_thread
 // on once the thread runs, off before it is stopped (requests still queued are then read by the emulation thread)
 int rbx_io_wanted(void);
+int rbx_cpu1_background(void);   // (ADR-521: the io worker's job is background work: run it at a low priority)
 void rbx_set_io_thread(int on);
 void rbx_set_io_wake(void (*wake)(void));
 int rbx_io_run(void);
@@ -271,5 +302,8 @@ void rbx_cheat_frame(void);
 // what the thread in wait_hook waits on (profiling): 0 other, 1 the render thread, 2..4 the workers (rbx_aux, aux2, aux3),
 // 5 the driver's own wait (rbx_wait)
 int rbx_wait_site(void);
+// (profiling) the emulation thread's time drawing for the render thread while waiting for it (us, summed; the
+// frontend reads and clears it a frame): busy time, not a wait
+extern volatile uint32_t rbx_emu_help_us;
 
 #endif

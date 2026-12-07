@@ -5,11 +5,20 @@
 #include "../rbx_module.h"
 
 #include "gen/exidy.inc"
+#include "gen/exidy440.inc"
+#include "gen/circus.inc"
+#include "gen/starfire.inc"
 
 extern const rbx_driver rbx_drv_exidy;
+extern const rbx_driver rbx_drv_exidy440;
+extern const rbx_driver rbx_drv_circus;
+extern const rbx_driver rbx_drv_starfire;
 
 static const rbx_board_tab s_boards[] = {
 	{ exidy_games, EXIDY_GAME_COUNT, &rbx_drv_exidy },
+	{ exidy440_games, EXIDY440_GAME_COUNT, &rbx_drv_exidy440 },
+	{ circus_games, CIRCUS_GAME_COUNT, &rbx_drv_circus },
+	{ starfire_games, STARFIRE_GAME_COUNT, &rbx_drv_starfire },
 };
 
 static const char *const s_groups[] = { "Exidy" };

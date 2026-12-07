@@ -250,8 +250,8 @@ static const rbx_ipt_field opwolf_ipf_opwolf[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog opwolf_ipa_opwolf[] = {
-	{ 32, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 33, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 32, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 33, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port opwolf_ipp_opwolf[] = {
@@ -337,8 +337,8 @@ static const rbx_ipt_field opwolf_ipf_opwolfb[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog opwolf_ipa_opwolfb[] = {
-	{ 32, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 33, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 32, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 33, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port opwolf_ipp_opwolfb[] = {
@@ -417,8 +417,8 @@ static const rbx_ipt_field opwolf_ipf_opwolfp[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog opwolf_ipa_opwolfp[] = {
-	{ 25, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 26, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 25, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 26, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port opwolf_ipp_opwolfp[] = {
@@ -504,8 +504,8 @@ static const rbx_ipt_field opwolf_ipf_opwolfu[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog opwolf_ipa_opwolfu[] = {
-	{ 32, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 33, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 32, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 33, 25, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port opwolf_ipp_opwolfu[] = {

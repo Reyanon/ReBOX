@@ -141,71 +141,91 @@ static void io_write(h6280_t *c, uint32_t pa, uint8_t v)
 		c->write(c->ctx, pa, v);
 }
 
-// physical access (m_program.read_byte / write_byte)
-static inline uint8_t prd(h6280_t *c, uint32_t pa)
-{
-	const uint8_t *p = c->rpage[pa >> 13];
-	return p ? p[pa & 0x1fff] : io_read(c, pa);
-}
-
-static inline void pwr(h6280_t *c, uint32_t pa, uint8_t v)
-{
-	uint8_t *p = c->wpage[pa >> 13];
-	if (p)
-		p[pa & 0x1fff] = v;
-	else
-		io_write(c, pa, v);
-}
-
 static inline uint32_t tr(const h6280_t *c, uint16_t a) { return h6280_translate(c, a); }
+
+// (ADR-553) the logical banks' pages (lr / lw = rpage / wpage[mmr[k]]): a logical access to memory without the
+// translation and the page table's lookup. A page there is never the I/O page (rpage / wpage[255] are NULL), so the
+// VDC / VCE penalty is only for the accesses through io_read / io_write
+static inline void bank_set(h6280_t *c, int k)
+{
+	c->lr[k] = c->rpage[c->mmr[k]];
+	c->lw[k] = c->wpage[c->mmr[k]];
+}
+static void banks_set(h6280_t *c)
+{
+	for (int k = 0; k < 8; k++)
+		bank_set(c, k);
+}
+
+// a logical read without the penalty (the opcode and operand fetches, rd16)
+static inline uint8_t lrd(h6280_t *c, uint16_t a)
+{
+	const uint8_t *p = c->lr[a >> 13];
+	return p ? p[a & 0x1fff] : io_read(c, tr(c, a));
+}
 
 // program_read8 / program_write8: with the VDC / VCE penalty
 static inline uint8_t rd8(h6280_t *c, uint16_t a)
 {
+	const uint8_t *p = c->lr[a >> 13];
+	if (p)
+		return p[a & 0x1fff];
 	const uint32_t pa = tr(c, a);
 	if ((pa & 0x1ff800) == 0x1fe000)
 		cyc(c, 1);
-	return prd(c, pa);
+	return io_read(c, pa);
 }
 
 static inline void wr8(h6280_t *c, uint16_t a, uint8_t v)
 {
+	uint8_t *p = c->lw[a >> 13];
+	if (p) {
+		p[a & 0x1fff] = v;
+		return;
+	}
 	const uint32_t pa = tr(c, a);
 	if ((pa & 0x1ff800) == 0x1fe000)
 		cyc(c, 1);
-	pwr(c, pa, v);
+	io_write(c, pa, v);
 }
 
 // zero page (through MPR1)
-static inline uint8_t rd8z(h6280_t *c, uint16_t a) { return prd(c, ((uint32_t)c->mmr[1] << 13) | (a & 0x1fff)); }
-static inline void wr8z(h6280_t *c, uint16_t a, uint8_t v) { pwr(c, ((uint32_t)c->mmr[1] << 13) | (a & 0x1fff), v); }
-
-static inline uint16_t rd16(h6280_t *c, uint16_t a)
+static inline uint8_t rd8z(h6280_t *c, uint16_t a)
 {
-	return (uint16_t)(prd(c, tr(c, a)) | (prd(c, tr(c, (uint16_t)(a + 1))) << 8));
+	const uint8_t *p = c->lr[1];
+	return p ? p[a & 0x1fff] : io_read(c, ((uint32_t)c->mmr[1] << 13) | (a & 0x1fff));
 }
+static inline void wr8z(h6280_t *c, uint16_t a, uint8_t v)
+{
+	uint8_t *p = c->lw[1];
+	if (p)
+		p[a & 0x1fff] = v;
+	else
+		io_write(c, ((uint32_t)c->mmr[1] << 13) | (a & 0x1fff), v);
+}
+
+static inline uint16_t rd16(h6280_t *c, uint16_t a) { return (uint16_t)(lrd(c, a) | (lrd(c, (uint16_t)(a + 1)) << 8)); }
 
 static inline uint16_t rd16z(h6280_t *c, uint16_t a)
 {
-	const uint32_t base = (uint32_t)c->mmr[1] << 13;
 	if ((a & 0xff) == 0xff)
-		return (uint16_t)(prd(c, base | (a & 0x1fff)) | (prd(c, base | ((a - 0xff) & 0x1fff)) << 8));
-	return (uint16_t)(prd(c, base | (a & 0x1fff)) | (prd(c, base | ((a + 1) & 0x1fff)) << 8));
+		return (uint16_t)(rd8z(c, a) | (rd8z(c, (uint16_t)(a - 0xff)) << 8));
+	return (uint16_t)(rd8z(c, a) | (rd8z(c, (uint16_t)(a + 1)) << 8));
 }
 
 static inline void push(h6280_t *c, uint8_t v)
 {
-	pwr(c, ((uint32_t)c->mmr[1] << 13) | 0x100 | S, v);
+	wr8z(c, (uint16_t)(0x100 | S), v);
 	S--;
 }
 
 static inline uint8_t pull(h6280_t *c)
 {
 	S++;
-	return prd(c, ((uint32_t)c->mmr[1] << 13) | 0x100 | S);
+	return rd8z(c, (uint16_t)(0x100 | S));
 }
 
-static inline uint8_t arg(h6280_t *c) { return prd(c, tr(c, PC)); }
+static inline uint8_t arg(h6280_t *c) { return lrd(c, PC); }
 
 /* ---- flags ---- */
 
@@ -221,6 +241,7 @@ static inline void clear_t(h6280_t *c) { P &= (uint8_t)~fT; }
 static void do_interrupt(h6280_t *c, uint16_t vector)
 {
 	cyc(c, 7);   // 7 cycles for an int
+	c->n_irq++;
 	push(c, (uint8_t)(PC >> 8));
 	push(c, (uint8_t)PC);
 	P &= (uint8_t)~fB;   // compose_p(0, _fB)
@@ -576,8 +597,10 @@ static void tam(h6280_t *c, uint8_t tmp)
 {
 	clear_t(c);
 	for (int i = 0; i < 8; i++)
-		if (tmp & (1 << i))
+		if (tmp & (1 << i)) {
 			c->mmr[i] = A;
+			bank_set(c, i);
+		}
 }
 
 static void tma(h6280_t *c, uint8_t tmp)
@@ -607,6 +630,7 @@ static void xfer(h6280_t *c, int kind)
 	if (!length)
 		length = 0x10000;
 	cyc(c, 6 * length + 17);
+	c->n_xfer += (uint32_t)length;
 	while ((length--) != 0) {
 		switch (kind) {
 		case 0: wr8(c, (uint16_t)to, rd8(c, (uint16_t)from)); to++; from++; break;
@@ -876,12 +900,11 @@ static void exec_op(h6280_t *c, uint8_t op)
 
 /* ---- public ---- */
 
-int h6280_step(h6280_t *c)
+// one instruction, then the interrupt and timer checks (h6280_step without the banks' pages made again)
+static inline void step(h6280_t *c)
 {
-	const int64_t start = c->cycles;
-
 	c->ppc = PC;
-	uint8_t in = prd(c, tr(c, PC));
+	uint8_t in = lrd(c, PC);
 	PC++;
 	exec_op(c, in);
 
@@ -906,8 +929,17 @@ int h6280_step(h6280_t *c)
 			set_irq_line(c, 2, 1);
 		}
 	}
+}
+
+int h6280_step(h6280_t *c)
+{
+	const int64_t start = c->cycles;
+	banks_set(c);
+	step(c);
 	return (int)(c->cycles - start);
 }
+
+void h6280_pages_changed(h6280_t *c) { banks_set(c); }
 
 #ifdef RBX_ARM_PCPROF
 #include <stdlib.h>
@@ -916,12 +948,68 @@ static int h6280_noskip_init(void) { return getenv("RBX_NOH6SKIP") != NULL; }   
 #else
 #define h6280_noskip 0
 #endif
+// the loop head l (where a taken branch at b went back to) when l..b is "LDA zp | LDA abs, [CMP | AND | BIT | EOR #imm],
+// Bcc l" reading memory (not I/O): a poll of a flag only an interrupt changes (blazlaz: LDA $10 / CMP #1 / BCC, keith:
+// LDA $6b / BIT #$20 / BEQ). Nothing in it writes, so each turn is the same instructions in the same clocks
+static int poll_loop(const h6280_t *c, uint16_t l, uint16_t b)
+{
+	const uint32_t pl = tr(c, l), pb = tr(c, b);
+	const uint8_t *page = c->rpage[pl >> 13];
+	const uint32_t o = pl & 0x1fff;
+	if (!page || (pb >> 13) != (pl >> 13) || (pb & 0x1fff) < o || (pb & 0x1fff) - o > 5 || o > 0x1ff9)
+		return 0;
+	const uint8_t br = page[(pb & 0x1fff)];
+	if ((br & 0x1f) != 0x10)   // (BPL BMI BVC BVS BCC BCS BNE BEQ)
+		return 0;
+	uint32_t n, src;
+	if (page[o] == 0xa5) {   // LDA zp (through MPR1)
+		n = 2;
+		src = ((uint32_t)c->mmr[1] << 13) | page[o + 1];
+	} else if (page[o] == 0xad) {   // LDA abs
+		n = 3;
+		src = tr(c, (uint16_t)(page[o + 1] | page[o + 2] << 8));
+	} else
+		return 0;
+	if (!c->rpage[src >> 13])
+		return 0;
+	const uint8_t op2 = page[o + n];
+	if (op2 == 0xc9 || op2 == 0x29 || op2 == 0x89 || op2 == 0x49)
+		n += 2;
+	return o + n == (pb & 0x1fff);
+}
+
+// a wait loop's whole turns of per clocks up to the run's end or the timer's interrupt passed at once (the clocks and
+// the timer after them as the turns would leave them)
+static void skip_turns(h6280_t *c, int64_t target, int64_t per)
+{
+	if (per <= 0)
+		return;
+	const int64_t span = target - c->cycles - 1;
+	int64_t k = span < 0x7fffffff && per < 0x7fffffff ? (int32_t)span / (int32_t)per : span / per;
+	if (c->timer_status) {
+		const int64_t kt = c->timer_value > 0 && per < 0x7fffffff ? (c->timer_value - 1) / (int32_t)per : 0;
+		if (kt < k)
+			k = kt;
+	}
+	c->cycles += k * per;
+	c->timer_value -= (int32_t)(k * per);
+	c->n_skip += k * per;
+}
+
 void h6280_run_until(h6280_t *c, int64_t target)
 {
 	if (c->cycles >= target)
 		return;
 	if (c->irq_pending == 2)
 		c->irq_pending--;
+	banks_set(c);
+	int32_t loop = -1;   // (a poll loop's head arrived at by its branch, no interrupt pending since: its clocks then)
+	int64_t loop_at = 0;
+	int32_t not_poll = -1;
+	if (c->poll_carry && c->poll_end == c->cycles) {   // (the last run's watch: nothing ran since, the memory the same)
+		loop = c->poll_loop;
+		loop_at = c->poll_at;
+	}
 	do {
 		// BRA to itself, or BBRi / BBSi zp to itself (battlera's BBS7 $01: a flag the interrupt clears) taken: a wait for
 		// an interrupt. Nothing but the time changes until the timer fires or the run's end (the other interrupt lines
@@ -930,29 +1018,43 @@ void h6280_run_until(h6280_t *c, int64_t target)
 		const uint16_t at = PC;
 		const int pend = c->irq_pending;
 		const int64_t before = c->cycles;
-		h6280_step(c);
-		if (PC == at && !pend && !c->irq_pending && !h6280_noskip) {
+		step(c);
+		c->n_insn++;
+		if (pend || c->irq_pending || h6280_noskip)
+			loop = -1;
+		else if (PC == at) {
 			const uint32_t pa = tr(c, at);
 			const uint8_t *page = c->rpage[pa >> 13];
 			const uint32_t o = pa & 0x1fff;
 			const int64_t per = c->cycles - before;
 			if (page && o < 0x1ffe &&
 			    ((page[o] == 0x80 && page[o + 1] == 0xfe) || ((page[o] & 0x0f) == 0x0f && page[o + 2] == 0xfd)) &&
-			    per > 0 && c->cycles < target) {
-				const int64_t span = target - c->cycles - 1;
-				int64_t k = span < 0x7fffffff && per < 0x7fffffff ? (int32_t)span / (int32_t)per : span / per;
-				if (c->timer_status) {
-					const int64_t kt = c->timer_value > 0 && per < 0x7fffffff ? (c->timer_value - 1) / (int32_t)per : 0;
-					if (kt < k)
-						k = kt;
-				}
-				c->cycles += k * per;
-				c->timer_value -= (int32_t)(k * per);
+			    per > 0 && c->cycles < target)
+				skip_turns(c, target, per);
+			loop = -1;
+		} else if ((uint16_t)(at - PC) <= 5 && PC != at) {
+			// a branch back to a poll loop's head (poll_loop): the second arrival with nothing pending since the
+			// first measures one turn; the turns after it pass at once as above. (Not the first arrival with a turn's
+			// clocks known: its branch may have used a value read before an interrupt, or before another device wrote)
+			if (loop == PC) {
+				if (c->cycles < target)
+					skip_turns(c, target, c->cycles - loop_at);
+			} else if (PC == not_poll || !poll_loop(c, PC, at)) {
+				not_poll = PC;   // (another loop: not looked at again in this run)
+				loop = -1;
+				goto next;
 			}
-		}
+			loop = PC;
+			loop_at = c->cycles;
+		} else if (loop >= 0 && (uint16_t)(PC - (uint16_t)loop) > 5)
+			loop = -1;   // (left the loop)
+	next:
 		if (h6280_break)
 			break;
 	} while (c->cycles < target);
+	c->poll_end = c->cycles;
+	c->poll_loop = loop;
+	c->poll_at = loop_at;
 }
 
 void h6280_set_irq(h6280_t *c, int line, int state)
@@ -982,6 +1084,8 @@ void h6280_reset(h6280_t *c)
 	c->io_buffer = 0;
 	c->rpage[0xff] = NULL;   // the I/O page always goes through the internal decode
 	c->wpage[0xff] = NULL;
+	c->poll_end = -1;   // (no poll loop watch carried)
+	banks_set(c);
 
 	P = fI | fB;   // set I and B flags
 	S = 0xff;      // stack starts at 0x01ff

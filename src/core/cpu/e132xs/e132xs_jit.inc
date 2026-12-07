@@ -55,15 +55,39 @@ static uint32_t *s_ej_lgw;        // (c->lgw: 256K line write counts, 1 MB: E132
 static ej_blk **s_ej_slots;       // the chain slots (an exit's next block, NULL: not linked yet)
 static unsigned s_ej_nslots;
 static ej_blk **volatile s_ej_link;   // (set by a block leaving at an exit not linked yet: its slot)
+static uint8_t *s_ej_sgen;            // (a bit per slot: a generic block's)
 static uint64_t s_ej_chains;
 static uint32_t *s_ej_buf;
 static unsigned s_ej_npool;
 static int s_ej_on = -1;          // (-1: not set up)
 static int s_ej_stat;
 static int s_ej_nonative;         // (E1_JITDBG=1: every instruction the interpreter's step)
+static int s_ej_nogen;            // (E1_JITNOGEN=1: every block for its FP alone, as before)
 static uint64_t s_ej_runs, s_ej_made, s_ej_flushes, s_ej_remade, s_ej_ins, s_ej_nat, s_ej_fails;
 static uint64_t s_ej_hop[256];
 static uint64_t s_ej_why[4], s_ej_why0[4];   // (E1_JITSTAT: the interpreter's steps by reason; ej_run's 0 by reason)
+// (E1_JITSTAT: the interpreter's steps in blocks by address: [0] the inline steps, [1] the slow paths (ej_cstep))
+#define EJ_PAH (1u << 16)
+typedef struct { uint32_t a, op; uint64_t n[3]; } ej_pa_t;   // (n[2]: the run loop's steps)
+static ej_pa_t *s_ej_pa;
+static uint32_t *s_ej_hpa;        // (EJ_MAXI per pool block: its steps' addresses)
+static void ej_pa_count(uint32_t a, uint32_t op, int slow)
+{
+	if (!s_ej_pa)
+		return;
+	unsigned h = ((a >> 1) * 2654435761u) >> 16;
+	for (unsigned t = 0; t < EJ_PAH; t++, h = (h + 1) & (EJ_PAH - 1)) {
+		ej_pa_t *e = &s_ej_pa[h];
+		if (!e->n[0] && !e->n[1] && !e->n[2] && !e->a) {
+			e->a = a;
+			e->op = op;
+		}
+		if (e->a == a) {
+			e->n[slow]++;
+			return;
+		}
+	}
+}
 
 // the sampled profile's marks (RBX_PA_CPU..): a block running, ej_run's lookup and test of the words, a block made
 enum { EJ_PA_BLOCK = RBX_PA_CPU, EJ_PA_ENTRY, EJ_PA_MAKE, EJ_PA_STEP, EJ_PA_INTERP, EJ_PA_EAT, EJ_PA_RUNLOOP, EJ_PA_EXEC };
@@ -124,6 +148,18 @@ static int ej_ends(uint32_t op)
 
 static void ej_flush(void)
 {
+	if (s_ej_stat && s_ej_npool) {   // (the blocks' pcs: how many have more than one block, for other frame pointers)
+		unsigned same = 0, ins = 0;
+		for (unsigned i = 0; i < s_ej_npool; i++) {
+			for (unsigned j = 0; j < i; j++)
+				if (s_ej_pool[j].pc == s_ej_pool[i].pc) {
+					same++;
+					break;
+				}
+			ins += s_ej_pool[i].n;
+		}
+		rbx_log("e1 jit flush: %u blocks at a pc made before (other FP), %u instructions in all", same, ins);
+	}
 	if (s_ej_stat && s_ej_npool)   // (what filled up: code words, blocks, kept words, slots)
 		rbx_log("e1 jit flush: code %u/%u words, %u/%u blocks, %u/%u kept words, %u/%u slots", s_ejc.used, s_ejc.words,
 		        s_ej_npool, (unsigned)EJ_BLOCKS, s_ej_nwords, (unsigned)EJ_WORDS, s_ej_nslots, (unsigned)EJ_SLOTS);
@@ -159,6 +195,26 @@ static void ej_stat_print(void)
 	rbx_log("e1 jit: interpreter steps: intblock %llu, interrupt %llu, no block run %llu (no block %llu, cycles %llu, trace %llu)",
 	        (unsigned long long)s_ej_why[0], (unsigned long long)s_ej_why[1], (unsigned long long)s_ej_why[2],
 	        (unsigned long long)s_ej_why0[0], (unsigned long long)s_ej_why0[1], (unsigned long long)s_ej_why0[2]);
+	if (s_ej_pa) {   // (the steps in blocks by address, the most: inline / slow path)
+		uint64_t tot[3] = { 0, 0, 0 };
+		for (unsigned i = 0; i < EJ_PAH; i++)
+			tot[0] += s_ej_pa[i].n[0], tot[1] += s_ej_pa[i].n[1], tot[2] += s_ej_pa[i].n[2];
+		rbx_log("e1 jit: steps by address (inline %llu, slow paths %llu, run loop %llu):", (unsigned long long)tot[0],
+		        (unsigned long long)tot[1], (unsigned long long)tot[2]);
+		for (int t = 0; t < 40; t++) {
+			unsigned best = 0;
+			for (unsigned i = 1; i < EJ_PAH; i++)
+				if (s_ej_pa[i].n[0] + s_ej_pa[i].n[1] + s_ej_pa[i].n[2] > s_ej_pa[best].n[0] + s_ej_pa[best].n[1] + s_ej_pa[best].n[2])
+					best = i;
+			ej_pa_t *e = &s_ej_pa[best];
+			if (!e->n[0] && !e->n[1] && !e->n[2])
+				break;
+			rbx_log("e1 jit:   %08x %04x %llu %llu %llu", e->a, e->op, (unsigned long long)e->n[0], (unsigned long long)e->n[1],
+			        (unsigned long long)e->n[2]);
+			e->n[0] = e->n[1] = e->n[2] = 0;
+			e->a = 1;
+		}
+	}
 }
 static void ej_ft_init(void);
 static const char *const s_ej_pa_names[15] = { "e1 jit blocks", "e1 jit entry", "e1 jit make", "e1 jit steps",
@@ -173,6 +229,14 @@ static void ej_setup(e132xs_t *c)
 			return;
 		s_ej_stat = getenv("E1_JITSTAT") != NULL;
 		s_ej_nonative = getenv("E1_JITDBG") != NULL;
+		if (s_ej_stat && !s_ej_pa) {
+			s_ej_pa = (ej_pa_t *)calloc(EJ_PAH, sizeof(ej_pa_t));
+			s_ej_hpa = (uint32_t *)calloc((size_t)EJ_BLOCKS * EJ_MAXI, 4);
+			if (!s_ej_hpa) {
+				free(s_ej_pa);
+				s_ej_pa = NULL;
+			}
+		}
 		ej_ft_init();
 		if (!s_ej_pool)
 			s_ej_pool = (ej_blk *)calloc(EJ_BLOCKS, sizeof(ej_blk));
@@ -188,7 +252,10 @@ static void ej_setup(e132xs_t *c)
 			s_ej_lgw = (uint32_t *)calloc(1u << 18, 4);
 		if (!s_ej_slots)
 			s_ej_slots = (ej_blk **)malloc(EJ_SLOTS * sizeof(*s_ej_slots));
-		if (!s_ej_pool || !s_ej_tab || !s_ej_buf || !s_ej_words || !s_ej_pgw || !s_ej_lgw || !s_ej_slots ||
+		if (!s_ej_sgen)
+			s_ej_sgen = (uint8_t *)calloc(EJ_SLOTS / 8, 1);
+		s_ej_nogen = getenv("E1_JITNOGEN") != NULL;
+		if (!s_ej_pool || !s_ej_tab || !s_ej_buf || !s_ej_words || !s_ej_pgw || !s_ej_lgw || !s_ej_slots || !s_ej_sgen ||
 		    !aj_code_init(&s_ejc, EJ_CODE_BYTES))
 			return;
 		s_ej_on = 1;
@@ -321,12 +388,39 @@ typedef struct {
 	unsigned ncyc;    // (native: the most it takes, for the cycles tests)
 } ej_ins;
 
-// a register's offset in the state: global (2..15 only: the others have their own reads and writes) or local
+// A block is made for one frame pointer (its locals at fixed places in l[]), or, when FP & 63 is at most EJ_GENMAX, for
+// all those (a generic block: its locals from r9 = &l[FP & 63], set at its entry from SR, never wrapping past l[63]:
+// local codes up to 17, CALL's return SR). Most blocks were made again for each call depth (coolmini: 9.6K of 14.9K
+// blocks at a pc already made, the code region filled and everything was made again)
+#define EJ_GENMAX 46u
+#define EJ_FPANY 0xffffffffu          // (ej_blk.fp of a generic block)
+#define EJ_LOC 0x10000                // (ej_reg: a local from r9)
+#define AJ_LR 14
+#define EJ_HASH(pc) ((((pc) >> 1) ^ ((pc) >> 15)) & (EJ_TAB - 1))   // (all of a pc's blocks in one list)
+// a block for this FP
+#define EJ_FITS(k, f) ((k)->fp == (f) || ((k)->fp == EJ_FPANY && ((f) & 63) <= EJ_GENMAX))
+static int s_ej_gen;                  // (while making a block: generic)
+// a register's place: global (2..15 only: the others have their own reads and writes; its offset in the state) or
+// local (its offset in the state, or EJ_LOC | its offset from r9 in a generic block)
 static int ej_reg(int global, uint32_t code, uint32_t fp)
 {
 	if (global)
 		return code >= 2 && code <= 15 ? (int)(4 * code) : -1;
+	if (s_ej_gen)
+		return EJ_LOC | (int)(4 * code);
 	return EJ_OFS(l[0]) + (int)(4 * ((code + fp) & 0x3f));
+}
+static void ej_ld(aj_buf *b, int rt, int reg) { aj_ldr(b, rt, (reg & EJ_LOC) ? AJ_R9 : AJ_R4, reg & 0xffff); }
+static void ej_st(aj_buf *b, int rt, int reg) { aj_str(b, rt, (reg & EJ_LOC) ? AJ_R9 : AJ_R4, reg & 0xffff); }
+// r9 = &l[FP & 63] (a generic block: at its entry and after C that may have moved FP)
+static void ej_rl(aj_buf *b)
+{
+	if (!s_ej_gen)
+		return;
+	aj_dpr(b, AJ_AL, AJ_MOV, 0, AJ_R9, 0, AJ_R11, 1, 25);
+	aj_dpi(b, AJ_AL, AJ_AND, 0, AJ_R9, AJ_R9, 0x3f);
+	aj_dpr(b, AJ_AL, AJ_ADD, 0, AJ_R9, AJ_R4, AJ_R9, 0, 2);
+	aj_dpi(b, AJ_AL, AJ_ADD, 0, AJ_R9, AJ_R9, (uint32_t)EJ_OFS(l[0]));
 }
 // decode_immediate_s from the words
 static uint32_t ej_imm_s(uint32_t op, uint32_t w1, uint32_t w2)
@@ -360,8 +454,8 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		rs = ej_reg(0, s, fp);
 		if (!b)
 			return 1;
-		aj_ldr(b, AJ_R0, AJ_R4, rs);
-		aj_str(b, AJ_R0, AJ_R4, rd);
+		ej_ld(b, AJ_R0, rs);
+		ej_st(b, AJ_R0, rd);
 		aj_dpr(b, AJ_AL, AJ_MOV, 1, AJ_R0, 0, AJ_R0, 0, 0);
 		ej_flags(b, EJF_ZN, Z_MASK | N_MASK | H_MASK);
 		return 1;
@@ -374,14 +468,14 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		if (!b)
 			return 1;
 		const uint32_t k = ej_const(in->w1, in->w2);
-		aj_ldr(b, AJ_R0, AJ_R4, rs);
+		ej_ld(b, AJ_R0, rs);
 		if (hi <= 0x17) {
 			ej_dpk(b, AJ_AND, 1, AJ_R0, AJ_R0, k);
-			aj_str(b, AJ_R0, AJ_R4, rd);
+			ej_st(b, AJ_R0, rd);
 			ej_flags(b, EJF_Z, Z_MASK);
 		} else {
 			ej_dpk(b, AJ_ADD, 1, AJ_R0, AJ_R0, k);
-			aj_str(b, AJ_R0, AJ_R4, rd);
+			ej_st(b, AJ_R0, rd);
 			ej_flags(b, EJF_ADD, C_MASK | V_MASK | Z_MASK | N_MASK);
 		}
 		return 1;
@@ -399,8 +493,8 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 			return 0;
 		if (!b)
 			return 1;
-		aj_ldr(b, AJ_R0, AJ_R4, rd);
-		aj_ldr(b, AJ_R1, AJ_R4, rs);
+		ej_ld(b, AJ_R0, rd);
+		ej_ld(b, AJ_R1, rs);
 		const uint32_t g = hi & 0xfc;
 		if (g == 0x20) {
 			aj_dpr(b, AJ_AL, AJ_CMP, 1, 0, AJ_R0, AJ_R1, 0, 0);
@@ -409,13 +503,13 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		}
 		if (g == 0x28 || g == 0x48) {
 			aj_dpr(b, AJ_AL, g == 0x28 ? AJ_ADD : AJ_SUB, 1, AJ_R0, AJ_R0, AJ_R1, 0, 0);
-			aj_str(b, AJ_R0, AJ_R4, rd);
+			ej_st(b, AJ_R0, rd);
 			ej_flags(b, g == 0x28 ? EJF_ADD : EJF_SUB, C_MASK | V_MASK | Z_MASK | N_MASK);
 			return 1;
 		}
 		const int opc = g == 0x34 ? AJ_BIC : g == 0x38 ? AJ_ORR : g == 0x3c ? AJ_EOR : AJ_AND;
 		aj_dpr(b, AJ_AL, opc, 1, AJ_R0, AJ_R0, AJ_R1, 0, 0);
-		aj_str(b, AJ_R0, AJ_R4, rd);
+		ej_st(b, AJ_R0, rd);
 		ej_flags(b, EJF_Z, Z_MASK);
 		return 1;
 	}
@@ -426,9 +520,9 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 			return 0;
 		if (!b)
 			return 1;
-		aj_ldr(b, AJ_R1, AJ_R4, rs);
+		ej_ld(b, AJ_R1, rs);
 		aj_dpi(b, AJ_AL, AJ_RSB, 1, AJ_R0, AJ_R1, 0);
-		aj_str(b, AJ_R0, AJ_R4, rd);
+		ej_st(b, AJ_R0, rd);
 		ej_flags(b, EJF_SUB, C_MASK | V_MASK | Z_MASK | N_MASK);
 		return 1;
 	}
@@ -440,13 +534,13 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		if (!b)
 			return 1;
 		const uint32_t imm = (hi & 1) ? ej_imm_s(op, in->w1, in->w2) : op & 0x0f;
-		aj_ldr(b, AJ_R0, AJ_R4, rd);
+		ej_ld(b, AJ_R0, rd);
 		if (hi <= 0x63) {
 			ej_dpk(b, AJ_CMP, 1, 0, AJ_R0, imm);
 			ej_flags(b, EJF_CMP, C_MASK | V_MASK | Z_MASK | N_MASK);
 		} else {
 			ej_dpk(b, AJ_ADD, 1, AJ_R0, AJ_R0, imm);
-			aj_str(b, AJ_R0, AJ_R4, rd);
+			ej_st(b, AJ_R0, rd);
 			ej_flags(b, EJF_ADD, C_MASK | V_MASK | Z_MASK | N_MASK);
 		}
 		return 1;
@@ -457,7 +551,7 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 			return 1;
 		const uint32_t imm = (hi & 1) ? ej_imm_s(op, in->w1, in->w2) : op & 0x0f;
 		aj_mov32(b, AJ_R0, imm);
-		aj_str(b, AJ_R0, AJ_R4, rd);
+		ej_st(b, AJ_R0, rd);
 		const int hneed = !s_ej_hclr;
 		s_ej_hclr = 1;
 		if (!((Z_MASK | N_MASK | V_MASK) & s_ej_live) && !hneed)
@@ -476,7 +570,7 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		if (!b)
 			return 1;
 		const uint32_t imm = n == 31 ? 0x7fffffffu : (hi & 1) ? ej_imm_s(op, in->w1, in->w2) : op & 0x0f;
-		aj_ldr(b, AJ_R0, AJ_R4, rd);
+		ej_ld(b, AJ_R0, rd);
 		ej_dpk(b, AJ_TST, 1, 0, AJ_R0, imm);
 		ej_flags(b, EJF_Z, Z_MASK);
 		return 1;
@@ -495,9 +589,9 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 			imm = 0x7fffffffu;
 		else
 			imm = (hi & 1) ? ej_imm_s(op, in->w1, in->w2) : op & 0x0f;
-		aj_ldr(b, AJ_R0, AJ_R4, rd);
+		ej_ld(b, AJ_R0, rd);
 		ej_dpk(b, kind == 1 ? AJ_BIC : kind == 2 ? AJ_ORR : AJ_EOR, 1, AJ_R0, AJ_R0, imm);
-		aj_str(b, AJ_R0, AJ_R4, rd);
+		ej_st(b, AJ_R0, rd);
 		ej_flags(b, EJF_Z, Z_MASK);
 		return 1;
 	}
@@ -509,10 +603,10 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		if (!b)
 			return 1;
 		const uint32_t n = (hi & 1) ? 0x10 | (op & 0x0f) : op & 0x0f;
-		aj_ldr(b, AJ_R0, AJ_R4, rd);
+		ej_ld(b, AJ_R0, rd);
 		if (n) {
 			aj_dpr(b, AJ_AL, AJ_MOV, 1, AJ_R0, 0, AJ_R0, hi <= 0xa3 ? 1 : 2, (int)n);
-			aj_str(b, AJ_R0, AJ_R4, rd);
+			ej_st(b, AJ_R0, rd);
 			ej_flags(b, EJF_CZN, C_MASK | Z_MASK | N_MASK);
 		} else {   // (n 0: the value as it is, C cleared)
 			aj_dpr(b, AJ_AL, AJ_MOV, 1, AJ_R0, 0, AJ_R0, 0, 0);
@@ -527,14 +621,14 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 		if (!b)
 			return 1;
 		const uint32_t n = (hi & 1) ? 0x10 | (op & 0x0f) : op & 0x0f;
-		aj_ldr(b, AJ_R1, AJ_R4, rd);
+		ej_ld(b, AJ_R1, rd);
 		if (!n) {   // (the value as it is: C V cleared)
 			aj_dpr(b, AJ_AL, AJ_MOV, 1, AJ_R0, 0, AJ_R1, 0, 0);
 			ej_flags(b, EJF_ZN, C_MASK | V_MASK | Z_MASK | N_MASK);
 			return 1;
 		}
 		aj_dpr(b, AJ_AL, AJ_MOV, 1, AJ_R0, 0, AJ_R1, 0, (int)n);   // movs r0, r1, lsl #n
-		aj_str(b, AJ_R0, AJ_R4, rd);
+		ej_st(b, AJ_R0, rd);
 		if (!(s_ej_live & 0xf))
 			return 1;
 		ej_mrs(b, AJ_R3);
@@ -557,10 +651,10 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 			return 0;
 		if (!b)
 			return 1;
-		aj_ldr(b, AJ_R0, AJ_R4, rd);
-		aj_ldr(b, AJ_R1, AJ_R4, rs);
+		ej_ld(b, AJ_R0, rd);
+		ej_ld(b, AJ_R1, rs);
 		aj_put(b, 0xe0120190u);   // muls r2, r0, r1
-		aj_str(b, AJ_R2, AJ_R4, rd);
+		ej_st(b, AJ_R2, rd);
 		ej_flags(b, EJF_ZN, Z_MASK | N_MASK);
 		// the cycles here (ej_mul_cycles: the native count leaves them out)
 		aj_dpi(b, AJ_AL, AJ_ADD, 0, AJ_R0, AJ_R0, 0x8000);
@@ -581,8 +675,8 @@ static int ej_native(aj_buf *b, const ej_ins *in, uint32_t fp)
 			return 0;
 		if (!b)
 			return 1;
-		aj_ldr(b, AJ_R0, AJ_R4, ej_reg(0, s, fp));
-		aj_ldr(b, AJ_R1, AJ_R4, ej_reg(0, d, fp));
+		ej_ld(b, AJ_R0, ej_reg(0, s, fp));
+		ej_ld(b, AJ_R1, ej_reg(0, d, fp));
 		if (func == 0x10a) {
 			aj_ldr(b, AJ_R2, AJ_R4, EJ_OFS(g[15]));
 			ej_mla(b, AJ_R0, AJ_R0, AJ_R1, AJ_R2);
@@ -691,7 +785,7 @@ static int ej_memop_of(const ej_ins *in, uint32_t fp, ej_memop *m)
 					return 0;
 				m->val2 = ej_reg(sg, sg ? s + 1 : (s + 1) & 15, fp);
 				if (!sg)
-					m->val2 = EJ_OFS(l[0]) + (int)(4 * ((s + 1 + fp) & 0x3f));
+					m->val2 = ej_reg(0, s + 1, fp);
 				if (n_form && m->val2 == m->ptr && !m->load)
 					return 0;   // (STD.N: its second value read after the pointer moved)
 				m->size = 4, step = extra & ~1u;
@@ -751,6 +845,8 @@ typedef struct {
 static int ej_cstep(const ej_sd *d)
 {
 	e132xs_t *const c = s_ej_c;
+	if (s_ej_pa)
+		ej_pa_count(d->a, d->op, 1);
 	if (d->acc)
 		c->icount -= (int32_t)(d->acc << c->clck_scale);
 	if (d->plen)
@@ -788,6 +884,7 @@ static void ej_step_(aj_buf *b, const ej_ins *in, unsigned acc, unsigned plen, i
 	aj_put(b, 0xe24f0000u | (uint32_t)(4 * (b->n + 2 - at)));
 	aj_call(b, (const void *)ej_cstep);
 	ej_sr_get(b);
+	ej_rl(b);
 	aj_dpi(b, AJ_AL, AJ_CMP, 1, 0, AJ_R0, 0);
 	aj_ct_exit(b, AJ_NE, ex, nex);
 }
@@ -806,6 +903,7 @@ static void ej_step(aj_buf *b, const ej_ins *in, unsigned acc, unsigned plen, in
 	ej_sr_put(b);
 	aj_call(b, (const void *)s_ej_h[in->op >> 8]);
 	ej_sr_get(b);
+	ej_rl(b);
 	if (tests)
 		ej_between(b, in->a + 2 * in->len, need, ex, nex);
 }
@@ -818,7 +916,7 @@ static void ej_mem(aj_buf *b, const ej_ins *in, const ej_memop *m, unsigned acc,
 {
 	unsigned slow[3], ns = 0;
 	if (m->ptr >= 0) {
-		aj_ldr(b, AJ_R8, AJ_R4, m->ptr);
+		ej_ld(b, AJ_R8, m->ptr);
 		aj_dpi(b, AJ_AL, AJ_CMP, 1, 0, AJ_R8, 0);
 		slow[ns++] = aj_bcc(b, AJ_EQ);
 	} else
@@ -843,7 +941,7 @@ static void ej_mem(aj_buf *b, const ej_ins *in, const ej_memop *m, unsigned acc,
 	aj_ldr(b, AJ_R3, AJ_R3, 4);                                            // mask
 	aj_dpr(b, AJ_AL, AJ_AND, 0, AJ_R1, AJ_R0, AJ_R3, 0, 0);
 	if (!m->load)
-		aj_ldr(b, AJ_R9, AJ_R4, m->val);
+		ej_ld(b, AJ_LR, m->val);
 	switch (m->size) {
 	case 4:
 		aj_dpi(b, AJ_AL, AJ_BIC, 0, AJ_R1, AJ_R1, 3);
@@ -854,17 +952,17 @@ static void ej_mem(aj_buf *b, const ej_ins *in, const ej_memop *m, unsigned acc,
 			if (m->load) {
 				aj_ldr_rs(b, AJ_R0, AJ_R2, AJ_R1, 0);
 				aj_ldr_rs(b, AJ_R1, AJ_R2, AJ_R12, 0);
-				aj_str(b, AJ_R0, AJ_R4, m->val);
-				aj_str(b, AJ_R1, AJ_R4, m->val2);
+				ej_st(b, AJ_R0, m->val);
+				ej_st(b, AJ_R1, m->val2);
 			} else {
-				ej_str_r(b, AJ_R9, AJ_R2, AJ_R1);
-				aj_ldr(b, AJ_R9, AJ_R4, m->val2);
-				ej_str_r(b, AJ_R9, AJ_R2, AJ_R12);
+				ej_str_r(b, AJ_LR, AJ_R2, AJ_R1);
+				ej_ld(b, AJ_LR, m->val2);
+				ej_str_r(b, AJ_LR, AJ_R2, AJ_R12);
 			}
 		} else if (m->load)
 			aj_ldr_rs(b, AJ_R0, AJ_R2, AJ_R1, 0);
 		else
-			ej_str_r(b, AJ_R9, AJ_R2, AJ_R1);
+			ej_str_r(b, AJ_LR, AJ_R2, AJ_R1);
 		break;
 	case 2:
 		aj_dpi(b, AJ_AL, AJ_BIC, 0, AJ_R1, AJ_R1, 1);
@@ -874,7 +972,7 @@ static void ej_mem(aj_buf *b, const ej_ins *in, const ej_memop *m, unsigned acc,
 			if (m->sign)
 				ej_sxth(b, AJ_R0, AJ_R0);
 		} else
-			ej_strh_r(b, AJ_R9, AJ_R2, AJ_R1);
+			ej_strh_r(b, AJ_LR, AJ_R2, AJ_R1);
 		break;
 	default:
 		aj_dpi(b, AJ_AL, AJ_EOR, 0, AJ_R1, AJ_R1, 3);
@@ -883,11 +981,11 @@ static void ej_mem(aj_buf *b, const ej_ins *in, const ej_memop *m, unsigned acc,
 			if (m->sign)
 				ej_sxtb(b, AJ_R0, AJ_R0);
 		} else
-			ej_strb_r(b, AJ_R9, AJ_R2, AJ_R1);
+			ej_strb_r(b, AJ_LR, AJ_R2, AJ_R1);
 		break;
 	}
 	if (m->load && !m->dbl)
-		aj_str(b, AJ_R0, AJ_R4, m->val);
+		ej_st(b, AJ_R0, m->val);
 	if (!m->load) {   // (the line's write count: r10 = c->lgw)
 		aj_dpr(b, AJ_AL, AJ_MOV, 0, AJ_R1, 0, AJ_R0, 1, 12);           // (E132XS_LINE: (a >> 12 ^ a >> 22) & 0x3ffff)
 		aj_dpr(b, AJ_AL, AJ_EOR, 0, AJ_R1, AJ_R1, AJ_R0, 1, 22);
@@ -899,7 +997,7 @@ static void ej_mem(aj_buf *b, const ej_ins *in, const ej_memop *m, unsigned acc,
 	}
 	if (m->post) {
 		ej_dpk(b, AJ_ADD, 0, AJ_R8, AJ_R8, m->post);
-		aj_str(b, AJ_R8, AJ_R4, m->ptr);
+		ej_st(b, AJ_R8, m->ptr);
 	}
 	const unsigned join = aj_bcc(b, AJ_AL);
 	for (unsigned i = 0; i < ns; i++)
@@ -970,7 +1068,7 @@ static void ej_movlg(aj_buf *b, const ej_ins *in, uint32_t fp, unsigned acc, uns
 		aj_mov32(b, AJ_R0, in->a + 2);
 	else
 		aj_ldr(b, AJ_R0, AJ_R4, EJ_OFS(g[0]) + (int)(4 * s));
-	aj_str(b, AJ_R0, AJ_R4, ej_reg(0, d, fp));
+	ej_st(b, AJ_R0, ej_reg(0, d, fp));
 	aj_dpr(b, AJ_AL, AJ_MOV, 1, AJ_R0, 0, AJ_R0, 0, 0);
 	s_ej_hclr = 1;   // (H known clear here: it was, or ej_flags clears it... it was: tested)
 	ej_flags(b, EJF_ZN, Z_MASK | N_MASK);
@@ -992,6 +1090,10 @@ static void ej_chain(aj_buf *b, unsigned *ex, unsigned *nex)
 		aj_ct_exit(b, AJ_AL, ex, nex);
 		return;
 	}
+	if (s_ej_gen)   // (a generic block's exit: linked to generic blocks only, valid when FP & 63 is)
+		s_ej_sgen[s_ej_nslots >> 3] |= (uint8_t)(1u << (s_ej_nslots & 7));
+	else
+		s_ej_sgen[s_ej_nslots >> 3] &= (uint8_t)~(1u << (s_ej_nslots & 7));
 	ej_blk **const slot = &s_ej_slots[s_ej_nslots++];
 	*slot = NULL;
 	aj_mov32(b, AJ_R12, (uint32_t)(uintptr_t)slot);
@@ -1013,6 +1115,12 @@ static void ej_chain(aj_buf *b, unsigned *ex, unsigned *nex)
 	aj_ldr(b, AJ_R3, AJ_R4, EJ_OFS(clck_scale));
 	aj_put(b, 0xe1510312u);   // cmp r1, r2, lsl r3
 	aj_ct_exit(b, AJ_LE, ex, nex);
+	if (s_ej_gen) {
+		aj_dpr(b, AJ_AL, AJ_MOV, 0, AJ_R1, 0, AJ_R11, 1, 25);
+		aj_dpi(b, AJ_AL, AJ_AND, 0, AJ_R1, AJ_R1, 0x3f);
+		aj_dpi(b, AJ_AL, AJ_CMP, 1, 0, AJ_R1, EJ_GENMAX);
+		aj_ct_exit(b, 8 /* HI */, ex, nex);
+	}
 	aj_ldr(b, 15, AJ_R0, (int)offsetof(ej_blk, body));   // (ldr pc: its code)
 	aj_patch(b, link, b->n);
 	aj_mov32(b, AJ_R1, (uint32_t)(uintptr_t)&s_ej_link);
@@ -1034,7 +1142,7 @@ static void ej_xm(aj_buf *b, const ej_ins *in, uint32_t fp, unsigned acc, unsign
 	uint32_t lim = in->w1 & 0xfff;
 	if (in->w1 & 0x8000)
 		lim = lim << 16 | in->w2;
-	aj_ldr(b, AJ_R0, AJ_R4, ej_reg(!(hi & 1), s, fp));
+	ej_ld(b, AJ_R0, ej_reg(!(hi & 1), s, fp));
 	unsigned slow = 0;
 	if (sub < 4) {
 		aj_mov32(b, AJ_R12, lim);
@@ -1043,7 +1151,7 @@ static void ej_xm(aj_buf *b, const ej_ins *in, uint32_t fp, unsigned acc, unsign
 	}
 	if (sub & 3)
 		aj_dpr(b, AJ_AL, AJ_MOV, 0, AJ_R0, 0, AJ_R0, 0, (int)(sub & 3));
-	aj_str(b, AJ_R0, AJ_R4, ej_reg(!(hi & 2), d, fp));
+	ej_st(b, AJ_R0, ej_reg(!(hi & 2), d, fp));
 	if (sub >= 4)
 		return;
 	const unsigned join = aj_bcc(b, AJ_AL);
@@ -1081,6 +1189,17 @@ static void ej_branch_mid(aj_buf *b, const ej_ins *in, unsigned acc, unsigned *e
 	aj_patch(b, nt, b->n);
 }
 
+// a delayed branch's target (decode_pcrel: the short form, or the long one with its second word; from past its words)
+static uint32_t ej_db_target(const ej_ins *in)
+{
+	const uint32_t op = in->op;
+	uint32_t off;
+	if (op & 0x80)
+		off = (op & 0x7f) << 16 | (in->w1 & 0xfffe) | ((in->w1 & 1) ? 0xff800000u : 0);
+	else
+		off = (op & 0x7e) | ((op & 1) ? 0xffffff80u : 0);
+	return in->a + 2 * in->len + off;
+}
 // a delayed branch done here: DBcc (not DBR) whose delay slot is one of ej_native's (not MUL), when the run loop
 // has no loop of its own after it (copy loops, the blend, the rectangles: e132xs.c's DBNE / DBN cases)
 static int ej_db_ok(e132xs_t *c, const ej_ins *in, uint32_t fp)
@@ -1088,10 +1207,8 @@ static int ej_db_ok(e132xs_t *c, const ej_ins *in, uint32_t fp)
 	const uint32_t op = in->op, hi = op >> 8;
 	if (hi < 0xe0 || hi > 0xeb || op == 0xe853)
 		return 0;
-	if (op & 0x80)
-		return 0;   // (the long form: rare)
-	const uint32_t A = in->a, T = A + 2 + ((op & 0x7e) | ((op & 1) ? 0xffffff80u : 0));
-	if (hi == 0xe3) {   // (the run loop's DBNE loops: left to it)
+	const uint32_t A = in->a, T = ej_db_target(in);
+	if (hi == 0xe3 && !(op & 0x80)) {   // (the run loop's DBNE loops, short forms only: left to it)
 		const uint32_t body = A - T;
 		if (body <= 6 || body == 0x60 || (op == 0xe373 && body == 0xc))
 			return 0;
@@ -1099,7 +1216,7 @@ static int ej_db_ok(e132xs_t *c, const ej_ins *in, uint32_t fp)
 			return 0;   // (loop_rows' form)
 	}
 	ej_ins d;
-	d.a = A + 2;
+	d.a = A + 2 * in->len;
 	d.op = pr16(c, d.a);
 	d.w1 = pr16(c, d.a + 2);
 	d.w2 = pr16(c, d.a + 4);
@@ -1115,7 +1232,7 @@ static void ej_db(aj_buf *b, const ej_ins *in, const ej_ins *d, uint32_t fp, uns
 	static const uint32_t masks[6] = { V_MASK, Z_MASK, C_MASK, C_MASK | Z_MASK, N_MASK, N_MASK | Z_MASK };
 	const uint32_t mask = masks[(hi & 0x0f) >> 1];
 	const int set = !(hi & 1);
-	const uint32_t target = in->a + 2 + ((op & 0x7e) | ((op & 1) ? 0xffffff80u : 0));
+	const uint32_t target = ej_db_target(in);
 	ej_dpk(b, AJ_TST, 1, 0, AJ_R11, mask);
 	const unsigned nt = aj_bcc(b, set ? AJ_EQ : AJ_NE);
 	// taken: the delay slot (its flags all kept), then the state the interpreter leaves at the target's head: PC,
@@ -1162,10 +1279,16 @@ static void ej_call(aj_buf *b, const ej_ins *in, uint32_t fp, unsigned acc, unsi
 	aj_mov32(b, AJ_R1, next);
 	aj_dpi(b, AJ_AL, AJ_TST, 1, 0, AJ_R11, S_MASK);
 	aj_dpi(b, AJ_NE, AJ_ORR, 0, AJ_R1, AJ_R1, 1);
-	aj_str(b, AJ_R1, AJ_R4, EJ_OFS(l[0]) + (int)(4 * ((d + fp) & 0x3f)));
-	aj_str(b, AJ_R11, AJ_R4, EJ_OFS(l[0]) + (int)(4 * ((d + 1 + fp) & 0x3f)));
-	ej_dpk(b, AJ_BIC, 0, AJ_R11, AJ_R11, 0xfe000000u | 0x01e00000u | M_MASK);
-	ej_dpk(b, AJ_ORR, 0, AJ_R11, AJ_R11, ((fp + d) & 0x7f) << 25 | 6u << 21 | P_MASK);
+	ej_st(b, AJ_R1, ej_reg(0, d, fp));
+	ej_st(b, AJ_R11, ej_reg(0, d + 1, fp));
+	if (s_ej_gen) {   // (FP + d: the field at the top, its carry out dropped)
+		ej_dpk(b, AJ_ADD, 0, AJ_R11, AJ_R11, d << 25);
+		ej_dpk(b, AJ_BIC, 0, AJ_R11, AJ_R11, 0x01e00000u | M_MASK);
+		ej_dpk(b, AJ_ORR, 0, AJ_R11, AJ_R11, 6u << 21 | P_MASK);
+	} else {
+		ej_dpk(b, AJ_BIC, 0, AJ_R11, AJ_R11, 0xfe000000u | 0x01e00000u | M_MASK);
+		ej_dpk(b, AJ_ORR, 0, AJ_R11, AJ_R11, ((fp + d) & 0x7f) << 25 | 6u << 21 | P_MASK);
+	}
 		int fixed = 1;
 	uint32_t target = 0;
 	if (sg && s == 0)
@@ -1174,7 +1297,7 @@ static void ej_call(aj_buf *b, const ej_ins *in, uint32_t fp, unsigned acc, unsi
 		target = k & ~1u;
 	else {
 		fixed = 0;
-		aj_ldr(b, AJ_R1, AJ_R4, sg ? (int)(4 * s) : EJ_OFS(l[0]) + (int)(4 * ((s + fp) & 0x3f)));
+		ej_ld(b, AJ_R1, sg ? (int)(4 * s) : ej_reg(0, s, fp));
 		ej_dpk(b, AJ_ADD, 0, AJ_R1, AJ_R1, k & ~1u);
 	}
 	if (fixed)
@@ -1206,12 +1329,23 @@ static void ej_frame(aj_buf *b, const ej_ins *in, uint32_t fp, unsigned acc, uns
 	aj_ldr(b, AJ_R1, AJ_R4, EJ_OFS(g[SP_REGISTER]));
 	aj_dpr(b, AJ_AL, AJ_MOV, 0, AJ_R1, 0, AJ_R1, 1, 2);
 	aj_dpi(b, AJ_AL, AJ_AND, 0, AJ_R1, AJ_R1, 0x7f);
-	aj_dpi(b, AJ_AL, AJ_ADD, 0, AJ_R1, AJ_R1, (54u - realfp - fl) & 0x7f);
+	if (s_ej_gen) {   // (realfp from SR: 54 + src - fl - FP, its low 7 bits as the constant form's)
+		aj_dpi(b, AJ_AL, AJ_ADD, 0, AJ_R1, AJ_R1, (54u + src - fl) & 0x7f);
+		aj_dpr(b, AJ_AL, AJ_SUB, 0, AJ_R1, AJ_R1, AJ_R11, 1, 25);
+	} else
+		aj_dpi(b, AJ_AL, AJ_ADD, 0, AJ_R1, AJ_R1, (54u - realfp - fl) & 0x7f);
 	aj_dpi(b, AJ_AL, AJ_TST, 1, 0, AJ_R1, 0x40);
 	const unsigned slow = aj_bcc(b, AJ_NE);
 	ej_settle(b, acc + 1, 0);
-	ej_dpk(b, AJ_BIC, 0, AJ_R11, AJ_R11, 0xfe000000u | 0x01e00000u | 0x00180000u | M_MASK);
-	ej_dpk(b, AJ_ORR, 0, AJ_R11, AJ_R11, realfp << 25 | dst << 21 | (uint32_t)in->len << ILC_SHIFT | P_MASK);
+	if (s_ej_gen) {   // (FP - src: the field at the top, its borrow dropped)
+		if (src)
+			ej_dpk(b, AJ_SUB, 0, AJ_R11, AJ_R11, src << 25);
+		ej_dpk(b, AJ_BIC, 0, AJ_R11, AJ_R11, 0x01e00000u | 0x00180000u | M_MASK);
+		ej_dpk(b, AJ_ORR, 0, AJ_R11, AJ_R11, dst << 21 | (uint32_t)in->len << ILC_SHIFT | P_MASK);
+	} else {
+		ej_dpk(b, AJ_BIC, 0, AJ_R11, AJ_R11, 0xfe000000u | 0x01e00000u | 0x00180000u | M_MASK);
+		ej_dpk(b, AJ_ORR, 0, AJ_R11, AJ_R11, realfp << 25 | dst << 21 | (uint32_t)in->len << ILC_SHIFT | P_MASK);
+	}
 		aj_mov32(b, AJ_R1, in->a + 2 * in->len);
 	aj_str(b, AJ_R1, AJ_R4, EJ_OFS(g[0]));
 	aj_mov32(b, AJ_R1, op);
@@ -1250,18 +1384,28 @@ static ej_blk *ej_none(uint32_t pc, uint32_t fp, ej_blk *k)
 		if (s_ej_npool >= EJ_BLOCKS)
 			return NULL;
 		k = &s_ej_pool[s_ej_npool++];
-		const unsigned h = ((pc >> 1) ^ (pc >> 15) ^ fp * 0x9e5u) & (EJ_TAB - 1);
+		const unsigned h = EJ_HASH(pc);
 		k->next = s_ej_tab[h];
 		s_ej_tab[h] = k;
 	}
 	k->pc = pc;
-	k->fp = fp;
+	k->fp = s_ej_gen ? EJ_FPANY : fp;
 	k->code = NULL;
 	s_ej_fails++;
 	return k;
 }
 
 static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k);
+// a load at one of the driver's speedup pcs (e132xs_map_jitread: the handler sees the pc past the words read so far)
+static int ej_jr_pc(const e132xs_t *c, const ej_ins *in, const ej_memop *m)
+{
+	if (!c->rdj || !m->load)
+		return 0;
+	for (int i = 0; i < c->jr_npc; i++)
+		if (c->jr_pc[i] > in->a && c->jr_pc[i] <= in->a + 2 * in->len)
+			return 1;
+	return 0;
+}
 static ej_blk *ej_compile(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 {
 	const unsigned m = rbx_prof_enter(EJ_PA_MAKE);
@@ -1271,6 +1415,7 @@ static ej_blk *ej_compile(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 }
 static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 {
+	s_ej_gen = k ? k->fp == EJ_FPANY : !s_ej_nogen && (fp & 63) <= EJ_GENMAX;   // (made again: as it was)
 	const e132xs_page *p = &c->rd[pc >> E132XS_PAGE_SHIFT];
 	if (!p->base || (pc & 1))
 		return NULL;
@@ -1296,7 +1441,7 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 		if (a + 2 * in->len - pc > EJ_MAXB - 8 || (pc & p->mask) + (a + 2 * in->len - pc) > p->mask + 1)
 			break;   // (its words kept: within EJ_MAXB, inside the page's host block)
 		ej_memop m;
-		in->native = s_ej_nonative || last ? 0 : ej_native(NULL, in, fp) ? 1 : ej_memop_of(in, fp, &m) ? 2 :
+		in->native = s_ej_nonative || last ? 0 : ej_native(NULL, in, fp) ? 1 : ej_memop_of(in, fp, &m) && !ej_jr_pc(c, in, &m) ? 2 :
 		             ej_ends(in->op) == 1 && ej_branch_ok(c, in) ? 3 : ej_movlg_ok(in) ? 4 : ej_xm_ok(in, fp) ? 6 : ej_call_ok(in) ? 7 : (in->op >> 8) == 0xed ? 8 : 0;
 		if (!in->native && !last && !s_ej_nonative && ej_db_ok(c, in, fp)) {   // (DBcc: taken, its slot and leave)
 			in->native = 5;
@@ -1333,11 +1478,12 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 	aj_push_r4_r11_lr(&b);
 	aj_mov32(&b, AJ_R4, (uint32_t)(uintptr_t)c);
 	aj_mov32(&b, AJ_R5, (uint32_t)(uintptr_t)s_ej_ft);
-	aj_ldr(&b, AJ_R6, AJ_R4, EJ_OFS(rd));
+	aj_ldr(&b, AJ_R6, AJ_R4, c->rdj ? EJ_OFS(rdj) : EJ_OFS(rd));   // (the loads' table: e132xs_map_jitread)
 	aj_ldr(&b, AJ_R7, AJ_R4, EJ_OFS(wr));
 	aj_ldr(&b, AJ_R10, AJ_R4, EJ_OFS(lgw));
 	ej_sr_get(&b);   // (a chained block keeps r11: its body after this)
 	const unsigned body = b.n;
+	ej_rl(&b);
 	uint32_t live[EJ_MAXI];   // (the flags read after each instruction before they are written again)
 	{
 		uint32_t l = 0xf;   // (the block's end)
@@ -1388,7 +1534,7 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 			continue;
 		case 5: {
 			ej_ins d;   // (its delay slot)
-			d.a = in->a + 2;
+			d.a = in->a + 2 * in->len;
 			d.op = pr16(c, d.a);
 			d.w1 = pr16(c, d.a + 2);
 			d.w2 = pr16(c, d.a + 4);
@@ -1442,14 +1588,14 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 	}
 	if (!k) {
 		k = &s_ej_pool[s_ej_npool++];
-		const unsigned h = ((pc >> 1) ^ (pc >> 15) ^ fp * 0x9e5u) & (EJ_TAB - 1);
+		const unsigned h = EJ_HASH(pc);
 		k->next = s_ej_tab[h];
 		s_ej_tab[h] = k;
 		s_ej_made++;
 	} else
 		s_ej_remade++;
 	k->pc = pc;
-	k->fp = fp;
+	k->fp = s_ej_gen ? EJ_FPANY : fp;
 	k->base = p->base;
 	k->ofs = (pc & p->mask) & ~3u;
 	k->nb = (uint16_t)((((a - 1) & p->mask) | 3) + 1 - k->ofs);
@@ -1460,8 +1606,11 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 		k->nnat += (uint16_t)(ins[j].native != 0);
 	k->nh = 0;
 	for (unsigned j = 0; j < n; j++)
-		if (!ins[j].native)
+		if (!ins[j].native) {
+			if (s_ej_hpa)
+				s_ej_hpa[(size_t)(k - s_ej_pool) * EJ_MAXI + k->nh] = ins[j].a;
 			k->hop[k->nh++] = (uint8_t)(ins[j].op >> 8);
+		}
 	for (unsigned j = 0; j < n && ins[j].native; j++)
 		k->need += ins[j].ncyc;
 	k->words = s_ej_words + s_ej_nwords;
@@ -1476,8 +1625,23 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 	return k;
 }
 
+static void ej_peek(void)
+{
+	if (s_ej_c && s_ej_c->rd && getenv("E1_PEEK")) {   // (E1_PEEK=addr,halfwords: the code there, at the end)
+		unsigned pa = 0, pn = 0;
+		sscanf(getenv("E1_PEEK"), "%x,%x", &pa, &pn);
+		for (unsigned i = 0; i < pn; i += 8) {
+			char line[128];
+			int o = 0;
+			for (unsigned j = i; j < pn && j < i + 8; j++)
+				o += snprintf(line + o, sizeof(line) - (size_t)o, " %04x", (unsigned)pr16(s_ej_c, pa + 2 * j));
+			rbx_log("e1 peek %08x:%s", pa + 2 * i, line);
+		}
+	}
+}
 static void ej_exit(void)
 {
+	ej_peek();
 	free(s_ej_pool);
 	free(s_ej_tab);
 	free(s_ej_buf);
@@ -1491,6 +1655,8 @@ static void ej_exit(void)
 	s_ej_lgw = NULL;
 	free(s_ej_slots);
 	s_ej_slots = NULL;
+	free(s_ej_sgen);
+	s_ej_sgen = NULL;
 	s_ej_pool = NULL;
 	s_ej_tab = NULL;
 	s_ej_buf = NULL;
@@ -1516,9 +1682,9 @@ static int ej_run_(e132xs_t *c)
 		s_ej_why0[2]++;
 		return 0;
 	}
-	const unsigned h = ((pc >> 1) ^ (pc >> 15) ^ fp * 0x9e5u) & (EJ_TAB - 1);
+	const unsigned h = EJ_HASH(pc);
 	ej_blk *k = s_ej_tab[h];
-	while (k && (k->pc != pc || k->fp != fp))
+	while (k && (k->pc != pc || !EJ_FITS(k, fp)))
 		k = k->next;
 	const e132xs_page *p = &c->rd[pc >> E132XS_PAGE_SHIFT];
 	if (!k) {
@@ -1547,8 +1713,13 @@ static int ej_run_(e132xs_t *c)
 	if (s_ej_stat) {
 		s_ej_ins += k->n;
 		s_ej_nat += k->nnat;
-		for (unsigned j = 0; j < k->nh; j++)
+		for (unsigned j = 0; j < k->nh; j++) {
 			s_ej_hop[k->hop[j]]++;
+			if (s_ej_hpa) {
+				const uint32_t ha = s_ej_hpa[(size_t)(k - s_ej_pool) * EJ_MAXI + j];
+				ej_pa_count(ha, pr16(c, ha), 0);
+			}
+		}
 	}
 	rbx_prof_set(EJ_PA_BLOCK);
 	s_ej_link = NULL;
@@ -1556,11 +1727,11 @@ static int ej_run_(e132xs_t *c)
 	ej_blk **const slot = s_ej_link;
 	if (slot) {   // (an exit not linked yet: to the block at the pc it left at, when there is one)
 		const uint32_t npc = PC, nfp = GET_FP;
-		const unsigned h2 = ((npc >> 1) ^ (npc >> 15) ^ nfp * 0x9e5u) & (EJ_TAB - 1);
+		const unsigned h2 = EJ_HASH(npc);
 		ej_blk *t = s_ej_tab[h2];
-		while (t && (t->pc != npc || t->fp != nfp))
+		while (t && (t->pc != npc || !EJ_FITS(t, nfp)))
 			t = t->next;
-		if (t && t->code) {
+		if (t && t->code && (t->fp == EJ_FPANY || !(s_ej_sgen[(slot - s_ej_slots) >> 3] >> ((slot - s_ej_slots) & 7) & 1))) {
 			*slot = t;
 			s_ej_chains++;
 		}

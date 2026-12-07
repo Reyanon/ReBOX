@@ -9,17 +9,29 @@
 #include "gen/cclimber.inc"
 #include "gen/terracre.inc"
 #include "gen/galivan.inc"
+#include "gen/magmax.inc"
+#include "gen/cop01.inc"
+#include "gen/wiping.inc"
+#include "gen/seicross.inc"
 
 extern const rbx_driver rbx_drv_armedf;
 extern const rbx_driver rbx_drv_cclimber;
 extern const rbx_driver rbx_drv_terracre;
 extern const rbx_driver rbx_drv_galivan;
+extern const rbx_driver rbx_drv_magmax;
+extern const rbx_driver rbx_drv_cop01;
+extern const rbx_driver rbx_drv_wiping;
+extern const rbx_driver rbx_drv_seicross;
 
 static const rbx_board_tab s_boards[] = {
 	{ armedf_games, ARMEDF_GAME_COUNT, &rbx_drv_armedf },
 	{ cclimber_games, CCLIMBER_GAME_COUNT, &rbx_drv_cclimber },
 	{ terracre_games, TERRACRE_GAME_COUNT, &rbx_drv_terracre },
 	{ galivan_games, GALIVAN_GAME_COUNT, &rbx_drv_galivan },
+	{ magmax_games, MAGMAX_GAME_COUNT, &rbx_drv_magmax },
+	{ cop01_games, COP01_GAME_COUNT, &rbx_drv_cop01 },
+	{ wiping_games, WIPING_GAME_COUNT, &rbx_drv_wiping },
+	{ seicross_games, SEICROSS_GAME_COUNT, &rbx_drv_seicross },
 };
 
 static const char *const s_groups[] = { "Nichibutsu", "Terra Cresta", "Galivan" };

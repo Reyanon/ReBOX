@@ -784,7 +784,8 @@ int m6809_step(m6809_t *c)
 
 void m6809_run_until(m6809_t *c, int64_t target)
 {
-	while (c->cycles < target) {
+	c->stop = 0;
+	while (c->cycles < target && !c->stop) {
 		if (!c->wait && !pending(c)) {   // (the usual case: one instruction, as m6809_step does it)
 			execute(c);
 			continue;

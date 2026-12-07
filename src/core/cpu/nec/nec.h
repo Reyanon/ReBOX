@@ -1,4 +1,4 @@
-/*  NEC V30 / V33 / V35 interpreter. Ported from MAME src/devices/cpu/nec (nec.cpp, necinstr.hxx, necmacro.h, necea.h,
+/*  NEC V20 / V30 / V33 / V35 interpreter. Ported from MAME src/devices/cpu/nec (nec.cpp, necinstr.hxx, necmacro.h, necea.h,
     necmodrm.h, v25.cpp, v25instr.hxx, v25sfr.cpp; BSD-3-Clause, copyright-holders: Bryan McPhail, Alex W. Jackson), the
     cycle counts and the prefetch model as MAME's. Opcode decryption tables: irem_cpu.h. See nec.c.
     This file is part of ReBOX. GPL-2.0-or-later.
@@ -12,7 +12,7 @@
 extern "C" {
 #endif
 
-enum { NEC_V30, NEC_V33, NEC_V35 };
+enum { NEC_V30, NEC_V33, NEC_V35, NEC_V20 };   // (V20: the V30 with an 8-bit bus, MAME v20_device)
 
 // lines of nec_set_input (MAME execute_set_input)
 enum { NEC_LINE_IRQ, NEC_LINE_NMI, NEC_LINE_INTP0, NEC_LINE_INTP1, NEC_LINE_INTP2, NEC_LINE_POLL };

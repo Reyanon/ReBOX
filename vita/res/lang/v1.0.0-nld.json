@@ -1,0 +1,15 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Details": "Details",
+  "Author": "Maker",
+  "Minimum version": "Minimale versie",
+  "Size": "Grootte",
+  "Install": "Installeren",
+  "Delete": "Verwijderen",
+  "Delete %s?": "%s verwijderen?",
+  "No description": "Geen beschrijving"
+ }
+}

@@ -1,7 +1,7 @@
 /*  SNK Neo Geo MVS. Ported from MAME src/mame/snk/neogeo.cpp, neogeo_v.cpp, neogeo_spr.cpp (BSD-3-Clause,
     copyright-holders: Bryan McPhail, Ernesto Corvi, Andrew Prime, Zsolt Vasvari), the uPD4990A from
     src/devices/machine/upd1990a.cpp (BSD-3-Clause, copyright-holders: Curt Coder) and the cartridge devices of
-    src/devices/bus/neogeo (BSD-3-Clause).
+    src/devices/bus/neogeo (BSD-3-Clause); the JAMMA PCB sets of src/mame/snk/neopcb.cpp (same license and authors).
     A 68000 at 12 MHz with the MVS BIOS, a Z80 at 4 MHz (the cartridge's banks: NEO-ZMC), a YM2610; the LSPC: 381
     sprites of 16 pixel columns with zoom (96 a line), the 8x8 fixed layer, 2 palette banks of 4096 colours with a
     shadow, the display position IRQ. MAME draws each line at the start of the next one from the video RAM of that
@@ -16,8 +16,10 @@
 #include "../../sound/rbx_ym.h"
 #include "../../rbx_core.h"
 #include "../machine/neoprot.h"
+#include "../machine/neoboot.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -39,15 +41,24 @@ enum { Q_SHADOW = 0, Q_CART_VECTORS = 1, Q_CART_AUDIO = 5, Q_SRAM_UNLOCK = 6, Q_
 enum { IRQ2_ENABLE = 4, IRQ2_LOAD_RELATIVE = 5, IRQ2_AUTOLOAD_VBLANK = 6, IRQ2_AUTOLOAD_REPEAT = 7 };
 
 // the cartridges (the machine configurations of neogeo.cpp, their slot defaults in src/devices/bus/neogeo)
-enum { C_ROM, C_FATFURY2, C_KOF98, C_MSLUGX, C_CMC42, C_CMC50, C_SMA, C_PCM2, C_K2K2, C_PVC };
+enum { C_ROM, C_FATFURY2, C_KOF98, C_MSLUGX, C_CMC42, C_CMC50, C_SMA, C_PCM2, C_K2K2, C_PVC, C_BOOT };
 enum { P_NONE, P_KOF99, P_GAROU, P_GAROUH, P_MSLUG3, P_MSLUG3A, P_KOF2000,   // (SMA)
        P_KOF2002, P_SAMSHO5, P_SAMSH5SP,                                     // (K2K2: the P ROM)
-       P_MSLUG5, P_SVC, P_KOF2003, P_KOF2003H };                             // (PVC)
+       P_MSLUG5, P_SVC, P_KOF2003, P_KOF2003H, P_KF2K3PCB };                 // (PVC)
+// the JAMMA PCBs (neopcb.cpp): the extra scrambles, the BIOS
+enum { PCB_NONE, PCB_SVC, PCB_KF2K3 };
+// the bootleg carts (src/devices/bus/neogeo/boot_*.cpp, sbp.cpp: their decrypt_all and handlers)
+enum { B_SVCBOOT = 1, B_SVCPLUS, B_SVCPLUSA, B_SVCSPLUS, B_GAROUBL, B_KOF97ORO, B_KF10THEP, B_KF2K5UNI, B_KOF2K4SE,
+       B_LANS2004, B_SAMSHO5B, B_MSLUG3B6, B_MS5PLUS, B_MSLUG5B, B_KOG, B_KOF2002B, B_KF2K2MP, B_KF2K2MP2, B_KF2K3BL,
+       B_KF2K3PL, B_KF2K3UPL, B_CTHD2K3, B_CT2K3SP, B_CT2K3SA, B_MATRIMBL, B_KOF10TH, B_SBP, B_JOCKEYGP, B_VLINER };
+// their handlers at 0x200000 .. 0x2fffff (neogeo_base_state::set_slot_idx)
+enum { BK_STD, BK_PVC, BK_MS5P, BK_KF2K3, BK_CTHD, BK_KOF10TH };
 typedef struct {
 	const char *machine;
 	uint8_t type, prot, key, fixbank;   // fixbank: the fixed layer banks (1 Garou, 2 KoF 2000)
 	int8_t pcm2;                        // NEO-PCM2: the address lines (> 0) or the swap table (< 0: -1 - value)
 	uint8_t m1, sfix;                   // the CMC50 M1; the S data from the sprites
+	uint8_t pcb;                        // PCB_ (svcpcb / ms5pcb: two BIOSes picked by the DSW; kf2k3pcb: a 512 KB one)
 } cart_t;
 static const cart_t s_carts[] = {
 	{ "neobase", C_ROM, 0, 0, 0, 0, 0, 0 },
@@ -84,18 +95,61 @@ static const cart_t s_carts[] = {
 	{ "svc", C_PVC, P_SVC, NEO_SVC_GFX_KEY, 2, -1 - 3, 1, 1 },
 	{ "kof2003", C_PVC, P_KOF2003, NEO_KOF2003_GFX_KEY, 2, -1 - 5, 1, 1 },
 	{ "kof2003h", C_PVC, P_KOF2003H, NEO_KOF2003_GFX_KEY, 2, -1 - 5, 1, 1 },
-	{ NULL, 0, 0, 0, 0, 0, 0, 0 },
+	// (the JAMMA PCBs: the PVC carts' handlers, the fixed layer banks of KoF 2000)
+	{ "neopcb:ms5pcb", C_PVC, P_MSLUG5, NEO_MSLUG5_GFX_KEY, 2, -1 - 2, 1, 1, PCB_SVC },
+	{ "neopcb:svcpcb", C_PVC, P_SVC, NEO_SVC_GFX_KEY, 2, -1 - 3, 1, 1, PCB_SVC },
+	{ "neopcb:kf2k3pcb", C_PVC, P_KF2K3PCB, NEO_KOF2003_GFX_KEY, 2, -1 - 5, 1, 1, PCB_KF2K3 },
+	// (the bootlegs: the fixed layer banks of get_fixed_bank_type, the rest in boot_decrypt)
+	{ "svcboot", C_BOOT, B_SVCBOOT, 0, 0, 0, 0, 0 },
+	{ "svcplus", C_BOOT, B_SVCPLUS, 0, 0, 0, 0, 0 },
+	{ "svcplusa", C_BOOT, B_SVCPLUSA, 0, 0, 0, 0, 0 },
+	{ "svcsplus", C_BOOT, B_SVCSPLUS, 0, 0, 0, 0, 0 },
+	{ "garoubl", C_BOOT, B_GAROUBL, 0, 0, 0, 0, 0 },
+	{ "kof97oro", C_BOOT, B_KOF97ORO, 0, 0, 0, 0, 0 },
+	{ "kf10thep", C_BOOT, B_KF10THEP, 0, 0, 0, 0, 0 },
+	{ "kf2k5uni", C_BOOT, B_KF2K5UNI, 0, 0, 0, 0, 0 },
+	{ "kof2k4se", C_BOOT, B_KOF2K4SE, 0, 0, 0, 0, 0 },
+	{ "lans2004", C_BOOT, B_LANS2004, 0, 0, 0, 0, 0 },
+	{ "samsho5b", C_BOOT, B_SAMSHO5B, 0, 0, 0, 0, 0 },
+	{ "mslug3b6", C_BOOT, B_MSLUG3B6, 0, 0, 0, 0, 0 },
+	{ "ms5plus", C_BOOT, B_MS5PLUS, 0, 1, 0, 0, 0 },
+	{ "mslug5b", C_BOOT, B_MSLUG5B, 0, 0, 0, 0, 0 },
+	{ "kog", C_BOOT, B_KOG, 0, 0, 0, 0, 0 },
+	{ "kof2002b", C_BOOT, B_KOF2002B, 0, 0, 0, 0, 0 },
+	{ "kf2k2mp", C_BOOT, B_KF2K2MP, 0, 0, 0, 0, 0 },
+	{ "kf2k2mp2", C_BOOT, B_KF2K2MP2, 0, 0, 0, 0, 0 },
+	{ "kf2k3bl", C_BOOT, B_KF2K3BL, 0, 0, 0, 0, 0 },
+	{ "kf2k3pl", C_BOOT, B_KF2K3PL, 0, 0, 0, 0, 0 },
+	{ "kf2k3upl", C_BOOT, B_KF2K3UPL, 0, 0, 0, 0, 0 },
+	{ "cthd2k3", C_BOOT, B_CTHD2K3, 0, 0, 0, 0, 0 },
+	{ "ct2k3sp", C_BOOT, B_CT2K3SP, 0, 0, 0, 0, 0 },
+	{ "ct2k3sa", C_BOOT, B_CT2K3SA, 0, 0, 0, 0, 0 },
+	{ "matrimbl", C_BOOT, B_MATRIMBL, 0, 2, 0, 0, 0 },
+	{ "kof10th", C_BOOT, B_KOF10TH, 0, 0, 0, 0, 0 },
+	{ "sbp", C_BOOT, B_SBP, 0, 0, 0, 0, 0 },
+	{ "jockeygp", C_BOOT, B_JOCKEYGP, 0, 1, 0, 0, 0 },   // (the CMC50 cart with RAM at 0x200000)
+	{ "vliner", C_BOOT, B_VLINER, 0, 0, 0, 0, 0 },       // (RAM at 0x200000, its own inputs)
+	{ NULL, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 static const cart_t *s_cart;
 static uint16_t s_kof98_default[2];
+static int s_bk;                 // the bootleg's handlers (BK_)
+static uint16_t *s_kof10th_ram2; // kof10th: the RAM bank A (0x10000 words: read at 0x0e0000, written at 0x200000)
+static struct {                  // the bootlegs' state (saved; their cartridge RAM is n.pvc_ram)
+	uint32_t special_bank;       // kof10th: the low ROM's bank (bytes)
+	uint16_t overlay, pad;       // kf2k3bl: the word at 0x058196
+} nb;
 
 // ---- ROMs ----
 static uint8_t *s_rom, *s_bios, *s_zrom, *s_zbios, *s_spr, *s_fix, *s_fixbios, *s_zoomy, *s_adpcma, *s_adpcmb;
 static uint32_t s_rom_size, s_bios_size, s_zrom_size, s_zbios_size, s_spr_size, s_fix_size, s_fixbios_size,
                 s_zoomy_size, s_adpcma_size, s_adpcmb_size;
+static const uint8_t *s_bios_view;   // the BIOS at 0xc00000 (svcpcb / ms5pcb: the half picked by the DSW)
+static uint32_t s_bios_view_size;
+static int s_bios_dsw;               // (the DSW's region bit the view was picked with)
 static uint32_t s_spr_mask;      // (the pixel address mask: the sprite data's size in pixels rounded up to a power of 2)
 static uint8_t s_page0[0x1000];  // 0x000000 .. 0x000fff: the vectors (BIOS or cartridge), then the cartridge
-static int s_port_dsw, s_port_system, s_port_audio, s_port_test, s_port_joy[2], s_port_start;
+static int s_port_dsw, s_port_system, s_port_audio, s_port_test, s_port_joy[2], s_port_start, s_port_in5, s_port_in6;
 
 // ---- the uPD4990A (serial mode, clocked by a 32768 Hz crystal) ----
 enum { RTC_HOLD = 0, RTC_SHIFT, RTC_TIME_SET, RTC_TIME_READ, RTC_TP_64HZ, RTC_TP_256HZ, RTC_TP_2048HZ, RTC_TP_4096HZ,
@@ -760,8 +814,41 @@ static void map_bank(void)
 	if (s_cart->type == C_FATFURY2)
 		for (uint32_t p = 0x200; p < 0x300; p++)
 			m68k_bus_cur->rd[p] = NULL;
-	else if (s_cart->type == C_MSLUGX || s_cart->type == C_SMA || s_cart->type == C_PVC)
+	else if (s_cart->type == C_MSLUGX || s_cart->type == C_SMA || s_cart->type == C_PVC ||
+	         (s_cart->type == C_BOOT && (s_bk == BK_PVC || s_bk == BK_KF2K3 || s_bk == BK_KOF10TH)))
 		m68k_bus_cur->rd[0x2fe] = m68k_bus_cur->rd[0x2ff] = NULL;
+	else if (s_cart->type == C_BOOT && s_bk == BK_MS5P)
+		m68k_bus_cur->rd[0x2ff] = NULL;
+	else if (s_cart->type == C_BOOT && (s_cart->prot == B_JOCKEYGP || s_cart->prot == B_VLINER)) {
+		m68k_bus_map(0x200000, 0x201fff, n.pvc_ram, 0x2000, 1, 1);   // (the cart's RAM: ram_r / ram_w, in n.pvc_ram)
+		if (s_cart->prot == B_VLINER)   // (the ports IN5 at 0x280000, IN6 at 0x2c0000)
+			m68k_bus_cur->rd[0x280] = m68k_bus_cur->rd[0x2c0] = NULL;
+	}
+}
+static void boot_map_low(void)   // the bootlegs' handlers below 0x100000 (their pages read through main_r16)
+{
+	if (s_cart->type != C_BOOT)
+		return;
+	switch (s_cart->prot) {
+	case B_KF2K3BL: case B_KF2K3UPL:   // (addon_r: the overlay at 0x058196)
+		m68k_bus_cur->rd[0x058196 >> M68K_PAGE_BITS] = NULL;
+		break;
+	case B_SBP:   // (the protection's view of 0x000200 .. 0x001fff: page 0 in set_vectors)
+		m68k_bus_cur->rd[0x001000 >> M68K_PAGE_BITS] = NULL;
+		break;
+	case B_KOF10TH:   // (read_lorom_kof10th: 0x010000 .. 0x0dffff from the special bank; addon_r: the RAM bank A)
+		m68k_bus_map(0x010000, 0x0dffff, s_rom + nb.special_bank + 0x10000, 0xd0000, 1, 0);
+		m68k_bus_map(0x0e0000, 0x0fffff, s_kof10th_ram2, 0x20000, 1, 0);
+		break;
+	}
+}
+static uint16_t boot_low_r16(uint32_t a)   // (the pages of boot_map_low)
+{
+	if ((s_cart->prot == B_KF2K3BL || s_cart->prot == B_KF2K3UPL) && a == 0x058196)
+		return nb.overlay;
+	if (s_cart->prot == B_SBP && a >= 0x200 && a < 0x2000)
+		return neo_sbp_lowrom(s_rom, a);
+	return a < s_rom_size ? *(const uint16_t *)(s_rom + a) : 0xffff;
 }
 static uint16_t bank_rom16(uint32_t a)   // the banked ROM behind a cartridge handler
 {
@@ -772,11 +859,27 @@ static uint16_t bank_rom16(uint32_t a)   // the banked ROM behind a cartridge ha
 	const uint32_t o = rbx_wrap((a - 0x200000), size);
 	return *(const uint16_t *)(s_rom + base + (o & ~1u));
 }
+static void map_bios(void)   // 0xc00000 .. 0xcfffff: the BIOS mirrored (install_banked_bios: the DSW's SW:3 picks the half)
+{
+	s_bios_view = s_bios;
+	s_bios_view_size = s_bios_size < 0x20000 ? s_bios_size : 0x20000;
+	s_bios_dsw = s_port_dsw >= 0 ? (int)(rbx_port_read(s_port_dsw) & 4) : 0;
+	if (s_cart->pcb == PCB_SVC && s_bios_size >= 0x40000)
+		s_bios_view = s_bios + (s_bios_dsw ? 0 : 0x20000);   // (Japan: entry 0, Asia: entry 1)
+	else if (s_cart->pcb == PCB_KF2K3 && s_bios_size >= 0x80000)
+		s_bios_view_size = 0x80000;
+	for (uint32_t m = 0xc00000; m < 0xd00000; m += s_bios_view_size >= 0x20000 ? s_bios_view_size : 0x20000)
+		m68k_bus_map(m, m + (s_bios_view_size >= 0x20000 ? s_bios_view_size : 0x20000) - 1, (uint8_t *)s_bios_view,
+		             s_bios_view_size, 1, 0);
+}
 static void set_vectors(void)   // the system latch Q1: the vectors from the cartridge or the BIOS
 {
 	memcpy(s_page0, s_rom, sizeof(s_page0));
+	if (s_cart->type == C_BOOT && s_cart->prot == B_SBP)   // (sbp protection_r from 0x000200)
+		for (uint32_t a = 0x200; a < sizeof(s_page0); a += 2)
+			*(uint16_t *)(s_page0 + a) = neo_sbp_lowrom(s_rom, a);
 	if (!((n.latch >> Q_CART_VECTORS) & 1))
-		memcpy(s_page0, s_bios, 0x80);
+		memcpy(s_page0, s_bios_view, 0x80);
 	if (s_cart->type == C_KOF98) {   // (the overlay at 0x100: kof98_prot_device::protection_r)
 		uint16_t *w = (uint16_t *)(s_page0 + 0x100);
 		if (n.kof98_state == 1) {
@@ -895,8 +998,84 @@ static uint16_t cart_r16(uint32_t a)   // 0x200000 .. 0x2fffff where the cartrid
 		if (a >= 0x2fe000)
 			return n.pvc_ram[(a - 0x2fe000) >> 1];
 		break;
+	case C_BOOT:
+		if ((s_bk == BK_PVC || s_bk == BK_KF2K3 || s_bk == BK_KOF10TH) && a >= 0x2fe000)
+			return n.pvc_ram[(a - 0x2fe000) >> 1];
+		if (s_bk == BK_MS5P && a >= 0x2ffff0)   // (mslug5p_prot_r)
+			return 0xa0;
+		if (s_cart->prot == B_VLINER && (a == 0x280000 || a == 0x2c0000)) {
+			const int p = a == 0x280000 ? s_port_in5 : s_port_in6;
+			return p >= 0 ? (uint16_t)rbx_port_read(p) : 0xffff;
+		}
+		break;
 	}
 	return bank_rom16(a);
+}
+static int boot_w16(uint32_t a, uint16_t v, uint16_t mask)   // a bootleg's write at 0x200000 .. 0x2fffff: 1 if taken
+{
+	switch (s_bk) {
+	case BK_PVC:   // write_bankprot_pvc
+		if (a >= 0x2fe000) {
+			const int o = (int)((a - 0x2fe000) >> 1);
+			neo_pvc_w(n.pvc_ram, o, v, mask);
+			if (o >= 0xff8)
+				set_bank(neo_pvc_bank_base(n.pvc_ram));
+			return 1;
+		}
+		return 0;
+	case BK_KF2K3:   // write_bankprot_kf2k3bl
+		if (a >= 0x2fe000) {
+			uint32_t base;
+			if (neo_kf2k3bl_w(n.pvc_ram, (int)((a - 0x2fe000) >> 1), v, mask, s_cart->prot == B_KF2K3PL, &nb.overlay,
+			                  &base))
+				set_bank(base);
+			return 1;
+		}
+		return 0;
+	case BK_CTHD:   // (write_bankprot at 0x2ffff0 only)
+		if (a == 0x2ffff0) {
+			set_bank(neo_cthd2003_bank_base(v));
+			return 1;
+		}
+		return 0;
+	case BK_MS5P:   // write_bankprot_ms5p
+		if (a >= 0x2ffff0) {
+			const uint32_t o = (a - 0x2ffff0) >> 1;
+			if (o == 0 && v == 0xa0)
+				set_bank(0xa0);
+			else if (o == 2)
+				set_bank((uint32_t)(v >> 4) * 0x100000);   // (mslug5p_bank_base)
+			return 1;
+		}
+		return 0;
+	case BK_KOF10TH: {   // write_bankprot_kof10th: protection_w over all the range
+		const uint32_t o = (a - 0x200000) >> 1;
+		if (o < 0x40000 / 2) {
+			if (!n.pvc_ram[0xffe]) {   // (the RAM bank A)
+				uint16_t *r = &s_kof10th_ram2[o & 0xffff];
+				*r = (uint16_t)((*r & ~mask) | (v & mask));
+			} else if (s_fix && o < s_fix_size) {   // (the S data written on the fly)
+				const uint8_t d = (uint8_t)v;
+				s_fix[o] = (uint8_t)((d & 0xc0) | (d & 1) << 5 | (d & 0x1e) | (d & 0x20) >> 5);
+			}
+		} else if (o >= 0xfe000 / 2) {
+			if (o == 0xffff8 / 2 && n.pvc_ram[0xffc] != v) {   // (the special bank)
+				nb.special_bank = (v & 1) ? 0x800000 : 0x700000;
+				boot_map_low();
+			}
+			uint16_t *r = &n.pvc_ram[o & 0xfff];
+			*r = (uint16_t)((*r & ~mask) | (v & mask));
+		}
+		if (o == 0xffff0 / 2) {   // (the standard bank switch)
+			uint32_t bank = 0x100000 + ((uint32_t)(v & 7) << 20);
+			if (bank >= 0x700000)
+				bank = 0x100000;
+			set_bank(bank);
+		}
+		return 1;
+	}
+	}
+	return 0;
 }
 static uint16_t main_r16(uint32_t a)
 {
@@ -908,6 +1087,8 @@ static uint16_t main_r16(uint32_t a)
 	case 0x30: case 0x31:
 		if (a & 0x80)
 			return s_port_test >= 0 ? (uint16_t)rbx_port_read(s_port_test) : 0xff7f;
+		if (s_cart->type == C_BOOT && s_cart->prot == B_VLINER)   // (no edge connector: the DSW port, its joystick)
+			return s_port_dsw >= 0 ? (uint16_t)rbx_port_read(s_port_dsw) : 0xffff;
 		return (uint16_t)(inputs_p(1) << 8 | (s_port_dsw >= 0 ? (rbx_port_read(s_port_dsw) & 0xff) : 0xff));
 	case 0x32: case 0x33: {   // AUDIO_COIN: the coins, the uPD4990A's TP and data, the Z80's reply
 		const uint32_t custom = (uint32_t)n.rtc.tp << 6 | (uint32_t)rtc_data_out() << 7 | (uint32_t)n.snd_result << 8;
@@ -926,6 +1107,8 @@ static uint16_t main_r16(uint32_t a)
 			const uint32_t p1 = rbx_player_input(1), p2 = rbx_player_input(2);
 			ss = 0x0f & ~((p1 & RBX_IN_START) ? 1u : 0) & ~((p2 & RBX_IN_START) ? 4u : 0);
 		}
+		if (s_cart->type == C_BOOT && (s_cart->prot == B_JOCKEYGP || s_cart->prot == B_VLINER))
+			ss = 0x0f;   // (their SYSTEM ports: the start bits unknown, active low)
 		return (uint16_t)(0x00ff | ss << 8 | 0x7000 | 0x8000);
 	}
 	case 0x3c: case 0x3d:
@@ -939,6 +1122,8 @@ static uint16_t main_r16(uint32_t a)
 		return n.pal[((n.latch >> Q_PAL_BANK) & 1) * 0x1000 + ((a >> 1) & 0xfff)];
 	if (a >= 0x800000 && a < 0xc00000)   // (the memory card: none)
 		return 0xffff;
+	if (a < 0x100000 && s_cart->type == C_BOOT)
+		return boot_low_r16(a);
 	return unmapped_r();
 }
 static uint8_t main_r8(uint32_t a)
@@ -999,6 +1184,10 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 					set_bank(neo_pvc_bank_base(n.pvc_ram));
 				return;
 			}
+			break;
+		case C_BOOT:
+			if (boot_w16(a, v, mask))
+				return;
 			break;
 		}
 		if (a >= 0x2ffff0)
@@ -1165,9 +1354,15 @@ static void sound_line(void)
 	rtc_advance(rbx_line_cycles(&n.rtc_frac, 32768, FRAME_MHZ, LINES));
 }
 
+static void ngc_frame(void);
 static void ng_frame(void)
 {
+	ngc_frame();
 	rbx_audio.frame_mhz = FRAME_MHZ;
+	if (s_cart->pcb == PCB_SVC && s_port_dsw >= 0 && (int)(rbx_port_read(s_port_dsw) & 4) != s_bios_dsw) {
+		map_bios();   // (the DIP switch moved: the bank at once, the vectors at the next reset)
+		set_vectors();
+	}
 	n.frame0 = n.cyc;
 	for (int line = 0; line < LINES; line++) {
 		const int64_t t0 = n.frame0 + (int64_t)line * LINE_CYC;
@@ -1238,6 +1433,11 @@ static void ng_reset(void)
 	n.irq3 = 1;   // (an IRQ3 at power on, not on a reset)
 	n.sma_rng = 0x2345;
 	neo_proct0_reset(&n.ct0);
+	memset(&nb, 0, sizeof(nb));   // (the bootleg devices' reset)
+	map_bios();
+	if (s_kof10th_ram2)
+		memset(s_kof10th_ram2, 0, 0x20000);
+	boot_map_low();
 	s_logging = 0;
 	s_mix_n = 0;
 	s_pal_valid = 0;
@@ -1247,24 +1447,34 @@ static void ng_reset(void)
 // ---- init ----
 static void decode_sprites(void)   // neosprite_optimized_device's layout, packed: 16 pixels a row, 8 bytes
 {
+	// (pixel x of 8 from bit x of the 4 plane bytes; its nibble: x / 2's byte, the high one for odd x. A plane
+	// byte's bits spread to the nibbles' bit 0 by a table, the 4 planes OR'ed: the 8 pixels as a little-endian word)
+	uint32_t spread[256];
+	for (int b = 0; b < 256; b++) {
+		uint32_t v = 0;
+		for (int x = 0; x < 8; x++)
+			v |= (uint32_t)((b >> x) & 1) << (4 * x);
+		spread[b] = v;
+	}
 	for (uint32_t t = 0; t + 0x80 <= s_spr_size; t += 0x80) {
 		uint8_t *src = s_spr + t, out[0x80];
 		for (int y = 0; y < 16; y++) {
 			for (int half = 0; half < 2; half++) {
 				const int o = (half ? 0x00 : 0x40) | (y << 2);
-				for (int x = 0; x < 8; x += 2) {
-					uint8_t pv[2];
-					for (int k = 0; k < 2; k++) {
-						const int xx = x + k;
-						pv[k] = (uint8_t)(((src[o | 3] >> xx) & 1) << 3 | ((src[o | 1] >> xx) & 1) << 2 |
-						                  ((src[o | 2] >> xx) & 1) << 1 | ((src[o | 0] >> xx) & 1));
-					}
-					out[y * 8 + half * 4 + (x >> 1)] = (uint8_t)(pv[0] | pv[1] << 4);
-				}
+				const uint32_t w = spread[src[o | 0]] | spread[src[o | 2]] << 1 | spread[src[o | 1]] << 2 |
+				                   spread[src[o | 3]] << 3;
+				uint8_t *d = out + y * 8 + half * 4;
+				d[0] = (uint8_t)w;
+				d[1] = (uint8_t)(w >> 8);
+				d[2] = (uint8_t)(w >> 16);
+				d[3] = (uint8_t)(w >> 24);
 			}
 		}
 		memcpy(src, out, sizeof(out));
 	}
+}
+static void sprite_mask(void)
+{
 	uint32_t mask = 0xffffffff;
 	for (uint32_t bit = 0x80000000u; bit; bit >>= 1) {   // get_region_mask (in pixels: twice the bytes)
 		if ((s_spr_size * 2 - 1) & bit)
@@ -1314,8 +1524,10 @@ static void rgb_lookups(void)   // create_rgb_lookups (compute_resistor_weights,
 		}
 }
 
+static void ngc_exit(void);
 static void ng_exit(void)
 {
+	ngc_exit();
 	rbx_ym_exit(0);
 	free(s_mix_l);
 	free(s_mix_r);
@@ -1327,6 +1539,8 @@ static void ng_exit(void)
 	s_band_vram_hp = NULL;
 	free(s_pal_conv_hp);
 	s_pal_conv_hp = NULL;
+	free(s_kof10th_ram2);
+	s_kof10th_ram2 = NULL;
 }
 
 static const cart_t *cart_of(const char *machine)
@@ -1341,11 +1555,414 @@ static int ng_supported(const char *machine)
 	return cart_of(machine) != NULL;
 }
 
+static uint8_t *cart_region(const char *name, uint32_t *size)   // (the cartridge's region, or the PCB's of that name)
+{
+	char tag[48];
+	snprintf(tag, sizeof(tag), "cslot1:%s", name);
+	uint8_t *r = rbx_region(tag, size);
+	return r ? r : rbx_region(name, size);
+}
+
+// ---- the decrypted graphics cache (ADR-506) ----
+// The CMC carts (and the JAMMA PCBs) spend most of their loading on the sprites: the ROMs read, the PCB scramble, the
+// CMC decryption, the S data taken from them, the packing (kf2k3pcb on the Vita: 20 s). Their result, the packed
+// sprites and the fixed layer, is kept in <cache dir>rbx_<set>.ngc after the first run and given back to the core
+// as those regions' bytes the next time (rbx_driver.region_preload: their ROMs not even read). The key: the set, its
+// machine and the sprites' and fixed layer's ROM loads (CRCs, places) and sizes. The file is written off the
+// emulation thread a chunk a frame (the io worker's cpu1 job; without one, at the game's exit), its 32-byte header
+// last: a file cut short is never taken. A write that fails (no room) leaves nothing and is tried again next time.
+// The local device's data only (bytes from the user's ROMs). RBX_NG_NOCACHE=1: not read nor written
+#define NGC_CHUNK 0x100000
+// (ADR-521) the writes a quarter of that: each card write shorter, the worker (now in the background) back sooner.
+// At the exit the rest is written there when the writes so far say it takes at most NGC_EXIT_MS, else dropped
+#define NGC_WCHUNK 0x40000
+#define NGC_EXIT_MS 1000
+static struct {
+	const rbx_game *game;           // (the game the state below is of)
+	int state;                      // preload: 0 not looked at, 1 the file good, -1 none or bad
+	int posted;                     // a chunk given to the io worker
+	int got_spr, got_fix;           // regions given
+	uint64_t key;
+	uint32_t spr_size, fix_size;
+	char path[300];
+	// writing (the cpu1 job's: the emulation thread reads these only while the job is not busy)
+	int wr;                         // 0 nothing to write, 1 to do, 2 done (or failed)
+	FILE *fp;
+	uint32_t at, total;             // bytes written of the data (sprites then fixed)
+	uint64_t t0, wus, wmax;         // (the start; the time in the writes, and the longest one)
+	uint32_t wchunk;
+	char tmp[320];
+} s_ngc;
+static int s_gfx_cached;   // (this game's sprites and fixed layer came from the cache: no decryption, no packing)
+
+static int ngc_cacheable(const cart_t *c)
+{
+	return c && (c->type == C_CMC42 || c->type == C_CMC50 || c->type == C_SMA || c->type == C_PCM2 ||
+	             c->type == C_K2K2 || c->type == C_PVC) && !(getenv("RBX_NG_NOCACHE") && atoi(getenv("RBX_NG_NOCACHE")));
+}
+static int ngc_is(const char *name, const char *what)   // (the cart's region or the PCB's of that name)
+{
+	return !strcmp(name, what) || (!strncmp(name, "cslot1:", 7) && !strcmp(name + 7, what));
+}
+static uint64_t ngc_fnv(uint64_t h, const void *p, size_t n)
+{
+	const uint8_t *b = (const uint8_t *)p;
+	for (size_t i = 0; i < n; i++)
+		h = (h ^ b[i]) * 0x100000001b3ull;
+	return h;
+}
+static uint64_t ngc_key(const rbx_game *g, uint32_t *spr_size, uint32_t *fix_size)
+{
+	uint64_t h = ngc_fnv(0xcbf29ce484222325ull, "rbx ngc 1", 9);
+	h = ngc_fnv(h, g->set, strlen(g->set) + 1);
+	h = ngc_fnv(h, g->machine, strlen(g->machine) + 1);
+	*spr_size = *fix_size = 0;
+	int nreg = 0;
+	for (const rbx_rom_region *r = g->regions; r->name; r++, nreg++) {
+		const int spr = ngc_is(r->name, "sprites"), fix = ngc_is(r->name, "fixed");
+		if (!spr && !fix)
+			continue;
+		if (spr)
+			*spr_size = r->size;
+		else
+			*fix_size = r->size;
+		const uint32_t v[3] = { (uint32_t)spr, r->size, r->fill };
+		h = ngc_fnv(h, v, sizeof(v));
+		for (const rbx_rom_load *l = g->loads; l->op != RBX_ROM_END; l++)
+			if (l->region == nreg) {
+				const uint32_t w[8] = { l->op, l->offset, l->length, l->crc, l->group, l->skip, l->reverse, l->value };
+				h = ngc_fnv(h, w, sizeof(w));
+			}
+	}
+	return h;
+}
+extern const char *rbx_cache_dir(void);
+static int ng_region_preload(const rbx_game *g, const char *name, uint8_t *dst, uint32_t size)
+{
+	const int spr = ngc_is(name, "sprites"), fix = ngc_is(name, "fixed");
+	if (!spr && !fix)
+		return 0;
+	if (s_ngc.game != g) {
+		memset(&s_ngc, 0, sizeof(s_ngc));
+		s_ngc.game = g;
+	}
+	if (!s_ngc.state) {
+		s_ngc.state = -1;
+		const char *dir = rbx_cache_dir();
+		if (!dir || !ngc_cacheable(cart_of(g->machine)))
+			return 0;
+		s_ngc.key = ngc_key(g, &s_ngc.spr_size, &s_ngc.fix_size);
+		snprintf(s_ngc.path, sizeof(s_ngc.path), "%srbx_%s.ngc", dir, g->set);
+		FILE *f = fopen(s_ngc.path, "rb");
+		uint8_t h[32];
+		if (f && fread(h, 1, 32, f) == 32 && !memcmp(h, "RBXNGC1", 8) && !memcmp(h + 8, &s_ngc.key, 8) &&
+		    !memcmp(h + 16, &s_ngc.spr_size, 4) && !memcmp(h + 20, &s_ngc.fix_size, 4) && !fseek(f, 0, SEEK_END) &&
+		    ftell(f) == 32 + (long)s_ngc.spr_size + (long)s_ngc.fix_size)
+			s_ngc.state = 1;
+		if (f)
+			fclose(f);
+		if (s_ngc.state != 1)
+			return 0;
+	}
+	if (s_ngc.state != 1 || size != (spr ? s_ngc.spr_size : s_ngc.fix_size))
+		return 0;
+	const uint64_t t = rbx_clock_us();
+	FILE *f = fopen(s_ngc.path, "rb");
+	int ok = 0;
+	if (f) {
+		setvbuf(f, NULL, _IONBF, 0);
+		ok = !fseek(f, 32 + (spr ? 0 : (long)s_ngc.spr_size), SEEK_SET);
+		for (uint32_t at = 0; ok && at < size; at += NGC_CHUNK) {
+			const uint32_t n = size - at < NGC_CHUNK ? size - at : NGC_CHUNK;
+			ok = fread(dst + at, 1, n, f) == n;
+		}
+		fclose(f);
+	}
+	if (!ok) {
+		s_ngc.state = -1;   // (the other region from its ROMs: init sees the two do not match)
+		rbx_log("neogeo: gfx cache %s not read", s_ngc.path);
+		return 0;
+	}
+	if (spr)
+		s_ngc.got_spr = 1;
+	else
+		s_ngc.got_fix = 1;
+	rbx_log("neogeo init: gfx cache %s read %u ms (%u KB)", spr ? "sprites" : "fixed",
+	        (unsigned)((rbx_clock_us() - t) / 1000), (unsigned)(size >> 10));
+	return 1;
+}
+
+// the cache file a chunk at a time (the cpu1 job, or the exit); s_ngc.wr 2 when done or failed
+static void ngc_write_step(void)
+{
+	if (s_ngc.wr != 1)
+		return;
+	if (!s_ngc.fp) {
+		snprintf(s_ngc.tmp, sizeof(s_ngc.tmp), "%s.tmp", s_ngc.path);
+		static const uint8_t blank[32] = { 0 };
+		s_ngc.fp = fopen(s_ngc.tmp, "wb");
+		if (!s_ngc.fp || fwrite(blank, 1, 32, s_ngc.fp) != 32)
+			goto fail;
+		setvbuf(s_ngc.fp, NULL, _IONBF, 0);
+		s_ngc.at = 0;
+		s_ngc.total = s_ngc.spr_size + s_ngc.fix_size;
+		s_ngc.t0 = rbx_clock_us();
+	}
+	if (s_ngc.at < s_ngc.total) {
+		const uint32_t a = s_ngc.at;
+		const uint8_t *src = a < s_ngc.spr_size ? s_spr + a : s_fix + (a - s_ngc.spr_size);
+		const uint32_t end = a < s_ngc.spr_size ? s_ngc.spr_size : s_ngc.total;
+		if (!s_ngc.wchunk) {   // (RBX_NGC_WCHUNK=KB: the write size, for the device's A/B)
+			const char *e = getenv("RBX_NGC_WCHUNK");
+			s_ngc.wchunk = e && atoi(e) >= 16 && atoi(e) <= 4096 ? (uint32_t)atoi(e) << 10 : NGC_WCHUNK;
+		}
+		const uint32_t n = end - a < s_ngc.wchunk ? end - a : s_ngc.wchunk;
+		const uint64_t tw = rbx_clock_us();
+		if (fwrite(src, 1, n, s_ngc.fp) != n)
+			goto fail;
+		const uint64_t dw = rbx_clock_us() - tw;
+		s_ngc.wus += dw;
+		if (dw > s_ngc.wmax)
+			s_ngc.wmax = dw;
+		s_ngc.at += n;
+		if (s_ngc.at < s_ngc.total)
+			return;
+	}
+	{
+		uint8_t h[32];
+		memset(h, 0, sizeof(h));
+		memcpy(h, "RBXNGC1", 8);
+		memcpy(h + 8, &s_ngc.key, 8);
+		memcpy(h + 16, &s_ngc.spr_size, 4);
+		memcpy(h + 20, &s_ngc.fix_size, 4);
+		if (fseek(s_ngc.fp, 0, SEEK_SET) || fwrite(h, 1, 32, s_ngc.fp) != 32)
+			goto fail;
+		const int rc = fclose(s_ngc.fp);
+		s_ngc.fp = NULL;
+		remove(s_ngc.path);
+		if (rc || rename(s_ngc.tmp, s_ngc.path))
+			goto fail;
+		rbx_log("neogeo: gfx cache written %s (%u KB, %u ms; writes %u ms, longest %u ms, %u KB each)", s_ngc.path,
+		        (unsigned)(s_ngc.total >> 10), (unsigned)((rbx_clock_us() - s_ngc.t0) / 1000),
+		        (unsigned)(s_ngc.wus / 1000), (unsigned)(s_ngc.wmax / 1000), (unsigned)(s_ngc.wchunk >> 10));
+		s_ngc.wr = 2;
+		return;
+	}
+fail:
+	if (s_ngc.fp)
+		fclose(s_ngc.fp);
+	s_ngc.fp = NULL;
+	remove(s_ngc.tmp);
+	rbx_log("neogeo: gfx cache not written (%s, %u of %u KB)", s_ngc.path, (unsigned)(s_ngc.at >> 10),
+	        (unsigned)(s_ngc.total >> 10));
+	s_ngc.wr = 2;
+}
+static void ngc_frame(void)   // (the emulation thread: the next chunk to the io worker when it is free)
+{
+	if (rbx_cpu1_busy())
+		return;
+	if (s_ngc.wr == 1 && rbx_cpu1_post())
+		s_ngc.posted = 1;
+	else if (s_ngc.wr == 2 && s_ngc.posted) {   // (done: the worker back to its own place)
+		rbx_cpu1_set_background(0);
+		s_ngc.posted = 0;
+	}
+}
+static void ngc_exit(void)
+{
+	rbx_cpu1_set_job(NULL);   // (waits for a chunk being written)
+	rbx_cpu1_set_background(0);
+	if (s_ngc.wr == 1) {
+		// (cut short by the exit: the rest written here when the card's pace so far says it is quick, else dropped and
+		// made again next time)
+		const uint32_t left = s_ngc.total - s_ngc.at;
+		const uint64_t est_ms = s_ngc.fp && s_ngc.at ? (uint64_t)left * s_ngc.wus / s_ngc.at / 1000 : ~0ull;
+		if (s_ngc.posted && est_ms > NGC_EXIT_MS) {
+			if (s_ngc.fp)
+				fclose(s_ngc.fp);
+			s_ngc.fp = NULL;
+			remove(s_ngc.tmp);
+			rbx_log("neogeo: gfx cache not finished (%u of %u KB), dropped (the rest %d ms)", (unsigned)(s_ngc.at >> 10),
+			        (unsigned)(s_ngc.total >> 10), est_ms > 999999 ? -1 : (int)est_ms);
+		} else {   // (no io worker: here, whole)
+			const uint64_t t = rbx_clock_us();
+			while (s_ngc.wr == 1)
+				ngc_write_step();
+			if (s_ngc.posted)
+				rbx_log("neogeo: gfx cache finished at the exit (%u KB in %u ms, %u ms expected)", (unsigned)(left >> 10),
+				        (unsigned)((rbx_clock_us() - t) / 1000), (unsigned)est_ms);
+		}
+	}
+	memset(&s_ngc, 0, sizeof(s_ngc));
+}
+
+// decrypt_all of the bootleg carts (boot_*.cpp, sbp.cpp)
+static int boot_decrypt(void)
+{
+	uint8_t *const rom = s_rom, *const spr = s_spr, *const fix = s_fix;
+	const uint32_t rs = s_rom_size, ss = s_spr_size, fs = s_fix_size;
+	int rc = 0;
+	const int prot = s_cart->prot;
+	// (the sx_decrypt of a cart without its S ROM: none)
+#define SX(v) (fix ? neo_boot_sx_decrypt(fix, fs, (v)) : -1)
+	switch (prot) {
+	case B_KOF2002B: case B_KF2K2MP: case B_KF2K2MP2: case B_MS5PLUS: case B_JOCKEYGP: {   // (the CMC50's M1)
+		uint32_t csz;
+		uint8_t *crypt = rbx_region("cslot1:audiocrypt", &csz);
+		if (!crypt || neo_cmc50_m1_decrypt(crypt, csz, s_zrom, s_zrom_size))
+			return -1;
+		break;
+	}
+	}
+	switch (prot) {
+	case B_SVCBOOT:
+		rc |= neo_svcboot_px_decrypt(rom, rs);
+		rc |= neo_svcboot_cx_decrypt(spr, ss);
+		break;
+	case B_SVCPLUS:
+		rc |= neo_svcplus_px_decrypt(rom, rs);
+		rc |= neo_svcboot_cx_decrypt(spr, ss);
+		rc |= SX(1);
+		rc |= neo_svcplus_px_hack(rom, rs);
+		break;
+	case B_SVCPLUSA:
+		rc |= neo_svcplusa_px_decrypt(rom, rs);
+		rc |= neo_svcboot_cx_decrypt(spr, ss);
+		rc |= neo_svcplus_px_hack(rom, rs);
+		break;
+	case B_SVCSPLUS:
+		rc |= neo_svcsplus_px_decrypt(rom, rs);
+		rc |= SX(2);
+		rc |= neo_svcboot_cx_decrypt(spr, ss);
+		rc |= neo_svcsplus_px_hack(rom, rs);
+		break;
+	case B_GAROUBL:
+		rc |= SX(2);
+		rc |= neo_boot_cx_decrypt(spr, ss);
+		break;
+	case B_KOF97ORO:
+		rc |= neo_kof97oro_px_decode(rom, rs);
+		rc |= SX(1);
+		rc |= neo_boot_cx_decrypt(spr, ss);
+		break;
+	case B_KF10THEP:
+		rc |= neo_kf10thep_px_decrypt(rom, rs);
+		rc |= SX(1);
+		break;
+	case B_KF2K5UNI:
+		rc |= neo_kf2k5uni_px_decrypt(rom, rs);
+		rc |= fix ? neo_kf2k5uni_sx_decrypt(fix, fs) : -1;
+		rc |= neo_kf2k5uni_mx_decrypt(s_zrom, s_zrom_size);
+		break;
+	case B_KOF2K4SE:
+		rc |= neo_kof2k4se_decrypt_68k(rom, rs);
+		break;
+	case B_LANS2004:
+		rc |= neo_lans2004_decrypt_68k(rom, rs);
+		rc |= neo_lans2004_vx_decrypt(s_adpcma, s_adpcma_size);
+		rc |= SX(1);
+		rc |= neo_boot_cx_decrypt(spr, ss);
+		break;
+	case B_SAMSHO5B:
+		rc |= neo_samsho5b_px_decrypt(rom, rs);
+		rc |= neo_samsho5b_vx_decrypt(s_adpcma, s_adpcma_size);
+		rc |= SX(1);
+		rc |= neo_boot_cx_decrypt(spr, ss);
+		break;
+	case B_MSLUG3B6:
+		rc |= SX(2);
+		rc |= neo_cmc42_gfx_decrypt(spr, ss, NEO_MSLUG3_GFX_KEY);
+		break;
+	case B_MS5PLUS:
+		rc |= neo_cmc50_gfx_decrypt(spr, ss, NEO_MSLUG5_GFX_KEY);
+		rc |= neo_pcm2_swap(s_adpcma, s_adpcma_size, 2);
+		rc |= SX(1);
+		break;
+	case B_MSLUG5B:
+		rc |= neo_mslug5b_vx_decrypt(s_adpcma, s_adpcma_size);
+		rc |= SX(2);
+		rc |= neo_mslug5b_cx_decrypt(spr, ss);
+		break;
+	case B_KOG:
+		rc |= neo_kog_px_decrypt(rom, rs);
+		rc |= SX(1);
+		rc |= neo_boot_cx_decrypt(spr, ss);
+		// (the PCB's jumper read at 0x0ffffe, protection_r: the title in English)
+		*(uint16_t *)(rom + 0x0ffffe) = 0xff01;
+		break;
+	case B_KOF2002B:
+		rc |= neo_kof2002_decrypt_68k(rom, rs);
+		rc |= neo_pcm2_swap(s_adpcma, s_adpcma_size, 0);
+		rc |= neo_kof2002b_gfx_decrypt(spr, ss);
+		rc |= fix ? neo_kof2002b_gfx_decrypt(fix, fs < 0x20000 ? fs : 0x20000) : -1;
+		break;
+	case B_KF2K2MP:
+		rc |= neo_kf2k2mp_decrypt(rom, rs);
+		rc |= neo_pcm2_swap(s_adpcma, s_adpcma_size, 0);
+		rc |= SX(2);
+		rc |= neo_cmc50_gfx_decrypt(spr, ss, NEO_KOF2002_GFX_KEY);
+		break;
+	case B_KF2K2MP2:
+		rc |= neo_kf2k2mp2_px_decrypt(rom, rs);
+		rc |= neo_pcm2_swap(s_adpcma, s_adpcma_size, 0);
+		rc |= SX(1);
+		rc |= neo_cmc50_gfx_decrypt(spr, ss, NEO_KOF2002_GFX_KEY);
+		break;
+	case B_KF2K3BL: case B_KF2K3PL: case B_KF2K3UPL:
+		rc |= neo_cmc50_gfx_decrypt(spr, ss, NEO_KOF2003_GFX_KEY);
+		rc |= neo_pcm2_swap(s_adpcma, s_adpcma_size, 5);
+		if (prot == B_KF2K3PL)
+			rc |= neo_kf2k3pl_px_decrypt(rom, rs);
+		else if (prot == B_KF2K3UPL)
+			rc |= neo_kf2k3upl_px_decrypt(rom, rs);
+		rc |= SX(prot == B_KF2K3UPL ? 2 : 1);
+		break;
+	case B_CTHD2K3:
+		rc |= fix ? neo_cthd2003_decrypt(spr, ss, s_zrom, s_zrom_size, fix, fs) : -1;
+		rc |= neo_cthd2003_patch(rom, rs);
+		break;
+	case B_CT2K3SP:
+		rc |= fix ? neo_ct2k3sp_decrypt(spr, ss, s_zrom, s_zrom_size, fix, fs) : -1;
+		rc |= neo_cthd2003_patch(rom, rs);
+		break;
+	case B_CT2K3SA:
+		rc |= neo_ct2k3sa_decrypt(spr, ss, s_zrom, s_zrom_size);
+		rc |= neo_cthd2003_patch(rom, rs);   // (patch_ct2k3sa: the same)
+		break;
+	case B_MATRIMBL:
+		rc |= neo_kof2002_decrypt_68k(rom, rs);   // (matrim_decrypt_68k: the same)
+		if (fix)
+			neo_sfix_decrypt(spr, ss, fix, fs);   // (the text layer)
+		rc |= neo_matrimbl_decrypt(spr, ss, s_zrom, s_zrom_size);
+		break;
+	case B_KOF10TH:
+		rc |= neo_kof10th_decrypt(rom, rs);
+		break;
+	case B_SBP:
+		rc |= neo_sbp_patch(rom, rs);
+		break;
+	case B_VLINER:   // (rom.cpp: a plain cart with RAM)
+		break;
+	case B_JOCKEYGP:   // (cmc.cpp: not a bootleg)
+		rc |= neo_cmc50_gfx_decrypt(spr, ss, NEO_JOCKEYGP_GFX_KEY);
+		if (fix)
+			neo_sfix_decrypt(spr, ss, fix, fs);
+		break;
+	default:
+		return -1;
+	}
+#undef SX
+	return rc;
+}
+
 // decrypt_all of the cartridge (the P ROM in the MAME host-order layout, before the sprites are packed)
 static int cart_decrypt(void)
 {
 	const cart_t *c = s_cart;
 	int rc = 0;
+	if (c->type == C_BOOT)
+		return boot_decrypt();
+	uint64_t t = rbx_clock_us();
 	switch (c->type) {
 	case C_KOF98: rc = neo_kof98_decrypt_68k(s_rom, s_rom_size, s_kof98_default); break;
 	case C_SMA:
@@ -1370,25 +1987,58 @@ static int cart_decrypt(void)
 		case P_SVC: rc = neo_svc_px_decrypt(s_rom, s_rom_size); break;
 		case P_KOF2003: rc = neo_kof2003_decrypt_68k(s_rom, s_rom_size); break;
 		case P_KOF2003H: rc = neo_kof2003h_decrypt_68k(s_rom, s_rom_size); break;
+		case P_KF2K3PCB: rc = neo_kf2k3pcb_decrypt_68k(s_rom, s_rom_size); break;
 		}
 		break;
 	}
-	if (rc)
-		return rc;
+	// (each step's time and the one that fails in the log: the device's loading)
+#define STEP_DONE(name, failed)                                                                                         \
+	do {                                                                                                                \
+		const int f_ = (failed);                                                                                        \
+		const uint64_t t_ = rbx_clock_us();                                                                             \
+		if (f_) {                                                                                                       \
+			rbx_log("neogeo: %s failed (rom %u KB, bios %u KB, sprites %u KB)", name, (unsigned)(s_rom_size >> 10),      \
+			        (unsigned)(s_bios_size >> 10), (unsigned)(s_spr_size >> 10));                                        \
+			return -1;                                                                                                  \
+		}                                                                                                               \
+		rbx_log("neogeo init: %s %u ms", name, (unsigned)((t_ - t) / 1000));                                            \
+		t = t_;                                                                                                         \
+	} while (0)
+	STEP_DONE("P decryption", rc);
 	if (c->type == C_PVC && c->pcm2 < 0)   // (the PVC carts swap the V ROMs first)
-		rc |= neo_pcm2_swap(s_adpcma, s_adpcma_size, -1 - c->pcm2);
+		STEP_DONE("V swap", neo_pcm2_swap(s_adpcma, s_adpcma_size, -1 - c->pcm2));
+	if (c->pcb == PCB_KF2K3) {
+		STEP_DONE("SP1 size", s_bios_size < 0x80000);
+		STEP_DONE("SP1 decryption", neo_kf2k3pcb_sp1_decrypt((uint16_t *)s_bios));
+	}
 	if (c->m1) {
 		uint32_t csz;
-		uint8_t *crypt = rbx_region("cslot1:audiocrypt", &csz);
-		if (!crypt || neo_cmc50_m1_decrypt(crypt, csz, s_zrom, s_zrom_size))
-			return -1;
+		uint8_t *crypt = cart_region("audiocrypt", &csz);
+		STEP_DONE("M1 region", !crypt);
+		STEP_DONE("M1 decryption", neo_cmc50_m1_decrypt(crypt, csz, s_zrom, s_zrom_size));
 	}
+	if (c->pcb == PCB_KF2K3)   // (after the M1's decryption: its key is the encrypted ROM's sum)
+		for (uint32_t i = 0; i < 0x90000 && i < s_zrom_size; i++) {
+			const uint8_t v = s_zrom[i];   // bitswap<8>(v, 5, 6, 1, 4, 3, 0, 7, 2)
+			s_zrom[i] = (uint8_t)(((v >> 5) & 1) << 7 | ((v >> 6) & 1) << 6 | ((v >> 1) & 1) << 5 | ((v >> 4) & 1) << 4 |
+			                      ((v >> 3) & 1) << 3 | (v & 1) << 2 | ((v >> 7) & 1) << 1 | ((v >> 2) & 1));
+		}
+	if (c->pcb && !s_gfx_cached)
+		STEP_DONE("PCB gfx scramble", neo_pcb_gfx_decrypt(s_spr, s_spr_size, c->pcb == PCB_KF2K3));
 	const int cmc50 = c->type == C_CMC50 || c->type == C_PCM2 || c->type == C_K2K2 || c->type == C_PVC ||
 	                  (c->type == C_SMA && c->prot == P_KOF2000);
-	if (c->type == C_CMC42 || c->type == C_SMA || cmc50)
-		rc |= cmc50 ? neo_cmc50_gfx_decrypt(s_spr, s_spr_size, c->key) : neo_cmc42_gfx_decrypt(s_spr, s_spr_size, c->key);
-	if (c->sfix && s_fix)
-		neo_sfix_decrypt(s_spr, s_spr_size, s_fix, s_fix_size);
+	if ((c->type == C_CMC42 || c->type == C_SMA || cmc50) && !s_gfx_cached)
+		STEP_DONE("CMC gfx decryption",
+		          cmc50 ? neo_cmc50_gfx_decrypt(s_spr, s_spr_size, c->key) : neo_cmc42_gfx_decrypt(s_spr, s_spr_size, c->key));
+#undef STEP_DONE
+	if (!s_gfx_cached) {   // (the fixed layer's final bytes are in the cache too)
+		if (c->sfix && s_fix)
+			neo_sfix_decrypt(s_spr, s_spr_size, s_fix, s_fix_size);
+		if (c->pcb == PCB_SVC && s_fix)
+			neo_svcpcb_s1data_decrypt(s_fix, s_fix_size);
+		else if (c->pcb == PCB_KF2K3 && s_fix && s_fix_size == 0x100000 && s_spr_size >= 0x1080000)
+			neo_kf2k3pcb_s1data_decrypt(s_spr, s_spr_size, s_fix, s_fix_size);
+	}
 	if (c->type == C_PCM2)
 		neo_pcm2_decrypt(s_adpcma, s_adpcma_size, c->pcm2);
 	else if (c->type == C_K2K2 && c->pcm2 < 0)
@@ -1411,16 +2061,16 @@ static int ng_init(const rbx_game *g)
 		rbx_fail("%s: machine %s not emulated", g->set, g->machine);
 		return -1;
 	}
-	s_rom = rbx_region("cslot1:maincpu", &s_rom_size);
+	s_rom = cart_region("maincpu", &s_rom_size);
 	s_bios = rbx_region("mainbios", &s_bios_size);
-	s_zrom = rbx_region("cslot1:audiocpu", &s_zrom_size);
+	s_zrom = cart_region("audiocpu", &s_zrom_size);
 	s_zbios = rbx_region("audiobios", &s_zbios_size);
-	s_spr = rbx_region("cslot1:sprites", &s_spr_size);
-	s_fix = rbx_region("cslot1:fixed", &s_fix_size);
+	s_spr = cart_region("sprites", &s_spr_size);
+	s_fix = cart_region("fixed", &s_fix_size);
 	s_fixbios = rbx_region("fixedbios", &s_fixbios_size);
 	s_zoomy = rbx_region("spritegen:zoomy", &s_zoomy_size);
-	s_adpcma = rbx_region("cslot1:ymsnd:adpcma", &s_adpcma_size);
-	s_adpcmb = rbx_region("cslot1:ymsnd:adpcmb", &s_adpcmb_size);
+	s_adpcma = cart_region("ymsnd:adpcma", &s_adpcma_size);
+	s_adpcmb = cart_region("ymsnd:adpcmb", &s_adpcmb_size);
 	if (!s_adpcmb) {
 		s_adpcmb = s_adpcma;
 		s_adpcmb_size = s_adpcma_size;
@@ -1429,13 +2079,49 @@ static int ng_init(const rbx_game *g)
 		rbx_fail("%s: ROM regions missing", g->set);
 		return -1;
 	}
+	const uint64_t t_init = rbx_clock_us();
 	m68k_bus_swap16(s_rom, s_rom_size);
 	m68k_bus_swap16(s_bios, s_bios_size);
+	s_bk = BK_STD;
+	if (s_cart->type == C_BOOT)
+		switch (s_cart->prot) {
+		case B_SVCBOOT: case B_SVCSPLUS: s_bk = BK_PVC; break;
+		case B_MS5PLUS: s_bk = BK_MS5P; break;
+		case B_KF2K3BL: case B_KF2K3PL: case B_KF2K3UPL: s_bk = BK_KF2K3; break;
+		case B_CTHD2K3: case B_CT2K3SP: s_bk = BK_CTHD; break;
+		case B_KOF10TH: s_bk = BK_KOF10TH; break;
+		}
+	if (s_bk == BK_KOF10TH && !s_kof10th_ram2 && !(s_kof10th_ram2 = (uint16_t *)calloc(0x10000, sizeof(uint16_t)))) {
+		rbx_fail("%s: out of memory", g->set);
+		return -1;
+	}
+	// (ADR-506: the sprites and fixed layer given decrypted and packed from the cache, or made and then written to it)
+	if (s_ngc.game != g)
+		memset(&s_ngc, 0, sizeof(s_ngc));
+	s_gfx_cached = s_ngc.got_spr && (s_ngc.got_fix || !s_fix);
+	if (!s_gfx_cached && (s_ngc.got_spr || s_ngc.got_fix)) {   // (one read, the other not: neither usable)
+		remove(s_ngc.path);
+		rbx_fail("%s: graphics cache read failed, start the game again", g->set);
+		memset(&s_ngc, 0, sizeof(s_ngc));
+		return -1;
+	}
 	if (cart_decrypt()) {
 		rbx_fail("%s: decryption failed", g->set);
 		return -1;
 	}
-	decode_sprites();
+	if (!s_gfx_cached) {
+		const uint64_t t = rbx_clock_us();
+		decode_sprites();
+		rbx_log("neogeo init: sprite packing %u ms", (unsigned)((rbx_clock_us() - t) / 1000));
+	}
+	sprite_mask();
+	if (!s_gfx_cached && s_ngc.game == g && s_ngc.path[0] && s_ngc.spr_size == s_spr_size &&
+	    s_ngc.fix_size == (s_fix ? s_fix_size : 0)) {
+		s_ngc.wr = 1;   // (written from the first frames on, off this thread)
+		rbx_cpu1_set_job(ngc_write_step);
+		rbx_cpu1_set_background(1);   // (ADR-521: below the game's threads)
+		rbx_io_request();
+	}
 	rgb_lookups();
 	memset(&n, 0, sizeof(n));
 	m68k_init();
@@ -1449,10 +2135,10 @@ static int ng_init(const rbx_game *g)
 	m68k_bus_map(0x001000, 0x0fffff, s_rom + 0x1000, (s_rom_size < 0x100000 ? s_rom_size : 0x100000) - 0x1000, 1, 0);
 	for (uint32_t m = 0x100000; m < 0x200000; m += 0x10000)
 		m68k_bus_map(m, m + 0xffff, n.ram, 0x10000, 1, 1);
-	for (uint32_t m = 0xc00000; m < 0xd00000; m += 0x20000)
-		m68k_bus_map(m, m + 0x1ffff, s_bios, s_bios_size < 0x20000 ? s_bios_size : 0x20000, 1, 0);
 	for (uint32_t m = 0xd00000; m < 0xe00000; m += 0x10000)
 		m68k_bus_map(m, m + 0xffff, n.sram, 0x10000, 1, 0);
+	memset(&nb, 0, sizeof(nb));
+	boot_map_low();
 	s_port_dsw = rbx_port_find("DSW");
 	s_port_system = rbx_port_find("SYSTEM");
 	s_port_audio = rbx_port_find("AUDIO_COIN");
@@ -1460,6 +2146,8 @@ static int ng_init(const rbx_game *g)
 	s_port_joy[0] = rbx_port_find("JOY1");
 	s_port_joy[1] = rbx_port_find("JOY2");
 	s_port_start = rbx_port_find("START");
+	s_port_in5 = rbx_port_find("IN5");
+	s_port_in6 = rbx_port_find("IN6");
 	s_frames[0] = (frame_t *)calloc(1, sizeof(frame_t));
 	s_frames[1] = (frame_t *)calloc(1, sizeof(frame_t));
 	s_cur = s_frames[0];
@@ -1490,6 +2178,7 @@ static int ng_init(const rbx_game *g)
 		return -1;
 	}
 	ng_reset();
+	rbx_log("neogeo init: all %u ms", (unsigned)((rbx_clock_us() - t_init) / 1000));
 	return 0;
 }
 
@@ -1510,6 +2199,13 @@ static int ng_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "zram", s_zram, sizeof(s_zram));
 	rc |= rbx_state_io(ctx, "ymirq", &ymirq, sizeof(ymirq));
 	rc |= rbx_ym_state(0, ctx, load);
+	if (s_cart->type == C_BOOT)
+		rc |= rbx_state_io(ctx, "neoboot", &nb, sizeof(nb));
+	if (s_bk == BK_KOF10TH) {   // (the RAM bank A and the S data written on the fly)
+		rc |= rbx_state_io(ctx, "kof10th_ram2", s_kof10th_ram2, 0x20000);
+		if (s_fix)
+			rc |= rbx_state_io(ctx, "kof10th_fixed", s_fix, s_fix_size);
+	}
 	if (!rc && load) {
 		m68k_set_context(cpu);
 		z.read_byte = z_read;
@@ -1522,6 +2218,7 @@ static int ng_state(void *ctx, int load)
 		s_ym_irq = ymirq;
 		set_vectors();
 		map_bank();
+		boot_map_low();
 		{
 			const uint8_t *mainz = ((n.latch >> Q_CART_AUDIO) & 1) || !s_zbios ? s_zrom : s_zbios;
 			for (int p = 0; p < 0x80; p++)
@@ -1539,4 +2236,5 @@ static int ng_save(void *ctx) { return ng_state(ctx, 0); }
 static int ng_load(void *ctx) { return ng_state(ctx, 1); }
 
 const rbx_driver rbx_drv_neogeo = { "SNK Neo Geo", ng_init, ng_exit, ng_reset, ng_frame, ng_save, ng_load,
-                                    ng_supported, ng_render, ng_render_help };
+                                    ng_supported, ng_render, ng_render_help, NULL, NULL, NULL, NULL,
+                                    ng_region_preload };

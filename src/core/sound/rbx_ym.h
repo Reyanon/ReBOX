@@ -12,14 +12,14 @@
 extern "C" {
 #endif
 
-enum { RBX_YM2610, RBX_YM2610B, RBX_YM2203, RBX_YM2151, RBX_YM3526, RBX_YM3812, RBX_YM3438, RBX_YMF278B, RBX_YM2413, RBX_Y8950, RBX_YM2612 };
+enum { RBX_YM2610, RBX_YM2610B, RBX_YM2203, RBX_YM2151, RBX_YM3526, RBX_YM3812, RBX_YM3438, RBX_YMF278B, RBX_YM2413, RBX_Y8950, RBX_YM2612, RBX_YM2608, RBX_YMF262 };
 
 typedef struct {
 	int type;
 	uint32_t clock;
 	const uint8_t *adpcma; uint32_t adpcma_size;   // YM2610 sample ROMs (YMF278B: its wave ROM; Y8950: adpcmb)
 	const uint8_t *adpcmb; uint32_t adpcmb_size;
-	// route gains (MAME add_route) in 1/256: YM2610 [0] SSG, [1] FM L, [2] FM R; YM2203 [0..2] SSG, [3] FM; YM2151, YM3438, YM2612 [0] L, [1] R; YM2413 [0] melody, [1] rhythm; YM3526 / YM3812 / Y8950 / YMF278B [0]
+	// route gains (MAME add_route) in 1/256: YM2610 / YM2608 [0] SSG, [1] FM L, [2] FM R; YM2203 [0..2] SSG, [3] FM; YM2151, YM3438, YM2612 [0] L, [1] R; YM2413 [0] melody, [1] rhythm; YM3526 / YM3812 / Y8950 / YMF278B [0]; YMF262 [0] (mono: all four; stereo: A+C left) [1] (B+D right)
 	int gain[4];
 	void (*irq)(int state);                          // IRQ line changes
 	void (*port_a_write)(uint8_t data);              // YM2203 port A (bank switch)

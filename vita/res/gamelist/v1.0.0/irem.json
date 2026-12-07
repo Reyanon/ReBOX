@@ -1,0 +1,130 @@
+{
+"name":"Irem",
+"order":5,
+"games":[
+{
+"rompath":"/roms/bkungfu.zip",
+"title":"Beyond Kung-Fu (location test)",
+"board":"M62",
+"publisher":"Irem",
+"year":"1987",
+"genre":"Fighter",
+"port":"Irem M62 Battle Kung Fu",
+"marquee":"/marquee/bkungfu.png",
+"snap":"/snap/bkungfu.png",
+"video":"/video/bkungfu.mp4",
+"description":null
+},
+{
+"rompath":"/roms/hclimber.zip",
+"title":"Hill Climber",
+"board":"Classic",
+"publisher":"Irem",
+"year":"1992",
+"genre":"Electromechanical",
+"port":"Irem M102",
+"marquee":"/marquee/hclimber.png",
+"snap":"/snap/hclimber.png",
+"video":"/video/hclimber.mp4",
+"description":null
+},
+{
+"rompath":"/roms/matchit.zip",
+"title":"Match It",
+"board":"Classic",
+"publisher":"Tamtex",
+"year":"1989",
+"genre":"Tabletop",
+"marquee":"/marquee/matchit.png",
+"snap":"/snap/matchit.png",
+"video":"/video/matchit.mp4",
+"description":null
+},
+{
+"rompath":"/roms/matchitb.zip",
+"title":"Match It (bootleg)",
+"board":"Classic",
+"publisher":"Bootleg",
+"year":"1989",
+"genre":"Tabletop",
+"marquee":"/marquee/matchitb.png",
+"snap":"/snap/matchitb.png",
+"video":"/video/matchitb.mp4",
+"description":null
+},
+{
+"rompath":"/roms/poundfor.zip",
+"title":"Pound for Pound (World)",
+"board":"M72",
+"publisher":"Irem",
+"year":"1990",
+"genre":"Sports",
+"port":"Irem M72",
+"marquee":"/marquee/poundfor.png",
+"snap":"/snap/poundfor.png",
+"video":"/video/poundfor.mp4",
+"description":null
+},
+{
+"rompath":"/roms/shisen.zip",
+"title":"Shisensho - Joshiryo-Hen (Japan, set 1)",
+"board":"Classic",
+"publisher":"Tamtex",
+"year":"1989",
+"genre":"Tabletop",
+"marquee":"/marquee/shisen.png",
+"snap":"/snap/shisen.png",
+"video":"/video/shisen.mp4",
+"description":null
+},
+{
+"rompath":"/roms/shisena.zip",
+"title":"Shisensho - Joshiryo-Hen (Japan, set 2)",
+"board":"Classic",
+"publisher":"Tamtex",
+"year":"1989",
+"genre":"Tabletop",
+"marquee":"/marquee/shisena.png",
+"snap":"/snap/shisena.png",
+"video":"/video/shisena.mp4",
+"description":null
+},
+{
+"rompath":"/roms/sichuan2.zip",
+"title":"Sichuan II (bootleg, set 1)",
+"board":"Classic",
+"publisher":"Bootleg",
+"year":"1989",
+"genre":"Tabletop",
+"marquee":"/marquee/sichuan2.png",
+"snap":"/snap/sichuan2.png",
+"video":"/video/sichuan2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/sichuan2a.zip",
+"title":"Sichuan II (bootleg, set 2)",
+"board":"Classic",
+"publisher":"Bootleg",
+"year":"1989",
+"genre":"Tabletop",
+"marquee":"/marquee/sichuan2a.png",
+"snap":"/snap/sichuan2a.png",
+"video":"/video/sichuan2a.mp4",
+"description":null
+},
+{
+"rompath":"/roms/scumimon.zip",
+"title":"Slotters Club: Umi Monogatari",
+"board":"Classic",
+"publisher":"Irem",
+"year":"2000",
+"genre":"Gambling",
+"port":"Irem M119",
+"marquee":"/marquee/scumimon.png",
+"snap":"/snap/scumimon.png",
+"video":"/video/scumimon.mp4",
+"description":null
+}
+]
+}

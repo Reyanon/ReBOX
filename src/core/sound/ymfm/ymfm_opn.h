@@ -550,6 +550,9 @@ public:
 
 	// generate one sample of sound
 	void generate(output_data *output, uint32_t numsamples = 1);
+	// ReBOX: generate()'s clock count, ADPCM-B clocking (its status bits) and SSG sample index without the sound
+	// (rbx_ym: another chip makes it)
+	void clock_status(uint32_t numsamples = 1);
 
 protected:
 	// internal helpers

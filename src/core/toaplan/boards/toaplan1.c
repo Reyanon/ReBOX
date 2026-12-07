@@ -5,13 +5,15 @@
     pieces, the list buffered at the vblank), the video controller (two palettes, the IRQ enable); a Z80 at 3.5 MHz with
     a YM3812 reads the inputs and shares 2 KB with the 68000. 450x270 at 7 MHz (282 lines: outzone).
     rallybik: the SCU's sprites instead (16x16 from a RAM list buffered at the vblank, 4 priorities against the tiles).
-    (demonwld: TMS32010 DSP, vimana: HD647180 - not here.)
+    demonwld: the TMS32010 DSP (toaplan_dsp.cpp) halts the 68000 while it works on the 68000's RAM.
+    (vimana: HD647180 - not here.)
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
 #include "../../cpu/z80/z80.h"
+#include "../../cpu/tms320c1x/tms320c1x.h"
 #include "../../sound/rbx_ym.h"
 
 #include <stddef.h>
@@ -24,10 +26,10 @@
 #define VIS_W 320
 #define VIS_H 240
 
-enum { M_TRUXTON, M_HELLFIRE, M_ZEROWING, M_OUTZONE, M_RALLYBIK, M_COUNT };
-static const char *const s_mnames[M_COUNT] = { "truxton", "hellfire", "zerowing", "outzone", "rallybik" };
+enum { M_TRUXTON, M_HELLFIRE, M_ZEROWING, M_OUTZONE, M_RALLYBIK, M_DEMONWLD, M_COUNT };
+static const char *const s_mnames[M_COUNT] = { "truxton", "hellfire", "zerowing", "outzone", "rallybik", "demonwld" };
 
-enum { IO_FCU, IO_BCU, IO_VCTRL, IO_SHARED, IO_TOFS, IO_SNDRST, IO_NOP };
+enum { IO_FCU, IO_BCU, IO_VCTRL, IO_SHARED, IO_TOFS, IO_SNDRST, IO_DSPCTL, IO_NOP };
 typedef struct { uint32_t start, end; uint8_t kind; } io_range;
 #define IO_END { 0, 0, 0xff }
 static const io_range s_io_truxton[] = { { 0x0c0000, 0x0c0007, IO_FCU }, { 0x100000, 0x10001f, IO_BCU },
@@ -42,6 +44,9 @@ static const io_range s_io_outzone[] = { { 0x100000, 0x100007, IO_FCU }, { 0x140
 	{ 0x200000, 0x20001f, IO_BCU }, { 0x300000, 0x307fff, IO_VCTRL }, { 0x340000, 0x340007, IO_TOFS }, IO_END };
 static const io_range s_io_rallybik[] = { { 0x100000, 0x10001f, IO_BCU }, { 0x140000, 0x147fff, IO_VCTRL },
 	{ 0x180000, 0x180fff, IO_SHARED }, { 0x1c0000, 0x1c0003, IO_TOFS }, { 0x1c8000, 0x1c8001, IO_SNDRST }, IO_END };
+static const io_range s_io_demonwld[] = { { 0x400000, 0x407fff, IO_VCTRL }, { 0x600000, 0x600fff, IO_SHARED },
+	{ 0x800000, 0x80001f, IO_BCU }, { 0xa00000, 0xa00007, IO_FCU }, { 0xe00000, 0xe00007, IO_TOFS },
+	{ 0xe00008, 0xe00009, IO_SNDRST }, { 0xe0000a, 0xe0000b, IO_DSPCTL }, IO_END };
 
 static int s_m;
 static const io_range *s_io;
@@ -73,6 +78,18 @@ static struct toaplan1_state {   // (on the heap while the game runs, ADR-040)
 } *s_bp;
 #define b (*s_bp)
 static z80 s_z80;
+
+// demonwld's DSP interface (toaplan_dsp); not in the struct above so that the other boards' saves keep their size
+#define DSP_CLOCK 3500000   // (TMS320C10 at 14 MHz: a cycle is 4 clocks)
+static tms320c1x_t s_dsp;
+static uint16_t *s_dsprom;
+static struct {
+	uint8_t dsp_halted, dsp_bio, dsp_execute, main_halt;
+	uint32_t dsp_seg, dsp_addr;
+	int32_t main_debt;
+	int64_t dsp_t;
+	uint64_t dsp_frac;
+} s_dw;
 static uint8_t s_zram_dummy;
 static const uint8_t *s_zmap[256];
 static int s_ym_irq;
@@ -143,6 +160,7 @@ static inline uint8_t gpix(const uint8_t *g, uint32_t t, int x, int y)
 }
 
 static void z_start(void);
+static void dsp_int_w(int enable);
 
 // ---- the 68000's devices ----
 static int vpos(void) { return b.line; }
@@ -271,6 +289,10 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 		else if (o == 6 && (mask & 0xff00))
 			b.fcu_flip = (v >> 15) & 1;   // (the byte at 6: bit 7)
 		break;
+	case IO_DSPCTL:   // dsp_ctrl_w (the byte at 0xe0000b): bit 0 low runs the DSP
+		if (mask & 0xff)
+			dsp_int_w(!(v & 1));
+		break;
 	case IO_SNDRST:   // reset_sound_w(0): the Z80 and the YM reset
 		if ((mask & 0xff) && !(v & 0xff)) {
 			rbx_ym_reset(0);
@@ -284,6 +306,66 @@ static void main_w16(uint32_t a, uint16_t v) { main_w16m(a, v, 0xffff); }
 static void main_w8(uint32_t a, uint8_t v)
 {
 	main_w16m(a & ~1u, (a & 1) ? v : (uint16_t)(v << 8), (a & 1) ? 0x00ff : 0xff00);
+}
+
+// ---- demonwld's DSP (toaplan_dsp; the host RAM at 0xc00000) ----
+static void dsp_int_w(int enable)
+{
+	s_dw.dsp_halted = (uint8_t)!enable;
+	if (enable) {
+		tms320c1x_set_irq(&s_dsp, 1);
+		s_dw.main_halt = 1;
+		m68k_end_timeslice();
+	}
+}
+static uint16_t dsp_in(void *u, int port)
+{
+	(void)u;
+	if (port == 1 && s_dw.dsp_seg == 0xc00000)
+		return b.ram[(s_dw.dsp_addr >> 1) & 0x1fff];
+	return 0;
+}
+static void dsp_out(void *u, int port, uint16_t v)
+{
+	(void)u;
+	switch (port) {
+	case 0:   // dsp_addrsel_w
+		s_dw.dsp_seg = (uint32_t)(v & 0xe000) << 9;
+		s_dw.dsp_addr = (uint32_t)(v & 0x1fff) << 1;
+		break;
+	case 1: {   // dsp_w
+		int exec = 0;
+		if (s_dw.dsp_seg == 0xc00000) {
+			exec = s_dw.dsp_addr < 3 && v == 0;
+			b.ram[(s_dw.dsp_addr >> 1) & 0x1fff] = v;
+		}
+		s_dw.dsp_execute = (uint8_t)exec;
+		break;
+	}
+	case 3:   // dsp_bio_w
+		if (v & 0x8000)
+			s_dw.dsp_bio = 0;
+		if (v == 0) {
+			if (s_dw.dsp_execute) {
+				s_dw.main_halt = 0;
+				s_dw.dsp_execute = 0;
+			}
+			s_dw.dsp_bio = 1;
+		}
+		break;
+	}
+}
+static int dsp_bio(void *u) { (void)u; return s_dw.dsp_bio; }
+static void dsp_start(void)
+{
+	tms320c1x_init(&s_dsp);
+	s_dsp.rom = s_dsprom;
+	s_dsp.rom_mask = 0xfff;
+	s_dsp.ram_mask = 0xff;
+	s_dsp.in = dsp_in;
+	s_dsp.out = dsp_out;
+	s_dsp.bio = dsp_bio;
+	tms320c1x_reset(&s_dsp);
 }
 
 // ---- the Z80 (sound_map, the boards' I/O maps) ----
@@ -340,6 +422,17 @@ static uint8_t z_in(z80 *z, uint8_t port)
 		case 0x80: return port8(s_port_sys);
 		case 0x88: return port8(s_port_tjump);
 		case 0xa8: case 0xa9: return rbx_ym_read(0, port & 1);
+		}
+		break;
+	case M_DEMONWLD:
+		switch (port) {
+		case 0x00: case 0x01: return rbx_ym_read(0, port & 1);
+		case 0x20: return port8(s_port_tjump);
+		case 0x60: return port8(s_port_sys);
+		case 0x80: return port8(s_port_p1);
+		case 0xa0: return port8(s_port_dswb);
+		case 0xc0: return port8(s_port_p2);
+		case 0xe0: return port8(s_port_dswa);
 		}
 		break;
 	default:   // outzone
@@ -615,7 +708,22 @@ static void t1_frame(void)
 		b.line = line;
 		if (line == s_vis_y0 + VIS_H)
 			vblank();
-		m68k_execute(rbx_line_cycles(&b.cpu_frac, CPU_CLOCK, s_frame_mhz, s_lines));
+		const int mc = rbx_line_cycles(&b.cpu_frac, CPU_CLOCK, s_frame_mhz, s_lines);
+		if (s_m != M_DEMONWLD)
+			m68k_execute(mc);
+		else {   // (the 68000 halted while the DSP works; the DSP stopped while its INT is off)
+			if (!s_dw.main_halt) {
+				const int want = mc - s_dw.main_debt;
+				const int used = want > 0 ? m68k_execute(want) : 0;
+				s_dw.main_debt = s_dw.main_halt ? 0 : used - want;
+			}
+			s_dw.dsp_t += rbx_line_cycles(&s_dw.dsp_frac, DSP_CLOCK, s_frame_mhz, s_lines);
+			if (!s_dw.dsp_halted) {
+				if (s_dw.dsp_t > s_dsp.cycles)
+					tms320c1x_execute(&s_dsp, (int)(s_dw.dsp_t - s_dsp.cycles));
+			} else
+				s_dsp.cycles = s_dw.dsp_t;
+		}
 		const int zc = rbx_line_cycles(&b.z80_frac, Z80_CLOCK, s_frame_mhz, s_lines);
 		z80_run(&s_z80, s_z80.cyc + (unsigned long)zc, &s_ym_irq, 0);
 		const uint32_t clocks = (uint32_t)rbx_line_cycles(&b.ym_frac, Z80_CLOCK, s_frame_mhz, s_lines);
@@ -635,6 +743,9 @@ static void t1_reset(void)
 	if (s_scu)
 		memset(s_scu, 0, sizeof(*s_scu));
 	s_ym_irq = 0;
+	memset(&s_dw, 0, sizeof(s_dw));
+	if (s_dsprom)
+		dsp_start();
 	z_start();
 	rbx_ym_reset(0);
 	s_mix_n = 0;
@@ -651,6 +762,8 @@ static void t1_exit(void)
 	s_snap = NULL;
 	free(s_scu);
 	s_scu = NULL;
+	free(s_dsprom);
+	s_dsprom = NULL;
 	free(s_bp);   // (last: the render thread and the saves are done with it)
 	s_bp = NULL;
 }
@@ -685,12 +798,23 @@ static int t1_init(const rbx_game *g)
 		return -1;
 	}
 	(void)s_zram_dummy;
+	if (s_m == M_DEMONWLD) {   // (the DSP's program: big-endian words)
+		uint32_t sd = 0;
+		const uint8_t *drom = rbx_region("dsp:dsp", &sd);
+		if (!drom || !(s_dsprom = (uint16_t *)calloc(0x1000, sizeof(uint16_t)))) {
+			rbx_fail("%s: DSP ROM missing", g->set);
+			t1_exit();
+			return -1;
+		}
+		for (uint32_t i = 0; i < sd / 2 && i < 0x1000; i++)
+			s_dsprom[i] = (uint16_t)(drom[2 * i] << 8 | drom[2 * i + 1]);
+	}
 	memset(&b, 0, sizeof(b));
 	// timing: 7 MHz, 450 a line; 270 lines (outzone 282); hellfire / zerowing show lines 16 .. 255
-	s_lines = s_m == M_OUTZONE || s_m == M_RALLYBIK ? 282 : 270;
+	s_lines = s_m == M_OUTZONE || s_m == M_RALLYBIK || s_m == M_DEMONWLD ? 282 : 270;
 	s_bcu_dx = s_m == M_RALLYBIK ? -0x00d : -0x1ef;
 	s_bcu_dy = s_m == M_RALLYBIK ? -0x111 : -0x101;
-	s_vis_y0 = (s_m == M_HELLFIRE || s_m == M_ZEROWING) ? 16 : 0;
+	s_vis_y0 = (s_m == M_HELLFIRE || s_m == M_ZEROWING || s_m == M_DEMONWLD) ? 16 : 0;
 	s_frame_mhz = (uint32_t)(7000000ull * 1000 / (450ull * (uint32_t)s_lines));
 	m68k_init();
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);
@@ -724,6 +848,11 @@ static int t1_init(const rbx_game *g)
 			m68k_bus_map(0x040000, 0x07ffff, s_rom + 0x40000, s_rom_size - 0x40000 < 0x40000 ? s_rom_size - 0x40000 : 0x40000, 1, 0);
 		m68k_bus_map(0x080000, 0x087fff, b.ram, 0x8000, 1, 1);
 		s_io = s_io_zerowing;
+		break;
+	case M_DEMONWLD:
+		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
+		m68k_bus_map(0xc00000, 0xc03fff, b.ram, 0x4000, 1, 1);
+		s_io = s_io_demonwld;
 		break;
 	default:
 		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
@@ -781,6 +910,10 @@ static int t1_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "t1", &b, (uint32_t)offsetof(__typeof__(b), state_end));
 	rc |= rbx_state_io(ctx, "z80", &z, sizeof(z));
 	rc |= rbx_state_io(ctx, "ymirq", &ymirq, sizeof(ymirq));
+	if (s_m == M_DEMONWLD) {
+		rc |= rbx_state_io(ctx, "dw", &s_dw, sizeof(s_dw));
+		rc |= rbx_state_io(ctx, "dsp", &s_dsp, TMS320C1X_STATE_SIZE);
+	}
 	if (s_scu)
 		rc |= rbx_state_io(ctx, "scu", s_scu->ram, (uint32_t)sizeof(s_scu->ram) * 2);   // (ram and buf)
 	rc |= rbx_ym_state(0, ctx, load);

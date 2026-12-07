@@ -126,11 +126,35 @@ typedef struct {
 	uint32_t keys;   // 1 << RBX_KEY_* of its one or two keys (0 = no key)
 } rbx_gen_key;
 
+// Light gun / wheel / lever controls, each player's (1P / 2P Controller > Gun, Wheel, Lever: shown only for a game that
+// has one; ReSys12's, ADR-425, ADR-426). Part of the controls (settings.cfg, a game's <set>_keys.cfg); a file without them keeps the defaults
+enum { RBX_AIM_LEFT, RBX_AIM_RIGHT, RBX_AIM_STICK_COUNT };     // the stick that aims / steers / moves the lever
+enum { RBX_AIM_POSITION, RBX_AIM_MOVE, RBX_AIM_MODE_COUNT };   // stick position = screen position, or the stick moves it
+typedef struct {
+	int aim_stick;     // RBX_AIM_LEFT / RIGHT
+	int aim_mode;      // RBX_AIM_POSITION / MOVE
+	int gun_sens;      // 1..10 (10: at once)
+	int crosshair;     // the crosshair shown
+	int touch_gun;     // the front touch aims and fires
+	int gun_fire;      // RBX_KEY_* (or RBX_KEY_NONE): the trigger (the game's button 1)
+	int gun_reload;    // RBX_KEY_* (or RBX_KEY_NONE): a shot off the screen
+	int wheel_stick;   // RBX_AIM_LEFT / RIGHT (the d-pad steers too)
+	int lever_stick;   // RBX_AIM_LEFT / RIGHT (the d-pad moves it too)
+} rbx_aim_cfg;
+void rbx_settings_default_aim(rbx_aim_cfg *a);
+
 // Game list grouping (options): the left column by machine (board, under the maker tabs), year, genre or publisher; All: no
 // groups, the games over the whole width
 // (HARDWARE: every maker's machines in one column, no maker tabs; after ALL: the saved numbers stay)
+// (MAKER, user 12-06: the maker's games of every board together, the list file's tab: SNK's Neo Geo, SNK 68k ... in one
+// group; numbered after HARDWARE so the saved numbers stay; shown "Board Maker" since GMAKER)
+// (GMAKER, user 12-06: the game's own maker as the tabs (the list entry's publisher, cleaned), its games' boards in the
+// left column: Cave's tab with PGM, CV1000, Cave ...; makers with few games in one "Others" tab)
 enum { RBX_GROUP_MACHINE, RBX_GROUP_YEAR, RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL, RBX_GROUP_HARDWARE,
-	RBX_GROUP_COUNT };
+	RBX_GROUP_MAKER, RBX_GROUP_GMAKER, RBX_GROUP_COUNT };
+// (user 12-05: Hardware was the machines without the maker tabs, the same groups as Machine: no longer offered; a saved
+// Hardware, or a theme's, reads as Machine. Its number kept for the settings files)
+#define RBX_GROUP_SHOWN 6   // (the groupings offered, in the options' order: menu.c s_group_order)
 // Game list filter (SELECT cycles in this order)
 enum { RBX_LIST_PLAYABLE, RBX_LIST_ALL, RBX_LIST_FAVORITES, RBX_LIST_FILTER_COUNT };
 
@@ -165,6 +189,8 @@ typedef struct {
 	int rotate;                         // RBX_ROT_*
 	int touch_keys;                     // the touch screen buttons press their keys
 	int touch_show;                     // the touch buttons are drawn over the game
+	rbx_aim_cfg aim[2];                 // each player's gun / wheel / lever controls (with the controls: global or the
+	                                    // game's; 1P / 2P Controller > Gun, ADR-426)
 	int theme;                          // RBX_THEME_* (global only)
 	char layout[32];                    // the game list's layout theme (ltheme.h: its folder's name; "" = default)
 	int neon[7];                        // the neon corridor's knobs, RBX_NEON_* (neon.h; global only)

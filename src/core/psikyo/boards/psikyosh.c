@@ -674,6 +674,7 @@ static int psh_supported(const char *machine)
 static void psh_exit(void)
 {
 	rbx_video_wait_idle();
+	sh2_release();
 	eepser_nv_save(&s_eeprom);
 	rbx_ym_exit(0);
 	free(s_snap);

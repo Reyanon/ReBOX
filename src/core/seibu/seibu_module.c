@@ -21,6 +21,7 @@
 #include "gen/mustache.inc"
 #include "gen/darkmist.inc"
 #include "gen/goal92.inc"
+#include "gen/toki_ms.inc"
 #include "gen/goodejan.inc"
 #include "gen/sengokmj.inc"
 #include "gen/panicr.inc"
@@ -46,6 +47,7 @@ extern const rbx_driver rbx_drv_kncljoe;
 extern const rbx_driver rbx_drv_mustache;
 extern const rbx_driver rbx_drv_darkmist;
 extern const rbx_driver rbx_drv_goal92;
+extern const rbx_driver rbx_drv_tokims;
 extern const rbx_driver rbx_drv_goodejan;
 extern const rbx_driver rbx_drv_sengokmj;
 extern const rbx_driver rbx_drv_panicr;
@@ -72,6 +74,7 @@ static const rbx_board_tab s_boards[] = {
 	{ mustache_games, MUSTACHE_GAME_COUNT, &rbx_drv_mustache },
 	{ darkmist_games, DARKMIST_GAME_COUNT, &rbx_drv_darkmist },
 	{ goal92_games, GOAL92_GAME_COUNT, &rbx_drv_goal92 },
+	{ toki_ms_games, TOKI_MS_GAME_COUNT, &rbx_drv_tokims },
 	{ goodejan_games, GOODEJAN_GAME_COUNT, &rbx_drv_goodejan },
 	{ sengokmj_games, SENGOKMJ_GAME_COUNT, &rbx_drv_sengokmj },
 	{ panicr_games, PANICR_GAME_COUNT, &rbx_drv_panicr },

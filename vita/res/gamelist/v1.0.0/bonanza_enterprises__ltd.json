@@ -1,0 +1,62 @@
+{
+"name":"Bonanza Enterprises, Ltd",
+"order":100,
+"games":[
+{
+"rompath":"/roms/bejpoker.zip",
+"title":"Bonanza's Joker Poker",
+"board":"miniboy7.cpp",
+"publisher":"Bonanza Enterprises, Ltd",
+"year":"1992",
+"genre":"Gambling",
+"port":"miniboy7",
+"marquee":"/marquee/bejpoker.png",
+"snap":"/snap/bejpoker.png",
+"video":"/video/bejpoker.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/goldnpkr.zip",
+"title":"Golden Poker Double Up (Big Boy)",
+"board":"goldnpkr.cpp",
+"publisher":"Bonanza Enterprises, Ltd",
+"year":"1981",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/goldnpkr.png",
+"snap":"/snap/goldnpkr.png",
+"video":"/video/goldnpkr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/miniboy7.zip",
+"title":"Mini-Boy 7 (set 1)",
+"board":"miniboy7.cpp",
+"publisher":"Bonanza Enterprises, Ltd",
+"year":"1983",
+"genre":"Gambling",
+"port":"miniboy7",
+"marquee":"/marquee/miniboy7.png",
+"snap":"/snap/miniboy7.png",
+"video":"/video/miniboy7.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sminiboy.zip",
+"title":"Super Mini-Boy",
+"board":"miniboy7.cpp",
+"publisher":"Bonanza Enterprises, Ltd",
+"year":"1984",
+"genre":"Gambling",
+"port":"miniboy7",
+"marquee":"/marquee/sminiboy.png",
+"snap":"/snap/sminiboy.png",
+"video":"/video/sminiboy.mp4",
+"description":null,
+"moved":true
+}
+]
+}

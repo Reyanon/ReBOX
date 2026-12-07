@@ -287,6 +287,11 @@ void m68k_pulse_reset(void);
 
 /* execute num_cycles worth of instructions.  returns number of cycles used */
 int m68k_execute(int num_cycles);
+/* ReBOX: num_cycles as m68k_execute called in slices of at most grid cycles, in one call (m68kcpu.c) */
+int m68k_execute_grid(int num_cycles, int grid);
+/* ReBOX (ADR-505): the same, but only its whole slices: it stops before a slice that would be shorter than grid (the
+   cycles it ran; 0 when num_cycles < grid). Such a run is a prefix of any longer one from the same point */
+int m68k_execute_grid_whole(int num_cycles, int grid);
 
 /* These functions let you read/write/modify the number of cycles left to run
  * while m68k_execute() is running.
@@ -298,7 +303,8 @@ extern int rbx_m68k_next_base;            /* ReBOX: see m68kcpu.c (m68k_spin) */
 int m68k_cycles_remaining(void);        /* Number of cycles left */
 void m68k_modify_timeslice(int cycles); /* Modify cycles left */
 /* ReBOX: MAME's 68000 times where the tables differ (DIVU / DIVS / MULU / MULS by their operands, ADDQ.W #, An 8 clocks); 0 (the
-   default) keeps the tables. A board that sets it clears it at its exit */
+   default) keeps the tables. A board that sets it clears it at its exit. 2: also the 68010's DBcc (m68kcpu.c); 4 added:
+   no shift / rotate count clocks on the 68020 (M68K_SHIFT_CYCLES) */
 void m68k_set_mame_timing(int on);
 void m68k_add_int_cycles(int cycles);   /* ReBOX: clocks added to the interrupt being taken */
 void m68k_end_timeslice(void);          /* End timeslice now */

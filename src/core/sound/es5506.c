@@ -72,8 +72,11 @@ void es5506_init(es5506_t *c, int channels)
 	}
 	c->irqv = 0x80;
 	c->active_voices = 31;
+	c->live = 0xffffffffu;
 	es5506_reset(c);
 }
+
+void es5506_state_loaded(es5506_t *c) { c->live = 0xffffffffu; }
 
 void es5506_reset(es5506_t *c)
 {
@@ -277,15 +280,25 @@ void es5506_sample(es5506_t *c, int32_t *out)
 {
 	int32_t cur[12] = { 0 };
 	const int chans = c->channels;
-	for (int vi = 0; vi <= c->active_voices; vi++) {
+	// the voices not known idle (c->live), in order: an idle one (stopped, no envelope, no interrupt waiting; its
+	// start == end already stopped it) stays so until a register write to it
+	uint32_t m = c->live & (c->active_voices >= 31 ? 0xffffffffu : (2u << c->active_voices) - 1);
+	while (m) {
+		const int vi = __builtin_ctz(m);
+		m &= m - 1;
 		es5506_voice *v = &c->voice[vi];
 		if (v->start == v->end)
 			v->control |= CONTROL_STOP0;
-		if ((v->control & CONTROL_STOPMASK) && !v->ecount && !(v->control & CONTROL_IRQ))
-			continue;   // (nothing to do: no sound, no envelope, no interrupt waiting)
-		int ch = (v->control >> 10) & 7;
-		while (ch >= chans)   // (voice_channel % m_channels)
-			ch -= chans;
+		if ((v->control & CONTROL_STOPMASK) && !v->ecount && !(v->control & CONTROL_IRQ)) {
+			c->live &= ~(1u << vi);   // (nothing to do: no sound, no envelope, no interrupt waiting)
+			continue;
+		}
+		int ch = 0;
+		if (chans > 1) {
+			ch = (v->control >> 10) & 7;
+			while (ch >= chans)   // (voice_channel % m_channels)
+				ch -= chans;
+		}
 		generate(c, v, &cur[ch << 1]);
 		// generate_irq
 		if ((v->control & CONTROL_IRQ) && (c->irqv & 0x80)) {
@@ -350,6 +363,7 @@ void es5506_write(es5506_t *c, int offset, uint8_t data)
 	if (shift != 24)
 		return;
 	const int reg = (offset >> 2) & 15;
+	c->live |= 1u << (c->current_page & 0x1f);   // (the voice the write may wake)
 	if (c->current_page < 0x20)
 		reg_write_low(c, v, reg, c->write_latch);
 	else if (c->current_page < 0x40)

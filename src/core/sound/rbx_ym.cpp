@@ -98,12 +98,14 @@ struct Chip {
 	int type = -1;
 	ymfm::ym2610 *opnb = nullptr;
 	ymfm::ym2610b *opnb2 = nullptr;
+	ymfm::ym2608 *opna = nullptr;
 	ymfm::ym2203 *opn = nullptr;
 	ymfm::ym2151 *opm = nullptr;
 	ymfm::ym3526 *opl = nullptr;
 	ymfm::ym3812 *opl2 = nullptr;
 	ymfm::y8950 *opl8 = nullptr;
 	ymfm::ymf278b *opl4 = nullptr;
+	ymfm::ymf262 *opl3 = nullptr;   // (YMF262)
 	ymfm::ym3438 *opn2 = nullptr;
 	ymfm::ym2612 *opn2b = nullptr;   // (YM2612: the Mega Drive)
 	ymfm::ym2413 *opll = nullptr;
@@ -116,12 +118,14 @@ Chip s_chip[4];   // ([2] [3]: the synths of 0 and 1, rbx_ym_set_async)
 static inline int32_t mix_sample(const Chip &c, const int32_t *d)
 {
 	const int *g = c.intf.cfg.gain;
-	if (c.type == RBX_YM2610 || c.type == RBX_YM2610B)
+	if (c.type == RBX_YM2610 || c.type == RBX_YM2610B || c.type == RBX_YM2608)
 		return (d[2] * g[0] + d[0] * g[1] + d[1] * g[2]) >> 8;
 	if (c.type == RBX_YM2203)
 		return (d[1] * g[0] + d[2] * g[1] + d[3] * g[2] + d[0] * g[3]) >> 8;
 	if (c.type == RBX_YM3526 || c.type == RBX_YM3812 || c.type == RBX_Y8950)
 		return (d[0] * g[0]) >> 8;
+	if (c.type == RBX_YMF262)   // (outputs A..D)
+		return ((d[0] + d[1] + d[2] + d[3]) * g[0]) >> 8;
 	if (c.type == RBX_YMF278B)   // (all six outputs to the one speaker)
 		return ((d[0] + d[1] + d[2] + d[3] + d[4] + d[5]) * g[0]) >> 8;
 	return (d[0] * g[0] + d[1] * g[1]) >> 8;
@@ -130,9 +134,12 @@ static inline int32_t mix_sample(const Chip &c, const int32_t *d)
 static inline void mix_lr(const Chip &c, const int32_t *d, int32_t *l, int32_t *r)
 {
 	const int *g = c.intf.cfg.gain;
-	if (c.type == RBX_YM2610 || c.type == RBX_YM2610B) {
+	if (c.type == RBX_YM2610 || c.type == RBX_YM2610B || c.type == RBX_YM2608) {
 		*l = (d[2] * g[0] + d[0] * g[1]) >> 8;
 		*r = (d[2] * g[0] + d[1] * g[2]) >> 8;
+	} else if (c.type == RBX_YMF262) {   // (MAME's usual routes: A, C left; B, D right)
+		*l = ((d[0] + d[2]) * g[0]) >> 8;
+		*r = ((d[1] + d[3]) * g[1]) >> 8;
 	} else if (c.type == RBX_YM2151) {
 		*l = (d[0] * g[0]) >> 8;
 		*r = (d[1] * g[1]) >> 8;
@@ -195,12 +202,14 @@ static void chip_reset(Chip &c)
 	c.intf.clear();
 	if (c.opnb) c.opnb->reset();
 	if (c.opnb2) c.opnb2->reset();
+	if (c.opna) c.opna->reset();
 	if (c.opn) c.opn->reset();
 	if (c.opm) c.opm->reset();
 	if (c.opl) c.opl->reset();
 	if (c.opl2) c.opl2->reset();
 	if (c.opl8) c.opl8->reset();
 	if (c.opl4) c.opl4->reset();
+	if (c.opl3) c.opl3->reset();
 	if (c.opn2) c.opn2->reset();
 	if (c.opn2b) c.opn2b->reset();
 	if (c.opll) c.opll->reset();
@@ -339,6 +348,12 @@ int rbx_ym_init(int chip, const rbx_ym_config *cfg)
 		c.opnb2->set_fidelity(ymfm::OPN_FIDELITY_MED);
 		c.rate = c.opnb2->sample_rate(cfg->clock);
 		break;
+	case RBX_YM2608:
+		c.opna = new (std::nothrow) ymfm::ym2608(c.intf);
+		if (!c.opna) return -1;
+		c.opna->set_fidelity(ymfm::OPN_FIDELITY_MED);
+		c.rate = c.opna->sample_rate(cfg->clock);
+		break;
 	case RBX_YM2203:
 		c.opn = new (std::nothrow) ymfm::ym2203(c.intf);
 		if (!c.opn) return -1;
@@ -369,6 +384,11 @@ int rbx_ym_init(int chip, const rbx_ym_config *cfg)
 		c.opl4 = new (std::nothrow) ymfm::ymf278b(c.intf);
 		if (!c.opl4) return -1;
 		c.rate = c.opl4->sample_rate(cfg->clock);
+		break;
+	case RBX_YMF262:
+		c.opl3 = new (std::nothrow) ymfm::ymf262(c.intf);
+		if (!c.opl3) return -1;
+		c.rate = c.opl3->sample_rate(cfg->clock);
 		break;
 	case RBX_YM3438:
 		c.opn2 = new (std::nothrow) ymfm::ym3438(c.intf);
@@ -403,12 +423,14 @@ void rbx_ym_exit(int chip)
 	Chip &c = s_chip[chip];
 	delete c.opnb; c.opnb = nullptr;
 	delete c.opnb2; c.opnb2 = nullptr;
+	delete c.opna; c.opna = nullptr;
 	delete c.opn; c.opn = nullptr;
 	delete c.opm; c.opm = nullptr;
 	delete c.opl; c.opl = nullptr;
 	delete c.opl2; c.opl2 = nullptr;
 	delete c.opl8; c.opl8 = nullptr;
 	delete c.opl4; c.opl4 = nullptr;
+	delete c.opl3; c.opl3 = nullptr;
 	delete c.opn2; c.opn2 = nullptr;
 	delete c.opn2b; c.opn2b = nullptr;
 	delete c.opll; c.opll = nullptr;
@@ -440,12 +462,14 @@ uint8_t rbx_ym_read(int chip, uint32_t offset)
 	Chip &c = s_chip[chip];
 	if (c.opnb) return c.opnb->read(offset & 3);
 	if (c.opnb2) return c.opnb2->read(offset & 3);
+	if (c.opna) return c.opna->read(offset & 3);
 	if (c.opn) return c.opn->read(offset & 1);
 	if (c.opm) return c.opm->read(offset & 1);
 	if (c.opl) return c.opl->read(offset & 1);
 	if (c.opl2) return c.opl2->read(offset & 1);
 	if (c.opl8) return c.opl8->read(offset & 1);
 	if (c.opl4) return c.opl4->read(offset & 7);
+	if (c.opl3) return c.opl3->read(offset & 3);
 	if (c.opn2) return c.opn2->read(offset & 3);
 	if (c.opn2b) return c.opn2b->read(offset & 3);
 	return 0xff;
@@ -458,12 +482,14 @@ void rbx_ym_write(int chip, uint32_t offset, uint8_t data)
 	Chip &c = s_chip[chip];
 	if (c.opnb) c.opnb->write(offset & 3, data);
 	else if (c.opnb2) c.opnb2->write(offset & 3, data);
+	else if (c.opna) c.opna->write(offset & 3, data);
 	else if (c.opn) c.opn->write(offset & 1, data);
 	else if (c.opm) c.opm->write(offset & 1, data);
 	else if (c.opl) c.opl->write(offset & 1, data);
 	else if (c.opl2) c.opl2->write(offset & 1, data);
 	else if (c.opl8) c.opl8->write(offset & 1, data);
 	else if (c.opl4) c.opl4->write(offset & 7, data);
+	else if (c.opl3) c.opl3->write(offset & 3, data);
 	else if (c.opn2) c.opn2->write(offset & 3, data);
 	else if (c.opn2b) c.opn2b->write(offset & 3, data);
 	else if (c.opll) c.opll->write(offset & 1, data);
@@ -480,10 +506,12 @@ int rbx_ym_advance(int chip, uint32_t clocks, int32_t *out, int max)
 			if (m > 1 && c.intf.quiet_tick(m * c.period)) {
 				c.acc -= m * c.period;
 				if (c.opnb) c.opnb->clock_status(m);
+				else if (c.opna) c.opna->clock_status(m);
 				else if (c.opn) c.opn->clock_status(m);
 				else if (c.opm) c.opm->clock_status(m);
 				else if (c.opl) c.opl->clock_status(m);
 				else if (c.opl2) c.opl2->clock_status(m);
+				else if (c.opl8) c.opl8->clock_status(m);
 				else if (c.opl4) c.opl4->clock_status(m);
 				else if (c.opn2) c.opn2->clock_status(m);
 				else if (c.opn2b) c.opn2b->clock_status(m);
@@ -495,10 +523,12 @@ int rbx_ym_advance(int chip, uint32_t clocks, int32_t *out, int max)
 			c.intf.tick(c.period);
 			// (what generate() moves that a read sees: the ADPCM end flags (YM2610), the clock count of timer B's load)
 			if (c.opnb) c.opnb->clock_status(1);
+			else if (c.opna) c.opna->clock_status(1);
 			else if (c.opn) c.opn->clock_status(1);
 			else if (c.opm) c.opm->clock_status(1);
 			else if (c.opl) c.opl->clock_status(1);
 			else if (c.opl2) c.opl2->clock_status(1);
+			else if (c.opl8) c.opl8->clock_status(1);
 			else if (c.opl4) c.opl4->clock_status(1);
 			else if (c.opn2) c.opn2->clock_status(1);
 			else if (c.opn2b) c.opn2b->clock_status(1);
@@ -513,12 +543,14 @@ int rbx_ym_advance(int chip, uint32_t clocks, int32_t *out, int max)
 	}
 	if (c.opnb) return gen(c, c.opnb, out, max, clocks);
 	if (c.opnb2) return gen(c, c.opnb2, out, max, clocks);
+	if (c.opna) return gen(c, c.opna, out, max, clocks);
 	if (c.opn) return gen(c, c.opn, out, max, clocks);
 	if (c.opm) return gen(c, c.opm, out, max, clocks);
 	if (c.opl) return gen(c, c.opl, out, max, clocks);
 	if (c.opl2) return gen(c, c.opl2, out, max, clocks);
 	if (c.opl8) return gen(c, c.opl8, out, max, clocks);
 	if (c.opl4) return gen(c, c.opl4, out, max, clocks);
+	if (c.opl3) return gen(c, c.opl3, out, max, clocks);
 	if (c.opn2) return gen(c, c.opn2, out, max, clocks);
 	if (c.opn2b) return gen(c, c.opn2b, out, max, clocks);
 	if (c.opll) return gen(c, c.opll, out, max, clocks);
@@ -532,12 +564,14 @@ int rbx_ym_advance_lr(int chip, uint32_t clocks, int32_t *l, int32_t *r, int max
 		return rbx_ym_advance(chip, clocks, l, max);
 	if (c.opnb) return gen(c, c.opnb, l, max, clocks, r);
 	if (c.opnb2) return gen(c, c.opnb2, l, max, clocks, r);
+	if (c.opna) return gen(c, c.opna, l, max, clocks, r);
 	if (c.opn) return gen(c, c.opn, l, max, clocks, r);
 	if (c.opm) return gen(c, c.opm, l, max, clocks, r);
 	if (c.opl) return gen(c, c.opl, l, max, clocks, r);
 	if (c.opl2) return gen(c, c.opl2, l, max, clocks, r);
 	if (c.opl8) return gen(c, c.opl8, l, max, clocks, r);
 	if (c.opl4) return gen(c, c.opl4, l, max, clocks, r);
+	if (c.opl3) return gen(c, c.opl3, l, max, clocks, r);
 	if (c.opn2) return gen(c, c.opn2, l, max, clocks, r);
 	if (c.opn2b) return gen(c, c.opn2b, l, max, clocks, r);
 	if (c.opll) return gen(c, c.opll, l, max, clocks, r);
@@ -570,24 +604,28 @@ static void copy_chip_state(Chip &from, Chip &to)
 	ymfm::ymfm_saved_state st(buf, true);
 	if (from.opnb) from.opnb->save_restore(st);
 	if (from.opnb2) from.opnb2->save_restore(st);
+	if (from.opna) from.opna->save_restore(st);
 	if (from.opn) from.opn->save_restore(st);
 	if (from.opm) from.opm->save_restore(st);
 	if (from.opl) from.opl->save_restore(st);
 	if (from.opl2) from.opl2->save_restore(st);
 	if (from.opl8) from.opl8->save_restore(st);
 	if (from.opl4) from.opl4->save_restore(st);
+	if (from.opl3) from.opl3->save_restore(st);
 	if (from.opn2) from.opn2->save_restore(st);
 	if (from.opn2b) from.opn2b->save_restore(st);
 	if (from.opll) from.opll->save_restore(st);
 	ymfm::ymfm_saved_state ld(buf, false);
 	if (to.opnb) to.opnb->save_restore(ld);
 	if (to.opnb2) to.opnb2->save_restore(ld);
+	if (to.opna) to.opna->save_restore(ld);
 	if (to.opn) to.opn->save_restore(ld);
 	if (to.opm) to.opm->save_restore(ld);
 	if (to.opl) to.opl->save_restore(ld);
 	if (to.opl2) to.opl2->save_restore(ld);
 	if (to.opl8) to.opl8->save_restore(ld);
 	if (to.opl4) to.opl4->save_restore(ld);
+	if (to.opl3) to.opl3->save_restore(ld);
 	if (to.opn2) to.opn2->save_restore(ld);
 	if (to.opn2b) to.opn2b->save_restore(ld);
 	if (to.opll) to.opll->save_restore(ld);
@@ -605,7 +643,7 @@ int rbx_ym_set_async(int chip, int on)
 		return -1;
 	// (the YM2610s' ADPCM end flags, read by the sound CPU, move with the samples: their first chip runs the clocks
 	// of the samples without the output, ym2610::clock_status. Not the YM2610B: none needs it)
-	if (on && (s_chip[chip].type == RBX_YM2610B || s_chip[chip].type == RBX_Y8950))   // (Y8950: no clock_status)
+	if (on && s_chip[chip].type == RBX_YM2610B)
 		return 0;
 	if (!on) {
 		if (s_async[chip] && s_async[chip]->on) {
@@ -725,12 +763,14 @@ static int ym_state_on(int chip, void *ctx, int load)
 		ymfm::ymfm_saved_state st(buf, true);
 		if (c.opnb) c.opnb->save_restore(st);
 		if (c.opnb2) c.opnb2->save_restore(st);
+		if (c.opna) c.opna->save_restore(st);
 		if (c.opn) c.opn->save_restore(st);
 		if (c.opm) c.opm->save_restore(st);
 		if (c.opl) c.opl->save_restore(st);
 		if (c.opl2) c.opl2->save_restore(st);
 		if (c.opl8) c.opl8->save_restore(st);
 		if (c.opl4) c.opl4->save_restore(st);
+		if (c.opl3) c.opl3->save_restore(st);
 		if (c.opn2) c.opn2->save_restore(st);
 		if (c.opn2b) c.opn2b->save_restore(st);
 		if (c.opll) c.opll->save_restore(st);
@@ -746,12 +786,14 @@ static int ym_state_on(int chip, void *ctx, int load)
 		ymfm::ymfm_saved_state st(buf, false);
 		if (c.opnb) c.opnb->save_restore(st);
 		if (c.opnb2) c.opnb2->save_restore(st);
+		if (c.opna) c.opna->save_restore(st);
 		if (c.opn) c.opn->save_restore(st);
 		if (c.opm) c.opm->save_restore(st);
 		if (c.opl) c.opl->save_restore(st);
 		if (c.opl2) c.opl2->save_restore(st);
 		if (c.opl8) c.opl8->save_restore(st);
 		if (c.opl4) c.opl4->save_restore(st);
+		if (c.opl3) c.opl3->save_restore(st);
 		if (c.opn2) c.opn2->save_restore(st);
 		if (c.opn2b) c.opn2b->save_restore(st);
 		if (c.opll) c.opll->save_restore(st);
@@ -770,12 +812,14 @@ void synth_write(Chip &c, uint32_t offset, uint8_t data)
 {
 	if (c.opnb) c.opnb->write(offset & 3, data);
 	else if (c.opnb2) c.opnb2->write(offset & 3, data);
+	else if (c.opna) c.opna->write(offset & 3, data);
 	else if (c.opn) c.opn->write(offset & 1, data);
 	else if (c.opm) c.opm->write(offset & 1, data);
 	else if (c.opl) c.opl->write(offset & 1, data);
 	else if (c.opl2) c.opl2->write(offset & 1, data);
 	else if (c.opl8) c.opl8->write(offset & 1, data);
 	else if (c.opl4) c.opl4->write(offset & 7, data);
+	else if (c.opl3) c.opl3->write(offset & 3, data);
 	else if (c.opn2) c.opn2->write(offset & 3, data);
 	else if (c.opn2b) c.opn2b->write(offset & 3, data);
 	else if (c.opll) c.opll->write(offset & 1, data);
@@ -785,12 +829,14 @@ void synth_reset(Chip &c)
 	c.intf.clear();
 	if (c.opnb) c.opnb->reset();
 	if (c.opnb2) c.opnb2->reset();
+	if (c.opna) c.opna->reset();
 	if (c.opn) c.opn->reset();
 	if (c.opm) c.opm->reset();
 	if (c.opl) c.opl->reset();
 	if (c.opl2) c.opl2->reset();
 	if (c.opl8) c.opl8->reset();
 	if (c.opl4) c.opl4->reset();
+	if (c.opl3) c.opl3->reset();
 	if (c.opn2) c.opn2->reset();
 	if (c.opn2b) c.opn2b->reset();
 	if (c.opll) c.opll->reset();
@@ -800,12 +846,14 @@ int synth_gen(Chip &c, uint32_t clocks, int32_t *out, int max, int32_t *outr)
 {
 	if (c.opnb) return gen(c, c.opnb, out, max, clocks, outr);
 	if (c.opnb2) return gen(c, c.opnb2, out, max, clocks, outr);
+	if (c.opna) return gen(c, c.opna, out, max, clocks, outr);
 	if (c.opn) return gen(c, c.opn, out, max, clocks, outr);
 	if (c.opm) return gen(c, c.opm, out, max, clocks, outr);
 	if (c.opl) return gen(c, c.opl, out, max, clocks, outr);
 	if (c.opl2) return gen(c, c.opl2, out, max, clocks, outr);
 	if (c.opl8) return gen(c, c.opl8, out, max, clocks, outr);
 	if (c.opl4) return gen(c, c.opl4, out, max, clocks, outr);
+	if (c.opl3) return gen(c, c.opl3, out, max, clocks, outr);
 	if (c.opn2) return gen(c, c.opn2, out, max, clocks, outr);
 	if (c.opn2b) return gen(c, c.opn2b, out, max, clocks, outr);
 	if (c.opll) return gen(c, c.opll, out, max, clocks, outr);

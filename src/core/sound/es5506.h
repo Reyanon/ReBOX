@@ -27,11 +27,13 @@ typedef struct {
 	// sample memory (not saved): bank b's words, word w = base[2w] << 8 | base[2w + 1]; reads past words give 0
 	const uint8_t *base[4];
 	uint32_t words[4];
+	uint32_t live;   // (not saved: the voices not known idle, es5506_sample's; es5506_state_loaded sets all)
 } es5506_t;
 #define ES5506_STATE_SIZE offsetof(es5506_t, base)
 
 void es5506_init(es5506_t *c, int channels);   // (device_start; banks cleared: es5506_set_bank)
 void es5506_reset(es5506_t *c);                // (device_reset: RESB)
+void es5506_state_loaded(es5506_t *c);          // (after the state was written into c: a load)
 void es5506_set_bank(es5506_t *c, int bank, const uint8_t *base, uint32_t bytes);   // bytes: up to 2^21 words used
 uint8_t es5506_read(es5506_t *c, int offset);     // offset 0..0x3f (the byte lanes of the 16 registers)
 void es5506_write(es5506_t *c, int offset, uint8_t data);

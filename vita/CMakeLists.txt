@@ -15,7 +15,23 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "ReBOX")
 set(VITA_TITLEID  "RBOX00001")
-set(VITA_VERSION  "00.01")
+# (APP_VER from the VERSION file's major.minor: 1.0.0 -> 01.00, 1.1.x -> 01.01)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../VERSION" RBX_FILE_VER LIMIT_COUNT 1)
+string(REGEX MATCH "^([0-9]+)\.([0-9]+)" _rv "${RBX_FILE_VER}")
+if(_rv)
+  set(_vmaj "0${CMAKE_MATCH_1}")
+  set(_vmin "0${CMAKE_MATCH_2}")
+  string(SUBSTRING "${_vmaj}" 0 -1 _vmaj)
+  string(LENGTH "${_vmaj}" _l)
+  math(EXPR _o "${_l} - 2")
+  string(SUBSTRING "${_vmaj}" ${_o} 2 _vmaj)
+  string(LENGTH "${_vmin}" _l)
+  math(EXPR _o "${_l} - 2")
+  string(SUBSTRING "${_vmin}" ${_o} 2 _vmin)
+  set(VITA_VERSION "${_vmaj}.${_vmin}")
+else()
+  set(VITA_VERSION  "00.01")
+endif()
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
@@ -32,6 +48,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g")
 
 # UDP logger: ON while developing (OFF for release VPKs: -DRBX_LOG=OFF)
 option(RBX_LOG "Include UDP logger" ON)
+option(RBX_RELEASE "Release build: the version is VERSION without -dev (tools/git_version.cmake)" OFF)
 set(RBX_LOG_HOST "" CACHE STRING "PC IP to receive logs (empty = broadcast)")
 set(RBX_ARM_MHZ 444 CACHE STRING "ARM clock requested at startup")
 
@@ -53,6 +70,7 @@ add_executable(${PROJECT_NAME}
   src/frontend/resample.c
   src/frontend/input.c
   src/frontend/threads.c
+  src/frontend/psx_threads.c
   src/frontend/settings.c
   src/frontend/menu.c
   src/frontend/states.c
@@ -70,6 +88,7 @@ add_executable(${PROJECT_NAME}
   src/frontend/storelist.c
   src/frontend/testpad.c
   src/frontend/sampler.c
+  src/frontend/memtrack.c
   src/frontend/present.c
   src/platform/clock.c
   src/platform/log.c
@@ -80,13 +99,20 @@ add_executable(${PROJECT_NAME}
 target_include_directories(${PROJECT_NAME} PRIVATE src ${CMAKE_CURRENT_BINARY_DIR})
 # Version (options About): rbx_version.h is regenerated on every build (tools/git_version.cmake)
 add_custom_target(rbx_version
-  COMMAND ${CMAKE_COMMAND} -DSRC=${RBX_ROOT} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/rbx_version.h -P ${RBX_ROOT}/tools/git_version.cmake
+  COMMAND ${CMAKE_COMMAND} -DSRC=${RBX_ROOT} -DRELEASE=${RBX_RELEASE} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/rbx_version.h -P ${RBX_ROOT}/tools/git_version.cmake
   BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/rbx_version.h
   VERBATIM)
 add_dependencies(${PROJECT_NAME} rbx_version)
 target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_ARM_MHZ=${RBX_ARM_MHZ})
 set(RBX_TEXT_PAD 0 CACHE STRING "Padding at the end of the code segment (tools/build.sh, vita-elf-create overlap)")
 target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_TEXT_PAD=${RBX_TEXT_PAD})
+
+# the leak finder (src/frontend/memtrack.c): log builds only, a build folder of its own
+option(RBX_MEMTRACK "Heap blocks traced by caller (log builds)" OFF)
+if(RBX_MEMTRACK)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_MEMTRACK)
+  target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=memalign,--wrap=free")
+endif()
 
 if(RBX_LOG)
   target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_ENABLE_LOG)

@@ -2,7 +2,8 @@
     (BSD-3-Clause, copyright-holders: Aaron Giles): its non-netlist path (ENABLE_SEGAUSB_NETLIST 0, MAME's default).
     An I8035 at 6 MHz (400 000 machine cycles a second) with its program in ROM, 4 x 256 bytes of work RAM whose low
     32 bytes drive three 8253 groups (two square-wave channels and a one-shot gate each) and their envelope DACs, an
-    MM5837 noise source; the sound made at 2 MHz as MAME does, averaged to USB_RATE.
+    MM5837 noise source; the sound made at 2 MHz as MAME does, averaged to USB_RATE. By default its filters go in
+    closed form between their inputs' changes (the same up to float rounding); RBX_USB_EXACT=1: tick by tick.
     Time unit: "ticks" of the 2 MHz clock (one I8035 machine cycle = 5 ticks).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -36,6 +37,9 @@ typedef struct {
 	mcs48 cpu;   // (its configuration is set by usb_init; saved from MCS48_STATE_OFFSET)
 	const uint8_t *rom;
 	void (*put)(int32_t);   // the samples out, at USB_RATE
+	int threaded;           // (usb_set_thread: the sound made on the rbx_aux worker)
+	int64_t pushed;         // (threaded: the last time queued for the worker)
+	int64_t snd_target;     // (threaded: the time the sound is wanted to)
 	// ---- state (plain data from here) ----
 	uint8_t state_begin;
 	uint8_t in_latch, out_latch, last_p2, work_bank, t1_clock, t1_mask, in_reset;
@@ -63,11 +67,17 @@ void usb_reset(usb_t *u);
 // the host side (MAME status_r / data_w); `tick` = the host's time, the board caught up to it first
 uint8_t usb_status_r(usb_t *u, int64_t tick);
 void usb_data_w(usb_t *u, int64_t tick, uint8_t data);
-// run the board (CPU and sound) up to `tick`
+// run the board (CPU and sound; threaded: the sound queued) up to `tick`
 void usb_run_to(usb_t *u, int64_t tick);
 // after a state load: the CPU's configuration back
 void usb_restore(usb_t *u);
-// a new frame's time base: every tick moved back by `ticks` (keeps the counters small)
+// a new frame's time base: every tick moved back by `ticks` (keeps the counters small); flushes first (usb_flush)
 void usb_rebase(usb_t *u, int64_t ticks);
+// The sound (its 8253s and filters) on the rbx_aux worker (on = 1, unless RBX_USB_NOTHREAD is set; 0 at the exit,
+// before `put`'s buffer goes): the I8035's writes to the sound registers are queued with their times, the worker makes
+// the sound behind the board's CPU, which reads nothing of it. One board at a time. The driver calls usb_flush before
+// it reads what `put` gave (the frame's end): the sound then made up to the last usb_run_to
+void usb_set_thread(usb_t *u, int on);
+void usb_flush(usb_t *u);
 
 #endif

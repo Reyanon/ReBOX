@@ -1,0 +1,15 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Details": "Szczegóły",
+  "Author": "Autor",
+  "Minimum version": "Minimalna wersja",
+  "Size": "Rozmiar",
+  "Install": "Zainstaluj",
+  "Delete": "Usuń",
+  "Delete %s?": "Usunąć %s?",
+  "No description": "Brak opisu"
+ }
+}

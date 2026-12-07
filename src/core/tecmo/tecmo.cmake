@@ -9,5 +9,14 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_TECMO_DIR}/boards/tecmo16.c
   ${RBX_TECMO_DIR}/boards/spbactn.c
   ${RBX_TECMO_DIR}/boards/bombjack.c
+  ${RBX_TECMO_DIR}/boards/tecmo8.c
+  ${RBX_TECMO_DIR}/boards/solomon.c
+  ${RBX_TECMO_DIR}/boards/tehkanwc.c
+  ${RBX_TECMO_DIR}/boards/tbowl.c
+  ${RBX_TECMO_DIR}/boards/pbaction.c
+  ${RBX_TECMO_DIR}/boards/wc90b.c
+  ${RBX_TECMO_DIR}/boards/wc90.c
+  ${RBX_TECMO_DIR}/boards/senjyo.c
+  ${RBX_TECMO_DIR}/boards/tecmosys.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_TECMO)

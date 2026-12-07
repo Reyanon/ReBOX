@@ -254,12 +254,12 @@ static const rbx_ipt_field konamim2_ipf_evilngt[] = {
 	{ 0xfffb, 0xfffb, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamim2_ipa_evilngt[] = {
-	{ 36, 50, 20, 20, 0x0, 0x27f, 0 },
-	{ 37, 50, 10, 10, 0x0, 0xef, 0 },
-	{ 38, 50, 20, 20, 0x0, 0x27f, 0 },
-	{ 39, 50, 10, 10, 0x0, 0xef, 0 },
-	{ 40, 50, 20, 20, 0x0, 0x27f, 0 },
-	{ 41, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 36, 50, 20, 20, 0x0, 0x27f, 0, 1, 1.0f, 0.0f },
+	{ 37, 50, 10, 10, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
+	{ 38, 50, 20, 20, 0x0, 0x27f, 0, 1, 1.0f, 0.0f },
+	{ 39, 50, 10, 10, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
+	{ 40, 50, 20, 20, 0x0, 0x27f, 0, 1, 1.0f, 0.0f },
+	{ 41, 50, 10, 10, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamim2_ipp_evilngt[] = {
@@ -424,12 +424,12 @@ static const rbx_ipt_field konamim2_ipf_hellngt[] = {
 	{ 0xfffb, 0xfffb, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamim2_ipa_hellngt[] = {
-	{ 36, 50, 16, 16, 0x0, 0x1ff, 0 },
-	{ 37, 50, 16, 16, 0x0, 0x17f, 0 },
-	{ 38, 50, 16, 16, 0x0, 0x1ff, 0 },
-	{ 39, 50, 16, 16, 0x0, 0x17f, 0 },
-	{ 40, 50, 16, 16, 0x0, 0x1ff, 0 },
-	{ 41, 50, 16, 16, 0x0, 0x17f, 0 },
+	{ 36, 50, 16, 16, 0x0, 0x1ff, 0, 1, 1.0f, 0.0f },
+	{ 37, 50, 16, 16, 0x0, 0x17f, 0, 2, 1.0f, 0.0f },
+	{ 38, 50, 16, 16, 0x0, 0x1ff, 0, 1, 1.0f, 0.0f },
+	{ 39, 50, 16, 16, 0x0, 0x17f, 0, 2, 1.0f, 0.0f },
+	{ 40, 50, 16, 16, 0x0, 0x1ff, 0, 1, 1.0f, 0.0f },
+	{ 41, 50, 16, 16, 0x0, 0x17f, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamim2_ipp_hellngt[] = {
@@ -592,10 +592,10 @@ static const rbx_ipt_field konamim2_ipf_totlvice[] = {
 	{ 0xfffb, 0xfffb, RBX_IPT_UNUSED, 1, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamim2_ipa_totlvice[] = {
-	{ 36, 50, 20, 20, 0x0, 0x27f, 0 },
-	{ 37, 50, 10, 10, 0x0, 0xef, 0 },
-	{ 38, 50, 20, 20, 0x0, 0x27f, 0 },
-	{ 39, 50, 10, 10, 0x0, 0xef, 0 },
+	{ 36, 50, 20, 20, 0x0, 0x27f, 0, 1, 1.0f, 0.0f },
+	{ 37, 50, 10, 10, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
+	{ 38, 50, 20, 20, 0x0, 0x27f, 0, 1, 1.0f, 0.0f },
+	{ 39, 50, 10, 10, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamim2_ipp_totlvice[] = {

@@ -855,10 +855,10 @@ static const rbx_ipt_field eolith_ipf_hidctch3[] = {
 	{ 0xffff, 0x0, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog eolith_ipa_hidctch3[] = {
-	{ 24, 25, 1, 1, 0x0, 0x9f, 0 },
-	{ 25, 25, 1, 1, 0x0, 0x77, 0 },
-	{ 26, 25, 1, 1, 0x0, 0x9f, 0 },
-	{ 27, 25, 1, 1, 0x0, 0x77, 0 },
+	{ 24, 25, 1, 1, 0x0, 0x9f, 0, 1, 1.0f, 0.0f },
+	{ 25, 25, 1, 1, 0x0, 0x77, 0, 2, 1.0f, 0.0f },
+	{ 26, 25, 1, 1, 0x0, 0x9f, 0, 1, 1.0f, 0.0f },
+	{ 27, 25, 1, 1, 0x0, 0x77, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port eolith_ipp_hidctch3[] = {

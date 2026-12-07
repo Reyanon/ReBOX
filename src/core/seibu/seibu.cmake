@@ -23,6 +23,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEIBU_DIR}/boards/mustache.c
   ${RBX_SEIBU_DIR}/boards/darkmist.c
   ${RBX_SEIBU_DIR}/boards/goal92.c
+  ${RBX_SEIBU_DIR}/boards/tokims.c
   ${RBX_SEIBU_DIR}/boards/goodejan.c
   ${RBX_SEIBU_DIR}/boards/sengokmj.c
   ${RBX_SEIBU_DIR}/boards/panicr.c

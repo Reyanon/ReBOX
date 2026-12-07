@@ -1,0 +1,90 @@
+{
+"name":"Excellent System",
+"order":100,
+"games":[
+{
+"rompath":"/roms/aquarium.zip",
+"title":"Aquarium (US)",
+"board":"aquarium.cpp",
+"publisher":"Excellent System",
+"year":"1996",
+"genre":"Puzzle",
+"port":"aquarium",
+"marquee":"/marquee/aquarium.png",
+"snap":"/snap/aquarium.png",
+"video":"/video/aquarium.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/dblcrown.zip",
+"title":"Double Crown (v1.0.3)",
+"board":"dblcrown.cpp",
+"publisher":"Cadence Technology",
+"year":"1997",
+"genre":"Gambling",
+"port":"dblcrown",
+"marquee":"/marquee/dblcrown.png",
+"snap":"/snap/dblcrown.png",
+"video":"/video/dblcrown.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/keirind2.zip",
+"title":"Keirin Derby II",
+"board":"es9606.cpp",
+"publisher":"Cadence Technology",
+"year":"1997",
+"genre":"Gambling",
+"port":"es9606",
+"marquee":"/marquee/keirind2.png",
+"snap":"/snap/keirind2.png",
+"video":"/video/keirind2.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/keirinou.zip",
+"title":"Keirin Ou",
+"board":"witch.cpp",
+"publisher":"Excellent System",
+"year":"1987",
+"genre":"Gambling",
+"port":"witch",
+"marquee":"/marquee/keirinou.png",
+"snap":"/snap/keirinou.png",
+"video":"/video/keirinou.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/lastbank.zip",
+"title":"Last Bank (v1.16)",
+"board":"lastbank.cpp",
+"publisher":"Excellent System",
+"year":"1994",
+"genre":"Gambling",
+"port":"lastbank",
+"marquee":"/marquee/lastbank.png",
+"snap":"/snap/lastbank.png",
+"video":"/video/lastbank.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/witch.zip",
+"title":"Witch",
+"board":"witch.cpp",
+"publisher":"Vic Tokai",
+"year":"1992",
+"genre":"Arcade",
+"port":"witch",
+"marquee":"/marquee/witch.png",
+"snap":"/snap/witch.png",
+"video":"/video/witch.mp4",
+"description":null,
+"moved":true
+}
+]
+}

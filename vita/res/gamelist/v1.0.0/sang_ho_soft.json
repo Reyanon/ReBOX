@@ -1,0 +1,76 @@
+{
+"name":"Sang Ho Soft",
+"order":100,
+"games":[
+{
+"rompath":"/roms/pengadvb.zip",
+"title":"Penguin Adventure (bootleg of MSX version, encrypted)",
+"board":"pengadvb.cpp",
+"publisher":"Bootleg",
+"year":"1988",
+"genre":"Platform",
+"port":"pengadvb",
+"marquee":"/marquee/pengadvb.png",
+"snap":"/snap/pengadvb.png",
+"video":"/video/pengadvb.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/pesadelo.zip",
+"title":"Pesadelo (bootleg of Konami Knightmare)",
+"board":"forte2.cpp",
+"publisher":"Bootleg",
+"year":"1989",
+"genre":"Shooter",
+"port":"forte2",
+"marquee":"/marquee/pesadelo.png",
+"snap":"/snap/pesadelo.png",
+"video":"/video/pesadelo.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/pzlestar.zip",
+"title":"Puzzle Star (Sang Ho Soft)",
+"board":"sangho.cpp",
+"publisher":"Sang Ho Soft",
+"year":"1991",
+"genre":"Puzzle",
+"port":"sangho",
+"marquee":"/marquee/pzlestar.png",
+"snap":"/snap/pzlestar.png",
+"video":"/video/pzlestar.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sexyboom.zip",
+"title":"Sexy Boom",
+"board":"sangho.cpp",
+"publisher":"Sang Ho Soft",
+"year":"1992",
+"genre":"Puzzle",
+"port":"sangho",
+"marquee":"/marquee/sexyboom.png",
+"snap":"/snap/sexyboom.png",
+"video":"/video/sexyboom.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sfkick.zip",
+"title":"Super Free Kick (set 1)",
+"board":"sfkick.cpp",
+"publisher":"Haesung",
+"year":"1988",
+"genre":"Ball & Paddle",
+"port":"sfkick",
+"marquee":"/marquee/sfkick.png",
+"snap":"/snap/sfkick.png",
+"video":"/video/sfkick.mp4",
+"description":null,
+"moved":true
+}
+]
+}

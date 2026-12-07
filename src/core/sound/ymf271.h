@@ -100,6 +100,7 @@ typedef struct ymf271_t {
 	// ---- lookup tables ----
 	int16_t lut_waves[8][YMF271_SIN_LEN];
 	double lut_plfo[4][8][YMF271_LFO_LENGTH];
+	double lut_plfo_max[4][8];   // (each row's largest)
 	int lut_alfo[4][YMF271_LFO_LENGTH];
 	double lut_ar[64];
 	double lut_dc[64];
@@ -160,6 +161,15 @@ static inline uint32_t ymf271_rate(const ymf271_t *c) { return c->master_clock /
 // `samples` samples of the 4 outputs, interleaved, into mix (4 * samples entries): MAME's mix values, full scale
 // 32768 << 2 (a quarter of them for 16-bit samples)
 void ymf271_render(ymf271_t *c, int32_t *mix, int samples);
+// (ADR-570) 1 when the next n samples (rendered from now, however split) can neither change what a status read sees
+// (no end flag newly set) nor depend on where they are split: no slot that decides whether its group (or PCM slot) is
+// run at a render's start goes quiet in them (a render runs such a slot to its end, the next one skips it). Then the
+// owner may answer a status read without rendering up to it and render those samples later in one go, with the same
+// values. A PCM slot that sets an end flag counts its loop with the largest step it can take (ADR-572: a phase LFO's
+// largest modulation)
+int ymf271_quiet_for(const ymf271_t *c, int n);
+// the largest such n (0x7fffffff: any), as of the chip's state now (a render or a write changes it)
+int32_t ymf271_quiet_horizon(const ymf271_t *c);
 
 #ifdef __cplusplus
 }

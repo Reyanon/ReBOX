@@ -828,7 +828,10 @@ static void dg_frame(void)
 	rbx_audio.frame_mhz = FRAME_MHZ;
 	for (int p = 0; p < 2; p++)
 		for (int a = 0; a < 2; a++) {
-			int v = s_gun[p][a] + rbx_analog(p + 1, a ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
+			const int t = a ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X;
+			int v;
+			if (!rbx_gun_abs(p + 1, t, &v))   // (the frontend's aim, else its moves)
+				v = s_gun[p][a] + rbx_analog(p + 1, t);
 			s_gun[p][a] = v < 0 ? 0 : v > 255 ? 255 : v;
 		}
 	for (int line = 0; line < LINES; line++) {

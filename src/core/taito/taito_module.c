@@ -17,6 +17,9 @@
 #include "gen/opwolf.inc"
 #include "gen/arkanoid.inc"
 #include "gen/bublbobl.inc"
+#include "gen/missb2.inc"
+#include "gen/ashnojoe.inc"
+#include "gen/tmdrill.inc"
 #include "gen/tnzs.inc"
 #include "gen/taito_f2.inc"
 #include "gen/taito_z.inc"
@@ -28,6 +31,11 @@
 #include "gen/warriorb.inc"
 #include "gen/taito_f3.inc"
 #include "gen/othunder.inc"
+#include "gen/gunbustr.inc"
+#include "gen/superchs.inc"
+#include "gen/undrfire.inc"
+#include "gen/groundfx.inc"
+#include "gen/galastrm.inc"
 #include "gen/topspeed.inc"
 #include "gen/slapshot.inc"
 #include "gen/wgp.inc"
@@ -56,6 +64,7 @@
 #include "gen/fgoal.inc"
 #include "gen/grchamp.inc"
 #include "gen/sbowling.inc"
+#include "gen/scyclone.inc"
 #include "gen/taitosj.inc"
 #include "gen/lkage.inc"
 #include "gen/flstory.inc"
@@ -91,6 +100,11 @@ extern const rbx_driver rbx_drv_ninjaw;
 extern const rbx_driver rbx_drv_warriorb;
 extern const rbx_driver rbx_drv_taito_f3;
 extern const rbx_driver rbx_drv_othunder;
+extern const rbx_driver rbx_drv_gunbustr;
+extern const rbx_driver rbx_drv_superchs;
+extern const rbx_driver rbx_drv_undrfire;
+extern const rbx_driver rbx_drv_groundfx;
+extern const rbx_driver rbx_drv_galastrm;
 extern const rbx_driver rbx_drv_topspeed;
 extern const rbx_driver rbx_drv_slapshot;
 extern const rbx_driver rbx_drv_wgp;
@@ -119,6 +133,7 @@ extern const rbx_driver rbx_drv_sspeedr;
 extern const rbx_driver rbx_drv_fgoal;
 extern const rbx_driver rbx_drv_grchamp;
 extern const rbx_driver rbx_drv_sbowling;
+extern const rbx_driver rbx_drv_scyclone;
 extern const rbx_driver rbx_drv_taitosj;
 extern const rbx_driver rbx_drv_lkage;
 extern const rbx_driver rbx_drv_flstory;
@@ -131,6 +146,9 @@ extern const rbx_driver rbx_drv_bking;
 extern const rbx_driver rbx_drv_chaknpop;
 extern const rbx_driver rbx_drv_buggychl;
 extern const rbx_driver rbx_drv_lsasquad;
+extern const rbx_driver rbx_drv_missb2;
+extern const rbx_driver rbx_drv_ashnojoe;
+extern const rbx_driver rbx_drv_tmdrill;
 
 static const rbx_board_tab s_boards[] = {
 	{ taito_b_games, TAITO_B_GAME_COUNT, &rbx_drv_taito_b },
@@ -144,6 +162,9 @@ static const rbx_board_tab s_boards[] = {
 	{ opwolf_games, OPWOLF_GAME_COUNT, &rbx_drv_opwolf },
 	{ arkanoid_games, ARKANOID_GAME_COUNT, &rbx_drv_arkanoid },
 	{ bublbobl_games, BUBLBOBL_GAME_COUNT, &rbx_drv_bublbobl },
+	{ missb2_games, MISSB2_GAME_COUNT, &rbx_drv_missb2 },
+	{ ashnojoe_games, ASHNOJOE_GAME_COUNT, &rbx_drv_ashnojoe },
+	{ tmdrill_games, TMDRILL_GAME_COUNT, &rbx_drv_tmdrill },
 	{ tnzs_games, TNZS_GAME_COUNT, &rbx_drv_tnzs },
 	{ taito_f2_games, TAITO_F2_GAME_COUNT, &rbx_drv_taito_f2 },
 	{ taito_z_games, TAITO_Z_GAME_COUNT, &rbx_drv_taito_z },
@@ -155,6 +176,11 @@ static const rbx_board_tab s_boards[] = {
 	{ warriorb_games, WARRIORB_GAME_COUNT, &rbx_drv_warriorb },
 	{ taito_f3_games, TAITO_F3_GAME_COUNT, &rbx_drv_taito_f3 },
 	{ othunder_games, OTHUNDER_GAME_COUNT, &rbx_drv_othunder },
+	{ gunbustr_games, GUNBUSTR_GAME_COUNT, &rbx_drv_gunbustr },
+	{ superchs_games, SUPERCHS_GAME_COUNT, &rbx_drv_superchs },
+	{ undrfire_games, UNDRFIRE_GAME_COUNT, &rbx_drv_undrfire },
+	{ groundfx_games, GROUNDFX_GAME_COUNT, &rbx_drv_groundfx },
+	{ galastrm_games, GALASTRM_GAME_COUNT, &rbx_drv_galastrm },
 	{ topspeed_games, TOPSPEED_GAME_COUNT, &rbx_drv_topspeed },
 	{ slapshot_games, SLAPSHOT_GAME_COUNT, &rbx_drv_slapshot },
 	{ wgp_games, WGP_GAME_COUNT, &rbx_drv_wgp },
@@ -183,6 +209,7 @@ static const rbx_board_tab s_boards[] = {
 	{ fgoal_games, FGOAL_GAME_COUNT, &rbx_drv_fgoal },
 	{ grchamp_games, GRCHAMP_GAME_COUNT, &rbx_drv_grchamp },
 	{ sbowling_games, SBOWLING_GAME_COUNT, &rbx_drv_sbowling },
+	{ scyclone_games, SCYCLONE_GAME_COUNT, &rbx_drv_scyclone },
 	{ taitosj_games, TAITOSJ_GAME_COUNT, &rbx_drv_taitosj },
 	{ lkage_games, LKAGE_GAME_COUNT, &rbx_drv_lkage },
 	{ flstory_games, FLSTORY_GAME_COUNT, &rbx_drv_flstory },
@@ -215,7 +242,7 @@ static int group(const rbx_game *g)
 static int board_order(const char *board)
 {
 	// the board systems first, then the single-game boards; unknown boards last
-	static const char *const order[] = { "Taito B System", "Taito O System", "Taito X System", "Taito F2 System", "Taito F3 System", "Taito H System", "Taito L System", "Taito Z System", "Rastan", "Rainbow Islands", "Operation Wolf", "Space Invaders (8080)", "Arkanoid", "Bubble Bobble", "Taito TNZS", "Qix", "Asuka & Asuka", "Volfied", "Darius", "Ninja Warriors", "Warrior Blade", "Operation Thunderbolt", "Top Speed", "Slap Shot", "World Grand Prix", "Halley's Comet", "Samurai Nihon-Ichi", "Gladiator", "Super Qix", "Exzisus", "Round-Up / The Pit", "Great Swordsman", "Cycle Maabou", "Super Dead Heat", "Jolly Jogger", "Super Rider", "Fighting Roller", "Kusayakyuu", "Super Speed Race Jr", "Mini Vaders", "Marine Date", "Wyvern F-0", "Big Event Golf", "Change Lanes", "Pit & Run", "Crazy Balloon", "Super Speed Race", "Field Goal", "Grand Champion", "Strike Bowling", "Taito SJ System", "The Legend of Kage", "The FairyLand Story", "Return of the Invaders", "KiKi KaiKai", "Metal Soldier Isaac II", "N.Y. Captor", "Forty-Love", "Birdie King", "Chack'n Pop", "Buggy Challenge", "Land Sea Air Squad" };
+	static const char *const order[] = { "Taito B System", "Taito O System", "Taito X System", "Taito F2 System", "Taito F3 System", "Taito H System", "Taito L System", "Taito Z System", "Rastan", "Rainbow Islands", "Operation Wolf", "Space Invaders (8080)", "Arkanoid", "Bubble Bobble", "Miss Bubble II", "Ashita no Joe", "Two Minute Drill", "Taito TNZS", "Qix", "Asuka & Asuka", "Volfied", "Darius", "Ninja Warriors", "Warrior Blade", "Operation Thunderbolt", "Gunbuster", "Super Chase", "Under Fire", "Ground Effects", "Galactic Storm", "Top Speed", "Slap Shot", "World Grand Prix", "Halley's Comet", "Samurai Nihon-Ichi", "Gladiator", "Super Qix", "Exzisus", "Round-Up / The Pit", "Great Swordsman", "Cycle Maabou", "Super Dead Heat", "Jolly Jogger", "Super Rider", "Fighting Roller", "Kusayakyuu", "Super Speed Race Jr", "Mini Vaders", "Marine Date", "Wyvern F-0", "Big Event Golf", "Change Lanes", "Pit & Run", "Crazy Balloon", "Super Speed Race", "Field Goal", "Grand Champion", "Strike Bowling", "Taito SJ System", "The Legend of Kage", "The FairyLand Story", "Return of the Invaders", "KiKi KaiKai", "Metal Soldier Isaac II", "N.Y. Captor", "Forty-Love", "Birdie King", "Chack'n Pop", "Buggy Challenge", "Land Sea Air Squad" };
 	const int n = (int)(sizeof(order) / sizeof(order[0]));
 	const int single = strstr(board, "System") == NULL;
 	for (int i = 0; i < n; i++)

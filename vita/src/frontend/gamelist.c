@@ -18,7 +18,7 @@
 #include "frontend/settings.h"
 #include "platform/log.h"
 
-#define MAX_TABS 64     // (the makers: one file each; 22 in 11-12)
+#define MAX_TABS 512    // (the makers: one file each; 22 in 11-12, 111 in 12-07 with "Others" sorted out)
 #define MAX_ENTRIES 40000   // (the boards not ported yet too: MAME's other games, 11-20)
 #define USER_DIR RBX_DATA_DIR "gamelist/"
 #define APP_DIR "app0:gamelist/"     // (the lists shipped in the VPK)
@@ -181,6 +181,8 @@ static void parse(char *p)
 			} else {
 				if (!in_games && !strcmp(k, "order"))
 					order = atoi(p);
+				else if (in_games && !strcmp(k, "moved"))   // (a later file's entry put in another tab: kept)
+					e.moved = !strncmp(p, "true", 4);
 				p--;
 			}
 		}
@@ -196,7 +198,12 @@ static void parse(char *p)
 	if (s_ntab < MAX_TABS) {
 		s_tab[s_ntab].name = name;
 		s_tab[s_ntab++].order = order;
+		return;
 	}
+	// (no room: the file's games in the first tab rather than one past the end — 12-07, 64 tabs then, the games of the
+	// tabs after them were in a group without a name)
+	for (int i = first; i < s_n; i++)
+		s_e[i].tab = 0;
 }
 
 static int cmp_version(const char *a, const char *b)
@@ -334,6 +341,8 @@ static int cmp_entry_keep(const void *a, const void *b)
 		return c;
 	if (!x->port != !y->port)
 		return x->port ? 1 : -1;
+	if (x->moved != y->moved)   // (then a "moved" one: the set put in another tab since, user 12-07)
+		return x->moved ? -1 : 1;
 	return x->seq - y->seq;
 }
 

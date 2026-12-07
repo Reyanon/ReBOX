@@ -675,8 +675,8 @@ static const rbx_ipt_field seta2_ipf_deerhunt[] = {
 	{ 0xfffc, 0xfffc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog seta2_ipa_deerhunt[] = {
-	{ 13, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 14, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 13, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 14, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta2_ipp_deerhunt[] = {
@@ -1844,10 +1844,10 @@ static const rbx_ipt_field seta2_ipf_trophyh[] = {
 	{ 0xffcc, 0xffcc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog seta2_ipa_trophyh[] = {
-	{ 14, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 15, 35, 10, 10, 0x8, 0xf8, 0 },
-	{ 16, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 17, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 14, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 15, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
+	{ 16, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 17, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta2_ipp_trophyh[] = {
@@ -1939,10 +1939,10 @@ static const rbx_ipt_field seta2_ipf_trophyht[] = {
 	{ 0xfffc, 0xfffc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog seta2_ipa_trophyht[] = {
-	{ 14, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 15, 35, 10, 10, 0x8, 0xf8, 0 },
-	{ 16, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 17, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 14, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 15, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
+	{ 16, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 17, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta2_ipp_trophyht[] = {
@@ -2027,8 +2027,8 @@ static const rbx_ipt_field seta2_ipf_turkhunt[] = {
 	{ 0xfffc, 0xfffc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 36, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog seta2_ipa_turkhunt[] = {
-	{ 13, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 14, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 13, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 14, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta2_ipp_turkhunt[] = {
@@ -2124,10 +2124,10 @@ static const rbx_ipt_field seta2_ipf_wschamp[] = {
 	{ 0xffcc, 0xffcc, RBX_IPT_UNKNOWN, 1, 0, 0, "", 40, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog seta2_ipa_wschamp[] = {
-	{ 14, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 15, 35, 10, 10, 0x8, 0xf8, 0 },
-	{ 16, 35, 10, 10, 0x25, 0xc5, 0 },
-	{ 17, 35, 10, 10, 0x8, 0xf8, 0 },
+	{ 14, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 15, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
+	{ 16, 35, 10, 10, 0x25, 0xc5, 0, 1, 1.0f, 0.0f },
+	{ 17, 35, 10, 10, 0x8, 0xf8, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port seta2_ipp_wschamp[] = {

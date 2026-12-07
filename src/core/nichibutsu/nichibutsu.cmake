@@ -7,6 +7,10 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_NICHIBUTSU_DIR}/boards/cclimber.c
   ${RBX_NICHIBUTSU_DIR}/boards/terracre.c
   ${RBX_NICHIBUTSU_DIR}/boards/galivan.c
+  ${RBX_NICHIBUTSU_DIR}/boards/magmax.c
+  ${RBX_NICHIBUTSU_DIR}/boards/cop01.c
+  ${RBX_NICHIBUTSU_DIR}/boards/wiping.c
+  ${RBX_NICHIBUTSU_DIR}/boards/seicross.c
   ${RBX_NICHIBUTSU_DIR}/machine/nb1414m4.c
   ${RBX_NICHIBUTSU_DIR}/machine/nb1412m2.c
 )

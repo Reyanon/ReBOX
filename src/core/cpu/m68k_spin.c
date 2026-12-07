@@ -15,6 +15,9 @@
 #define SPIN_STEPS 64       // instructions a turn
 #define SPIN_TURN_MAX 4096  // cycles a turn
 #define SPIN_WALK 24        // instructions run one at a time after a skip cut short by a counter
+#define SPIN_SEEN 256       // the pcs slices started at lately (a template is tried at a pc seen before)
+#define SPIN_OUTS 4         // a pc's builds stopped by what a template cannot hold before it is not tried
+#define SPIN_FORGET 32768   // slices (that try a template) between forgetting those
 
 enum { T_EMPTY, T_VALID, T_FAIL };
 
@@ -33,8 +36,11 @@ struct spin_tpl {
 	uint8_t msz;
 	int8_t mcd;
 	uint16_t mmask;               // (its words among waddr: left out of the comparisons)
+	uint16_t dmask;               // (words of quiet handlers among waddr: m68k_spin_t.quiet)
 	uint32_t maddr;
 };
+// (one block a CPU: the templates, the pcs seen and a count of slices, their failures)
+#define SPIN_ALLOC (sizeof(struct spin_tpl) * SPIN_SETS * SPIN_WAYS + sizeof(uint32_t) * (SPIN_SEEN + 1) + SPIN_SEEN)
 
 // the instruction stream as the CPU fetches it
 static uint32_t spin_rd16(uint32_t a)
@@ -211,7 +217,21 @@ static uint32_t ea_addr(const spin_ea_t *e)
 
 #define PAGE_OFS(y) ((y) & ((1u << M68K_PAGE_BITS) - 1))
 
-// the words of a memory operand (as they are, before the instruction) added to t; 0: not plain RAM / ROM
+// the board's quiet handler words (m68k_spin_t.quiet, of the CPU being run): on no mapped page, nor in a partly
+// mapped range (whose memory comes before the handlers)
+static int (*s_quiet)(uint32_t a, int wr);
+static int quiet_word(uint32_t y, int wr)
+{
+	if (!s_quiet || m68k_bus_cur->rd[y >> M68K_PAGE_BITS] || m68k_bus_cur->wr[y >> M68K_PAGE_BITS])
+		return 0;
+	for (int i = 0; i < m68k_bus_cur->nparts; i++)
+		if (y + 1 >= m68k_bus_cur->part[i].start && y <= m68k_bus_cur->part[i].end)
+			return 0;
+	return s_quiet(y, 0) && (!wr || s_quiet(y, 1));
+}
+
+// the words of a memory operand (as they are, before the instruction) added to t; 0: not plain RAM / ROM (nor a
+// quiet handler's)
 static int add_words(struct spin_tpl *t, uint32_t a, int sz, int wr)
 {
 	if (sz > 1 && (a & 1))
@@ -220,7 +240,8 @@ static int add_words(struct spin_tpl *t, uint32_t a, int sz, int wr)
 	for (uint32_t x = first; x <= last; x += 2) {
 		const uint32_t y = x & 0xffffff, p = y >> M68K_PAGE_BITS;
 		const uint8_t *rp = m68k_bus_cur->rd[p];
-		if (!rp || (wr && m68k_bus_cur->wr[p] != rp))
+		const int dev = !rp && quiet_word(y, wr);
+		if (!dev && (!rp || (wr && m68k_bus_cur->wr[p] != rp)))
 			return 0;
 		int j = 0;
 		while (j < t->nw && (t->waddr[j] & ~1u) != y)
@@ -229,9 +250,12 @@ static int add_words(struct spin_tpl *t, uint32_t a, int sz, int wr)
 			if (j == SPIN_WORDS)
 				return 0;
 			t->waddr[j] = y;
-			t->wval[j] = *(const uint16_t *)(rp + PAGE_OFS(y));
+			t->wval[j] = dev ? m68k_bus_cur->read16(y) : *(const uint16_t *)(rp + PAGE_OFS(y));
+			if (dev)
+				t->dmask |= (uint16_t)(1u << j);
 			t->nw++;
-		}
+		} else if (dev && !((t->dmask >> j) & 1))
+			return 0;
 		if (wr)
 			t->waddr[j] |= 1;
 	}
@@ -243,6 +267,12 @@ static int words_same(const struct spin_tpl *t, int written_only)
 	for (int j = 0; j < t->nw; j++) {
 		if (written_only && !(t->waddr[j] & 1))
 			continue;
+		if ((t->dmask >> j) & 1) {   // (a quiet handler's: a write does nothing; the same read)
+			if (!written_only && (!quiet_word(t->waddr[j] & ~1u, t->waddr[j] & 1) ||
+			                      m68k_bus_cur->read16(t->waddr[j] & ~1u) != t->wval[j]))
+				return 0;
+			continue;
+		}
 		const uint32_t y = t->waddr[j] & ~1u, p = y >> M68K_PAGE_BITS;
 		const uint8_t *rp = m68k_bus_cur->rd[p];
 		if (!rp || ((t->waddr[j] & 1) && m68k_bus_cur->wr[p] != rp) ||
@@ -283,8 +313,10 @@ static int run(int cycles, int done)
 // ---- a turn from pc kept as its template ----
 // runs up to two turns an instruction at a time (the first may start with registers the loop sets); 1: t holds the
 // last one. *done: the slice's cycles, advanced by what ran
+static int s_built_out;   // (the last spin_build failed on an instruction a template cannot hold, or too long a turn)
 static int spin_build(struct spin_tpl *t, uint32_t pc, uint16_t key, int budget, int *done)
 {
+	s_built_out = 0;
 	if (CPU_STOPPED || CPU_INT_CYCLES)
 		return 0;
 	uint32_t r0[16];
@@ -292,18 +324,21 @@ static int spin_build(struct spin_tpl *t, uint32_t pc, uint16_t key, int budget,
 	uint32_t sr0 = (uint32_t)m68ki_get_sr();
 	for (int turn = 0; turn < 2; turn++) {
 		uint16_t touch = 0;
-		uint8_t ccount[8] = { 0 }, ckind[8] = { 0 }, dirty = 0;
+		uint8_t ccount[8] = { 0 }, ckind[8] = { 0 }, dirty = 0, first_set = 0;
 		int8_t cd[8] = { 0 };
 		int cyc = 0, mcount = 0;
 		uint16_t other = 0;   // (words some other operand touched)
 		t->nw = 0;
 		t->msz = 0;
 		t->mmask = 0;
+		t->dmask = 0;
 		for (int n = 0;; n++) {
 			const uint32_t cur = REG_PC & 0xffffff;
 			spin_dec_t d;
-			if (n == SPIN_STEPS || !spin_dec(cur, &d) || !code_ok(cur, d.len) || (d.fuse & dirty))
+			if (n == SPIN_STEPS || !spin_dec(cur, &d) || !code_ok(cur, d.len) || (d.fuse & dirty)) {
+				s_built_out = 1;
 				return 0;
+			}
 			for (int i = 0; i < d.nea; i++) {
 				const int nw0 = t->nw;
 				const uint32_t a = ea_addr(&d.ea[i]);
@@ -317,7 +352,7 @@ static int spin_build(struct spin_tpl *t, uint32_t pc, uint16_t key, int budget,
 						mine |= (uint16_t)(1u << j);
 				}
 				if (d.cnt == 3) {
-					if (mcount++ || (a & 1))
+					if (mcount++ || (a & 1) || (mine & t->dmask))
 						return 0;
 					t->maddr = a;
 					t->msz = d.csz;
@@ -332,6 +367,8 @@ static int spin_build(struct spin_tpl *t, uint32_t pc, uint16_t key, int budget,
 				ckind[d.creg] = d.cnt == 2 ? 8 : d.csz;
 				cd[d.creg] = d.cd;
 			}
+			if (n == 0 && !d.fuse && d.cnt != 1 && d.cnt != 3)   // (the flags its first instruction sets, used by none before)
+				first_set = d.fset;
 			dirty = (uint8_t)((dirty & ~d.fset) | (d.cnt == 1 || d.cnt == 3 ? 15 : 0));   // (flags a counter set, never looked at)
 			const int c = run(1, *done);
 			cyc += c;
@@ -341,9 +378,12 @@ static int spin_build(struct spin_tpl *t, uint32_t pc, uint16_t key, int budget,
 			if (*done >= budget || cyc > SPIN_TURN_MAX)
 				return 0;
 		}
-		// the turn's end against its start: the same but for counters, and its stores wrote what was there
+		// the turn's end against its start: the same but for counters, and its stores wrote what was there. Flags a
+		// counter left (dirty) only if the turn's first instruction sets them: after skipped turns Musashi runs it
+		// first (spin_skip leaves it at least one instruction), so they are as running every turn leaves them
 		const uint32_t sr1 = (uint32_t)m68ki_get_sr();
-		int ok = dirty == 0 && sr1 == sr0 && words_same(t, 1) && !CPU_STOPPED;
+		int ok = (dirty & ~first_set) == 0 && ((sr1 ^ sr0) & ~(uint32_t)(dirty & first_set)) == 0 && words_same(t, 1) &&
+		         !CPU_STOPPED;
 		if (ok && t->msz) {   // (the memory counter: stepped once, by nothing else, not wrapping)
 			const uint32_t m = t->msz == 2 ? 0xffffu : 0xffffffffu;
 			const uint32_t v1 = mcnt_rd(t->maddr, t->msz);
@@ -467,7 +507,7 @@ static int plain(uint32_t pc)
 void m68k_spin_clear(m68k_spin_t *s)
 {
 	if (s->t)
-		memset(s->t, 0, sizeof(struct spin_tpl) * SPIN_SETS * SPIN_WAYS);
+		memset(s->t, 0, SPIN_ALLOC);
 }
 
 void m68k_spin_free(m68k_spin_t *s)
@@ -478,8 +518,9 @@ void m68k_spin_free(m68k_spin_t *s)
 
 int m68k_spin_execute(m68k_spin_t *s, int budget, uint16_t key)
 {
-	if (!s->t && !(s->t = (struct spin_tpl *)calloc(SPIN_SETS * SPIN_WAYS, sizeof(struct spin_tpl))))
+	if (!s->t && !(s->t = (struct spin_tpl *)calloc(1, SPIN_ALLOC)))
 		return m68k_execute(budget);
+	s_quiet = s->quiet;
 	int done = 0, walk = -1;   // walk: -1 at the slice's start, then the instructions run alone after a cut skip
 	while (done < budget) {
 		const uint32_t pc = REG_PC & 0xffffff;
@@ -500,6 +541,25 @@ int m68k_spin_execute(m68k_spin_t *s, int budget, uint16_t key)
 				t->backoff--;
 				break;
 			}
+			// the pcs slices started at lately (only the time differs): a pc seen the first time is not tried (slices
+			// of a CPU running through its code start at pcs that seldom come again; a polling loop's come back at
+			// once), nor one whose turns ran into what a template cannot hold SPIN_OUTS times (a hot loop of real
+			// work; forgotten every SPIN_FORGET slices: the template set's failed entries are evicted by others)
+			uint32_t *const tags = (uint32_t *)(s->t + SPIN_SETS * SPIN_WAYS);
+			uint8_t *const outs = (uint8_t *)(tags + SPIN_SEEN + 1);
+			const uint32_t si = ((pc >> 1) ^ (pc >> 9) ^ key) & (SPIN_SEEN - 1);
+			const uint32_t tag = (pc + 1) ^ ((uint32_t)key << 24);
+			if (++tags[SPIN_SEEN] >= SPIN_FORGET) {
+				tags[SPIN_SEEN] = 0;
+				memset(outs, 0, SPIN_SEEN);
+			}
+			if (tags[si] != tag) {
+				tags[si] = tag;
+				outs[si] = 0;
+				if (!t)
+					break;
+			} else if (outs[si] >= SPIN_OUTS)
+				break;
 			if (!t) {   // (a new pc: in place of one that failed)
 				for (int w = 0; w < SPIN_WAYS && !t; w++)
 					if (set[w].state == T_EMPTY)
@@ -526,6 +586,8 @@ int m68k_spin_execute(m68k_spin_t *s, int budget, uint16_t key)
 				t->fails = (uint8_t)(t->fails < 6 ? t->fails + 1 : 6);
 				t->backoff = (uint8_t)((1u << t->fails) - 1);
 			}
+			if (s_built_out && outs[si] < 255)
+				outs[si]++;
 			break;
 		}
 		if (walk == SPIN_WALK || !plain(pc))

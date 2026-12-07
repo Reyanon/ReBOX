@@ -21,10 +21,12 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_CAPCOM_DIR}/boards/gunsmoke.c
   ${RBX_CAPCOM_DIR}/boards/sonson.c
   ${RBX_CAPCOM_DIR}/boards/cbasebal.c
+  ${RBX_CAPCOM_DIR}/boards/supduck.c
   ${RBX_CAPCOM_DIR}/boards/blktiger.c
   ${RBX_CAPCOM_DIR}/boards/srumbler.c
   ${RBX_CAPCOM_DIR}/boards/sidearms.c
   ${RBX_CAPCOM_DIR}/machine/cps2crypt.c
   ${RBX_CAPCOM_DIR}/machine/kabuki.c
+  ${RBX_CORE_DIR}/cpu/pic16c5x/pic16c5x.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_CAPCOM)

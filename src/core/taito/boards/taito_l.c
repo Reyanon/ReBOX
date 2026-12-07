@@ -8,7 +8,7 @@
 */
 #include "../../rbx.h"
 #include "../../cpu/z80/z80.h"
-#include "../machine/taitosnd.h"
+#include "../../machine/taitosnd.h"
 #include "../../sound/rbx_ym.h"
 #include "../../sound/msm5205.h"
 #include "../video/tc0090lvc.h"

@@ -480,10 +480,10 @@ static const rbx_ipt_field dragngun_ipf_lockload[] = {
 	{ 0xff, 0x31, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 18, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog dragngun_ipa_lockload[] = {
-	{ 33, 20, 25, 25, 0x0, 0xff, 0 },
-	{ 34, 20, 25, 25, 0x10, 0x52, 0 },
-	{ 35, 20, 25, 25, 0x0, 0xff, 0 },
-	{ 36, 20, 25, 25, 0x10, 0x52, 0 },
+	{ 33, 20, 25, 25, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 34, 20, 25, 25, 0x10, 0x52, 0, 2, 1.0f, 0.0f },
+	{ 35, 20, 25, 25, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 36, 20, 25, 25, 0x10, 0x52, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port dragngun_ipp_lockload[] = {

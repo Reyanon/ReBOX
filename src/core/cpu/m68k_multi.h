@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-#define M68K_MULTI_MAX 2
+#define M68K_MULTI_MAX 5
 
 int m68k_multi_init(int ncpu);           // 0 = ok (allocates the page tables)
 void m68k_multi_exit(void);
@@ -32,5 +32,10 @@ uint32_t m68k_multi_asserted(int cpu);
 void m68k_multi_set_asserted(int cpu, uint32_t mask);
 // save state of all CPUs (contexts + interrupt lines)
 int m68k_multi_state(void *ctx, int load);
+// a CPU's context and HOLD_LINE levels as m68k_multi_state stores them: a board that runs that CPU on the second
+// Musashi instance (cpu/m68k_snd) and keeps its slot only for the state's layout fills them before a save and takes
+// them after a load or a reset (never the current CPU)
+void *m68k_multi_ctx(int cpu);
+uint32_t *m68k_multi_pending(int cpu);
 
 #endif

@@ -11,7 +11,7 @@
 #include "../../cpu/z80/z80.h"
 #include "../../sound/okim6295.h"
 #include "../../sound/rbx_ym.h"
-#include "../video/k051316.h"
+#include "../../video/k051316.h"
 #include "../video/k055673.h"
 #include "konamigx.h"
 

@@ -30,6 +30,7 @@ typedef struct {
 	const uint8_t *rom;
 	uint32_t rom_size, clock;
 	uint32_t start_delay;        // (MAME set_start_delay: clocks added to the start; 0 after init)
+	uint8_t offset_shift;        // (the header's sample address shift: 1 on the uPD7759 (init), 0 on the uPD7756)
 } upd7759_t;
 
 void upd7759_init(upd7759_t *u, const uint8_t *rom, uint32_t rom_size, uint32_t clock, uint32_t rate);

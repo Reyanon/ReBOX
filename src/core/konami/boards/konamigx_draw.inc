@@ -510,7 +510,7 @@ static void tilemap_draw(const k056832_t *k, int layer, int flags_force_xy, int 
 {
 	const int rowstart = k->y[layer], colstart = k->x[layer], rowspan = k->h[layer] + 1, colspan = k->w[layer] + 1;
 	int dy = k->dy[layer], dx = k->dx[layer];
-	const int scrollbank = ((k->regs[0x18] >> 1) & 0xc) | (k->regs[0x18] & 3);
+	const int scrollbank = k->ext_linescroll ? K056832_PAGE_COUNT : ((k->regs[0x18] >> 1) & 0xc) | (k->regs[0x18] & 3);
 	int scrollmode = k->regs[0x05] >> (k->lsram_page[layer][0] << 1) & 3;
 	const int height = rowspan * K056832_PAGE_HEIGHT, width = colspan * K056832_PAGE_WIDTH;
 	s_draw_seq++;
@@ -644,7 +644,9 @@ static void tilemap_draw(const k056832_t *k, int layer, int flags_force_xy, int 
 					continue;
 				const int sdat_offs = sdat_walk & sdat_wrapmask;
 				const int ry0 = dminy < cminy ? cminy : dminy, ry1 = dmaxy > cmaxy ? cmaxy : dmaxy;
-				int ldx = ((int)p_scroll_data[sdat_offs] << 16 | (int)p_scroll_data[sdat_offs + 1]) + corr;
+				// (K056832_DRAW_FLAG_MIRROR, the board's pre_tile_mirror: rowscroll flipped in y from the block's end)
+				const int mo = (scrollmode == 2 && gx.pre_tile_mirror && flipy) ? 0x1e0 + 14 : 0;
+				int ldx = ((int)p_scroll_data[sdat_offs + mo] << 16 | (int)p_scroll_data[sdat_offs + mo + 1]) + corr;
 				if (last_dx == ldx) {
 					if (last_visible)
 						draw_page(k, page, x0, x1, ry0, ry1, ldx, ay, all_categories, category, alpha, layer);

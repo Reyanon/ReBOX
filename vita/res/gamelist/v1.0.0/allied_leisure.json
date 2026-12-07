@@ -1,0 +1,62 @@
+{
+"name":"Allied Leisure",
+"order":100,
+"games":[
+{
+"rompath":"/roms/ace.zip",
+"title":"Ace",
+"board":"ace.cpp",
+"publisher":"Allied Leisure",
+"year":"1976",
+"genre":"Shooter",
+"port":"ace",
+"marquee":"/marquee/ace.png",
+"snap":"/snap/ace.png",
+"video":"/video/ace.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/aztarac.zip",
+"title":"Aztarac",
+"board":"aztarac.cpp",
+"publisher":"Centuri",
+"year":"1983",
+"genre":"Shooter",
+"port":"aztarac",
+"marquee":"/marquee/aztarac.png",
+"snap":"/snap/aztarac.png",
+"video":"/video/aztarac.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/clayshoo.zip",
+"title":"Clay Shoot",
+"board":"clayshoo.cpp",
+"publisher":"Allied Leisure",
+"year":"1979",
+"genre":"Shooter",
+"port":"clayshoo",
+"marquee":"/marquee/clayshoo.png",
+"snap":"/snap/clayshoo.png",
+"video":"/video/clayshoo.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/trvquest.zip",
+"title":"Trivia Quest",
+"board":"trvquest.cpp",
+"publisher":"Techstar",
+"year":"1984",
+"genre":"Quiz",
+"port":"trvquest",
+"marquee":"/marquee/trvquest.png",
+"snap":"/snap/trvquest.png",
+"video":"/video/trvquest.mp4",
+"description":null,
+"moved":true
+}
+]
+}

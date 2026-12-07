@@ -1,0 +1,90 @@
+{
+"name":"Omori Electric Co., Ltd.",
+"order":100,
+"games":[
+{
+"rompath":"/roms/battlex.zip",
+"title":"Battle Cross",
+"board":"battlex.cpp",
+"publisher":"Omori Electric Co., Ltd.",
+"year":"1982",
+"genre":"Shooter",
+"port":"battlex",
+"marquee":"/marquee/battlex.png",
+"snap":"/snap/battlex.png",
+"video":"/video/battlex.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/carjmbre.zip",
+"title":"Car Jamboree",
+"board":"carjmbre.cpp",
+"publisher":"Omori Electric Co., Ltd.",
+"year":"1983",
+"genre":"Driving",
+"port":"carjmbre",
+"marquee":"/marquee/carjmbre.png",
+"snap":"/snap/carjmbre.png",
+"video":"/video/carjmbre.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/dodgeman.zip",
+"title":"Dodge Man",
+"board":"battlex.cpp",
+"publisher":"Omori Electric Co., Ltd.",
+"year":"1983",
+"genre":"Shooter",
+"port":"battlex",
+"marquee":"/marquee/dodgeman.png",
+"snap":"/snap/dodgeman.png",
+"video":"/video/dodgeman.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/popper.zip",
+"title":"Popper",
+"board":"popper.cpp",
+"publisher":"Omori Electric Co., Ltd.",
+"year":"1983",
+"genre":"Platform",
+"port":"popper",
+"marquee":"/marquee/popper.png",
+"snap":"/snap/popper.png",
+"video":"/video/popper.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/spaceg.zip",
+"title":"Space Guerrilla",
+"board":"spaceg.cpp",
+"publisher":"Omori Electric Co., Ltd.",
+"year":"1979",
+"genre":"Shooter",
+"port":"spaceg",
+"marquee":"/marquee/spaceg.png",
+"snap":"/snap/spaceg.png",
+"video":"/video/spaceg.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/yakyuken.zip",
+"title":"The Yakyuken (bootleg)",
+"board":"yakyuken.cpp",
+"publisher":"Bootleg",
+"year":"1982",
+"genre":"Gambling",
+"port":"yakyuken",
+"marquee":"/marquee/yakyuken.png",
+"snap":"/snap/yakyuken.png",
+"video":"/video/yakyuken.mp4",
+"description":null,
+"moved":true
+}
+]
+}

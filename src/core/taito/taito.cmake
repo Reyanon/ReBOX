@@ -3,7 +3,6 @@
 set(RBX_TAITO_DIR ${RBX_CORE_DIR}/taito)
 list(APPEND RBX_CORE_SOURCES
   ${RBX_TAITO_DIR}/taito_module.c
-  ${RBX_TAITO_DIR}/machine/taitosnd.c
   ${RBX_TAITO_DIR}/machine/taito_sound.c
   ${RBX_TAITO_DIR}/machine/taitocchip.c
   ${RBX_TAITO_DIR}/video/tc0180vcu.c
@@ -23,6 +22,9 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_TAITO_DIR}/boards/opwolf.c
   ${RBX_TAITO_DIR}/boards/arkanoid.c
   ${RBX_TAITO_DIR}/boards/bublbobl.c
+  ${RBX_TAITO_DIR}/boards/missb2.c
+  ${RBX_TAITO_DIR}/boards/ashnojoe.c
+  ${RBX_TAITO_DIR}/boards/tmdrill.c
   ${RBX_TAITO_DIR}/boards/tnzs.c
   ${RBX_TAITO_DIR}/video/tc0100scn.c
   ${RBX_TAITO_DIR}/video/tc0280grd.c
@@ -40,6 +42,11 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_TAITO_DIR}/video/tc0630fdp.c
   ${RBX_TAITO_DIR}/boards/taito_f3.c
   ${RBX_TAITO_DIR}/boards/othunder.c
+  ${RBX_TAITO_DIR}/boards/gunbustr.c
+  ${RBX_TAITO_DIR}/boards/superchs.c
+  ${RBX_TAITO_DIR}/boards/undrfire.c
+  ${RBX_TAITO_DIR}/boards/groundfx.c
+  ${RBX_TAITO_DIR}/boards/galastrm.c
   ${RBX_TAITO_DIR}/boards/topspeed.c
   ${RBX_TAITO_DIR}/boards/slapshot.c
   ${RBX_TAITO_DIR}/boards/wgp.c
@@ -68,6 +75,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_TAITO_DIR}/boards/fgoal.c
   ${RBX_TAITO_DIR}/boards/grchamp.c
   ${RBX_TAITO_DIR}/boards/sbowling.c
+  ${RBX_TAITO_DIR}/boards/scyclone.c
   ${RBX_TAITO_DIR}/boards/taitosj.c
   ${RBX_TAITO_DIR}/boards/lkage.c
   ${RBX_TAITO_DIR}/boards/flstory.c

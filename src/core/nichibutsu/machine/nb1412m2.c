@@ -36,7 +36,19 @@ uint8_t nb1412m2_data_r(nb1412m2_t *s, const uint8_t *rom, uint32_t rom_size)
 void nb1412m2_data_w(nb1412m2_t *s, uint8_t data)
 {
 	switch (s->command) {
-	case 0x32: s->rom_op = data; break;   // (2: DAC playback, not connected here)
+	case 0x32:   // rom_op_w (2: the DAC playback from its start address, at the rate set now)
+		if (data == 2) {
+			s->dac_current = s->dac_start_address;
+			s->dac_period = (uint32_t)(256 * 12 / s->timer_rate);
+			s->dac_left = s->dac_period;
+			s->dac_playback = 1;
+		}
+		s->rom_op = data;
+		break;
+	case 0x11:   // dac_control_w
+		if (data == 0)
+			s->dac_playback = 0;
+		break;
 	case 0x33: s->rom_address = (uint16_t)((s->rom_address & 0x00ff) | data << 8); break;
 	case 0x34: s->rom_address = (uint16_t)((s->rom_address & 0xff00) | data); break;
 	case 0x35: s->adj_address = (uint16_t)((s->adj_address & 0x00ff) | data << 8); break;
@@ -66,4 +78,22 @@ void nb1412m2_advance(nb1412m2_t *s, uint32_t clocks)
 		s->timer_reg = 1;
 	} else
 		s->timer_left -= clocks;
+}
+
+void nb1412m2_dac_advance(nb1412m2_t *s, const uint8_t *rom, uint32_t rom_size, uint32_t clocks)
+{
+	if (!s->dac_period)
+		return;
+	while (clocks >= s->dac_left) {
+		clocks -= s->dac_left;
+		s->dac_left = s->dac_period;
+		if (s->dac_playback) {
+			const uint8_t v = rom_at(rom, rom_size, s->dac_current);
+			s->dac_out = v;
+			s->dac_current = (uint16_t)((s->dac_current + 1) & (rom_size - 1));
+			if (v == 0x80)
+				s->dac_playback = 0;
+		}
+	}
+	s->dac_left -= clocks;
 }

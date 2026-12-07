@@ -13,7 +13,8 @@
     raster counters (IRQ 4, the lines drawn with the registers of MAME's partial updates), the object RAM (two banks,
     latched at the vblank, 1024 sprites with priorities against the layers), the QSound Z80 (not encrypted, held in
     reset by the EEPROM port), a 93C46 EEPROM (16-bit).
-    (Bootlegs: not yet.)
+    The bootlegs (src/mame/capcom/fcrash.cpp, cps1bl_5205.cpp, cps1bl_pic.cpp, BSD-3-Clause, copyright-holders: David
+    Haywood): boards/cps1bl.inc.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
@@ -24,6 +25,8 @@
 #include "../../sound/okim6295.h"
 #include "../../sound/rbx_ym.h"
 #include "../../sound/qsound.h"
+#include "../../sound/msm5205.h"
+#include "../../cpu/pic16c5x/pic16c5x.h"
 #include "../../machine/eepromser.h"
 #include "../machine/cps2crypt.h"
 
@@ -149,6 +152,22 @@ static void z_start(void);
 static void qsound_line(void);
 extern void (*rbx_m68k_int_hook)(int level);
 
+// ---- the bootlegs (boards/cps1bl.inc) ----
+static int s_bl;                 // (a bootleg board: its machine's index + 1)
+static int s_bl_vid;             // (screen_update_fcrash: the bootleg sprites, the layer registers of the board)
+static int s_bl_nobright;        // (cps1bl_no_brgt: no brightness circuit)
+static int s_kx[3];              // (bootleg_kludge: the scroll offsets of cps1_get_video_base)
+static void bl_vblank(void);
+static void draw_sprites_bl(int y0, int y1);
+static void bl_frame(void);
+static int bl_find(const char *machine);
+static int bl_init(const rbx_game *g);
+static void bl_reset(void);
+static void bl_exit(void);
+static int bl_state(void *ctx, int load);
+static void bl_restore(void);
+static int bl_has_ym(void);
+
 // Kabuki (kabuki.cpp)
 static int kb_bitswap1(int src, int key, int select)
 {
@@ -207,6 +226,9 @@ static struct {
 	// CPS2
 	uint16_t obj2[0x1000];
 	uint16_t pri_ctrl, xoffs, yoffs;
+	// the bootlegs' sprites in MAME's drawing order (the first drawn decides)
+	struct { int16_t x, y; uint16_t code, attr; } blspr[0x800];
+	int nblspr;
 } *s_snap;
 static uint32_t s_n8, s_n16, s_n32;   // elements of the decoded graphics
 static uint16_t s_pal_conv[0xc00];
@@ -272,9 +294,9 @@ static void latch_lines(int upto)
 	if (upto < s_line_next)
 		return;
 	line_regs r;
-	r.scrollx[0] = b.cps_a[A_S1X]; r.scrolly[0] = b.cps_a[A_S1Y];
-	r.scrollx[1] = b.cps_a[A_S2X]; r.scrolly[1] = b.cps_a[A_S2Y];
-	r.scrollx[2] = b.cps_a[A_S3X]; r.scrolly[2] = b.cps_a[A_S3Y];
+	r.scrollx[0] = b.cps_a[A_S1X] + s_kx[0]; r.scrolly[0] = b.cps_a[A_S1Y];
+	r.scrollx[1] = b.cps_a[A_S2X] + s_kx[1]; r.scrolly[1] = b.cps_a[A_S2Y];
+	r.scrollx[2] = b.cps_a[A_S3X] + s_kx[2]; r.scrolly[2] = b.cps_a[A_S3Y];
 	const uint16_t lc = b.cps_b[s_cfg->layer_control / 2], vc = b.cps_a[A_VIDEOCONTROL];
 	r.layercontrol = lc;
 	r.videocontrol = vc;
@@ -967,8 +989,12 @@ static void run_band(int band)
 			if (!((lc >> (6 + 2 * i)) & 3))
 				spr = 1;
 	}
-	if (spr)
-		draw_sprites(y0, y1);
+	if (spr) {
+		if (s_bl_vid)
+			draw_sprites_bl(y0, y1);
+		else
+			draw_sprites(y0, y1);
+	}
 	uint8_t pen[3][VIS_W], grp[3][VIS_W], masked[VIS_W];
 	uint16_t cb[3][VIS_W];
 	for (int y = y0; y < y1; y++) {
@@ -1024,7 +1050,7 @@ static void cps1_render(void)
 			if (s_pal_valid && s_pal_conv[i] == p)
 				continue;
 			s_pal_conv[i] = p;
-			const int bright = 0x0f + ((p >> 12) << 1);
+			const int bright = s_bl_nobright ? 0x2d : 0x0f + ((p >> 12) << 1);
 			const int r = ((p >> 8) & 15) * 0x11 * bright / 0x2d, g = ((p >> 4) & 15) * 0x11 * bright / 0x2d,
 			          bb = (p & 15) * 0x11 * bright / 0x2d;
 			rbx_video.palette[i] = (uint32_t)(r << 16 | g << 8 | bb);
@@ -1076,6 +1102,10 @@ static int cps1_render_help(int helper)
 static void vblank(void)
 {
 	rbx_video_wait_idle();
+	if (s_bl_vid) {
+		bl_vblank();
+		return;
+	}
 	for (int l = 0; l < 3; l++) {
 		const uint32_t base = cps1_base(A_SCROLL1 + l, 0x4000);
 		for (int i = 0; i < 0x2000; i++)
@@ -1155,6 +1185,10 @@ static void cps1_frame(void)
 		c2dial_frame();
 	if (s_cps2) {
 		cps2_frame();
+		return;
+	}
+	if (s_bl) {
+		bl_frame();
 		return;
 	}
 	if (s_qs) {
@@ -1365,6 +1399,8 @@ static void cps1_reset(void)
 		rbx_m68k_int_hook = c2_int_taken;
 	if (s_xm6p)
 		xm6_clear();
+	if (s_bl)
+		bl_reset();
 	m68k_pulse_reset();
 }
 
@@ -1372,6 +1408,7 @@ static void cps1_exit(void)
 {
 	if (s_qs || s_pang3)
 		eepser_nv_save(&s_eeprom);
+	bl_exit();
 	free(s_zop);
 	s_zop = NULL;
 	free(s_c2op);
@@ -1392,7 +1429,7 @@ static int cps1_supported(const char *machine)
 	return !strcmp(machine, "cps1_10MHz") || !strcmp(machine, "cps1_12MHz") || !strcmp(machine, "forgottn") ||
 	       !strcmp(machine, "qsound") || !strcmp(machine, "pang3") || !strcmp(machine, "cps2") ||
 	       !strcmp(machine, "cps2comm") || !strcmp(machine, "dead_cps2") || !strcmp(machine, "dead_cps2comm") ||
-	       !strcmp(machine, "cps2wide") || !strcmp(machine, "cps2xm6p");
+	       !strcmp(machine, "cps2wide") || !strcmp(machine, "cps2xm6p") || bl_find(machine);
 }
 
 static void c2_unshuffle(uint64_t *buf, int len)
@@ -1449,6 +1486,10 @@ static int cps1_init(const rbx_game *g)
 		rbx_fail("%s: machine %s not emulated", g->set, g->machine);
 		return -1;
 	}
+	s_bl = s_bl_vid = s_bl_nobright = 0;
+	memset(s_kx, 0, sizeof(s_kx));
+	if (bl_find(g->machine))
+		return bl_init(g);
 	s_cps2_wide = !strcmp(g->machine, "cps2wide");
 	s_xm6p = !strcmp(g->machine, "cps2xm6p");
 	s_cps2 = !strcmp(g->machine, "cps2") || !strcmp(g->machine, "cps2comm") || !strncmp(g->machine, "dead_cps2", 9) ||
@@ -1644,7 +1685,7 @@ static int cps1_state(void *ctx, int load)
 		rc |= rbx_state_io(ctx, "cps1q", &q, (uint32_t)offsetof(__typeof__(q), state_end));
 		rc |= rbx_state_io(ctx, "qsound", &s_qsound, QSOUND_STATE_SIZE);
 		rc |= eepser_state(&s_eeprom, ctx, load, "eeprom");
-	} else
+	} else if (bl_has_ym())
 		rc |= rbx_ym_state(0, ctx, load);
 	if (s_cps2) {
 		rc |= rbx_state_io(ctx, "cps2", &c2, (uint32_t)offsetof(__typeof__(c2), state_end));
@@ -1662,6 +1703,8 @@ static int cps1_state(void *ctx, int load)
 		rc |= rbx_state_io(ctx, "mcyc", &q.mcyc, sizeof(q.mcyc));
 		rc |= eepser_state(&s_eeprom, ctx, load, "eeprom");
 	}
+	if (s_bl)
+		rc |= bl_state(ctx, load);
 	if (!rc && load) {
 		m68k_set_context(cpu);
 		m68k_bus_set_irq_pending(irq[0]);
@@ -1683,6 +1726,8 @@ static int cps1_state(void *ctx, int load)
 			rbx_m68k_int_hook = c2_int_taken;
 			c2_update_ipl();
 		}
+		if (s_bl)
+			bl_restore();
 	}
 	free(cpu);
 	return rc ? -1 : 0;
@@ -1690,6 +1735,8 @@ static int cps1_state(void *ctx, int load)
 
 static int cps1_save(void *ctx) { return cps1_state(ctx, 0); }
 static int cps1_load(void *ctx) { return cps1_state(ctx, 1); }
+
+#include "cps1bl.inc"
 
 const rbx_driver rbx_drv_cps1 = { "Capcom CPS1", cps1_init, cps1_exit, cps1_reset, cps1_frame, cps1_save, cps1_load,
                                   cps1_supported, cps1_render, cps1_render_help };

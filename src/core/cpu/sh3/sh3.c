@@ -8,6 +8,7 @@
 #include "../../cheat_cpu.h"
 #include "sh3.h"
 #include "../../rbx_prof.h"
+#include "../../rbx.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -636,23 +637,57 @@ void sh3_tstat_frame(sh3_t *c, int frame)
 /* The calibrated timing model (ADR-076, c->exact 0). MAME's model above (a 4-way LRU cache search on every data
    access and on the instruction fetch of groups 0, 4 and 15, the bus, precharge and write-back timing on a miss)
    was most of the SH-3's time in the JIT's code. Here a data access looks its line (address >> 4, the region kept)
-   up in a 16 KB 2-way LRU tag array (512 sets in the 1024 tag fields of cache[][]; the way used last first, the only
+   up in a 16 KB 2-way LRU tag array (512 sets, cs[]: the save's 1024 tag fields of cache[][]; the way used last first, the only
    check the JIT inlines): a hit costs nothing, a miss tcost[write][address >> 26] clocks, the average MAME's model
    charges that class (read / write, the region and bus area) per miss of this array, measured over play (cv1k.c's
    tables). A not cacheable address (P2, the on-chip area) is never a tag: its class's average per access. No
    instruction fetch cost (under 0.7% of MAME's penalties). A frame's work keeps about MAME's clocks and follows its
    locality (the per-frame error of the penalty sum: sd 0.8-1.4% of a frame), so the game slows down where it does. */
+void sh3_jsh_clear(sh3_t *c)
+{
+	for (int s = 0; s < 512; s++)
+		c->cs[s].sh[0] = c->cs[s].sh[2] = ~0u;
+}
+// (ADR-405) the tag array of the calibrated model is cs[] (its sets' ways at t[0], t[2]); the save's cache[][] has
+// set s way w at flat entry 2s + w, its other fields as they are
+void sh3_state_image(sh3_t *c)
+{
+	if (c->exact)
+		return;
+	for (int s = 0; s < 512; s++) {
+		(&c->cache[0][0])[2 * s].tag = c->cs[s].t[0];
+		(&c->cache[0][0])[2 * s + 1].tag = c->cs[s].t[2];
+	}
+}
+static void cs_from_image(sh3_t *c)
+{
+	memset(c->cs, 0, sizeof(c->cs));
+	for (int s = 0; s < 512; s++) {
+		c->cs[s].t[0] = (&c->cache[0][0])[2 * s].tag;
+		c->cs[s].t[2] = (&c->cache[0][0])[2 * s + 1].tag;
+	}
+	sh3_jsh_clear(c);
+}
+// (the tag of the 4-way cache[blk][way] as the memory mapped array sees it: the calibrated model's in cs[])
+static uint32_t *ctag_ref(sh3_t *c, uint32_t blk, uint32_t way)
+{
+	if (c->exact)
+		return &c->cache[blk][way].tag;
+	const uint32_t f = blk * 4 + way;
+	return &c->cs[f >> 1].t[(f & 1) * 2];
+}
 SH3_INLINE uint32_t tpenalty(sh3_t *c, uint32_t a, int write)
 {
 	const uint32_t ln = a >> 4;
-	sh3_ctag_t *const e = &(&c->cache[0][0])[(ln & 511) * 2];
-	if (e[0].tag == ln)
+	struct sh3_cset *const e = &c->cs[ln & 511];
+	if (e->t[0] == ln)
 		return 0;
-	const uint32_t r = a >> 29, t0 = e[0].tag;
-	if (e[1].tag == ln || (r != 5 && r != 7)) {   // (the other way: the two swap; a miss: the line in, the older out)
-		const int hit = e[1].tag == ln;
-		e[0].tag = ln;
-		e[1].tag = t0;
+	const uint32_t r = a >> 29, t0 = e->t[0];
+	if (e->t[2] == ln || (r != 5 && r != 7)) {   // (the other way: the two swap; a miss: the line in, the older out)
+		const int hit = e->t[2] == ln;
+		e->t[0] = ln;
+		e->sh[0] = e->sh[2] = ~0u;   // (OPT2_SHD: the shadow loses the set's line)
+		e->t[2] = t0;
 		c->cache_gen++;
 		if (hit)
 			return 0;
@@ -660,12 +695,22 @@ SH3_INLINE uint32_t tpenalty(sh3_t *c, uint32_t a, int write)
 	return c->tcost[write][a >> 26];
 }
 
+static int32_t s_tmax;   // (the calibrated model's dearest miss: sh3_jit.inc's unpacker, ADR-264)
 void sh3_set_timing(sh3_t *c, const uint16_t *rd, const uint16_t *wr)
 {
 	c->exact = rd == NULL || wr == NULL;
 	if (!c->exact) {
 		memcpy(c->tcost[0], rd, sizeof(c->tcost[0]));
 		memcpy(c->tcost[1], wr, sizeof(c->tcost[1]));
+		s_tmax = 0;
+		for (int k = 0; k < 64; k++) {
+			c->tcr32[63 - k] = c->tcost[0][k];
+			c->tcw32[k] = c->tcost[1][k];
+		}
+		for (int w = 0; w < 2; w++)
+			for (int k = 0; k < 64; k++)
+				if (c->tcost[w][k] > s_tmax)
+					s_tmax = c->tcost[w][k];
 	}
 }
 
@@ -718,12 +763,100 @@ static inline uint32_t data_penalty(sh3_t *c, uint32_t a, int write)
 	return p;
 }
 
+/* (ADR-413) RBX_SH3_APPROX=bits (an approximation, off by default: the results differ from the default's). The
+   JIT's blocks make no tag check of the calibrated model: each access site charges a constant, its average penalty
+   as the interpreter saw it there (the runs before the block was made: sampled below, by the instruction's address).
+   APX_ZERO: every site 0 (a bound, not a mode to play). Only with the calibrated model and the JIT; the interpreter,
+   the JIT's C loops (copy, LZ, unpacker) and the known not cacheable sites keep the model as before. */
+#define APX_NOTAG 1u
+#define APX_ZERO 2u
+#define APX_WARM 4u   // (a site's first sample left out: its first run is often a cold line)
+#define APX_LONG 8u   // (sh3_jit.inc: a block made at 4 times the visits, the interpreter's samples 4 times as many)
+#define APX_BITS 15
+static unsigned s_apx;   // (read by sh3_init; the JIT uses it only for !c->exact)
+static struct sh3_apx { uint32_t pc, n, sum; } *s_apxt;   // (1 << APX_BITS entries by the pc, the last pc in a slot)
+static uint32_t s_apx_n, s_apx_sum;   // (all samples)
+static uint32_t s_apx_sites, s_apx_fb;   // (statistics: the JIT's sites, those with no samples)
+// (testing) RBX_SH3_APXDUMP=file: the samples written at the game's end (pc n sum a line); RBX_SH3_APXLOAD=file: such
+// a file in place of the samples, none taken (a run's own averages over all of it: the bound of a constant a site)
+static int s_apx_frozen;
+static void apx_clear(void)
+{
+	if (s_apx && s_apx_sites)
+		rbx_log("sh3: approximate timing: %u sites made, %u without samples; %u samples, %.3f clocks each", s_apx_sites,
+		        s_apx_fb, s_apx_n, s_apx_n ? (double)s_apx_sum / s_apx_n : 0.0);
+	if (s_apx && s_apxt && s_apx_n && getenv("RBX_SH3_APXDUMP") && !s_apx_frozen) {
+		FILE *f = fopen(getenv("RBX_SH3_APXDUMP"), "w");
+		for (uint32_t i = 0; f && i < (1u << APX_BITS); i++)
+			if (s_apxt[i].n)
+				fprintf(f, "%x %u %u\n", s_apxt[i].pc, s_apxt[i].n, s_apxt[i].sum);
+		if (f)
+			fclose(f);
+	}
+	s_apx_sites = s_apx_fb = 0;
+	if (s_apxt)
+		memset(s_apxt, 0, sizeof(*s_apxt) << APX_BITS);
+	s_apx_n = s_apx_sum = 0;
+	s_apx_frozen = 0;
+	if (s_apx && s_apxt && getenv("RBX_SH3_APXLOAD")) {
+		FILE *f = fopen(getenv("RBX_SH3_APXLOAD"), "r");
+		unsigned pc, n, sum;
+		while (f && fscanf(f, "%x %u %u", &pc, &n, &sum) == 3) {
+			struct sh3_apx *const e = &s_apxt[((pc ^ (pc >> APX_BITS)) >> 1) & ((1u << APX_BITS) - 1)];
+			e->pc = pc, e->n = n, e->sum = sum;
+			s_apx_n += n, s_apx_sum += sum;
+		}
+		if (f)
+			fclose(f);
+		s_apx_frozen = 1;
+	}
+}
+static __attribute__((noinline)) uint32_t apx_pen(sh3_t *c, uint32_t a, int write, uint32_t pc)
+{
+	const uint32_t p = data_penalty(c, a, write);
+	if (c->exact || !s_apxt || s_apx_frozen)
+		return p;
+	struct sh3_apx *const e = &s_apxt[((pc ^ (pc >> APX_BITS)) >> 1) & ((1u << APX_BITS) - 1)];
+	if (e->pc != pc) {
+		e->pc = pc;
+		e->n = e->sum = 0;
+		if (s_apx & APX_WARM)
+			return p;   // (the site's first run left out)
+	}
+	if (e->n >= 0x100000u) {   // (a long run: halved, the average kept)
+		e->n >>= 1;
+		e->sum >>= 1;
+	}
+	{
+		e->n++;
+		e->sum += p;
+	}
+	if (s_apx_n < 0x1000000u) {
+		s_apx_n++;
+		s_apx_sum += p;
+	}
+	return p;
+}
+// (the JIT) a site's cost in 1/256 clocks: its samples, or all samples when it has none
+static __attribute__((unused)) uint32_t apx_cost256(uint32_t pc)
+{
+	if (s_apx & APX_ZERO)
+		return 0;
+	const struct sh3_apx *const e = s_apxt ? &s_apxt[((pc ^ (pc >> APX_BITS)) >> 1) & ((1u << APX_BITS) - 1)] : NULL;
+	s_apx_sites++;
+	if (e && e->pc == pc && e->n)
+		return (uint32_t)(((uint64_t)e->sum * 256 + e->n / 2) / e->n);
+	s_apx_fb++;
+	return s_apx_n ? (uint32_t)(((uint64_t)s_apx_sum * 256 + s_apx_n / 2) / s_apx_n) : 0;
+}
+
 // the memory mapped cache address array (0xf0000000-0xf0ffffff, ahead of the board's map)
 static uint32_t cache_array_r(sh3_t *c, uint32_t a)
 {
 	const uint32_t idx = (a - 0xf0000000u) >> 4;
 	const uint32_t blk = idx % CACHE_BLOCKS, way = (idx / CACHE_BLOCKS) & 3;   // (MAME: no bound on the way)
-	return (c->cache[blk][way].tag << 10) | ((uint32_t)c->cache[blk][way].dirty << 1) | (c->cache[blk][way].tag != 0);
+	const uint32_t tag = *ctag_ref(c, blk, way);
+	return (tag << 10) | ((uint32_t)c->cache[blk][way].dirty << 1) | (tag != 0);
 }
 
 static void cache_array_w(sh3_t *c, uint32_t a, uint32_t data)
@@ -732,7 +865,7 @@ static void cache_array_w(sh3_t *c, uint32_t a, uint32_t data)
 	if (!(data & 2)) {
 		const uint32_t blk = idx % CACHE_BLOCKS, way = (idx / CACHE_BLOCKS) & 3;
 		if (c->cache[blk][way].dirty) {
-			const uint32_t wb = c->cache[blk][way].tag * CACHE_LINE;
+			const uint32_t wb = *ctag_ref(c, blk, way) * CACHE_LINE;
 			c->cache[blk][way].dirty = 0;
 			c->cache_gen++;
 			c->icount -= (int32_t)((BUS_ACCESS_PENALTY + BURST_WRITE_WORD_PENALTY + get_wcr1_timing(c, wb) + mcr_rcd(c) +
@@ -1025,6 +1158,8 @@ static void upper_w(sh3_t *c, uint32_t off, uint32_t data, uint32_t mask)
 	case UP(0xffffffec):   // CCR (sh7709s ccr_w: CF invalidates the cache and is not kept)
 		if (data & 8) {
 			memset(c->cache, 0, sizeof(c->cache));
+			memset(c->cs, 0, sizeof(c->cs));   // (the calibrated model's tags, ADR-405)
+			sh3_jsh_clear(c);
 			c->cache_gen++;
 		}
 		COMBINE(c->ccr, data, mask & ~8u);
@@ -1228,11 +1363,15 @@ static void idle_snap(sh3_t *c)
 {
 	c->idle.nsnap++;
 	c->idle.cg = c->cache_gen;
+	if (s_idle_bytes)
+		sh3_state_image(c);   // (the tags' bytes in cache[][], ADR-405)
 	parts_put(c, s_idle_parts[s_idle_bytes], s_idle_bytes ? 2 : 4, c->idle.snap);
 }
 
 static int idle_same(const sh3_t *c)
 {
+	if (s_idle_bytes)
+		sh3_state_image((sh3_t *)c);
 	return (s_idle_bytes || c->cache_gen == c->idle.cg) &&
 	       parts_eq(c, s_idle_parts[s_idle_bytes], s_idle_bytes ? 2 : 4, c->idle.snap);
 }
@@ -1260,6 +1399,7 @@ static int idle_unmap(sh3_t *c)
 				s_idle_wr[s_idle_wrn++].p = c->wr[pg];
 				c->wr[pg] = NULL;
 			}
+	sh3_jsh_clear(c);   // (OPT2_SHD: write entries went)
 	c->idle.rec = 1;
 	return 1;
 }
@@ -2183,12 +2323,14 @@ static void build_disp(const void *const *lab)
 	if (LIKELY(p_ != NULL)) *(uint32_t *)(p_ + (a_ & 0xffc)) = v_; \
 	else { SYNC(); slow_w(c, a_, v_, 4); RELOAD(); } } while (0)
 
-#define RD8(v, addr) do { uint32_t pa_ = (addr); RD8N(v, pa_); icount -= (int32_t)data_penalty(c, pa_, 0); } while (0)
-#define RD16(v, addr) do { uint32_t pa_ = (addr); RD16N(v, pa_); icount -= (int32_t)data_penalty(c, pa_, 0); } while (0)
-#define RD32(v, addr) do { uint32_t pa_ = (addr); RD32N(v, pa_); icount -= (int32_t)data_penalty(c, pa_, 0); } while (0)
-#define WR8(addr, v) do { uint32_t pa_ = (addr); WR8N(pa_, v); icount -= (int32_t)data_penalty(c, pa_, 1); } while (0)
-#define WR16(addr, v) do { uint32_t pa_ = (addr); WR16N(pa_, v); icount -= (int32_t)data_penalty(c, pa_, 1); } while (0)
-#define WR32(addr, v) do { uint32_t pa_ = (addr); WR32N(pa_, v); icount -= (int32_t)data_penalty(c, pa_, 1); } while (0)
+// (ADR-413: RBX_SH3_APPROX, the access's penalty sampled by its instruction's address)
+#define IPEN(a, w) (UNLIKELY(s_apx) ? apx_pen(c, (a), (w), delay_was ? delay_was : pc - 2) : data_penalty(c, (a), (w)))
+#define RD8(v, addr) do { uint32_t pa_ = (addr); RD8N(v, pa_); icount -= (int32_t)IPEN(pa_, 0); } while (0)
+#define RD16(v, addr) do { uint32_t pa_ = (addr); RD16N(v, pa_); icount -= (int32_t)IPEN(pa_, 0); } while (0)
+#define RD32(v, addr) do { uint32_t pa_ = (addr); RD32N(v, pa_); icount -= (int32_t)IPEN(pa_, 0); } while (0)
+#define WR8(addr, v) do { uint32_t pa_ = (addr); WR8N(pa_, v); icount -= (int32_t)IPEN(pa_, 1); } while (0)
+#define WR16(addr, v) do { uint32_t pa_ = (addr); WR16N(pa_, v); icount -= (int32_t)IPEN(pa_, 1); } while (0)
+#define WR32(addr, v) do { uint32_t pa_ = (addr); WR32N(pa_, v); icount -= (int32_t)IPEN(pa_, 1); } while (0)
 
 // fetch: ftag = the page of the unmasked pc whose host page is fetch_base
 #define FETCH() do { \
@@ -2761,11 +2903,28 @@ void sh3_init(sh3_t *c)
 {
 	rbx_cheat_offer("sh3", cheat_rd, cheat_wr, c, 1, 1);
 	memset(c, 0, sizeof(*c));
+	sh3_jsh_clear(c);
 	rbx_prof_name(RBX_PA_CPU, s_sh3_pa_names, SH3_PA_END - RBX_PA_CPU);
 	s_idle_bytes = getenv("RBX_SH3_SPINOLD") && atoi(getenv("RBX_SH3_SPINOLD"));
 	s_idle_pure = !(getenv("RBX_SH3_IDLEPURE") && !atoi(getenv("RBX_SH3_IDLEPURE")));
 #ifdef SH3_JIT
 	sj_forget();   // (a CPU before this one is gone: nothing of it touched)
+	{	// (ADR-414: 13 by default on the Vita, where the exact model's heavy scenes run over the frame; RBX_SH3_APPROX=0
+		// for the exact timing. The PC harness keeps the exact model: its hashes are MAME's)
+		const char *e = getenv("RBX_SH3_APPROX");
+#ifdef __vita__
+		s_apx = e ? (unsigned)strtoul(e, NULL, 0) : 13;
+#else
+		s_apx = e ? (unsigned)strtoul(e, NULL, 0) : 0;
+#endif
+	}
+	if (s_apx && !(s_apx & APX_NOTAG))
+		s_apx = 0;
+	if (s_apx && !s_apxt && !(s_apxt = calloc((size_t)1 << APX_BITS, sizeof(*s_apxt))))
+		s_apx = 0;
+	if (s_apx)
+		rbx_log("sh3: approximate timing %#x (RBX_SH3_APPROX)", s_apx);
+	apx_clear();
 #endif
 	c->read8 = dummy_r8; c->read16 = dummy_r16; c->read32 = dummy_r32;
 	c->write8 = dummy_w8; c->write16 = dummy_w16; c->write32 = dummy_w32;
@@ -2786,6 +2945,10 @@ void sh3_release(void)
 {
 #ifdef SH3_JIT
 	sj_release();
+	apx_clear();   // (its statistics)
+	free(s_apxt);
+	s_apxt = NULL;
+	s_apx = 0;
 #endif
 }
 
@@ -2793,6 +2956,7 @@ void sh3_reset(sh3_t *c)
 {
 #ifdef SH3_JIT
 	sj_flush(c);
+	apx_clear();   // (ADR-413: the samples of the game before)
 #endif
 	idle_stop(c, 0);
 	c->idle.fails = c->idle.wait = 0;
@@ -2833,6 +2997,8 @@ void sh3_reset(sh3_t *c)
 	c->dmaor = 0;
 	// sh7709s_device::device_reset
 	memset(c->cache, 0, sizeof(c->cache));
+	memset(c->cs, 0, sizeof(c->cs));   // (the calibrated model's tags, ADR-405)
+	sh3_jsh_clear(c);
 	c->wb_address = 0;
 	c->last_area = 0;
 	c->wb_active_cycles = 0;
@@ -2857,6 +3023,8 @@ void sh3_reset(sh3_t *c)
 
 void sh3_post_load(sh3_t *c)
 {
+	if (!c->exact)
+		cs_from_image(c);   // (ADR-405: the calibrated model's tags from the save's cache[][])
 #ifdef SH3_JIT
 	sj_flush(c);   // (the memory was loaded under the blocks)
 #endif

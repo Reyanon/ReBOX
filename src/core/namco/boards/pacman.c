@@ -2,9 +2,12 @@
     auxiliary board's decode latch and its bootlegs), Crush Roller / Make Trax, Eyes, Mr. TNT, Lizard Wizard, Woodpecker,
     Naughty Mouse, Ponpoko, Ali Baba, Dream Shopper, Van-Van Car, the Epos kits (The Glob, Beastie Feastie, Eeekk!,
     Atlantic City Action), Jump Shot, Shoot the Bull, Big Bucks, Rock-N-Roll Trivia 2, Number Crash, Cannon Ball,
-    Super ABC, Pacman Club, Ms Pac Man Twin, the Pengo bootlegs on Pac-Man boards ...
-    Ported from MAME 0.289 src/mame/pacman/pacman.cpp, pacman.h, pacman_v.cpp, pacman_m.cpp, pacplus.cpp, jumpshot.cpp
-    (BSD-3-Clause, copyright-holders: Nicola Salmoria, Stephane Humbert; pacman_m.cpp: smf, Mike Balfour, David Widel)
+    Super ABC, Pacman Club, Ms Pac Man Twin, Jr. Pac-Man (its scrolling 36 x 54 tilemap, also the Pengo-board bootleg),
+    the Pengo bootlegs on Pac-Man boards ... and Sega's Pengo board (its own
+    map, the palette / colour table / gfx banks, the 315-5010 and 315-5007 opcode decryptions).
+    Ported from MAME 0.289 src/mame/pacman/pacman.cpp, pacman.h, pacman_v.cpp, pacman_m.cpp, pacplus.cpp, jumpshot.cpp, jrpacman.cpp,
+    pengo.cpp (BSD-3-Clause, copyright-holders: Nicola Salmoria, Stephane Humbert; pacman_m.cpp: smf, Mike Balfour,
+    David Widel)
     and MAME's compute_resistor_weights (src/emu/video/resnet.cpp, BSD-3-Clause, copyright-holders: Couriersud).
     A Z80 at 3.072 MHz, the LS259 output latch, the 3-voice Namco WSG (or an AY-3-8910 / AY-3-8912 / two SN76496),
     a 36 x 28 tilemap of 8x8 2bpp characters and eight 16x16 2bpp sprites, 288 x 224 at 60.6 Hz.
@@ -20,6 +23,7 @@
 #include "../../sound/namco_wsg.h"
 #include "../../sound/ay8910.h"
 #include "../../sound/sn76496.h"
+#include "../../machine/segacrpt.h"
 #include "../../rbx_prof.h"
 
 #include <stdlib.h>
@@ -33,14 +37,16 @@
 #define CPU_CLOCK 3072000
 #define WSG_RATE 48000           // (3 samples a line)
 #define PSG_CLOCK 1789750        // (AY-3-8910 14.318 MHz / 8, AY-3-8912 and the SN76496s 1.78975 MHz)
-#define NPENS 128                // (32 colours x 4: the colour table / palette banks are Pengo's, unused here)
+#define NPENS 128                // (32 colours x 4; Pengo: 128 colours x 4, its colour table / palette banks)
+#define NPENS_PENGO 512
 
 enum { MAP_PACMAN, MAP_WOODPEK, MAP_MSPACMAN, MAP_MSPACTWIN, MAP_NUMCRASH, MAP_ALIBABA, MAP_DREMSHPR, MAP_EPOS,
-       MAP_ROCKTRV2, MAP_BIGBUCKS, MAP_MSCHAMP, MAP_SUPERABC, MAP_CRUSHS, MAP_PENGOJPM, MAP_BIRDIY, MAP_CANNONBP };
+       MAP_ROCKTRV2, MAP_BIGBUCKS, MAP_MSCHAMP, MAP_SUPERABC, MAP_CRUSHS, MAP_PENGOJPM, MAP_BIRDIY, MAP_CANNONBP,
+       MAP_PENGO, MAP_JRPACMAN, MAP_JRPACMBL };
 enum { IO_VECTOR, IO_NONE, IO_PIRANHA, IO_NMOUSE, IO_MSPACII, IO_EPOS, IO_MSCHAMP, IO_BIGBUCKS, IO_DREMSHPR, IO_VANVAN,
        IO_CRUSHS };
 enum { SND_WSG, SND_AY, SND_SN2, SND_AY8912 };
-enum { LAT_STD, LAT_BIRDIY, LAT_NMI, LAT_ALIBABA };
+enum { LAT_STD, LAT_BIRDIY, LAT_NMI, LAT_ALIBABA, LAT_PENGO, LAT_JRPACMBL };
 enum { EPOS_NONE, EPOS_GLOB, EPOS_ACITYA, EPOS_EEEKK };
 #define F_SUBLATCH 0x01   // (clubpacm, mspactwin: the generic latch at 5080 / 50c0, the multiplexed joysticks)
 #define F_RBG      0x02   // (pacman_rbg_palette)
@@ -51,6 +57,8 @@ enum { EPOS_NONE, EPOS_GLOB, EPOS_ACITYA, EPOS_EEEKK };
 #define F_PERIODIC 0x40   // (bigbucks: a 1200 Hz IRQ too)
 #define F_NOSPR    0x80   // (no "spriteram" share: rocktrv2, bigbucks)
 #define F_NOFLIP   0x100  // (numcrash: latch Q3 not connected)
+#define F_PENGO    0x200  // (Sega Pengo board: 512 pens, the sprites at 0x2000 of gfx1, no m_xoffsethack)
+#define F_JRPAC    0x400  // (Jr. Pac-Man video: the 36 x 54 scrolling tilemap, 512 pens, the sprites at 0x2000 of gfx1)
 
 typedef struct {
 	const char *name;
@@ -86,14 +94,22 @@ static const pm_machine s_machines[] = {
 	{ "mschamp",     MAP_MSCHAMP,   IO_MSCHAMP,  SND_WSG,    LAT_STD,     EPOS_NONE,   0 },
 	{ "superabc",    MAP_SUPERABC,  IO_VECTOR,   SND_WSG,    LAT_STD,     EPOS_NONE,   F_SUPERABC },
 	{ "cannonbp",    MAP_CANNONBP,  IO_VECTOR,   SND_WSG,    LAT_STD,     EPOS_NONE,   0 },
+	// (pengo.cpp: no IO map, no IRQ acknowledge callback; pengou plain, pengoe 315-5010, pengo the 315-5007 of init_pengo6)
+	{ "pengou",      MAP_PENGO,     IO_NONE,     SND_WSG,    LAT_PENGO,   EPOS_NONE,   F_PENGO },
+	{ "pengoe",      MAP_PENGO,     IO_NONE,     SND_WSG,    LAT_PENGO,   EPOS_NONE,   F_PENGO },
+	{ "pengo",       MAP_PENGO,     IO_NONE,     SND_WSG,    LAT_PENGO,   EPOS_NONE,   F_PENGO },
+	// (jrpacman.cpp: latch1 as Pac-Man's, latch2 at 0x5070; pengo.cpp jrpacmbl: the Pengo board's latch remapped)
+	{ "jrpacman",    MAP_JRPACMAN,  IO_VECTOR,   SND_WSG,    LAT_STD,     EPOS_NONE,   F_JRPAC },
+	{ "jrpacmbl",    MAP_JRPACMBL,  IO_NONE,     SND_WSG,    LAT_JRPACMBL, EPOS_NONE,  F_JRPAC },
 };
 
 enum { INIT_NONE, INIT_EYES, INIT_PACPLUS, INIT_JUMPSHOT, INIT_MSPACMAN, INIT_MSPACMBE, INIT_PENGOMC1, INIT_MSPACII,
        INIT_MSPACKPLS, INIT_MSPACTWIN, INIT_CLUBPACMA, INIT_MAKETRAX, INIT_MBRUSH, INIT_WOODPEK, INIT_PONPOKO,
-       INIT_ALIBABA, INIT_SPRGLOBP2, INIT_ROCKTRV2, INIT_SUPERABC };
+       INIT_ALIBABA, INIT_SPRGLOBP2, INIT_ROCKTRV2, INIT_SUPERABC, INIT_PENGO6, INIT_JRPACMAN };
 static const char *const s_init_names[] = { "", "eyes", "pacplus", "jumpshot", "mspacman", "mspacmbe", "pengomc1",
                                             "mspacii", "mspackpls", "mspactwin", "clubpacma", "maketrax", "mbrush",
-                                            "woodpek", "ponpoko", "alibaba", "sprglobp2", "rocktrv2", "superabc" };
+                                            "woodpek", "ponpoko", "alibaba", "sprglobp2", "rocktrv2", "superabc",
+                                            "pengo6", "jrpacman" };
 
 // ---- the set's configuration ----
 static const pm_machine *s_m;
@@ -105,8 +121,9 @@ static uint8_t *s_romcopy;        // (a 0x20000-byte view of maincpu when its re
 static uint8_t *s_opcodes;        // (mspactwin: the decrypted opcodes, 64 KB)
 static uint8_t *s_chr, *s_spr, *s_clock;   // decoded, a byte a pixel
 static uint32_t s_chr_mask, s_spr_mask;
-static uint32_t s_pal[NPENS];
-static uint8_t s_spr_trans[32];   // (transpen_mask: the pens of a colour whose palette entry is 0)
+static uint32_t s_pal[NPENS_PENGO];
+static int s_npens;
+static uint8_t s_spr_trans[64];   // (transpen_mask: the pens of a colour whose palette entry is 0)
 static int s_port_in0, s_port_in1, s_port_dsw1, s_port_dsw2, s_port_p1, s_port_p2;
 
 static z80 s_main;
@@ -139,6 +156,8 @@ static struct {
 	uint32_t per_cnt;         // (bigbucks' periodic IRQ: CPU cycles since the last)
 	uint32_t tgt;             // (the line's end, in the Z80's cycle count)
 	uint64_t psg_frac;
+	uint8_t palbank, ctbank;  // (pengo)
+	uint8_t jr_scroll, jr_bgpri, latch3;   // (Jr. Pac-Man: the scroll, the background priority, latch2)
 } b;
 
 // ---- the drawing's copy ----
@@ -146,11 +165,17 @@ typedef struct {
 	uint8_t vram[0x800];
 	uint8_t spr[0x10], spr2[0x10];
 	uint8_t flip, charbank, spritebank, myst_ctrl, myst_clock;
+	uint8_t palbank, ctbank;
+	uint8_t jr_scroll, jr_bgpri;
 } snap_t;
 static snap_t *s_snap;
 static uint16_t *s_bg;            // (the characters' cache, 288 x 224)
 static uint32_t *s_bg_key;        // (what each cache tile holds: code, colour, flip; ~0 = nothing)
 static int16_t s_tile_idx[28][36];
+#define JR_ROWS 54
+#define JR_H (JR_ROWS * 8)
+static uint16_t *s_jbg;           // (Jr. Pac-Man: the whole 288 x 432 tilemap's cache, unflipped)
+static uint32_t *s_jbg_key;
 
 static int32_t s_mix[64];
 
@@ -330,6 +355,28 @@ static void build_maps(void)
 			map_rom_pages(0x80, 0x20, s_rom + 0x8000);
 		}
 		break;
+	case MAP_PENGO:   // (pengo_map: the ROM 0x0000-0x7fff, the RAM 0x8000-0x8fff, the I/O 0x9000-0x90ff)
+		map_rom_pages(0x00, 0x80, s_rom);
+		for (int p = 0x80; p < 0x90; p++)
+			s_rmap[p] = s_wmap[p] = b.ram + (p & 0x0f) * 256;
+		s_rmap[0x90] = s_wmap[0x90] = NULL;
+		if (s_opcodes)   // (decrypted_opcodes_map: the RAM 0x8800-0x8fff mirrored for the opcode fetches)
+			for (int p = 0x88; p < 0x90; p++)
+				s_wmap[p] = NULL;
+		break;
+	case MAP_JRPACMAN:   // (the ROM 0x0000-0x3fff and 0x8000-0xdfff, the RAM 0x4000-0x4fff, the I/O 0x5000-0x50ff)
+		map_rom_pages(0x00, 0x40, s_rom);
+		map_rom_pages(0x80, 0x60, s_rom + 0x8000);
+		for (int p = 0x40; p < 0x50; p++)
+			s_rmap[p] = s_wmap[p] = b.ram + (p & 0x0f) * 256;
+		s_rmap[0x50] = s_wmap[0x50] = NULL;
+		break;
+	case MAP_JRPACMBL:   // (the ROM 0x0000-0x7fff, the RAM 0x8000-0x8fff, the I/O 0x9000-0x90ff)
+		map_rom_pages(0x00, 0x80, s_rom);
+		for (int p = 0x80; p < 0x90; p++)
+			s_rmap[p] = s_wmap[p] = b.ram + (p & 0x0f) * 256;
+		s_rmap[0x90] = s_wmap[0x90] = NULL;
+		break;
 	case MAP_PENGOJPM:
 		map_rom_pages(0x00, 0x10, s_rom);
 		map_rom_pages(0x40, 0x40, s_rom + 0x4000);
@@ -390,6 +437,38 @@ static void latch_w(int bit, int d)
 		else if (bit == 3)
 			b.flip = (uint8_t)d;
 		break;
+	case LAT_PENGO:   // (pacman's Q0 / Q1 / Q3; Q2 palette bank, Q6 colour table bank, Q7 gfx bank)
+		if (bit == 0)
+			irq_mask_w(d);
+		else if (bit == 1)
+			sound_enable(d);
+		else if (bit == 2)
+			b.palbank = (uint8_t)d;
+		else if (bit == 3)
+			b.flip = (uint8_t)d;
+		else if (bit == 6)
+			b.ctbank = (uint8_t)d;
+		else if (bit == 7)
+			b.charbank = b.spritebank = (uint8_t)d;
+		break;
+	case LAT_JRPACMBL:   // (pengo's latch with Q4 background priority, Q5 sprite bank, Q7 character bank)
+		if (bit == 0)
+			irq_mask_w(d);
+		else if (bit == 1)
+			sound_enable(d);
+		else if (bit == 2)
+			b.palbank = (uint8_t)d;
+		else if (bit == 3)
+			b.flip = (uint8_t)d;
+		else if (bit == 4)
+			b.jr_bgpri = (uint8_t)d;
+		else if (bit == 5)
+			b.spritebank = (uint8_t)d;
+		else if (bit == 6)
+			b.ctbank = (uint8_t)d;
+		else
+			b.charbank = (uint8_t)d;
+		break;
 	default:   // (alibaba latch1: LEDs, coin lockout / counter)
 		break;
 	}
@@ -406,6 +485,23 @@ static void latch2_w(int bit, int d)   // (alibaba latch2)
 		b.flip = (uint8_t)d;
 	else if (bit == 2)
 		irq_mask_w(d);
+}
+
+static void jr_latch2_w(int bit, int d)   // (jrpacman latch2 at 0x5070, 1H)
+{
+	if (((b.latch3 >> bit) & 1) == d)
+		return;
+	b.latch3 = (uint8_t)(b.latch3 ^ (1 << bit));
+	if (bit == 0)
+		b.palbank = (uint8_t)d;
+	else if (bit == 1)
+		b.ctbank = (uint8_t)d;
+	else if (bit == 3)
+		b.jr_bgpri = (uint8_t)d;
+	else if (bit == 4)
+		b.charbank = (uint8_t)d;
+	else if (bit == 5)
+		b.spritebank = (uint8_t)d;
 }
 
 // ---- inputs ----
@@ -662,6 +758,34 @@ static uint8_t main_read(void *u, uint16_t a)
 			}
 		}
 		return 0;
+	case MAP_PENGO:
+		if ((a & 0xff00) != 0x9000)
+			return 0;
+		switch ((a >> 6) & 3) {
+		case 0: return port8(s_port_dsw2);
+		case 1: return port8(s_port_dsw1);
+		case 2: return in_port(1);
+		default: return in_port(0);
+		}
+	case MAP_JRPACMAN:
+		if ((a & 0xff00) != 0x5000)
+			return 0;
+		switch ((a >> 6) & 3) {
+		case 0: return port8(s_port_p1);
+		case 1: return port8(s_port_p2);
+		case 2: return port8(s_port_dsw1);
+		default: return 0;
+		}
+	case MAP_JRPACMBL:
+		if ((a & 0xff00) != 0x9000)
+			return 0;
+		if ((a & 0xff) >= 0xc0)
+			return port8(s_port_p1);
+		if ((a & 0xff) >= 0x80)
+			return port8(s_port_p2);
+		if ((a & 0xff) >= 0x40 && (a & 0xff) < 0x50)
+			return port8(s_port_dsw1);
+		return 0;
 	case MAP_PENGOJPM:
 		switch (a) {
 		case 0x9000: return in_port(0);
@@ -718,6 +842,41 @@ static void main_write(void *u, uint16_t a, uint8_t v)
 		else if (s_m->map == MAP_BIGBUCKS && a == 0x6000)
 			b.bb_bank = v;
 		return;
+	case MAP_PENGO:
+		if (a >= 0x8800 && a < 0x9000) {   // (the RAM, mirrored to the decrypted opcodes)
+			b.ram[a & 0xfff] = v;
+			s_opcodes[a] = v;
+		} else if (a >= 0x9000 && a < 0x9020)
+			sound_w(a & 0x1f, v);
+		else if (a >= 0x9020 && a < 0x9030)
+			b.spr2[a & 0x0f] = v;
+		else if (a >= 0x9040 && a < 0x9048)
+			latch_w(a & 7, v & 1);
+		return;   // (0x9070: the watchdog)
+	case MAP_JRPACMAN:
+		if ((a & 0xff00) != 0x5000)
+			return;
+		if (a < 0x5008)
+			latch_w(a & 7, v & 1);
+		else if (a >= 0x5040 && a < 0x5060)
+			sound_w(a & 0x1f, v);
+		else if (a >= 0x5060 && a < 0x5070)
+			b.spr2[a & 0x0f] = v;
+		else if (a >= 0x5070 && a < 0x5078)
+			jr_latch2_w(a & 7, v & 1);
+		else if (a == 0x5080)
+			b.jr_scroll = v;
+		return;   // (0x50c0: the watchdog)
+	case MAP_JRPACMBL:
+		if (a >= 0x9000 && a < 0x9020)
+			sound_w(a & 0x1f, v);
+		else if (a >= 0x9020 && a < 0x9030)
+			b.spr2[a & 0x0f] = v;
+		else if (a == 0x9030)
+			b.jr_scroll = v;
+		else if (a >= 0x9040 && a < 0x9048)
+			latch_w(a & 7, v & 1);
+		return;   // (0x9070: the watchdog)
 	case MAP_PENGOJPM:
 		if (a < 0x9008)
 			latch_w(a & 7, v & 1);
@@ -838,6 +997,8 @@ static void bg_invalidate(void)
 {
 	if (s_bg_key)
 		memset(s_bg_key, 0xff, 36 * 28 * sizeof(s_bg_key[0]));
+	if (s_jbg_key)
+		memset(s_jbg_key, 0xff, 36 * JR_ROWS * sizeof(s_jbg_key[0]));
 }
 
 // the characters' cache: the tiles whose code, colour or flip changed redrawn
@@ -849,7 +1010,7 @@ static void draw_bg(const snap_t *sn)
 		for (int c = 0; c < 36; c++) {
 			const int idx = s_tile_idx[r][c];
 			const uint32_t code = ((uint32_t)sn->vram[idx] | bank) & s_chr_mask;
-			const uint32_t color = sn->vram[0x400 + idx] & 0x1f;
+			const uint32_t color = (sn->vram[0x400 + idx] & 0x1fu) | (uint32_t)sn->ctbank << 5 | (uint32_t)sn->palbank << 6;
 			const uint32_t key = code | color << 16 | (uint32_t)flip << 24;
 			uint32_t *k = &s_bg_key[r * 36 + c];
 			if (*k == key)
@@ -871,11 +1032,65 @@ static void draw_bg(const snap_t *sn)
 		}
 }
 
+// Jr. Pac-Man (jrpacman_scan_rows, jrpacman_get_tile_info): the 36 x 54 tilemap's cache, unflipped; columns 0, 1, 34
+// and 35 hold only 28 rows (the rest outside the visible area: never shown, as they do not scroll)
+static void jr_draw_bg(const snap_t *sn)
+{
+	const uint32_t bank = (uint32_t)sn->charbank << 8;
+	const uint32_t cbank = (uint32_t)sn->ctbank << 5 | (uint32_t)sn->palbank << 6;
+	for (int r = 0; r < JR_ROWS; r++)
+		for (int c = 0; c < 36; c++) {
+			const int row = r + 2, col = c - 2;
+			int idx, cidx;
+			if (col & 0x20) {
+				if (row & 0x20)
+					continue;
+				idx = row + (((col & 3) | 0x38) << 5);
+				cidx = idx + 0x80;
+			} else {
+				idx = col + (row << 5);
+				cidx = idx & 0x1f;
+			}
+			const uint32_t code = ((uint32_t)sn->vram[idx] | bank) & s_chr_mask;
+			const uint32_t color = (sn->vram[cidx] & 0x1fu) | cbank;
+			const uint32_t key = code | color << 16;
+			uint32_t *k = &s_jbg_key[r * 36 + c];
+			if (*k == key)
+				continue;
+			*k = key;
+			const uint8_t *src = s_chr + code * 64;
+			const uint16_t base = (uint16_t)(color * 4);
+			uint16_t *d = s_jbg + (r * 8) * SCR_W + c * 8;
+			for (int y = 0; y < 8; y++, d += SCR_W, src += 8)
+				for (int x = 0; x < 8; x++)
+					d[x] = (uint16_t)(base + src[x]);
+		}
+}
+
+// the tilemap on the screen: columns 2-33 scrolled by the scroll register, the whole tilemap flipped in x and y with
+// the screen (opaque, or pen 0 transparent over the sprites)
+static void jr_blit_bg(const snap_t *sn, uint16_t *bm, int pitch, int opaque)
+{
+	const int flip = sn->flip;
+	for (int y = 0; y < VIS_H; y++) {
+		const int ly = flip ? VIS_H - 1 - y : y;
+		const uint16_t *fixed = s_jbg + ly * SCR_W;
+		const uint16_t *scr = s_jbg + ((ly + sn->jr_scroll) % JR_H) * SCR_W;
+		uint16_t *d = bm + y * pitch;
+		for (int x = 0; x < SCR_W; x++) {
+			const int lx = flip ? SCR_W - 1 - x : x;
+			const uint16_t p = (lx >= 16 && lx < 272) ? scr[lx] : fixed[lx];
+			if (opaque || (p & 3))
+				d[x] = p;
+		}
+	}
+}
+
 // drawgfx transmask of a 16x16 sprite, clipped to [x0, x1) x [0, VIS_H) in screen pixels (the output starts at s_xoff)
 static void blit_sprite(uint16_t *bm, int pitch, uint32_t code, int color, int fx, int fy, int sx, int sy, int x0, int x1)
 {
 	const uint8_t *src = s_spr + (code & s_spr_mask) * 256;
-	const uint32_t trans = s_spr_trans[color];
+	const uint32_t trans = s_spr_trans[color & 0x3f];   // (transpen_mask of color & 0x3f)
 	const uint16_t base = (uint16_t)(color * 4);
 	const int i0 = sx < x0 ? x0 - sx : 0, i1 = sx + 16 > x1 ? x1 - sx : 16;
 	const int j0 = sy < 0 ? -sy : 0, j1 = sy + 16 > VIS_H ? VIS_H - sy : 16;
@@ -912,7 +1127,7 @@ static void draw_one(const snap_t *sn, uint16_t *bm, int pitch, int offs, int yo
 		sy = sn->spr2[offs] - 31;
 	}
 	const int fx = (sn->spr[offs] & 1) ^ inv, fy = ((sn->spr[offs] & 2) >> 1) ^ inv;
-	const int color = sn->spr[offs + 1] & 0x1f;
+	const int color = (sn->spr[offs + 1] & 0x1f) | sn->ctbank << 5 | sn->palbank << 6;
 	const uint32_t code = (uint32_t)((sn->spr[offs] >> 2) | (sn->spritebank << 6));
 	blit_sprite(bm, pitch, code, color, fx, fy, sx, sy + yoff, x0, x1);
 	blit_sprite(bm, pitch, code, color, fx, fy, sx - 256, sy + yoff, x0, x1);   // (the wraparound: Crush Roller's tunnel)
@@ -941,12 +1156,21 @@ static void blit_clock(uint16_t *bm, int pitch, int code, int fx, int fy, int sx
 static void pm_render(void)
 {
 	const snap_t *sn = s_snap;
-	memcpy(rbx_video.palette, s_pal, sizeof(s_pal));
+	memcpy(rbx_video.palette, s_pal, (size_t)s_npens * sizeof(s_pal[0]));
 	uint16_t *bm = rbx_video.bitmap;
 	const int pitch = rbx_video.pitch;
-	draw_bg(sn);
-	for (int y = 0; y < VIS_H; y++)
-		memcpy(bm + y * pitch, s_bg + y * SCR_W + s_xoff, (size_t)s_vis_w * sizeof(uint16_t));
+	if (s_m->flags & F_JRPAC) {   // (screen_update_pacman with the background priority)
+		jr_draw_bg(sn);
+		if (sn->jr_bgpri)
+			for (int y = 0; y < VIS_H; y++)
+				memset(bm + y * pitch, 0, SCR_W * sizeof(uint16_t));
+		else
+			jr_blit_bg(sn, bm, pitch, 1);
+	} else {
+		draw_bg(sn);
+		for (int y = 0; y < VIS_H; y++)
+			memcpy(bm + y * pitch, s_bg + y * SCR_W + s_xoff, (size_t)s_vis_w * sizeof(uint16_t));
+	}
 	if (!(s_m->flags & F_NOSPR)) {
 		int x0 = 2 * 8, x1 = 34 * 8;
 		if (s_m->lat == LAT_ALIBABA) {   // (sprites clipped to a larger area than Pac-Man's)
@@ -955,12 +1179,14 @@ static void pm_render(void)
 			else
 				x1 = 30 * 8;
 		}
-		const int yoff = (s_m->flags & F_INV_SPR) ? 0 : 1;   // (m_xoffsethack: the first three one pixel off)
+		const int yoff = (s_m->flags & (F_INV_SPR | F_PENGO)) ? 0 : 1;   // (m_xoffsethack: the first three one pixel off)
 		for (int offs = 0x10 - 2; offs > 2 * 2; offs -= 2)
 			draw_one(sn, bm, pitch, offs, 0, x0, x1);
 		for (int offs = 2 * 2; offs >= 0; offs -= 2)
 			draw_one(sn, bm, pitch, offs, yoff, x0, x1);
 	}
+	if ((s_m->flags & F_JRPAC) && sn->jr_bgpri)
+		jr_blit_bg(sn, bm, pitch, 0);
 	if (s_m->lat == LAT_ALIBABA && (sn->myst_ctrl & 2) && s_clock) {
 		if (sn->myst_clock <= 16) {   // inactive half
 			int x = 120, y = 112;
@@ -993,6 +1219,10 @@ static void vblank_capture(void)
 	sn->spritebank = b.spritebank;
 	sn->myst_ctrl = b.myst_ctrl;
 	sn->myst_clock = b.myst_clock;
+	sn->palbank = b.palbank;
+	sn->ctbank = b.ctbank;
+	sn->jr_scroll = b.jr_scroll;
+	sn->jr_bgpri = b.jr_bgpri;
 	rbx_video_frame_done();
 	rbx_prof_leave(pa);
 }
@@ -1103,6 +1333,8 @@ static void pm_reset(void)
 	b.latch = b.latch2 = 0;
 	b.irq_mask = b.irq_line = b.nmi_line = 0;
 	b.flip = b.charbank = b.spritebank = 0;
+	b.palbank = b.ctbank = 0;
+	b.jr_scroll = b.jr_bgpri = b.latch3 = 0;
 	b.sublatch = 0;
 	b.mt_counter = b.mt_offset = b.mt_disable = 0;
 	b.mux = 1;
@@ -1123,6 +1355,8 @@ static void pm_reset(void)
 	default: b.bank = 0; break;
 	}
 	b.entry = b.bank & 3;
+	if (s_opcodes && s_m->map == MAP_PENGO)
+		memset(s_opcodes + 0x8000, 0, 0x8000);
 	build_maps();
 	z80_init(&s_main);
 	s_main.read_byte = main_read;
@@ -1321,6 +1555,37 @@ static void mspactwin_decode(uint8_t *rom)
 	memcpy(op + 0x8000, hi, 0x4000);
 }
 
+// pengo.cpp decode_pengo6 (Sega 315-5007): the data in place, the opcodes to op[] (0x0000-0x7fff)
+static void pengo6_decode(uint8_t *rom, uint8_t *op)
+{
+	static const uint8_t data_xortable[2][8] = {
+		{ 0xa0, 0x82, 0x28, 0x0a, 0x82, 0xa0, 0x0a, 0x28 },   // ...............0
+		{ 0x88, 0x0a, 0x82, 0x00, 0x88, 0x0a, 0x82, 0x00 }    // ...............1
+	};
+	static const uint8_t opcode_xortable[8][8] = {
+		{ 0x02, 0x08, 0x2a, 0x20, 0x20, 0x2a, 0x08, 0x02 },   // ...0...0...0....
+		{ 0x88, 0x88, 0x00, 0x00, 0x88, 0x88, 0x00, 0x00 },   // ...0...0...1....
+		{ 0x88, 0x0a, 0x82, 0x00, 0xa0, 0x22, 0xaa, 0x28 },   // ...0...1...0....
+		{ 0x88, 0x0a, 0x82, 0x00, 0xa0, 0x22, 0xaa, 0x28 },   // ...0...1...1....
+		{ 0x2a, 0x08, 0x2a, 0x08, 0x8a, 0xa8, 0x8a, 0xa8 },   // ...1...0...0....
+		{ 0x2a, 0x08, 0x2a, 0x08, 0x8a, 0xa8, 0x8a, 0xa8 },   // ...1...0...1....
+		{ 0x88, 0x0a, 0x82, 0x00, 0xa0, 0x22, 0xaa, 0x28 },   // ...1...1...0....
+		{ 0x88, 0x0a, 0x82, 0x00, 0xa0, 0x22, 0xaa, 0x28 }    // ...1...1...1....
+	};
+	for (int a = 0; a < 0x8000; a++) {
+		const uint8_t src = rom[a];
+		// pick the offset in the table from bits 1, 3 and 5 of the source data
+		int j = ((src >> 1) & 1) + (((src >> 3) & 1) << 1) + (((src >> 5) & 1) << 2);
+		// the bottom half of the translation table is the mirror image of the top
+		if (src & 0x80)
+			j = 7 - j;
+		rom[a] = src ^ data_xortable[a & 1][j];
+		// the opcodes' table from bits 4, 8 and 12 of the address
+		const int i = ((a >> 4) & 1) + (((a >> 8) & 1) << 1) + (((a >> 12) & 1) << 2);
+		op[a] = src ^ opcode_xortable[i][j];
+	}
+}
+
 static double raw_weights(const int *res, int n, double *w)
 {
 	// MAME compute_resistor_weights(0, 255, -1.0, ...): each resistor's output alone (no pulldown / pullup)
@@ -1365,14 +1630,15 @@ static void build_palette(void)
 		const uint32_t r = (uint32_t)combine(w3, 3, v), c2 = (uint32_t)combine(w3, 3, v >> 3), c3 = (uint32_t)combine(w2, 2, v >> 6);
 		rgb[i] = (s_m->flags & F_RBG) ? (r << 16 | c3 << 8 | c2) : (r << 16 | c2 << 8 | c3);
 	}
-	for (int i = 0; i < NPENS; i++)
-		s_pal[i] = rgb[s_proms[0x20 + i] & 0x0f];
-	for (int c = 0; c < 32; c++) {
-		s_spr_trans[c] = 0;
+	// (pacman_palette: pens 0-255 the colour table, 256-511 the same in the second palette bank, 0x10 | entry)
+	for (int i = 0; i < s_npens; i++)
+		s_pal[i] = rgb[((i >> 8) << 4) | (s_proms[0x20 + (i & 0xff)] & 0x0f)];
+	const int ncol = s_npens / 4 < 64 ? s_npens / 4 : 64;
+	memset(s_spr_trans, 0, sizeof(s_spr_trans));
+	for (int c = 0; c < ncol; c++)
 		for (int p = 0; p < 4; p++)
 			if ((s_proms[0x20 + c * 4 + p] & 0x0f) == 0)
 				s_spr_trans[c] |= (uint8_t)(1 << p);
-	}
 }
 
 static int pm_init(const rbx_game *g)
@@ -1391,6 +1657,13 @@ static int pm_init(const rbx_game *g)
 	s_user1 = rbx_region_opt("user1", &s_user1_size);
 	uint8_t *gfx2 = rbx_region_opt("gfx2", &gfx2_size);
 	s_wave = rbx_region_opt("namco", &wave_size);
+	{   // (ROM_LOAD_NIB_LOW / _HIGH of the palette PROM: its first 0x20 bytes, the colour table loaded over the rest)
+		uint32_t ls = 0, hs = 0;
+		const uint8_t *lo = rbx_region_opt("proms:nib_low", &ls), *hi = rbx_region_opt("proms:nib_high", &hs);
+		if (lo && hi && s_proms)
+			for (uint32_t i = 0; i < 0x20 && i < ls && i < hs && i < proms_size; i++)
+				s_proms[i] = (uint8_t)((lo[i] & 0x0f) | (hi[i] & 0x0f) << 4);
+	}
 	if (!s_rom || !gfx || !s_proms || proms_size < 0x120 || (s_m->snd == SND_WSG && (!s_wave || wave_size < 0x100))) {
 		rbx_fail("%s: ROM regions missing", g->set);
 		return -1;
@@ -1405,7 +1678,16 @@ static int pm_init(const rbx_game *g)
 		memcpy(s_romcopy, s_rom, s_rom_size);
 		s_rom = s_romcopy;
 	}
-	if (s_m->map == MAP_MSPACTWIN) {
+	s_npens = (s_m->flags & (F_PENGO | F_JRPAC)) ? NPENS_PENGO : NPENS;
+	if (s_m->flags & F_PENGO) {
+		const uint32_t need_proms = 0x20 + 0x100;
+		if (proms_size < need_proms) {
+			pm_exit();
+			rbx_fail("%s: ROM regions missing", g->set);
+			return -1;
+		}
+	}
+	if (s_m->map == MAP_MSPACTWIN || (s_m->map == MAP_PENGO && strcmp(s_m->name, "pengou"))) {
 		s_opcodes = (uint8_t *)calloc(1, 0x10000);
 		if (!s_opcodes) {
 			pm_exit();
@@ -1493,6 +1775,37 @@ static int pm_init(const rbx_game *g)
 	case INIT_SPRGLOBP2:
 		sprglobp2_decode(rom);
 		break;
+	case INIT_PENGO6:   // (pengo.cpp decode_pengo6: Sega 315-5007)
+		pengo6_decode(rom, s_opcodes);
+		break;
+	case INIT_JRPACMAN: {   // the encryption PALs garble bits 0, 2 and 7: the values XORed with each run of bytes
+		static const uint16_t table[][2] = {
+			{ 0x00C1, 0x00 },{ 0x0002, 0x80 },{ 0x0004, 0x00 },{ 0x0006, 0x80 },
+			{ 0x0003, 0x00 },{ 0x0002, 0x80 },{ 0x0009, 0x00 },{ 0x0004, 0x80 },
+			{ 0x9968, 0x00 },{ 0x0001, 0x80 },{ 0x0002, 0x00 },{ 0x0001, 0x80 },
+			{ 0x0009, 0x00 },{ 0x0002, 0x80 },{ 0x0009, 0x00 },{ 0x0001, 0x80 },
+			{ 0x00AF, 0x00 },{ 0x000E, 0x04 },{ 0x0002, 0x00 },{ 0x0004, 0x04 },
+			{ 0x001E, 0x00 },{ 0x0001, 0x80 },{ 0x0002, 0x00 },{ 0x0001, 0x80 },
+			{ 0x0002, 0x00 },{ 0x0002, 0x80 },{ 0x0009, 0x00 },{ 0x0002, 0x80 },
+			{ 0x0009, 0x00 },{ 0x0002, 0x80 },{ 0x0083, 0x00 },{ 0x0001, 0x04 },
+			{ 0x0001, 0x01 },{ 0x0001, 0x00 },{ 0x0002, 0x05 },{ 0x0001, 0x00 },
+			{ 0x0003, 0x04 },{ 0x0003, 0x01 },{ 0x0002, 0x00 },{ 0x0001, 0x04 },
+			{ 0x0003, 0x01 },{ 0x0003, 0x00 },{ 0x0003, 0x04 },{ 0x0001, 0x01 },
+			{ 0x002E, 0x00 },{ 0x0078, 0x01 },{ 0x0001, 0x04 },{ 0x0001, 0x05 },
+			{ 0x0001, 0x00 },{ 0x0001, 0x01 },{ 0x0001, 0x04 },{ 0x0002, 0x00 },
+			{ 0x0001, 0x01 },{ 0x0001, 0x04 },{ 0x0002, 0x00 },{ 0x0001, 0x01 },
+			{ 0x0001, 0x04 },{ 0x0002, 0x00 },{ 0x0001, 0x01 },{ 0x0001, 0x04 },
+			{ 0x0001, 0x05 },{ 0x0001, 0x00 },{ 0x0001, 0x01 },{ 0x0001, 0x04 },
+			{ 0x0002, 0x00 },{ 0x0001, 0x01 },{ 0x0001, 0x04 },{ 0x0002, 0x00 },
+			{ 0x0001, 0x01 },{ 0x0001, 0x04 },{ 0x0001, 0x05 },{ 0x0001, 0x00 },
+			{ 0x01B0, 0x01 },{ 0x0001, 0x00 },{ 0x0002, 0x01 },{ 0x00AD, 0x00 },
+			{ 0x0031, 0x01 },{ 0x005C, 0x00 },{ 0x0005, 0x01 },{ 0x604E, 0x00 } };
+		uint32_t a = 0;
+		for (int i = 0; i < (int)(sizeof(table) / sizeof(table[0])); i++)
+			for (int j = 0; j < table[i][0] && a < 0x10000; j++)
+				rom[a++] ^= (uint8_t)table[i][1];
+		break;
+	}
 	case INIT_ROCKTRV2:   // hack to pass the rom check for the bad rom
 		rom[0x7ffe] = 0xa7;
 		rom[0x7fee] = 0x6d;
@@ -1511,6 +1824,8 @@ static int pm_init(const rbx_game *g)
 	}
 	if (s_m->epos != EPOS_NONE)
 		epos_decrypt(rom, s_m->epos);
+	if (s_m->map == MAP_PENGO && !strcmp(s_m->name, "pengoe"))   // (SEGA_315_5010)
+		segacrpt_decode("315-5010", rom, s_opcodes);
 	// ---- the graphics ----
 	static const uint32_t txo[8] = { 64, 65, 66, 67, 0, 1, 2, 3 };
 	static const uint32_t tyo[8] = { 0, 8, 16, 24, 32, 40, 48, 56 };
@@ -1520,6 +1835,8 @@ static int pm_init(const rbx_game *g)
 	uint32_t planes[2] = { 0, 4 };
 	if (s_m->flags & F_SUPERABC)
 		spr_start = 0x8000;
+	if (s_m->flags & (F_PENGO | F_JRPAC))   // (gfx_pengo, gfx_jrpacman: the sprites at 0x2000)
+		spr_start = half;
 	if (s_m->flags & F_CRUSH4) {   // (RGN_FRAC(1,4) elements, planes RGN_FRAC(1,2) and RGN_FRAC(0,2) + 4)
 		nchr = gfx_size / 4 / 16;
 		nspr = gfx_size / 4 / 64;
@@ -1543,7 +1860,12 @@ static int pm_init(const rbx_game *g)
 	s_bg_key = (uint32_t *)malloc(36 * 28 * sizeof(uint32_t));
 	if (gfx2 && s_m->lat == LAT_ALIBABA)
 		s_clock = (uint8_t *)malloc(32 * 24 * 16);
-	if (!s_chr || !s_spr || !s_snap || !s_bg || !s_bg_key || (gfx2 && s_m->lat == LAT_ALIBABA && !s_clock)) {
+	if (s_m->flags & F_JRPAC) {
+		s_jbg = (uint16_t *)calloc(1, SCR_W * JR_H * sizeof(uint16_t));
+		s_jbg_key = (uint32_t *)malloc(36 * JR_ROWS * sizeof(uint32_t));
+	}
+	if (!s_chr || !s_spr || !s_snap || !s_bg || !s_bg_key || (gfx2 && s_m->lat == LAT_ALIBABA && !s_clock) ||
+	    ((s_m->flags & F_JRPAC) && (!s_jbg || !s_jbg_key))) {
 		pm_exit();
 		rbx_fail("%s: out of memory", g->set);
 		return -1;
@@ -1569,6 +1891,8 @@ static int pm_init(const rbx_game *g)
 	s_port_in0 = rbx_port_find("IN0");
 	s_port_in1 = rbx_port_find("IN1");
 	s_port_dsw1 = rbx_port_find("DSW1");
+	if (s_port_dsw1 < 0 && (s_m->flags & F_JRPAC))   // (jrpacmbl: "DSW")
+		s_port_dsw1 = rbx_port_find("DSW");
 	s_port_dsw2 = rbx_port_find("DSW2");
 	s_port_p1 = rbx_port_find("P1");
 	s_port_p2 = rbx_port_find("P2");
@@ -1579,7 +1903,7 @@ static int pm_init(const rbx_game *g)
 	memset(&b, 0, sizeof(b));
 	sound_init();
 	const uint32_t rate = s_m->snd == SND_WSG ? WSG_RATE : s_m->snd == SND_SN2 ? sn76496_rate(&s_sn[0]) : ay8910_rate(&s_ay);
-	if (rbx_audio_setup(rate) || rbx_video_setup(s_vis_w, VIS_H, NPENS)) {
+	if (rbx_audio_setup(rate) || rbx_video_setup(s_vis_w, VIS_H, (uint32_t)s_npens)) {
 		pm_exit();
 		rbx_fail("%s: out of memory", g->set);
 		return -1;
@@ -1600,6 +1924,10 @@ static void pm_exit(void)
 	free(s_snap);
 	free(s_bg);
 	free(s_bg_key);
+	free(s_jbg);
+	free(s_jbg_key);
+	s_jbg = NULL;
+	s_jbg_key = NULL;
 	s_romcopy = s_opcodes = s_chr = s_spr = s_clock = NULL;
 	s_snap = NULL;
 	s_bg = NULL;
@@ -1629,6 +1957,8 @@ static int pm_state(void *ctx, int load)
 		c.read_map = s_rmap;
 		c.op_rom = s_opcodes;
 		s_main = c;
+		if (s_opcodes && s_m->map == MAP_PENGO)
+			memcpy(s_opcodes + 0x8800, b.ram + 0x800, 0x800);
 		build_maps();
 		bg_invalidate();
 	}
@@ -1641,3 +1971,5 @@ static int pm_supported(const char *machine) { return find_machine(machine, NULL
 
 const rbx_driver rbx_drv_pacman = { "Namco Pac-Man", pm_init, pm_exit, pm_reset, pm_frame, pm_save, pm_load,
                                     pm_supported, pm_render, NULL };
+const rbx_driver rbx_drv_pengo = { "Sega Pengo", pm_init, pm_exit, pm_reset, pm_frame, pm_save, pm_load,
+                                   pm_supported, pm_render, NULL };

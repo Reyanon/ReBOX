@@ -534,7 +534,7 @@ static int folder_browse(int kind, int i)
 	// back to the menu: its strips and its whole panel again
 	rbx_video_strips(NULL, 0, 0, 0);
 	rbx_video_strips_keep(0);
-	ui_clear(c);
+	under_back(c);
 	s_drawn_h = 0;
 	s_dirty = 1;
 	s_mt_block = rbx_time_us() + 300000;   // (the finger that tapped a button: not a tap on the menu)

@@ -27,6 +27,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 
 #define CPU_HZ 102400000u
 #define VIS_W 320
@@ -36,7 +39,7 @@
 #define LINE_NUM 102400000000ull
 #define LINE_DEN 30732288ull
 #define SND_CYC (CPU_HZ / YMZ770_RATE)   // 6400 clocks a sample
-#define SND_CAP 2048
+#define SND_CAP 2048   // (s_snd: two of these, this frame's samples and the last frame's, ADR-364)
 #define FLASH_PAGE (2048 + 64)
 
 enum { SM_M_INIT, SM_M_READ, SM_M_PROGRAM, SM_M_ERASE, SM_M_READSTATUS, SM_M_READID, SM_M_30, SM_M_RANDOM_DATA_INPUT,
@@ -81,11 +84,12 @@ enum {
 	CV_PA_BLIT_REG,             // the blitter's register reads (the busy flag)
 	CV_PA_KICK,                 // the workers woken (the blitter lanes, the sound worker)
 	CV_PA_AUDIO,                // the frame's samples to the core
+	CV_PA_BLIT_Q_ = EPIC12_PA_QUEUE,   // (in the list: a draw's queue entry, its tiles marked)
 	CV_PA_END
 };
 static const char *const s_cv_pa_names[CV_PA_END - RBX_PA_DRV] = {
 	"cv1k frame", "blit list", "blit sync", "vblank", "ymz", "ymz sync", "nand", "cv1k io", "ram page", "idle check",
-	"blit reg", "kick", "audio put",
+	"blit reg", "kick", "audio put", "blit queue",
 };
 
 static sh3_t *s_cpu;
@@ -107,10 +111,12 @@ static int s_trace;
 static int s_tr_from, s_tr_to, s_frame;
 static uint32_t s_vrz_n;     // the packed VRAM size of frame s_vrz_frame (-1: none)
 static int s_vrz_frame = -1;
+static uint8_t *s_vrz;        // (the packed VRAM of frame s_vrz_frame, s_vrz_cap bytes: NULL when it did not fit)
+static uint32_t s_vrz_cap;
 static void tr_cb(sh3_t *c, uint32_t pc) { rbx_log("%lld %08X\n", (long long)sh3_total_cycles(c), pc); }
 
 // RBX_CV1K_PROF=frame: from that frame on, the CPU clocks and runs of each pc and the board reads by pc (the
-// interpreter, traced; printed at exit; RBX_CV1K_PROFDUMP=addr,len: the code there too)
+// interpreter, traced; printed at exit; RBX_CV1K_PROFDUMP=addr,len: the code there too; RBX_CV1K_PROFN=n: n pcs, 60)
 static int s_prof_from;
 #define PROF_N (1u << 16)
 static struct prof_e { uint32_t pc, n, rd; uint64_t cyc; } *s_prof;
@@ -137,11 +143,14 @@ static void prof_report(void)
 {
 	if (!s_prof)
 		return;
-	uint64_t tot = 0;
-	for (uint32_t i = 0; i < PROF_N; i++)
+	uint64_t tot = 0, ins = 0;
+	for (uint32_t i = 0; i < PROF_N; i++) {
 		tot += s_prof[i].cyc;
-	rbx_log("cv1k prof: %llu cycles\n", (unsigned long long)tot);
-	for (int k = 0; k < 60; k++) {
+		ins += s_prof[i].n;
+	}
+	rbx_log("cv1k prof: %llu cycles, %llu instructions\n", (unsigned long long)tot, (unsigned long long)ins);
+	const int top = getenv("RBX_CV1K_PROFN") ? atoi(getenv("RBX_CV1K_PROFN")) : 60;   // (the pcs listed)
+	for (int k = 0; k < top; k++) {
 		uint32_t best = 0;
 		for (uint32_t i = 1; i < PROF_N; i++)
 			if (s_prof[i].cyc > s_prof[best].cyc)
@@ -856,13 +865,15 @@ static uint64_t s_snd_pend_e, s_snd_pend_s;   // (the entries and samples left a
 
 // the queued entries in order, one at a time under the lock. The worker (own = 0) leaves when the emulation thread is
 // taking them; the emulation thread (own = 1) waits for the worker's entry and goes on until the queue is empty
-static void snd_drain(int own)
+static void snd_drain_to(int own, int lim, unsigned upto)
 {
 	uint64_t work = 0;
 	if (own)
 		__atomic_store_n(&s_sq_take, 1, __ATOMIC_SEQ_CST);
 	for (int spin = 0;;) {
 		if (__atomic_load_n(&s_sq_tail, __ATOMIC_ACQUIRE) == __atomic_load_n(&s_sq_head, __ATOMIC_ACQUIRE))
+			break;
+		if (lim && (int)(__atomic_load_n(&s_sq_tail, __ATOMIC_ACQUIRE) - upto) >= 0)
 			break;
 		if (!own && (__atomic_load_n(&s_sq_take, __ATOMIC_ACQUIRE) || __atomic_load_n(&s_sq_hold, __ATOMIC_ACQUIRE)))
 			break;
@@ -899,6 +910,7 @@ static void snd_drain(int own)
 	}
 }
 
+static void snd_drain(int own) { snd_drain_to(own, 0, 0); }
 static void snd_job(void) { snd_drain(0); }
 
 static void snd_ev(int n, uint32_t at, uint8_t off, uint8_t data)
@@ -929,6 +941,37 @@ static void snd_sync(void)
 		snd_drain(1);
 }
 
+// (ADR-364) a frame's samples go out at the next frame's end (one frame later, 16.7 ms): the frame end waits only for
+// the last frame's entries (done by the worker by then) and not for this frame's tail. RBX_CV1K_SNDNOW=1: as before
+static int s_snd_late;
+static uint32_t s_snd_base, s_prev_base, s_prev_n;
+static unsigned s_prev_mark;   // (the queue position after the last frame's entries)
+
+static void snd_frame_sync(void)
+{
+	if (!s_snd_late)
+		snd_sync();
+	else if (s_sq_on)
+		snd_drain_to(1, 1, s_prev_mark);
+}
+
+static void snd_frame_out(void)
+{
+	if (!s_snd_late) {
+		for (int i = 0; i < s_snd_n; i++)
+			rbx_audio_put(s_snd[i]);
+		s_snd_n = 0;
+		return;
+	}
+	for (uint32_t i = 0; i < s_prev_n; i++)
+		rbx_audio_put(s_snd[s_prev_base + i]);
+	s_prev_base = s_snd_base;
+	s_prev_n = (uint32_t)s_snd_n;
+	s_prev_mark = s_sq_head;
+	s_snd_base = SND_CAP - s_snd_base;
+	s_snd_n = 0;
+}
+
 static void snd_update(int64_t now)
 {
 	const int64_t want = now / SND_CYC;
@@ -939,7 +982,7 @@ static void snd_update(int64_t now)
 			b.snd_pos = want;
 			break;
 		}
-		snd_ev(n, (uint32_t)s_snd_n, 0, 0);
+		snd_ev(n, s_snd_base + (uint32_t)s_snd_n, 0, 0);
 		s_snd_n += n;
 		b.snd_pos += n;
 	}
@@ -996,7 +1039,9 @@ static void timing_setup(const rbx_game *g)
 
 // RBX_CV1K_LAG=1 (testing, the slowdown): the idle loop's reads that leave it (the main loop's rounds done), the
 // clocks spent in it (spins), by frame; a frame with no round done is a lag frame. RBX_CV1K_LAGF=file: one line a frame
-static struct { int on, from; FILE *f; uint32_t exits, reads, lag, frames, tot_exits; int64_t skip0, wait, wait_tot; } s_lag;
+// (ADR-413: and the blit lists the game started in it, gx: the screen updates, every set; nogx the frames without one)
+static struct { int on, from; FILE *f; uint32_t exits, reads, lag, frames, tot_exits, gx, tot_gx, nogx;
+                int64_t skip0, wait, wait_tot; } s_lag;
 // RBX_CV1K_IDLEF=file (testing): the polling loops' calls by frame (sh3.c idle rounds and sh3_spin_round's counters,
 // the differences), one line a frame
 static FILE *s_idlef;
@@ -1128,6 +1173,8 @@ static void wr(uint32_t a, uint32_t d, int size)
 		const uint32_t lane = a & 3;
 		const int sh = size == 4 ? 0 : size == 2 ? (lane ? 0 : 16) : (int)(3 - lane) * 8;
 		const uint32_t mask = (size == 4 ? 0xffffffffu : size == 2 ? 0xffffu : 0xffu) << sh;
+		if (s_lag.on && a - 0x18000000u < 8 && a - 0x18000000u >= 4 && (mask & 0xff) && ((d << sh) & 1))
+			s_lag.gx++;   // (epic12_w's gfx_exec)
 		epic12_w(&b.blit, (a - 0x18000000u) >> 2, d << sh, mask, sh3_total_cycles(s_cpu));
 		return;
 	}
@@ -1147,6 +1194,8 @@ static int64_t blit_until(void *u, uint32_t a, int size)
 {
 	(void)u; (void)size;
 	const int64_t now = sh3_total_cycles(s_cpu);
+	if ((a & ~3u) == 0x18000010u)
+		epic12_join(&b.blit);   // (ADR-357: busy_until set by the list's reader)
 	return (a & ~3u) == 0x18000010u && now < b.blit.busy_until ? b.blit.busy_until : SH3_NEVER;
 }
 
@@ -1217,8 +1266,15 @@ static unsigned s_bwaits[3], s_bframes, s_bwait_frames;
 
 // the blitter's two lanes (ADR-120): lane 0 on the second worker (CPU2 on the Vita), lane 1 on the third (CPU3);
 // without the third, lane 0's worker and the emulation thread draw lane 1 too
-static void blit_kick(int lane)   // (the emulation thread)
+static void blit_kick(int lane)   // (the emulation thread; bit 1: the list job's thread, without the marks)
 {
+	if (lane & 2) {
+		if (lane & 1)
+			rbx_aux3_nudge();
+		else
+			rbx_aux2_kick();
+		return;
+	}
 	const unsigned pa = rbx_prof_enter(CV_PA_KICK);
 	if (lane)
 		rbx_aux3_nudge();
@@ -1303,6 +1359,20 @@ static void blit_lane_job(int lane)
 }
 static void blit_job(void) { blit_lane_job(0); }
 static void blit_job3(void) { blit_lane_job(1); }
+static void list_job(void) { epic12_list_job(&b.blit); }   // (ADR-357, the io worker)
+
+// (render_help) the emulation thread with time (helper 1: waiting for a free snapshot; 0x101: the frame emulated
+// early): the lanes drawn up to the screen copy the render thread waits for. RBX_CV1K_NOHELP=1: off (testing)
+static int s_nohelp;
+static int cv1k_render_help(int helper)
+{
+	if ((helper & 0xff) != 1 || !s_shotq || s_nohelp || !rbx_video_threaded())
+		return 0;
+	const unsigned r = rbx_video_render_seq();
+	if (r == rbx_video_post_seq())
+		return 0;   // (nothing posted the render thread has not drawn)
+	return epic12_help(&b.blit, s_shot_k[r & 1]);
+}
 
 static void cv1k_render(void)
 {
@@ -1359,6 +1429,7 @@ static void run_lines(int n)
 	if (s_shash) {   // (debugging, RBX_CV1K_SHASH=frame: from that frame, the CPU state and RAM hashes after every slice)
 		if (s_frame >= s_shash) {
 			uint32_t hc = 2166136261u, hr = 2166136261u;
+			sh3_state_image(s_cpu);
 			const uint8_t *p = (const uint8_t *)s_cpu;
 			for (uint32_t k = 0; k < SH3_STATE_SIZE; k++)
 				hc = (hc ^ p[k]) * 16777619u;
@@ -1413,19 +1484,17 @@ static void cv1k_frame(void)
 			if (s_sq[k % SQ_N].n > 0)
 				s_snd_pend_s += (unsigned)s_sq[k % SQ_N].n;
 		}
-		snd_sync();
+		snd_frame_sync();
 		const uint64_t w = rbx_clock_us() - t0;
 		s_snd_wait_us += w;
 		if (w > s_snd_wait_max)
 			s_snd_wait_max = w;
 		s_snd_frames++;
 	} else
-		snd_sync();
+		snd_frame_sync();
 	__atomic_store_n(&s_sq_hold, 0, __ATOMIC_RELEASE);
 	rbx_prof_set(CV_PA_AUDIO);
-	for (int i = 0; i < s_snd_n; i++)
-		rbx_audio_put(s_snd[i]);
-	s_snd_n = 0;
+	snd_frame_out();
 	rbx_prof_set(CV_PA_FRAME);
 	sh3_tstat_frame(s_cpu, s_frame);
 	if (s_dump_n) {   // (debugging, RBX_CV1K_DUMP=offset,bytes: those RAM words after every frame they changed in)
@@ -1461,10 +1530,12 @@ static void cv1k_frame(void)
 			s_lag.lag += s_lag.exits == 0;
 			s_lag.tot_exits += s_lag.exits;
 			s_lag.wait_tot += wait;
+			s_lag.tot_gx += s_lag.gx;
+			s_lag.nogx += s_lag.gx == 0;
 		}
 		if (s_lag.f)
-			fprintf(s_lag.f, "%d %u %lld\n", s_frame, s_lag.exits, (long long)wait);
-		s_lag.exits = s_lag.reads = 0;
+			fprintf(s_lag.f, "%d %u %lld %u\n", s_frame, s_lag.exits, (long long)wait, s_lag.gx);
+		s_lag.exits = s_lag.reads = s_lag.gx = 0;
 	}
 }
 
@@ -1530,15 +1601,19 @@ static int s_vram_early, s_ram_early;   // (s_vram, s_ram: the core's blocks, no
 static void cv1k_exit(void)
 {
 	rbx_video_wait_idle();
+	free(s_vrz);
+	s_vrz = NULL;
+	s_vrz_frame = -1;
 	if (s_bp && b.blit.q) {
 		epic12_sync(&b.blit);     // (the queued drawing done)
+		rbx_cpu1_set_job(NULL);
 		rbx_aux3_set_job(NULL);
 		rbx_aux2_set_job(NULL);
 		if (getenv("RBX_EPIC12_STAT")) {
 			const epic12_t *q = &b.blit;
 			rbx_log("epic12: %u lists, %u draws, %u uploads queued; ring full %u; screen syncs %u, not needed %u; "
-			        "split %d, solo %u\n", q->st_exec, q->st_draw, q->st_up, q->st_full, q->st_sync, q->st_skip, q->split,
-			        q->st_solo);
+			        "split %d, solo %u; read on the io worker %u\n", q->st_exec, q->st_draw, q->st_up, q->st_full, q->st_sync,
+			        q->st_skip, q->split, q->st_solo, q->st_async);
 			static const char *const who[3] = { "lane 0 worker", "lane 1 worker", "emulation thread" };
 			for (int w = 0; w < 3; w++)
 				rbx_log("epic12: %s: lane 0 %u entries %llu px, lane 1 %u entries %llu px; helped %u, blocked %u\n",
@@ -1584,6 +1659,7 @@ static void cv1k_exit(void)
 	if (s_lag.on) {
 		rbx_log("cv1k lag: %u frames after %d, %u lag frames, %u main loop rounds, idle %.2f%%", s_lag.frames, s_lag.from,
 		        s_lag.lag, s_lag.tot_exits, s_lag.frames ? 100.0 * (double)s_lag.wait_tot * 60.024 / CPU_HZ / s_lag.frames : 0.0);
+		rbx_log("cv1k lag: %u blit lists, %u frames without one", s_lag.tot_gx, s_lag.nogx);
 		if (s_lag.f)
 			fclose(s_lag.f);
 		s_lag.f = NULL;
@@ -1682,7 +1758,7 @@ static int cv1k_init(const rbx_game *g)
 	if ((!s_vram && !(s_vram = calloc(EPIC12_PIXELS, 2))) || (!s_ram && !(s_ram = calloc(s_ram_size, 1))) ||
 	    !(s_nc = malloc((size_t)s_nc_n * NC_PAGES * FLASH_PAGE)) || !(s_cpu = calloc(1, sizeof(*s_cpu))) ||
 	    !(s_bp = calloc(1, sizeof(*s_bp))) ||
-	    !(s_snap = calloc(2 * VIS_W * VIS_H, 2)) || !(s_snd = calloc(SND_CAP, sizeof(int16_t))) ||
+	    !(s_snap = calloc(2 * VIS_W * VIS_H, 2)) || !(s_snd = calloc(2 * SND_CAP, sizeof(int16_t))) ||
 	    !(s_nand_w = calloc(s_rows, sizeof(*s_nand_w))) ||
 	    !(s_ncs = calloc(s_nc_n, sizeof(*s_ncs))) || !(s_nc_map = calloc(s_nc_chunks, sizeof(*s_nc_map)))) {
 		rbx_fail("%s: out of memory (VRAM %s, RAM %s, NAND cache %s)", g->set, s_vram ? (s_vram_early ? "early" : "ok") : "no",
@@ -1737,24 +1813,34 @@ static int cv1k_init(const rbx_game *g)
 	s_bstat = getenv("RBX_CV1K_BLITSTAT") && atoi(getenv("RBX_CV1K_BLITSTAT"));
 	s_bslow = getenv("RBX_CV1K_BLITSLOW") ? atoi(getenv("RBX_CV1K_BLITSLOW")) : 0;
 	s_bslow3 = getenv("RBX_CV1K_BLITSLOW3") ? atoi(getenv("RBX_CV1K_BLITSLOW3")) : 0;
-	// (RBX_CV1K_SPLIT=n: lane 1 draws 1 in n 16-row blocks, 0 = one lane; ADR-120)
-	const int split = getenv("RBX_CV1K_SPLIT") ? atoi(getenv("RBX_CV1K_SPLIT")) : 3;
+	// (RBX_CV1K_SPLIT=n: lane 1 draws 1 in n 16-row blocks, 0 = one lane; ADR-120; 2 since ADR-281)
+	const int split = getenv("RBX_CV1K_SPLIT") ? atoi(getenv("RBX_CV1K_SPLIT")) : 2;
 	s_bjob3_us = 0;
 	s_bjob_us = s_bjob_prev = s_bwait_prev = s_bjob_max = s_bwait_max = 0;
 	memset(s_bwait_us, 0, sizeof(s_bwait_us));
 	memset(s_bwaits, 0, sizeof(s_bwaits));
 	s_bframes = s_bwait_frames = 0;
 	if (!(getenv("RBX_CV1K_NOBLITQ") && atoi(getenv("RBX_CV1K_NOBLITQ"))) &&
-	    !epic12_queue(&b.blit, qw, split == 1 || split < 0 ? 3 : split, blit_kick, blit_wait)) {
+	    !epic12_queue(&b.blit, qw, split == 1 || split < 0 ? 2 : split, blit_kick, blit_wait)) {
 		rbx_aux2_set_job(blit_job);
 		rbx_aux2_set_alone(RBX_AUX2_BY_RENDER);   // (CPU2 on the Vita, a whole core: CPU3's half fell behind, ADR-105)
 		if (b.blit.split) {
 			rbx_aux3_set_job(blit_job3);
-			rbx_aux3_set_alone(1);   // (CPU3 on the Vita, alone, low: a lane the others take over)
+			// (ADR-416: CPU1 on the Vita, low, a whole core: the YMZ770 left CPU1 for CPU2 and CPU1 runs ~7% (the
+			// sound output, the list reader), while on CPU3's half core lane 1 fell behind (37~48% there, the lane-0
+			// worker and the emulation thread drew its rest). RBX_CV1K_LANE1CPU3=1 or the data folder's "e12cpu3":
+			// CPU3 as before. Who draws a lane does not change the pixels: the same results either way)
+			const char *c3 = getenv("RBX_CV1K_LANE1CPU3");
+			rbx_aux3_set_alone(c3 && atoi(c3) ? 1 : RBX_AUX3_CPU1);   // (a lane the others take over)
 		}
+		// (ADR-357: the list read on the io worker, CPU1, from a copy; RBX_CV1K_LISTSYNC=1: at the write as before)
+		if (!(getenv("RBX_CV1K_LISTSYNC") && atoi(getenv("RBX_CV1K_LISTSYNC"))) &&
+		    !epic12_list_async(&b.blit, 256 * 1024, rbx_cpu1_post, rbx_cpu1_sync))
+			rbx_cpu1_set_job(list_job);
 	}
 	// (ADR-150: the screen copy in the queue, the render thread one frame behind; RBX_CV1K_SHOTWAIT=1 as before)
 	s_shotq = !(getenv("RBX_CV1K_SHOTWAIT") && atoi(getenv("RBX_CV1K_SHOTWAIT")));
+	s_nohelp = getenv("RBX_CV1K_NOHELP") && atoi(getenv("RBX_CV1K_NOHELP"));
 	s_shot_k[0] = s_shot_k[1] = 0;
 	if (s_shotq)
 		rbx_video_set_depth(2);
@@ -1764,7 +1850,10 @@ static int cv1k_init(const rbx_game *g)
 	s_snd_work_us = s_snd_wait_us = s_snd_wait_max = s_snd_own_us = 0;
 	s_snd_pend_e = s_snd_pend_s = 0;
 	s_sq_lock = s_sq_take = s_sq_hold = 0;
-	s_sq_hold_lines = getenv("RBX_CV1K_SNDHOLD") ? atoi(getenv("RBX_CV1K_SNDHOLD")) & ~15 : 16;
+	s_snd_late = !(getenv("RBX_CV1K_SNDNOW") && atoi(getenv("RBX_CV1K_SNDNOW")));
+	s_snd_base = s_prev_base = s_prev_n = 0;
+	s_prev_mark = 0;
+	s_sq_hold_lines = getenv("RBX_CV1K_SNDHOLD") ? atoi(getenv("RBX_CV1K_SNDHOLD")) & ~15 : s_snd_late ? 0 : 16;
 	if (s_sq_hold_lines < 0 || s_sq_hold_lines > LINES)
 		s_sq_hold_lines = 0;
 	s_snd_frames = 0;
@@ -1806,38 +1895,98 @@ static int cv1k_init(const rbx_game *g)
 }
 
 /* the VRAM in a save state, packed (64 MB, mostly runs): 16-bit little-endian words, 0x8000 | n then a pixel
-   repeated n times, or n (1 ... 0x7fff) then n pixels, row after row (each EPIC12_W pixels, in memory EPIC12_STRIDE
-   apart). out NULL: the bytes only */
-#define VPX(v, i) (v)[(size_t)((i) / EPIC12_W) * EPIC12_STRIDE + ((i) & (EPIC12_W - 1))]
-static uint32_t vram_pack(const uint16_t *v, uint8_t *out)
+   repeated n times, or n (1 ... 0x7fff) then n pixels, the pixels row after row (each EPIC12_W pixels, in memory
+   EPIC12_STRIDE apart). Returns the bytes; out (cap bytes, NULL: none) has them when they fit. A run is 3 pixels or more (at most 0x7fff); the pixels between runs
+   go as literals, 0x7fff at most a word. (12-04: run lengths found 8 pixels a step, the literals by stretches: the
+   per-pixel steps took 1.4 s a pass on the Vita); the same bytes as before */
+#define VPP(v, i) ((v) + (size_t)((i) / EPIC12_W) * EPIC12_STRIDE + ((i) & (EPIC12_W - 1)))
+#define VPX(v, i) (*VPP(v, i))
+static uint32_t vram_pack(const uint16_t *v, uint8_t *out, uint32_t cap)
 {
+	const uint32_t capw = cap / 2;   // (out's room in words: past it nothing more written, the size still counted)
 	const uint32_t n = (uint32_t)EPIC12_W * EPIC12_H;
-	uint32_t i = 0, w = 0, lit = 0, cnt = 0;
-#define PUT(at, x) do { if (out) { out[2 * (at)] = (uint8_t)(x); out[2 * (at) + 1] = (uint8_t)((x) >> 8); } } while (0)
+	uint32_t i = 0, w = 0;
 	while (i < n) {
-		uint32_t j = i + 1;
 		const uint16_t vi = VPX(v, i);
-		while (j < n && VPX(v, j) == vi && j - i < 0x7fff)
-			j++;
-		if (j - i >= 3) {
-			PUT(w, 0x8000 | (j - i));
-			PUT(w + 1, vi);
-			w += 2;
-			i = j;
-			cnt = 0;
-		} else {
-			if (!cnt)
-				lit = w++;
-			PUT(w, vi);
-			w++;
-			i++;
-			cnt++;
-			PUT(lit, cnt);
-			if (cnt == 0x7fff)
-				cnt = 0;
+		// the run of vi from i (at most 0x7fff), on into the next rows
+		uint32_t r = 1;
+		{
+			uint32_t j = i + 1;
+			const uint64_t vv = (uint64_t)vi * 0x0001000100010001ull;
+			while (j < n && r < 0x7fff) {
+				const uint16_t *p = VPP(v, j);
+				const uint32_t room = EPIC12_W - (j & (EPIC12_W - 1)), want = 0x7fff - r, lim = room < want ? room : want;
+				uint32_t k = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+				{   // (32 pixels a look: a NEON lane read back costs much on the Cortex-A9)
+					const uint16x8_t d = vdupq_n_u16(vi);
+					for (; k + 32 <= lim; k += 32) {
+						__builtin_prefetch(p + k + 192);
+						const uint16x8_t x = vorrq_u16(vorrq_u16(veorq_u16(vld1q_u16(p + k), d), veorq_u16(vld1q_u16(p + k + 8), d)),
+						                               vorrq_u16(veorq_u16(vld1q_u16(p + k + 16), d), veorq_u16(vld1q_u16(p + k + 24), d)));
+						const uint32x2_t y = vreinterpret_u32_u16(vorr_u16(vget_low_u16(x), vget_high_u16(x)));
+						if (vget_lane_u32(vpmax_u32(y, y), 0))
+							break;
+					}
+				}
+#endif
+				for (uint64_t q0, q1; k + 8 <= lim; k += 8) {
+					memcpy(&q0, p + k, 8);
+					memcpy(&q1, p + k + 4, 8);
+					if (q0 != vv || q1 != vv)
+						break;
+				}
+				while (k < lim && p[k] == vi)
+					k++;
+				r += k;
+				j += k;
+				if (k < lim)
+					break;
+			}
 		}
+		if (r >= 3) {
+			if (out && w + 2 > capw)
+				out = NULL;
+			if (out) {
+				const uint32_t t = 0x8000 | r;
+				out[2 * w] = (uint8_t)t; out[2 * w + 1] = (uint8_t)(t >> 8);
+				out[2 * w + 2] = (uint8_t)vi; out[2 * w + 3] = (uint8_t)(vi >> 8);
+			}
+			w += 2;
+			i += r;
+			continue;
+		}
+		// literals: from i up to the next pixel that starts a run of 3 (or the end), in words of 0x7fff at most
+		uint32_t j = i + 1;
+		if (j + 2 < n) {
+			uint16_t pa = VPX(v, j), pb = VPX(v, j + 1);
+			for (; j + 2 < n; j++) {
+				const uint16_t c = VPX(v, j + 2);
+				if (pa == pb && pb == c)
+					break;
+				pa = pb;
+				pb = c;
+			}
+		}
+		if (j + 2 >= n)   // (the last two pixels: no run of 3 starts there)
+			j = n;
+		for (uint32_t s = i; s < j;) {
+			const uint32_t cnt = j - s < 0x7fff ? j - s : 0x7fff;
+			if (out && w + 1 + cnt > capw)
+				out = NULL;
+			if (out) {
+				out[2 * w] = (uint8_t)cnt; out[2 * w + 1] = (uint8_t)(cnt >> 8);
+				uint8_t *o = out + 2 * w + 2;
+				for (uint32_t k = 0; k < cnt; k++, o += 2) {
+					const uint16_t px = VPX(v, s + k);
+					o[0] = (uint8_t)px; o[1] = (uint8_t)(px >> 8);
+				}
+			}
+			w += 1 + cnt;
+			s += cnt;
+		}
+		i = j;
 	}
-#undef PUT
 	return w * 2;
 }
 
@@ -1850,18 +1999,26 @@ static int vram_unpack(const uint8_t *in, uint32_t bytes, uint16_t *v)
 		w++;
 		if (!c || c > n - i || w + ((t & 0x8000) ? 1 : c) > words)
 			return -1;
-		if (t & 0x8000) {
-			const uint16_t px = (uint16_t)(in[2 * w] | in[2 * w + 1] << 8);
+		const uint16_t px = (t & 0x8000) ? (uint16_t)(in[2 * w] | in[2 * w + 1] << 8) : 0;
+		if (t & 0x8000)
 			w++;
-			for (uint32_t k = 0; k < c; k++)
-				{ VPX(v, i) = px; i++; }
-		} else
-			for (uint32_t k = 0; k < c; k++, w++)
-				{ VPX(v, i) = (uint16_t)(in[2 * w] | in[2 * w + 1] << 8); i++; }
+		for (uint32_t todo = c; todo;) {   // (row by row)
+			uint16_t *d = VPP(v, i);
+			const uint32_t room = EPIC12_W - (i & (EPIC12_W - 1)), k = todo < room ? todo : room;
+			if (t & 0x8000)
+				for (uint32_t q = 0; q < k; q++)
+					d[q] = px;
+			else
+				for (uint32_t q = 0; q < k; q++, w++)
+					d[q] = (uint16_t)(in[2 * w] | in[2 * w + 1] << 8);
+			todo -= k;
+			i += k;
+		}
 	}
 	return i == n && w == words ? 0 : -1;
 }
 #undef VPX
+#undef VPP
 
 static int cv1k_state(void *ctx, int load)
 {
@@ -1872,6 +2029,7 @@ static int cv1k_state(void *ctx, int load)
 	blit_synced(2, t0);
 	snd_sync();             // (the YMZ770 up to now)
 	int rc = 0;
+	sh3_state_image(s_cpu);   // (the calibrated model's tags where the save has them)
 	rc |= rbx_state_io(ctx, "sh3", s_cpu, SH3_STATE_SIZE);
 	rc |= rbx_state_io(ctx, "cv1k", s_bp, (uint32_t)offsetof(struct cv1k_state, blit));
 	rc |= rbx_state_io(ctx, "epic12", &b.blit, EPIC12_STATE_SIZE);
@@ -1881,18 +2039,42 @@ static int cv1k_state(void *ctx, int load)
 	// reused by the writing pass of the same frame: the 64 MB scan took about 1.5 s on the Vita each time)
 	uint32_t vn = 0;
 	if (!load && !rbx_state_checking(ctx)) {
-		if (s_vrz_frame != s_frame) {
-			s_vrz_n = vram_pack(s_vram, NULL);
+		if (s_vrz_frame != s_frame) {   // (packed once, into s_vrz when it fits: the writing pass copies it)
+			free(s_vrz);
+			s_vrz_cap = s_vrz_n ? s_vrz_n + (s_vrz_n >> 3) + 0x10000 : 0x800000;
+			s_vrz = (uint8_t *)malloc(s_vrz_cap);
+			s_vrz_n = vram_pack(s_vram, s_vrz, s_vrz ? s_vrz_cap : 0);
+			if (s_vrz && s_vrz_n > s_vrz_cap) {
+				free(s_vrz);
+				s_vrz = NULL;
+			}
 			s_vrz_frame = s_frame;
 		}
 		vn = s_vrz_n;
 	}
-	uint8_t *vz = (uint8_t *)rbx_state_var(ctx, "cv1k_vrz", &vn, load);
 	if (load) {
+		uint8_t *const vz = (uint8_t *)rbx_state_var(ctx, "cv1k_vrz", &vn, 1);
 		rc |= !vz || vram_unpack(vz, vn, s_vram);
 		s_vrz_frame = -1;
-	} else if (vz) {
-		vram_pack(s_vram, vz);
+	} else if (s_vrz && vn == s_vrz_n) {
+		// (the packed copy as a block: into the buffer, or straight to the file when no buffer of the state's size
+		// was left: 12-05 mushisam's save failed there, rbx_state_var needs the buffer)
+		rc |= rbx_state_io(ctx, "cv1k_vrz", s_vrz, vn);
+	} else if (rbx_state_streaming(ctx)) {   // (the copy did not fit its first guess: one of the exact size)
+		uint8_t *const t = (uint8_t *)malloc(vn ? vn : 1);
+		if (t && vram_pack(s_vram, t, vn) == vn)
+			rc |= rbx_state_io(ctx, "cv1k_vrz", t, vn);
+		else
+			rc = 1;
+		free(t);
+	} else {
+		uint8_t *const vz = (uint8_t *)rbx_state_var(ctx, "cv1k_vrz", &vn, 0);
+		if (vz)
+			vram_pack(s_vram, vz, vn);
+	}
+	if (!load && !rbx_state_checking(ctx) && !rbx_state_sizing(ctx)) {   // (the writing pass: the copy no longer needed)
+		free(s_vrz);
+		s_vrz = NULL;
 		s_vrz_frame = -1;
 	}
 	if (!rc && load) {
@@ -1907,4 +2089,4 @@ static int cv1k_load(void *ctx) { return cv1k_state(ctx, 1); }
 
 static const char *const cv1k_file_regions[] = { "nand", NULL };
 const rbx_driver rbx_drv_cv1k = { "Cave CV1000", cv1k_init, cv1k_exit, cv1k_reset, cv1k_frame, cv1k_save, cv1k_load,
-                                  cv1k_supported, cv1k_render, NULL, cv1k_file_regions, cv1k_early };
+                                  cv1k_supported, cv1k_render, cv1k_render_help, cv1k_file_regions, cv1k_early };

@@ -1,0 +1,34 @@
+{
+"name":"Merit",
+"order":100,
+"games":[
+{
+"rompath":"/roms/misdraw.zip",
+"title":"Michigan Super Draw (2131-16, U5-2)",
+"board":"merit.cpp",
+"publisher":"Big Apple Games",
+"year":"1986",
+"genre":"Gambling",
+"port":"merit",
+"marquee":"/marquee/misdraw.png",
+"snap":"/snap/misdraw.png",
+"video":"/video/misdraw.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/bigappg.zip",
+"title":"The Big Apple (2131-13, U5-0)",
+"board":"merit.cpp",
+"publisher":"Big Apple Games",
+"year":"1986",
+"genre":"Gambling",
+"port":"merit",
+"marquee":"/marquee/bigappg.png",
+"snap":"/snap/bigappg.png",
+"video":"/video/bigappg.mp4",
+"description":null,
+"moved":true
+}
+]
+}

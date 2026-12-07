@@ -38,6 +38,15 @@ void tc0480scp_copy(tc0480scp_t *dst, const tc0480scp_t *src);
 // layer 0-3 = BG0-BG3, 4 = text; pen 0 transparent; pri |= priority where drawn. 320 pixels per row
 void tc0480scp_draw(const tc0480scp_t *c, int layer, uint16_t *bm, uint8_t *pri, int pitch, int sy0, int rows,
                     uint8_t priority);
+// the same; opaque bit 0: MAME TILEMAP_DRAW_OPAQUE (BG layers: pen 0 drawn in its tile's colour too), bit 1
+// (TC0480SCP_PRI_SET): priority mask 0, pri = priority instead of pri |= priority
+#define TC0480SCP_PRI_SET 2
+void tc0480scp_draw_ex(const tc0480scp_t *c, int layer, uint16_t *bm, uint8_t *pri, int pitch, int sy0, int rows,
+                       uint8_t priority, int opaque);
+// tc0480scp_draw_ex with the x offset given (in place of c->x_offset: threads drawing parts of a frame at once) and
+// w pixels a row (320 for tc0480scp_draw_ex; one wider call draws what calls 320 pixels apart would)
+void tc0480scp_draw_at(const tc0480scp_t *c, int layer, int xo, int w, uint16_t *bm, uint8_t *pri, int pitch, int sy0,
+                       int rows, uint8_t priority, int opaque);
 // state for save / load after the RAM and ctrl blocks are restored (recomputes the latched scrolls)
 void tc0480scp_post_load(tc0480scp_t *c);
 

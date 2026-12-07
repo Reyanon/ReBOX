@@ -1,3 +1,4 @@
+#include "sampler.h"
 #include "frontend/artwork.h"
 #include "frontend/gamelist.h"
 #include "frontend/video.h"
@@ -120,6 +121,7 @@ static int s_cur; // texture to draw this time in single-thread mode
 static SceUID s_render = -1;
 static volatile int s_render_running;
 static uint64_t s_rendered; // frames fully drawn by the render thread (updated atomically)
+static int s_render_low;    // the render thread below the emulation thread on its core (rbx_render_by_emu)
 
 int rbx_video_init(void)
 {
@@ -646,6 +648,7 @@ static void pic_rect(float *px, float *py, float *pw, float *ph, int lay)
 	*ph = h;
 }
 
+static void draw_crosshairs(void);
 static void draw_scaled(vita2d_texture *tex)
 {
 	float x, y, w, h;
@@ -683,6 +686,65 @@ static void draw_scaled(vita2d_texture *tex)
 				vita2d_draw_texture_tint_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
 					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]),
 					art_tint());
+	draw_crosshairs();
+}
+
+// ---- light gun crosshairs (ReSys12 video_gl.c, ADR-425) ----
+static int s_cross_on[2];
+static float s_cross_x[2], s_cross_y[2];
+void rbx_video_crosshair(int player, int on, float gx, float gy)
+{
+	if (player < 0 || player > 1)
+		return;
+	s_cross_on[player] = on;
+	s_cross_x[player] = gx;
+	s_cross_y[player] = gy;
+}
+// a game screen point (0..1 of the buffer's visible part) as a fraction of the picture shown, turned by s_rot (the
+// shown part: Monitor, Crop); 0 when it is outside that part
+static int game_to_pic(float gx, float gy, float *ax, float *ay)
+{
+	int vx, vy, vw, vh;
+	view_rect(&vx, &vy, &vw, &vh);
+	if (vw <= 0 || vh <= 0)
+		return 0;
+	const float u = (gx * (float)s_vw - (float)vx) / (float)vw, v = (gy * (float)s_vh - (float)vy) / (float)vh;
+	*ax = s_rot == 1 ? 1.0f - v : s_rot == 2 ? 1.0f - u : s_rot == 3 ? v : u;
+	*ay = s_rot == 1 ? u : s_rot == 2 ? 1.0f - v : s_rot == 3 ? 1.0f - u : v;
+	return u >= 0.0f && u <= 1.0f && v >= 0.0f && v <= 1.0f;
+}
+int rbx_video_screen_to_game(float sx, float sy, float *gx, float *gy)
+{
+	if (!s_pic_ok || s_pic_w <= 0 || s_pic_h <= 0)
+		return 0;
+	const float ax = (sx - s_pic_x) / s_pic_w, ay = (sy - s_pic_y) / s_pic_h;   // (fraction of the picture shown)
+	float u = ax, v = ay;   // (back through the rotation: the inverse of game_to_pic)
+	if (s_rot == 1) { u = ay; v = 1.0f - ax; }
+	else if (s_rot == 2) { u = 1.0f - ax; v = 1.0f - ay; }
+	else if (s_rot == 3) { u = 1.0f - ay; v = ax; }
+	int vx, vy, vw, vh;
+	view_rect(&vx, &vy, &vw, &vh);
+	*gx = ((float)vx + u * (float)vw) / (float)s_vw;
+	*gy = ((float)vy + v * (float)vh) / (float)s_vh;
+	return ax >= 0.0f && ax <= 1.0f && ay >= 0.0f && ay <= 1.0f;
+}
+// a cross with a gap in the middle, black outline: P1 red, P2 blue
+static void draw_crosshairs(void)
+{
+	for (int p = 0; p < 2; p++) {
+		float ax, ay;
+		if (!s_cross_on[p] || !game_to_pic(s_cross_x[p], s_cross_y[p], &ax, &ay))
+			continue;
+		const float cx = s_pic_x + ax * s_pic_w, cy = s_pic_y + ay * s_pic_h, r = 14.0f, g = 4.0f, t = 1.5f;
+		for (int pass = 0; pass < 2; pass++) {
+			const float o = pass ? 0.0f : 1.5f;   // (the outline first)
+			const unsigned int col = pass ? (p ? RGBA8(77, 153, 255, 255) : RGBA8(255, 51, 51, 255)) : RGBA8(0, 0, 0, 255);
+			vita2d_draw_rectangle(cx - r - o, cy - t - o, (r - g) + 2 * o, 2 * (t + o), col);
+			vita2d_draw_rectangle(cx + g - o, cy - t - o, (r - g) + 2 * o, 2 * (t + o), col);
+			vita2d_draw_rectangle(cx - t - o, cy - r - o, 2 * (t + o), (r - g) + 2 * o, col);
+			vita2d_draw_rectangle(cx - t - o, cy + g - o, 2 * (t + o), (r - g) + 2 * o, col);
+		}
+	}
 }
 
 int rbx_video_picture_rect(int *x, int *y, int *w, int *h)
@@ -778,15 +840,29 @@ int rbx_video_start_render_thread(void)
 	rbx_set_render_thread(0); // (clears a stop and the frame counts of the last run)
 	rbx_set_render_thread(1);
 	s_render_running = 1;
-	s_render = sceKernelCreateThread("rbx_render", render_thread, RENDER_PRIORITY, RENDER_STACK_SIZE,
-		0, SCE_KERNEL_CPU_MASK_USER_2, NULL);
+	// (rbx_render_by_emu: on the emulation thread's core just below it, the board's drawing thread having CPU2 to
+	// itself; below, its polls for the next frame take nothing from the emulation, which leaves it the core while it
+	// waits: System 12, ADR-409. Called on the emulation thread)
+	const int by_emu = rbx_render_by_emu();
+	s_render_low = by_emu;
+	int prio = RENDER_PRIORITY;
+	if (by_emu) {
+		const int me = sceKernelGetThreadCurrentPriority();
+		prio = me > 0 && me < 191 ? me + 1 : 191;
+	}
+	s_render = sceKernelCreateThread("rbx_render", render_thread, prio, RENDER_STACK_SIZE,
+		0, by_emu ? SCE_KERNEL_CPU_MASK_USER_0 : SCE_KERNEL_CPU_MASK_USER_2, NULL);
 	if (s_render < 0) {
 		RBX_LOG("video: render thread creation failed 0x%08x", s_render);
 		s_render_running = 0;
 		return -1;
 	}
 	sceKernelStartThread(s_render, 0, NULL);
-	RBX_LOG("video: render thread started on CPU2");
+	rbx_sampler_watch(s_render);
+	if (by_emu)
+		RBX_LOG("video: render thread started on CPU0 below the emulation (priority %d)", prio);
+	else
+		RBX_LOG("video: render thread started on CPU2");
 	if (!rbx_render_can_help())
 		return 0;
 	// (CPU3 closed (a stock system): no helper. On CPU1 below the sound threads the bands it took came late and the
@@ -812,6 +888,7 @@ int rbx_video_start_render_thread(void)
 			                                  SCE_KERNEL_CPU_MASK_USER_1, NULL);
 			if (s_helper1 >= 0) {
 				sceKernelStartThread(s_helper1, 0, NULL);
+				rbx_sampler_watch(s_helper1);
 				RBX_LOG("video: second drawing helper on CPU1");
 			}
 		}
@@ -819,12 +896,35 @@ int rbx_video_start_render_thread(void)
 	s_helper = sceKernelCreateThread("rbx_rhelp", helper_thread, HELPER_PRIORITY, 256 * 1024, 0, CPU_MASK_USER_3, NULL);
 	if (s_helper >= 0) {
 		sceKernelStartThread(s_helper, 0, NULL);
+		rbx_sampler_watch(s_helper);
 		RBX_LOG("video: drawing helper started on CPU3");
 	} else {
 		RBX_LOG("video: drawing helper creation failed 0x%08x", s_helper);
 		s_helper_running = 0;
 	}
 	return 0;
+}
+
+// (ADR-446) the board changed its mind about the render thread's core while running (rbx_render_by_emu: psxdrv moves
+// it off the emulation thread's core when that core cannot fit both, System 10 MEM(P3)): the thread moved as it is,
+// the priority first. Called on the emulation thread each frame
+void rbx_video_render_follow(void)
+{
+	if (s_render < 0 || !s_render_running)
+		return;
+	const int by_emu = rbx_render_by_emu();
+	if (by_emu == s_render_low)
+		return;
+	int prio = RENDER_PRIORITY;
+	if (by_emu) {
+		const int me = sceKernelGetThreadCurrentPriority();
+		prio = me > 0 && me < 191 ? me + 1 : 191;
+	}
+	const int rp = sceKernelChangeThreadPriority(s_render, prio);
+	const int ra = sceKernelChangeThreadCpuAffinityMask(s_render, by_emu ? SCE_KERNEL_CPU_MASK_USER_0 : SCE_KERNEL_CPU_MASK_USER_2);
+	s_render_low = by_emu;
+	RBX_LOG("video: render thread moved to %s (priority %d; 0x%08x 0x%08x)", by_emu ? "CPU0 below the emulation" : "CPU2",
+		prio, (unsigned)rp, (unsigned)ra);
 }
 
 void rbx_video_stop_render_thread(void)
@@ -972,8 +1072,10 @@ void rbx_video_draw_rendered(uint64_t frame_n)
 	if (frame_n == 0)
 		return;
 	// Wait until frame N-1 (= render sequence N-1) finishes. Usually already done
+	// (the render thread below this one on its core, rbx_render_by_emu: asleep, a spin would hold it off for good)
 	while (__atomic_load_n(&s_rendered, __ATOMIC_ACQUIRE) < frame_n && s_render_running)
-		;
+		if (s_render_low)
+			sceKernelDelayThread(50);
 	draw_scaled(s_tex[(frame_n - 1) % NTEX]);
 }
 
@@ -1223,7 +1325,7 @@ static void draw_list_image(int i)   // (premultiplied; faded out under the Info
 			(float)s_limg_r[i][3] / th, RGBA8(a8, a8, a8, a8));
 }
 
-static void draw_strips(void)
+static void draw_strips(int top)
 {
 	// (opaque; 11-22: the snap is in a box over the rows, not behind them; faded as the Info comes)
 	const int a0 = (int)((1.0f - s_list_hide) * (1.0f - s_ui_fade) * 255.0f + 0.5f);
@@ -1234,6 +1336,8 @@ static void draw_strips(void)
 	enum { FADE = 20, SLICE = 2 };
 	for (int i = 0; i < s_nstrip; i++) {
 		const ReiStrip *s = &s_strip[i];
+		if (s->top != top)
+			continue;
 		const int a8 = a0 * (255 - s->dim) / 255;   // (its own opacity: the rows', the boards column's)
 		if (a8 <= 0)
 			continue;
@@ -1679,7 +1783,7 @@ void rbx_video_draw_layers(void)
 		}
 		if (o == 4) {
 			draw_zband(s_ui_z, s_list_z, snap, snap_free);   // (between the canvas and the rows)
-			draw_strips(); // (over slot 0, under the focus outline)
+			draw_strips(0); // (over slot 0, under the focus outline)
 			// (over the rows: the snap in its row by default. From the higher of the two: a list z under ui_z drew the
 			// pictures between them twice, the second time over the menus and dialogs, user 12-02 Midnight)
 			draw_zband(s_list_z > s_ui_z ? s_list_z : s_ui_z, 100000, snap, snap_free);
@@ -1711,6 +1815,7 @@ void rbx_video_draw_layers(void)
 		else
 			vita2d_draw_texture_part(tex, s_layer[k].x, s_layer[k].y, 0, 0, w, h);
 	}
+	draw_strips(1);   // (the ones over everything: the list's quick index over the focus)
 	if (s_info_tex && s_info_a > 0.0f) {   // the Info over the list (between the header and the footer), its snap over it
 		const int a8 = (int)(s_info_a * 255.0f + 0.5f);
 		vita2d_draw_texture_tint_part((vita2d_texture *)s_info_tex->tex, 0, (float)s_info_y0, 0, (float)s_info_y0,

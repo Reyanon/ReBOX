@@ -157,6 +157,11 @@ static uint8_t z_in(z80 *z, uint8_t p)
 		if (p == 0x80) return t.latch;
 		if (p == 0x84) return sample_r();
 		break;
+	case ZP_SHISEN:   // (m80.cpp: as ZP_RTYPE2, the sample address shifted by 2)
+		if (p < 2) return rbx_ym_read(0, p);
+		if (p == 0x80) return t.latch;
+		if (p == 0x84) return sample_r();
+		break;
 	case ZP_M99:
 		if (p == 0x40 || p == 0x41) return rbx_ym_read(0, p & 1);
 		if (p == 0x42) return t.latch;
@@ -192,6 +197,12 @@ static void z_out(z80 *z, uint8_t p, uint8_t v)
 	case ZP_RTYPE2:
 		if (p < 2) rbx_ym_write(0, p, v);
 		else if (p == 0x80 || p == 0x81) addr_shift_w(p & 1, v, 5);
+		else if (p == 0x82) sample_w(v);
+		else if (p == 0x83) ack_w();
+		break;
+	case ZP_SHISEN:
+		if (p < 2) rbx_ym_write(0, p, v);
+		else if (p == 0x80 || p == 0x81) addr_shift_w(p & 1, v, 2);
 		else if (p == 0x82) sample_w(v);
 		else if (p == 0x83) ack_w();
 		break;

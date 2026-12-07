@@ -4,11 +4,14 @@
 #include "../rbx_module.h"
 
 #include "gen/ninjakd2.inc"
+#include "gen/nova2001.inc"
 
 extern const rbx_driver rbx_drv_ninjakd2;
+extern const rbx_driver rbx_drv_nova2001;
 
 static const rbx_board_tab s_boards[] = {
 	{ ninjakd2_games, NINJAKD2_GAME_COUNT, &rbx_drv_ninjakd2 },
+	{ nova2001_games, NOVA2001_GAME_COUNT, &rbx_drv_nova2001 },
 };
 
 static const char *const s_groups[] = { "UPL" };

@@ -9,6 +9,8 @@
 
 #define PHX_SND_RATE 48000   // (MAME's machine sample rate: the custom streams run at it)
 
+// the board's sound: Phoenix, the Pleiads custom, or its Naughty Boy / Pop Flamer values (naughtyb.cpp, ADR-450)
+enum { PHX_SND_PHOENIX = 0, PHX_SND_PLEIADS = 1, PHX_SND_NAUGHTYB = 2, PHX_SND_POPFLAME = 3 };
 void phx_snd_init(int pleiads);
 void phx_snd_reset(void);
 void phx_snd_control_a_w(uint8_t data);

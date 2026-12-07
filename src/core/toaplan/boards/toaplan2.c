@@ -1,8 +1,10 @@
 /*  Toaplan GP9001 boards. Ported from MAME src/mame/toaplan (truxton2.cpp, snowbro2.cpp, enmadaio.cpp, vfive.cpp,
-    kbash.cpp, batsugun.cpp, dogyuun.cpp, fixeight.cpp, raizing.cpp, raizing_batrider.cpp; BSD-3-Clause, copyright-holders: Quench, Yochizo, David Haywood).
+    kbash.cpp, batsugun.cpp, dogyuun.cpp, fixeight.cpp, raizing.cpp, raizing_batrider.cpp, sunwise.cpp, pipibibi.cpp;
+    BSD-3-Clause, copyright-holders: Quench, Yochizo, David Haywood).
     A 68000, one or two GP9001 VDPs (the IRQ at line 0xe6 until the game acknowledges it), a text tilemap on some, a
     YM2151 and an OKI; on some the sound chips behind an encrypted NEC V25 whose program the 68000 writes into their
-    shared RAM. 432x262 at 6.75 MHz (59.64 Hz), 320x240 shown.
+    shared RAM; pipibibs a Z80 with a YM3812 (the bootleg: the VDP's RAM and scroll registers at plain addresses).
+    432x262 at 6.75 MHz (59.64 Hz), 320x240 shown.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
@@ -23,21 +25,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FRAME_MHZ 59637          // 6.75 MHz / (432 x 262)
+#define FRAME_MHZ_STD 59637      // 6.75 MHz / (432 x 262)
 #define LINES 262
 #define VIS_W 320
 #define VIS_H 240
 #define IRQ_LINE 0xe6
 
 enum { M_TRUXTON2, M_SNOWBRO2, M_ENMADAIO, M_VFIVE, M_KBASH, M_BATSUGUN, M_DOGYUUN, M_FIXEIGHT, M_MAHOUDAI,
-       M_SHIPPUMD, M_BGAREGGA, M_BATRIDER, M_COUNT };
+       M_SHIPPUMD, M_BGAREGGA, M_BATRIDER, M_OTHLDRBY, M_PIPIBIBS, M_PIPIBL, M_COUNT };
 static const char *const s_mnames[M_COUNT] = { "truxton2", "snowbro2", "enmadaio", "vfive", "kbash", "batsugun",
-	"dogyuun", "fixeight", "mahoudai", "shippumd", "bgaregga", "batrider" };
-#define IS_RAIZING(m) ((m) >= M_MAHOUDAI)
+	"dogyuun", "fixeight", "mahoudai", "shippumd", "bgaregga", "batrider", "othldrby", "pipibibs", "pipibibsbl" };
+#define IS_PIPI(m) ((m) == M_PIPIBIBS || (m) == M_PIPIBL)
+#define IS_RAIZING(m) ((m) >= M_MAHOUDAI && (m) <= M_BATRIDER)
 
 enum { IO_VDP, IO_VDPCOUNT, IO_PORT, IO_OKI, IO_YM, IO_OKIBANK, IO_OKIBANK40K, IO_TXVRAM, IO_TXSEL, IO_TXSCROLL,
        IO_VDP2, IO_SHARED, IO_COINRST, IO_SNDRST, IO_LATCH, IO_COINOKI, IO_VDPX, IO_Z80ROM, IO_BR_LATCH_R, IO_BR_BUSACK,
-       IO_BR_LATCH_W, IO_BR_IRQCLR, IO_BR_BUSREQ, IO_BR_DMA_TEXT, IO_BR_DMA_PAL, IO_BR_OBJBANK, IO_NOP };
+       IO_BR_LATCH_W, IO_BR_IRQCLR, IO_BR_BUSREQ, IO_BR_DMA_TEXT, IO_BR_DMA_PAL, IO_BR_OBJBANK, IO_NOP, IO_RTC,
+       IO_BL_SPR, IO_BL_VRAM, IO_BL_SCROLL, IO_BL_SHARED };
 typedef struct { uint32_t start, end; uint8_t kind; const char *port; } io_range;
 #define IO_END { 0, 0, 0xff, NULL }
 
@@ -57,6 +61,12 @@ static const io_range s_io_enmadaio[] = { { 0x200000, 0x20000d, IO_VDP, NULL }, 
 	{ 0x70000c, 0x70000d, IO_PORT, "MISC2" }, { 0x700010, 0x700011, IO_PORT, "MISC3" }, { 0x700014, 0x700015, IO_PORT, "MISC4" },
 	{ 0x700018, 0x700019, IO_PORT, "SYS" }, { 0x70001c, 0x70001d, IO_PORT, "UNK" }, { 0x700020, 0x700021, IO_OKIBANK40K, NULL },
 	{ 0x700028, 0x70003d, IO_NOP, NULL }, IO_END };
+// sunwise.cpp othldrby_68k_mem (the OKI alone; a uPD4992 clock at 200000, its bytes at the odd addresses)
+static const io_range s_io_othldrby[] = { { 0x200000, 0x20000f, IO_RTC, NULL }, { 0x300000, 0x30000d, IO_VDP, NULL },
+	{ 0x600000, 0x600001, IO_OKI, NULL }, { 0x700000, 0x700001, IO_VDPCOUNT, NULL }, { 0x700004, 0x700005, IO_PORT, "DSWA" },
+	{ 0x700008, 0x700009, IO_PORT, "DSWB" }, { 0x70000c, 0x70000d, IO_PORT, "IN1" }, { 0x700010, 0x700011, IO_PORT, "IN2" },
+	{ 0x70001c, 0x70001d, IO_PORT, "SYS" }, { 0x700030, 0x700031, IO_OKIBANK, NULL }, { 0x700034, 0x700035, IO_NOP, NULL },
+	IO_END };
 // (the V25 boards: the shared RAM's bytes at the odd addresses, the V25's reset line with the coin counters)
 static const io_range s_io_vfive[] = { { 0x200010, 0x200011, IO_PORT, "IN1" }, { 0x200014, 0x200015, IO_PORT, "IN2" },
 	{ 0x200018, 0x200019, IO_PORT, "SYS" }, { 0x20001c, 0x20001d, IO_COINRST, NULL }, { 0x210000, 0x21ffff, IO_SHARED, NULL },
@@ -85,9 +95,26 @@ static const io_range s_io_kbash[] = { { 0x200000, 0x200fff, IO_SHARED, NULL }, 
 	{ 0x208014, 0x208015, IO_PORT, "IN2" }, { 0x208018, 0x208019, IO_PORT, "SYS" }, { 0x20801c, 0x20801d, IO_NOP, NULL },
 	{ 0x300000, 0x30000d, IO_VDP, NULL }, { 0x700000, 0x700001, IO_VDPCOUNT, NULL }, IO_END };
 
+// pipibibi.cpp pipibibs_68k_mem (the shared RAM's bytes at the odd addresses)
+static const io_range s_io_pipibibs[] = { { 0x140000, 0x14000d, IO_VDP, NULL }, { 0x190000, 0x190fff, IO_SHARED, NULL },
+	{ 0x19c01c, 0x19c01d, IO_NOP, NULL }, { 0x19c020, 0x19c021, IO_PORT, "DSWA" }, { 0x19c024, 0x19c025, IO_PORT, "DSWB" },
+	{ 0x19c028, 0x19c029, IO_PORT, "JMPR" }, { 0x19c02c, 0x19c02d, IO_PORT, "SYS" }, { 0x19c030, 0x19c031, IO_PORT, "IN1" },
+	{ 0x19c034, 0x19c035, IO_PORT, "IN2" }, IO_END };
+// pipibibi_bootleg_68k_mem (0x190003: the Z80's ready byte, 0x190011: its task, both the shared RAM's first byte)
+static const io_range s_io_pipibl[] = { { 0x083000, 0x0837ff, IO_BL_SPR, NULL }, { 0x180000, 0x182fff, IO_BL_VRAM, NULL },
+	{ 0x188000, 0x18800f, IO_BL_SCROLL, NULL }, { 0x190002, 0x190003, IO_BL_SHARED, NULL },
+	{ 0x190010, 0x190011, IO_BL_SHARED, NULL }, { 0x19c01c, 0x19c01d, IO_NOP, NULL }, { 0x19c020, 0x19c021, IO_PORT, "DSWA" },
+	{ 0x19c024, 0x19c025, IO_PORT, "DSWB" }, { 0x19c028, 0x19c029, IO_PORT, "JMPR" }, { 0x19c02c, 0x19c02d, IO_PORT, "SYS" },
+	{ 0x19c030, 0x19c031, IO_PORT, "IN1" }, { 0x19c034, 0x19c035, IO_PORT, "IN2" }, IO_END };
+// set_bootleg_extra_offsets(0x01f, 0x1ef, 0x01d, 0x1ef, 0x01b, 0x1ef, 0x1d4, 0x1f7)
+static const int s_pipibl_offs[8] = { 0x01f, 0x1ef, 0x01d, 0x1ef, 0x01b, 0x1ef, 0x1d4, 0x1f7 };
+
 static int s_m;
+static uint32_t s_frame_mhz = FRAME_MHZ_STD;
+static int s_ym_irq;                   // pipibibs: the YM3812's IRQ (the Z80's INT)
 static const io_range *s_io;
 static int s_ioport[32];
+static uint16_t s_portmask[32];
 static uint8_t *s_rom;
 static uint32_t s_rom_size;
 static uint32_t s_cpu_clock;
@@ -136,6 +163,7 @@ static const uint8_t *s_oki2_rom;
 static uint32_t s_oki2_size;
 static char s_nv_path[256];
 static int s_has_eeprom;
+static int s_monkichi;
 static txtilemap_t s_tx;
 static int s_line_cyc;
 static okim6295_t s_oki;
@@ -201,13 +229,21 @@ static uint16_t main_r16(uint32_t a)
 	case IO_VDP2:
 		return gp9001_read(&s_vdp2, off, vpos_now());
 	case IO_SHARED:
-		return b.shram[off & (s_m == M_KBASH ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)];
+		return b.shram[off & ((s_m == M_KBASH || IS_PIPI(s_m)) ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)];
+	case IO_BL_SHARED:
+		return b.shram[0];
+	case IO_BL_VRAM:   // bootleg_videoram16_r / bootleg_spriteram16_r: the offset set, then a read
+		gp9001_write(&s_vdp, 0, (uint16_t)off, 0xffff);
+		return gp9001_read(&s_vdp, 2, vpos_now());
+	case IO_BL_SPR:
+		gp9001_write(&s_vdp, 0, (uint16_t)(0x1800 + off), 0xffff);
+		return gp9001_read(&s_vdp, 2, vpos_now());
 	case IO_VDPCOUNT:
 		return gp9001_vdpcount(vpos_now(), hpos_now());
-	case IO_PORT:
-		return (uint16_t)rbx_port_read(s_ioport[r - s_io]);
+	case IO_PORT:   // (pipibibs: the bits no field covers read 0 as in MAME: JMPR bit 5 waited on, IN1 bit 6 at boot)
+		return (uint16_t)(rbx_port_read(s_ioport[r - s_io]) & s_portmask[r - s_io]);
 	case IO_OKI:
-		return oki_read(&s_oki);
+		return s_monkichi ? 0 : oki_read(&s_oki);   // (monkichi: bypass_oki_state_r)
 	case IO_YM:
 		return rbx_ym_read(0, (uint32_t)(off & 1));
 	case IO_TXVRAM:
@@ -278,7 +314,22 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 		break;
 	case IO_SHARED:
 		if (mask & 0xff)
-			b.shram[off & (s_m == M_KBASH ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)] = (uint8_t)v;
+			b.shram[off & ((s_m == M_KBASH || IS_PIPI(s_m)) ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)] = (uint8_t)v;
+		break;
+	case IO_BL_SHARED:
+		if (mask & 0xff)
+			b.shram[0] = (uint8_t)v;
+		break;
+	case IO_BL_VRAM:
+		gp9001_write(&s_vdp, 0, (uint16_t)off, 0xffff);
+		gp9001_write(&s_vdp, 2, v, mask);
+		break;
+	case IO_BL_SPR:   // (voffs_w with the access's mask: the full words the game writes)
+		gp9001_write(&s_vdp, 0, (uint16_t)(0x1800 + off), mask);
+		gp9001_write(&s_vdp, 2, v, mask);
+		break;
+	case IO_BL_SCROLL:
+		gp9001_bootleg_scroll_w(&s_vdp, off, v, mask, s_pipibl_offs);
 		break;
 	case IO_LATCH:   // bgaregga: the sound latch (its pending line the Z80's INT)
 		if (s_m == M_BGAREGGA && (mask & 0xff)) {
@@ -440,7 +491,7 @@ static void v25_map(void)
 
 static void v25_line(void)
 {
-	b.v25_end += rbx_line_cycles(&b.v25_frac, s_v25_clock, FRAME_MHZ, LINES);
+	b.v25_end += rbx_line_cycles(&b.v25_frac, s_v25_clock, s_frame_mhz, LINES);
 	if (b.v25_held)
 		s_nec.total = b.v25_end;
 	else
@@ -563,7 +614,7 @@ static void rz_start(void)
 }
 static void rz_line(void)
 {
-	b.v25_end += rbx_line_cycles(&b.v25_frac, s_m == M_BATRIDER ? 32000000 / 6 : 4000000, FRAME_MHZ, LINES);
+	b.v25_end += rbx_line_cycles(&b.v25_frac, s_m == M_BATRIDER ? 32000000 / 6 : 4000000, s_frame_mhz, LINES);
 	int irq = s_m == M_BGAREGGA && b.latch_pending;
 	if (b.br_busreq) {   // (the bus given to the 68000: the Z80 stands still)
 		s_z80.cyc = (unsigned long)b.v25_end;
@@ -572,6 +623,51 @@ static void rz_line(void)
 	if ((int64_t)s_z80.cyc < b.v25_end)
 		z80_run(&s_z80, (unsigned long)b.v25_end, &irq, 0);
 }
+// ---- pipibibi.cpp: the sound Z80 (pipibibs_sound_z80_mem) ----
+static uint8_t pp_read(void *u, uint16_t a)
+{
+	(void)u;
+	if (a < 0x8000)
+		return (uint32_t)a < s_zrom_size ? s_zrom[a] : 0xff;
+	if (a < 0x8800)
+		return b.shram[a & 0x7ff];
+	if (a == 0xe000 || a == 0xe001)
+		return rbx_ym_read(0, a & 1);
+	return 0xff;
+}
+static void pp_write(void *u, uint16_t a, uint8_t v)
+{
+	(void)u;
+	if (a >= 0x8000 && a < 0x8800)
+		b.shram[a & 0x7ff] = v;
+	else if (a == 0xe000 || a == 0xe001)
+		rbx_ym_write(0, a & 1, v);
+}
+static uint8_t pp_in(z80 *z, uint8_t port) { (void)z; (void)port; return 0xff; }
+static void pp_out(z80 *z, uint8_t port, uint8_t v) { (void)z; (void)port; (void)v; }
+static void pp_ym_irq(int state) { s_ym_irq = state; }
+static void pp_start(void)
+{
+	z80_init(&s_z80);
+	s_z80.read_byte = pp_read;
+	s_z80.write_byte = pp_write;
+	s_z80.port_in = pp_in;
+	s_z80.port_out = pp_out;
+	s_z80.read_map = s_zmap;
+}
+static void pp_reset_instr(void)   // (the 68000's RESET line to the Z80: reset_cb)
+{
+	const unsigned long cyc = s_z80.cyc;
+	pp_start();
+	s_z80.cyc = cyc;
+}
+static void pp_line(void)
+{
+	b.v25_end += rbx_line_cycles(&b.v25_frac, s_m == M_PIPIBL ? 6000000 : 27000000 / 8, s_frame_mhz, LINES);
+	if ((int64_t)s_z80.cyc < b.v25_end)
+		z80_run(&s_z80, (unsigned long)b.v25_end, &s_ym_irq, 0);
+}
+
 static uint8_t tx_pix_batrider(void *user, uint32_t code, int x, int y)   // batrider_tx_tilelayout (words)
 {
 	const uint16_t *g = (const uint16_t *)user;
@@ -694,7 +790,13 @@ static void vblank(void)
 
 static void sound_line(void)
 {
-	const uint32_t clocks = (uint32_t)rbx_line_cycles(&b.ym_frac, s_ymclock, FRAME_MHZ, LINES);
+	if (s_m == M_OTHLDRBY) {   // (no YM2151: the OKI at its own rate)
+		const int n = rbx_line_cycles(&b.ym_frac, s_oki.rate, s_frame_mhz, LINES);
+		for (int i = 0; i < n && s_mix_n < s_mix_cap; i++)
+			s_mix[s_mix_n++] = oki_sample(&s_oki);
+		return;
+	}
+	const uint32_t clocks = (uint32_t)rbx_line_cycles(&b.ym_frac, s_ymclock, s_frame_mhz, LINES);
 	const int n = rbx_ym_advance(0, clocks, s_mix + s_mix_n, s_mix_cap - s_mix_n);
 	const uint32_t yr = rbx_ym_rate(0);
 	for (int i = 0; s_has_oki && i < n; i++) {
@@ -718,24 +820,30 @@ static void sound_line(void)
 
 static void t2_frame(void)
 {
-	rbx_audio.frame_mhz = FRAME_MHZ;
+	rbx_audio.frame_mhz = s_frame_mhz;
 	for (int line = 0; line < LINES; line++) {
 		b.line = line;
 		if (line == VIS_H)
 			vblank();
 		if (line == IRQ_LINE) {
 			s_vdp.vint = 1;
-			update_irq();
+			if (s_m == M_PIPIBL)   // (no VDP: the line asserted, cleared by the acknowledge)
+				m68k_bus_hold_irq(4);
+			else
+				update_irq();
 		}
-		s_line_cyc = rbx_line_cycles(&b.cpu_frac, s_cpu_clock, FRAME_MHZ, LINES);
+		s_line_cyc = rbx_line_cycles(&b.cpu_frac, s_cpu_clock, s_frame_mhz, LINES);
 		m68k_execute(s_line_cyc);
 		if (s_v25)
 			v25_line();
 		else if (IS_RAIZING(s_m))
 			rz_line();
+		else if (IS_PIPI(s_m))
+			pp_line();
 		sound_line();
 	}
-	rbx_ym_async_take(0, s_mix, s_mix_n);
+	if (s_m != M_OTHLDRBY)
+		rbx_ym_async_take(0, s_mix, s_mix_n);
 	for (int i = 0; i < s_mix_n; i++)
 		rbx_audio_put(s_mix[i]);
 	memset(s_mix, 0, sizeof(int32_t) * (size_t)s_mix_n);
@@ -768,13 +876,21 @@ static void t2_reset(void)
 		if (s_m == M_BATRIDER)
 			oki_reset(&s_oki2);
 	}
+	if (IS_PIPI(s_m)) {
+		memset(s_zmap, 0, sizeof(s_zmap));
+		for (uint32_t pg = 0; pg < 0x80 && pg * 256 + 256 <= s_zrom_size; pg++)
+			s_zmap[pg] = s_zrom + pg * 256;
+		pp_start();
+		s_ym_irq = 0;
+	}
 	if (s_v25) {   // (machine_reset: coin_sound_reset_w(0), the V25 held; kbash's runs)
 		b.v25_held = s_m != M_KBASH;
 		memset(s_nec.iram, 0, sizeof(s_nec.iram));
 		s_nec.total = 0;
 		nec_reset(&s_nec);
 	}
-	rbx_ym_reset(0);
+	if (s_m != M_OTHLDRBY)
+		rbx_ym_reset(0);
 	oki_reset(&s_oki);
 	s_mix_n = 0;
 	m68k_bus_irq_reset();
@@ -811,7 +927,8 @@ static int t2_init(const rbx_game *g)
 	}
 	s_nvdp = (s_m == M_BATSUGUN || s_m == M_DOGYUUN) ? 2 : 1;
 	s_v25 = s_m >= M_VFIVE && s_m <= M_FIXEIGHT;
-	s_has_oki = s_m != M_VFIVE;
+	s_has_oki = s_m != M_VFIVE && !IS_PIPI(s_m);
+	s_frame_mhz = s_m == M_PIPIBL ? (uint32_t)(28322000ull * 1000 / 4 / (450 * LINES)) : FRAME_MHZ_STD;
 	uint32_t gsize = 0, gsize2 = 0;
 	uint8_t *gfx = rbx_region(s_nvdp > 1 ? "gp9001_0" : "gp9001", &gsize);
 	uint8_t *gfx2 = s_nvdp > 1 ? rbx_region("gp9001_1", &gsize2) : NULL;
@@ -831,15 +948,20 @@ static int t2_init(const rbx_game *g)
 	memset(&b, 0, sizeof(b));
 	memset(&s_tx, 0, sizeof(s_tx));
 	s_has_tx = 0;
+	s_monkichi = !strcmp(g->set, "monkichi");
 	s_pal_entries = 0x800;
 	m68k_init();
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);
+	m68k_set_mame_timing(s_m == M_OTHLDRBY);   // (othldrby: MAME's MULU / DIVU times, its demo 8 frames off without)
+	if (IS_PIPI(s_m))
+		m68k_set_reset_instr_callback(pp_reset_instr);
 	m68k_bus_reset_map();
 	m68k_bus.read8 = main_r8;
 	m68k_bus.read16 = main_r16;
 	m68k_bus.write8 = main_w8;
 	m68k_bus.write16 = main_w16;
-	m68k_bus_map(0, 0x7ffff, s_rom, s_rom_size < 0x80000 ? s_rom_size : 0x80000, 1, 0);
+	if (!IS_PIPI(s_m))
+		m68k_bus_map(0, 0x7ffff, s_rom, s_rom_size < 0x80000 ? s_rom_size : 0x80000, 1, 0);
 	switch (s_m) {
 	case M_TRUXTON2:
 		s_cpu_clock = 16000000;
@@ -866,6 +988,49 @@ static int t2_init(const rbx_game *g)
 		m68k_bus_map(0x100000, 0x10ffff, b.ram, 0x10000, 1, 1);
 		m68k_bus_map(0x300000, 0x300fff, b.pal, 0x1000, 1, 1);
 		s_io = s_io_enmadaio;
+		break;
+	case M_OTHLDRBY:   // (the RAM mirrored at 110000; battery backed on the board, cleared at power on here)
+		s_cpu_clock = 10000000;
+		s_irq_level = 4;
+		m68k_bus_map(0x100000, 0x10ffff, b.ram, 0x10000, 1, 1);
+		m68k_bus_map(0x110000, 0x11ffff, b.ram, 0x10000, 1, 1);
+		m68k_bus_map(0x400000, 0x400fff, b.pal, 0x1000, 1, 1);
+		s_io = s_io_othldrby;
+		break;
+	case M_PIPIBIBS:
+	case M_PIPIBL:
+		s_cpu_clock = s_m == M_PIPIBL ? 12000000 : 10000000;
+		s_irq_level = 4;
+		if (!strcmp(g->set, "pipibibsbl")) {   // init_pipibibsbl: the program's words scrambled in fours (bl3: not)
+			uint16_t *w = (uint16_t *)s_rom;
+			for (uint32_t i = 0; i + 3 < 0x20000 && (i + 4) * 2 <= s_rom_size; i += 4) {
+				static const uint8_t sw[4][16] = {
+					{ 0x1, 0x5, 0x6, 0x7, 0x8, 0x2, 0x0, 0x9, 0xe, 0xd, 0x4, 0x3, 0xf, 0xa, 0xb, 0xc },
+					{ 0x5, 0x3, 0x1, 0xf, 0xd, 0xb, 0x9, 0x0, 0x2, 0x4, 0x6, 0x8, 0xa, 0xc, 0xe, 0x7 },
+					{ 0xc, 0xd, 0xe, 0xf, 0x8, 0x9, 0xa, 0xb, 0x3, 0x2, 0x1, 0x0, 0x7, 0x6, 0x5, 0x4 },
+					{ 0x8, 0x9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x3, 0x2, 0x1, 0x0, 0x7, 0x6, 0x5, 0x4 } };
+				for (int k = 0; k < 4; k++) {
+					const uint16_t v = w[i + (uint32_t)k];
+					uint16_t r = 0;
+					for (int bit = 0; bit < 16; bit++)   // (bitswap<16>: the first the result's bit 15)
+						r |= (uint16_t)(((v >> sw[k][bit]) & 1) << (15 - bit));
+					w[i + (uint32_t)k] = r;
+				}
+			}
+		}
+		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size < 0x40000 ? s_rom_size : 0x40000, 1, 0);
+		m68k_bus_map(0x080000, 0x082fff, b.ram, 0x3000, 1, 1);
+		if (s_m == M_PIPIBL) {
+			m68k_bus_map(0x083800, 0x087fff, (uint8_t *)b.ram + 0x3800, 0x4800, 1, 1);
+			m68k_bus_map(0x120000, 0x120fff, b.ram2, 0x1000, 1, 1);
+		}
+		m68k_bus_map(0x0c0000, 0x0c0fff, b.pal, 0x1000, 1, 1);
+		s_io = s_m == M_PIPIBL ? s_io_pipibl : s_io_pipibibs;
+		s_zrom = rbx_region("audiocpu", &s_zrom_size);
+		if (!s_zrom) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			return -1;
+		}
 		break;
 	case M_BATRIDER:
 		s_cpu_clock = 16000000;
@@ -966,24 +1131,35 @@ static int t2_init(const rbx_game *g)
 	s_tx.screen_w = 432;
 	s_tx.pix = s_m == M_BATRIDER ? tx_pix_batrider : IS_RAIZING(s_m) ? text_pix : tx_pix_ram;
 	s_tx.user = b.txgfx;
-	s_ymclock = (s_m == M_BGAREGGA || s_m == M_BATRIDER) ? 4000000 : 27000000 / 8;
-	for (int i = 0; s_io[i].kind != 0xff && i < 32; i++)
+	s_ymclock = (s_m == M_BGAREGGA || s_m == M_BATRIDER) ? 4000000 : s_m == M_PIPIBL ? 28322000 / 8 : 27000000 / 8;
+	for (int i = 0; s_io[i].kind != 0xff && i < 32; i++) {
 		s_ioport[i] = s_io[i].port ? rbx_port_find(s_io[i].port) : -1;
+		s_portmask[i] = 0xffff;
+		for (const rbx_ipt_port *pt = g->ports; IS_PIPI(s_m) && pt && pt->tag && s_io[i].port; pt++)
+			if (!strcmp(pt->tag, s_io[i].port)) {
+				s_portmask[i] = 0;
+				for (int k = 0; k < pt->count; k++)
+					s_portmask[i] |= (uint16_t)g->fields[pt->first + k].mask;
+			}
+	}
 	s_snap = calloc(1, sizeof(*s_snap));
 	// sound: YM2151 27 MHz / 8 and an OKI 4 MHz pin 7 low, both 0.5
 	rbx_ym_config yc;
 	memset(&yc, 0, sizeof(yc));
-	yc.type = RBX_YM2151;
+	yc.type = IS_PIPI(s_m) ? RBX_YM3812 : RBX_YM2151;
 	yc.clock = s_ymclock;
-	yc.gain[0] = yc.gain[1] = s_m == M_BATRIDER ? 64 : s_m == M_BGAREGGA ? 77 : IS_RAIZING(s_m) ? 90 : 128;   // (0.25 .. 0.5)
-	if (!s_snap || rbx_ym_init(0, &yc) || rbx_ym_set_async(0, 1)) {
+	yc.gain[0] = yc.gain[1] = s_m == M_BATRIDER ? 64 : s_m == M_BGAREGGA ? 77 : IS_RAIZING(s_m) ? 90 : IS_PIPI(s_m) ? 256 : 128;   // (0.25 .. 1.0)
+	if (IS_PIPI(s_m))
+		yc.irq = pp_ym_irq;
+	if (!s_snap || (s_m != M_OTHLDRBY && (rbx_ym_init(0, &yc) || rbx_ym_set_async(0, 1)))) {
 		rbx_fail("%s: out of memory", g->set);
 		t2_exit();
 		return -1;
 	}
-	s_mix_cap = (int)(rbx_ym_rate(0) / 50) + 256;
+	const uint32_t rate = s_m == M_OTHLDRBY ? 4000000 / 132 : rbx_ym_rate(0);   // (othldrby: the OKI's, pin 7 low)
+	s_mix_cap = (int)(rate / 50) + 256;
 	s_mix = (int32_t *)calloc((size_t)s_mix_cap, sizeof(int32_t));
-	if (!s_mix || rbx_audio_setup(rbx_ym_rate(0)) || rbx_video_setup(VIS_W, VIS_H, 0x800)) {
+	if (!s_mix || rbx_audio_setup(rate) || rbx_video_setup(VIS_W, VIS_H, 0x800)) {
 		rbx_fail("%s: out of memory", g->set);
 		t2_exit();
 		return -1;
@@ -995,7 +1171,7 @@ static int t2_init(const rbx_game *g)
 		const int pin7 = s_m == M_DOGYUUN || s_m == M_KBASH || s_m == M_FIXEIGHT || IS_RAIZING(s_m);
 		oki_init(&s_oki, oc, pin7, s_oki_rom, s_oki_size, s_m == M_BGAREGGA ? 154 : 128);
 	}
-	if (s_m == M_SNOWBRO2 || s_m == M_ENMADAIO || s_m == M_SHIPPUMD)
+	if (s_m == M_SNOWBRO2 || s_m == M_ENMADAIO || s_m == M_SHIPPUMD || s_m == M_OTHLDRBY)
 		s_oki.read = oki_banked;
 	if (s_m == M_BGAREGGA || s_m == M_BATRIDER)
 		s_oki.read = oki_raizing;
@@ -1029,13 +1205,17 @@ static int t2_state(void *ctx, int load)
 	if (s_has_eeprom)
 		rc |= rbx_state_io(ctx, "eeprom", &s_eeprom, sizeof(s_eeprom));
 	z80 z = s_z80;
-	if (IS_RAIZING(s_m))
+	int32_t ymirq = s_ym_irq;
+	if (IS_RAIZING(s_m) || IS_PIPI(s_m))
 		rc |= rbx_state_io(ctx, "z80", &z, sizeof(z));
+	if (IS_PIPI(s_m))
+		rc |= rbx_state_io(ctx, "ymirq", &ymirq, sizeof(ymirq));
 	rc |= rbx_state_io(ctx, "tx", &s_tx, TXTILEMAP_STATE_SIZE);
 	rc |= rbx_state_io(ctx, "oki", s_oki.v, sizeof(s_oki.v) + sizeof(int));
 	if (s_m == M_BATRIDER)
 		rc |= rbx_state_io(ctx, "oki2", s_oki2.v, sizeof(s_oki2.v) + sizeof(int));
-	rc |= rbx_ym_state(0, ctx, load);
+	if (s_m != M_OTHLDRBY)
+		rc |= rbx_ym_state(0, ctx, load);
 	if (!rc && load) {
 		m68k_set_context(cpu);
 		m68k_bus_set_irq_pending(irq[0]);
@@ -1053,6 +1233,16 @@ static int t2_state(void *ctx, int load)
 			s_z80 = z;
 			if (s_m == M_BGAREGGA || s_m == M_BATRIDER)
 				raizing_z80_bank(b.z80_bank);
+		}
+		if (IS_PIPI(s_m)) {
+			z.read_byte = pp_read;
+			z.write_byte = pp_write;
+			z.port_in = pp_in;
+			z.port_out = pp_out;
+			z.userdata = NULL;
+			z.read_map = s_zmap;
+			s_z80 = z;
+			s_ym_irq = ymirq;
 		}
 	}
 	free(cpu);

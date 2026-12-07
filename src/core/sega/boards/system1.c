@@ -1096,8 +1096,11 @@ static void read_controls(void)
 		for (int p = 0; p < 2; p++)
 			t->dial[p] = (uint8_t)(t->dial[p] - rbx_analog_dpad(p + 1, RBX_IPT_DIAL, 15));
 	if (s_m->iomap == IOM_SHTNGMST) {
-		const int x = t->gun[0] + rbx_analog(1, RBX_IPT_LIGHTGUN_X);   // (PORT_MINMAX(0x00, 0xfe))
-		const int y = t->gun[1] - rbx_analog(1, RBX_IPT_LIGHTGUN_Y);   // (PORT_MINMAX(0x10, 0xf0) PORT_REVERSE)
+		int x, y;   // (the frontend's aim, else the moves)
+		if (!rbx_gun_abs(1, RBX_IPT_LIGHTGUN_X, &x))
+			x = t->gun[0] + rbx_analog(1, RBX_IPT_LIGHTGUN_X);   // (PORT_MINMAX(0x00, 0xfe))
+		if (!rbx_gun_abs(1, RBX_IPT_LIGHTGUN_Y, &y))
+			y = t->gun[1] - rbx_analog(1, RBX_IPT_LIGHTGUN_Y);   // (PORT_MINMAX(0x10, 0xf0) PORT_REVERSE)
 		t->gun[0] = x < 0 ? 0 : x > 0xfe ? 0xfe : x;
 		t->gun[1] = y < 0x10 ? 0x10 : y > 0xf0 ? 0xf0 : y;
 		const uint8_t trig = (uint8_t)(port8(P_TRIGGER) & 1);   // (gun_trigger: PORT_CHANGED on a press)

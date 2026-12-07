@@ -6651,10 +6651,10 @@ static const rbx_ipt_field taito_z_ipf_spacegnj[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog taito_z_ipa_spacegnj[] = {
-	{ 33, 25, 13, 0, 0x0, 0xff, 1 },
-	{ 34, 25, 13, 0, 0x0, 0xff, 0 },
-	{ 35, 25, 13, 0, 0x0, 0xff, 1 },
-	{ 36, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 33, 25, 13, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 34, 25, 13, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 35, 25, 13, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 36, 25, 13, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_spacegnj[] = {
@@ -6745,10 +6745,10 @@ static const rbx_ipt_field taito_z_ipf_spacegnu[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog taito_z_ipa_spacegnu[] = {
-	{ 33, 25, 13, 0, 0x0, 0xff, 1 },
-	{ 34, 25, 13, 0, 0x0, 0xff, 0 },
-	{ 35, 25, 13, 0, 0x0, 0xff, 1 },
-	{ 36, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 33, 25, 13, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 34, 25, 13, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 35, 25, 13, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 36, 25, 13, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_spacegnu[] = {
@@ -6839,10 +6839,10 @@ static const rbx_ipt_field taito_z_ipf_spacegun[] = {
 	{ 0xff, 0x80, RBX_IPT_AD_STICK_Y, 2, 0, 0, "", 32, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog taito_z_ipa_spacegun[] = {
-	{ 33, 25, 13, 0, 0x0, 0xff, 1 },
-	{ 34, 25, 13, 0, 0x0, 0xff, 0 },
-	{ 35, 25, 13, 0, 0x0, 0xff, 1 },
-	{ 36, 25, 13, 0, 0x0, 0xff, 0 },
+	{ 33, 25, 13, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 34, 25, 13, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 35, 25, 13, 0, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 36, 25, 13, 0, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port taito_z_ipp_spacegun[] = {

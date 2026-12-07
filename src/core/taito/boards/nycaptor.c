@@ -664,7 +664,9 @@ static int ny_init(const rbx_game *g)
 static void update_gun(void)
 {
 	for (int a = 0; a < 2; a++) {
-		int v = s_gun[a] + rbx_analog(1, s_gun_type[a]);
+		int v;
+		if (!rbx_gun_abs(1, s_gun_type[a], &v))   // (the frontend's aim, else its moves)
+			v = s_gun[a] + rbx_analog(1, s_gun_type[a]);
 		s_gun[a] = v < 0 ? 0 : v > 255 ? 255 : v;
 	}
 }

@@ -96,6 +96,11 @@ struct e132xs_s {
 	// (and per 4 KB line, every single write: wr8 / wr16 / wr32 and the JIT's stores; NULL = none). The lines folded
 	// into 256K counts (E132XS_LINE): lines sharing one only test their blocks more often
 	uint32_t *lgw;
+	// (the JIT's loads: a copy of rd with the pages given to e132xs_map_jitread served from memory, NULL = rd; the
+	// loads whose words cover one of jr_pc read through rd as the interpreter does)
+	e132xs_page *rdj;
+	uint32_t jr_pc[8];
+	int jr_npc;
 };
 
 #define E132XS_STATE_SIZE ((uint32_t)offsetof(e132xs_t, running))
@@ -112,6 +117,11 @@ void e132xs_map(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t s
 // map [start, end] for writes as a frame buffer whose 16-bit writes with bit 15 set are ignored (MAME eolith_vram_w):
 // halfword and word stores go to mem (layout as above, a word as its two halves), each half only with bit 15 clear;
 // byte stores go to the write8 callback. e132xs_map with writable or mem == NULL undoes it. 0 = ok
+// a page whose reads go to the callbacks only for a driver's speedup (MAME's handler tests the pc, eats cycles and
+// returns the RAM word): the JIT's loads read [start, end] from mem (layout as e132xs_map's) except the loads at the
+// speedup pcs (pcs: the handler's e132xs_pc values, at most 8), which go through the callbacks as the interpreter's.
+// Call after e132xs_map (a later e132xs_map of those pages undoes it). 0 = ok
+int e132xs_map_jitread(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size, const uint32_t *pcs, int npcs);
 int e132xs_map_skip15(e132xs_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size);
 // run until the CPU clock reaches target + cycles; returns the cycles run in this call
 int e132xs_execute(e132xs_t *c, int cycles);

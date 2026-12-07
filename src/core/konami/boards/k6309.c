@@ -14,7 +14,7 @@
 #include "../../sound/k007232.h"
 #include "../../sound/rbx_ym.h"
 #include "../../sound/upd7759.h"
-#include "../video/k051316.h"
+#include "../../video/k051316.h"
 #include "../video/k052109.h"
 #include "../video/k055673.h"
 #include "../machine/k051733.h"

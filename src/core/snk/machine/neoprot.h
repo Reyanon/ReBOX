@@ -64,6 +64,12 @@ int neo_mslug5_decrypt_68k(uint8_t *rom, uint32_t size);
 int neo_svc_px_decrypt(uint8_t *rom, uint32_t size);
 int neo_kof2003_decrypt_68k(uint8_t *rom, uint32_t size);
 int neo_kof2003h_decrypt_68k(uint8_t *rom, uint32_t size);
+int neo_kf2k3pcb_decrypt_68k(uint8_t *rom, uint32_t size);
+// the JAMMA PCBs (neopcb.cpp)
+int neo_pcb_gfx_decrypt(uint8_t *rom, uint32_t rom_size, int kf2k3);
+void neo_svcpcb_s1data_decrypt(uint8_t *s1, uint32_t s1_size);
+void neo_kf2k3pcb_s1data_decrypt(const uint8_t *spr, uint32_t spr_size, uint8_t *fix, uint32_t fix_size);
+int neo_kf2k3pcb_sp1_decrypt(uint16_t *rom);
 int neo_kof98_decrypt_68k(uint8_t *cpurom, uint32_t cpurom_size, uint16_t *default_rom);
 
 // the PVC's cartridge RAM (0x1000 words at 0x2fe000)

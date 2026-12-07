@@ -1,0 +1,15 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Details": "자세히",
+  "Author": "만든이",
+  "Minimum version": "최소 버전",
+  "Size": "용량",
+  "Install": "설치",
+  "Delete": "삭제",
+  "Delete %s?": "%s 테마를 삭제할까요?",
+  "No description": "설명 없음"
+ }
+}

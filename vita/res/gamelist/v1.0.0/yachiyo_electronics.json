@@ -1,0 +1,48 @@
+{
+"name":"Yachiyo Electronics",
+"order":100,
+"games":[
+{
+"rompath":"/roms/mole.zip",
+"title":"Mole Attack",
+"board":"mole.cpp",
+"publisher":"Yachiyo Electronics",
+"year":"1982",
+"genre":"Whac-A-Mole",
+"port":"mole",
+"marquee":"/marquee/mole.png",
+"snap":"/snap/mole.png",
+"video":"/video/mole.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sstrangr.zip",
+"title":"Space Stranger",
+"board":"sstrangr.cpp",
+"publisher":"Yachiyo Electric",
+"year":"1978",
+"genre":"Shooter",
+"port":"sstrangr",
+"marquee":"/marquee/sstrangr.png",
+"snap":"/snap/sstrangr.png",
+"video":"/video/sstrangr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/ssingles.zip",
+"title":"Swinging Singles (US)",
+"board":"ssingles.cpp",
+"publisher":"Yachiyo Denki",
+"year":"1983",
+"genre":"Maze",
+"port":"ssingles",
+"marquee":"/marquee/ssingles.png",
+"snap":"/snap/ssingles.png",
+"video":"/video/ssingles.mp4",
+"description":null,
+"moved":true
+}
+]
+}

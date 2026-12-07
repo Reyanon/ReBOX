@@ -16,9 +16,14 @@
 #include <string.h>
 #include <time.h>
 #include <zlib.h>
+#if defined(__NEWLIB__) || defined(__GLIBC__)
+#include <malloc.h>   // (mallinfo: the loading's heap log)
+#endif
 
 // ---- the sampled activity (rbx_prof.h, ADR-155) ----
 volatile uint8_t rbx_prof_cur;
+volatile uint32_t rbx_prof_pc;
+int rbx_prof_pc_on;
 #ifdef RBX_PROF_CNT
 unsigned long long rbx_prof_cnt;
 #endif
@@ -154,6 +159,9 @@ extern const rbx_module rbx_mod_playmark;
 #ifdef RBX_MOD_NICHIBUTSU
 extern const rbx_module rbx_mod_nichibutsu;
 #endif
+#ifdef RBX_MOD_SONY
+extern const rbx_module rbx_mod_sony;
+#endif
 static const rbx_module *const s_modules[] = {
 #ifdef RBX_MOD_TAITO
 	&rbx_mod_taito,
@@ -271,6 +279,9 @@ static const rbx_module *const s_modules[] = {
 #endif
 #ifdef RBX_MOD_NICHIBUTSU
 	&rbx_mod_nichibutsu,
+#endif
+#ifdef RBX_MOD_SONY
+	&rbx_mod_sony,
 #endif
 };
 #define NMODULES ((int)(sizeof(s_modules) / sizeof(s_modules[0])))
@@ -497,7 +508,18 @@ int rbx_game_flags(int i)
 		return 0;
 	const int mahjong = bsearch(g->set, k_mahjong_sets, sizeof(k_mahjong_sets) / sizeof(k_mahjong_sets[0]),
 	                            sizeof(k_mahjong_sets[0]), cmp_set) != NULL;   // (no mahjong keys: mahjong_sets.inc)
-	return g->flags | (mahjong || (drv->supported && !drv->supported(g->machine)) ? RBX_GF_UNSUPPORTED : 0);
+	// (sets a driver turns down by name, its machine shared with a set it runs: 12-07 RC check, puzzloopkbl listed
+	// as playable but its init failed)
+	// (and the CPS3 sets without the SIMM flash, the CD sets: cps3.c turns them down, 12-07 RC check)
+	static const char *const not_run[] = { "puzzloopkbl",
+		"cps3boota", "cps3bootao", "cps3bootao2", "cps3booto", "cps3booto2", "cps3bs32", "cps3bs32a", "jojoa", "jojoar1",
+		"jojoar2", "jojobajr1", "jojobajr2", "jojobar1", "jojobar2", "jojoj", "jojojr1", "jojojr2", "jojor1", "jojor2",
+		"jojou", "jojour1", "jojour2", "redearthr1", "sfiii2a", "sfiii2h", "sfiii2j", "sfiii3j", "sfiii3jr1", "sfiii3r1",
+		"sfiii3u", "sfiii3ur1", "sfiiia", "sfiiih", "sfiiij", "sfiiiu", "warzard", "warzardr1" };
+	int named = 0;
+	for (size_t k = 0; k < sizeof(not_run) / sizeof(not_run[0]); k++)
+		named |= !strcmp(g->set, not_run[k]);
+	return g->flags | (mahjong || named || (drv->supported && !drv->supported(g->machine)) ? RBX_GF_UNSUPPORTED : 0);
 }
 int rbx_game_find(const char *set)
 {
@@ -540,6 +562,53 @@ int rbx_game_twin_stick(int i)
 				if (g->fields[f].type >= RBX_IPT_JOYSTICKRIGHT_UP && g->fields[f].type <= RBX_IPT_JOYSTICKRIGHT_RIGHT)
 					return 1;
 	return 0;
+}
+int rbx_game_spin(int i)
+{
+	if (!rbx_game_twin_stick(i))
+		return 0;
+	for (int t = RBX_IPT_JOYSTICKRIGHT_UP; t <= RBX_IPT_JOYSTICKRIGHT_RIGHT; t++)
+		if (rbx_game_has_input(i, t, 0))
+			return 0;
+	if (rbx_game_has_input(i, RBX_IPT_POSITIONAL, 0) || rbx_game_has_input(i, RBX_IPT_POSITIONAL_V, 0))
+		return 1;
+	return rbx_game_has_input(i, RBX_IPT_DIAL, 0) ? 2 : 0;
+}
+static int field_aimed(const rbx_game *g, int k);
+int rbx_game_gun(int i)
+{
+	int m = 0;
+	const rbx_game *g = game_at(i, NULL);
+	if (g)
+		for (const rbx_ipt_port *p = g->ports; p->tag; p++)
+			for (int f = p->first; f < p->first + p->count; f++)
+				if (field_aimed(g, f)) {
+					const int pl = g->fields[f].player >= 1 && g->fields[f].player <= 4 ? g->fields[f].player : 1;
+					m |= 1 << (pl - 1);
+				}
+	return m;
+}
+int rbx_game_wheel(int i)
+{
+	return rbx_game_has_input(i, RBX_IPT_PADDLE, 1) | rbx_game_has_input(i, RBX_IPT_PADDLE, 2) << 1;
+}
+int rbx_game_lever(int i)
+{
+	if (!rbx_game_has_input(i, RBX_IPT_AD_STICK_Y, 1) || rbx_game_has_input(i, RBX_IPT_AD_STICK_X, 1) || rbx_game_gun(i) ||
+	    rbx_game_wheel(i))
+		return 0;
+	return 1 | rbx_game_has_input(i, RBX_IPT_AD_STICK_Y, 2) << 1;
+}
+int rbx_game_dual_stick(int i)
+{
+	int n = 0;
+	const rbx_game *g = game_at(i, NULL);
+	if (g)
+		for (const rbx_ipt_port *p = g->ports; p->tag; p++)
+			for (int f = p->first; f < p->first + p->count; f++)
+				if (g->fields[f].type == RBX_IPT_AD_STICK_X && (g->fields[f].player ? g->fields[f].player : 1) == 1)
+					n++;
+	return n >= 2;
 }
 int rbx_game_has_input(int i, int type, int player)
 {
@@ -721,6 +790,7 @@ void rbx_fail(const char *fmt, ...)
 }
 const char *rbx_error(void) { return s_error; }
 const char *rbx_nvram_dir(void) { return s_cfg.nvram_dir; }
+const char *rbx_cache_dir(void) { return s_cfg.cache_dir; }
 const char *rbx_rom_dir(int i) { return i >= 0 && i < s_cfg.rom_dir_count ? s_cfg.rom_dirs[i] : NULL; }
 
 // ---- running game state ----
@@ -732,6 +802,7 @@ static int s_game_index = -1;
 #define MAX_REGIONS 48   // (CPS3: the BIOS and up to 40 flash chips)
 static uint8_t *s_reg_data[MAX_REGIONS];
 static uint32_t s_reg_size[MAX_REGIONS];
+static uint8_t s_reg_mb[MAX_REGIONS];   // (ADR-539) 1: the region's bytes from rbx_config.big_alloc (a memory block)
 // a region's first missing file: reported when the driver asks for the region (a region it never uses, a PROM or PLD
 // of a later MAME's set, does not keep the game from running)
 static const rbx_rom_load *s_reg_missing[MAX_REGIONS];
@@ -741,6 +812,8 @@ static uint8_t s_reg_isfile[MAX_REGIONS];
 static FILE *s_reg_fp[MAX_REGIONS];
 // a file region loaded with ROM_LOAD16_WORD_SWAP: rbx_region_read gives the file's bytes (each pair not swapped)
 static uint8_t s_reg_swap16[MAX_REGIONS];
+// rbx_driver.region_preload: 1 = the region's bytes given by the driver (its ROM loads skipped, no post-processing)
+static uint8_t s_reg_pre[MAX_REGIONS];
 
 // a region the driver can do without (a newer dump than the user's ROM set): NULL when it is missing, no error
 uint8_t *rbx_region_opt(const char *name, uint32_t *size)
@@ -1147,15 +1220,63 @@ static char *path_dup(const char *p)
 		memcpy(d, p, n);
 	return d;
 }
-static volatile int s_io_close;         // the regions released: the worker closes its file
+static RBX_KEEP volatile int s_io_close;        // the regions released: the worker closes its file
 static struct { uint64_t worker, taken, waits, wait_us, reads; } s_io_st;   // (the driver's statistics: rbx_io_stat)
 static void wait_some(void);
 
 int rbx_io_on(void) { return __atomic_load_n(&s_io_on, __ATOMIC_ACQUIRE); }
 void rbx_set_io_thread(int on) { __atomic_store_n(&s_io_on, on, __ATOMIC_RELEASE); }
 void rbx_set_io_wake(void (*wake)(void)) { s_io_wake = wake; }
+// (ADR-357) a driver job on the io worker (CPU1 on the Vita): 0 idle, 1 posted, 2 running
+static void (*volatile s_c1_job)(void);
+static volatile int s_c1_state;
+static int c1_take(void)   // (whoever gets a posted job first runs it)
+{
+	int st = 1;
+	if (!__atomic_compare_exchange_n(&s_c1_state, &st, 2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+		return 0;
+	s_c1_job();
+	__atomic_store_n(&s_c1_state, 0, __ATOMIC_RELEASE);
+	return 1;
+}
+void rbx_cpu1_sync(void)
+{
+	if (!__atomic_load_n(&s_c1_state, __ATOMIC_ACQUIRE) || c1_take())
+		return;   // (none, or not started: done here)
+	for (int spins = 0; __atomic_load_n(&s_c1_state, __ATOMIC_ACQUIRE); spins++)
+		if (spins >= 4000)
+			rbx_wait();
+}
+void rbx_cpu1_set_job(void (*job)(void))
+{
+	rbx_cpu1_sync();
+	s_c1_job = job;
+}
+int rbx_cpu1_post(void)
+{
+	if (!s_c1_job || !rbx_io_on())
+		return 0;
+	rbx_cpu1_sync();
+	__atomic_store_n(&s_c1_state, 1, __ATOMIC_RELEASE);
+	void (*wake)(void) = s_io_wake;
+	if (wake)
+		wake();
+	return 1;
+}
+
+int rbx_cpu1_busy(void) { return __atomic_load_n(&s_c1_state, __ATOMIC_ACQUIRE) != 0; }
+
+static volatile int s_c1_bg;   // (ADR-521)
+void rbx_cpu1_set_background(int on) { __atomic_store_n(&s_c1_bg, on, __ATOMIC_RELEASE); }
+int rbx_cpu1_background(void) { return __atomic_load_n(&s_c1_bg, __ATOMIC_ACQUIRE); }
+
+static int s_io_req;   // (rbx_io_request: cleared as a game's ROMs load)
+void rbx_io_request(void) { s_io_req = 1; }
+
 int rbx_io_wanted(void)
 {
+	if (s_io_req)
+		return 1;
 	for (int i = 0; i < s_nreg; i++)
 		if (s_reg_fp[i] && s_reg_path[i])
 			return 1;
@@ -1331,11 +1452,28 @@ int rbx_file_put(const char *path, const void *data, uint32_t len)
 	return 0;
 }
 
+#define IO_FILES 8
+static void io_close_all(FILE **fps)
+{
+	for (int f = 0; f < IO_FILES; f++)
+		if (fps[f]) {
+			fclose(fps[f]);
+			fps[f] = NULL;
+		}
+}
+
 int rbx_io_run(void)
 {
-	static FILE *fp;
-	static char path[512];
-	static uint8_t *stage;
+	// (RBX_KEEP: the worker's own, kept across games. The core's statics are put back to their first values at each
+	// game's start (ADR-210): the stage buffer made again each CV1000 game, 256 KB of heap lost a game (12-05), and the
+	// last game's file never closed)
+	// (ADR-454) the files kept open, one per region read (System 10's NANDs are 15 files, read in turn: an open each
+	// switch cost the worker a card access more than the read)
+	static RBX_KEEP FILE *fps[IO_FILES];
+	static RBX_KEEP char paths[IO_FILES][512];
+	static RBX_KEEP unsigned fp_next;
+	static RBX_KEEP uint8_t *stage;
+	FILE *fp = NULL;
 	int n = 0;
 	if (!s_io_merge_set) {
 		const char *e = getenv("RBX_IO_MERGE");
@@ -1343,11 +1481,12 @@ int rbx_io_run(void)
 			s_io_merge = (uint32_t)atoi(e) < IO_MERGE_MAX ? (uint32_t)atoi(e) : IO_MERGE_MAX;
 		s_io_merge_set = 1;
 	}
+	if (c1_take())   // (ADR-357: the driver's job first, the emulation thread soon waits for it)
+		return 1;
 	if (wq_one())   // (a file to write: one at a time, the reads waiting for it are taken back by the emulation thread)
 		return 1;
-	if (fp && __atomic_load_n(&s_io_close, __ATOMIC_ACQUIRE)) {   // (the last game's file: closed before this one's reads)
-		fclose(fp);
-		fp = NULL;
+	if (__atomic_load_n(&s_io_close, __ATOMIC_ACQUIRE)) {   // (the last game's files: closed before this one's reads)
+		io_close_all(fps);
 		__atomic_store_n(&s_io_close, 0, __ATOMIC_RELEASE);
 	}
 	for (;;) {
@@ -1361,13 +1500,21 @@ int rbx_io_run(void)
 		if (!__atomic_compare_exchange_n(&r->state, &st, IO_READING, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
 			continue;   // (taken back, or a second entry of an id queued again)
 		const char *p = s_reg_path[r->reg];
-		if (fp && (!p || strcmp(p, path))) {
-			fclose(fp);
-			fp = NULL;
-		}
-		if (!fp && p && strlen(p) < sizeof(path)) {
-			strcpy(path, p);
-			fp = fopen(path, "rb");
+		fp = NULL;
+		for (int f = 0; p && f < IO_FILES && !fp; f++)
+			if (fps[f] && !strcmp(p, paths[f]))
+				fp = fps[f];
+		if (!fp && p && strlen(p) < sizeof(paths[0])) {   // (opened in a free place, else in the next one in turn)
+			int f = 0;
+			while (f < IO_FILES && fps[f])
+				f++;
+			if (f == IO_FILES) {
+				f = (int)(fp_next++ % IO_FILES);
+				fclose(fps[f]);
+				fps[f] = NULL;
+			}
+			strcpy(paths[f], p);
+			fp = fps[f] = fopen(paths[f], "rb");
 			region_unbuffered(fp);
 		}
 		// (the requests after it that follow it in the file, taken now: reading)
@@ -1405,9 +1552,8 @@ int rbx_io_run(void)
 			__atomic_store_n(&s_io[ids[i]].state, ok ? IO_DONE : IO_FAILED, __ATOMIC_RELEASE);
 		n += k;
 	}
-	if (fp && __atomic_load_n(&s_io_close, __ATOMIC_ACQUIRE)) {
-		fclose(fp);
-		fp = NULL;
+	if (__atomic_load_n(&s_io_close, __ATOMIC_ACQUIRE)) {
+		io_close_all(fps);
 		__atomic_store_n(&s_io_close, 0, __ATOMIC_RELEASE);
 	}
 	return n;
@@ -1442,12 +1588,52 @@ uint8_t *rbx_region(const char *name, uint32_t *size)
 	return NULL;
 }
 
+// (ADR-521) the largest block malloc gives now, to 256 KB (at most 512 MB: a host with more says 512 MB), for the
+// loading's log after another game
+// (ADR-539: through volatile pointers: a malloc whose block is only freed again is removed by the compiler, which then
+// takes it as given; the device logged 524032 KB, the search's top, every time)
+static void *(*volatile s_probe_malloc)(size_t) = malloc;
+static void (*volatile s_probe_free)(void *) = free;
+static uint32_t heap_largest_free(void)
+{
+	uint32_t lo = 0, hi = 512u << 20;
+	while (hi - lo > (256u << 10)) {
+		const uint32_t mid = lo + (hi - lo) / 2;
+		void *p = s_probe_malloc(mid);
+		if (p) {
+			s_probe_free(p);
+			lo = mid;
+		} else
+			hi = mid;
+	}
+	return lo;
+}
+// (ADR-539) the C heap's own counts (newlib / glibc mallinfo): its size taken from the system, in use, free in it
+static void heap_log(const char *when)
+{
+#if defined(__NEWLIB__) || defined(__GLIBC__)
+#ifdef __GLIBC__
+	const struct mallinfo2 mi = mallinfo2();
+#else
+	const struct mallinfo mi = mallinfo();
+#endif
+	rbx_log("heap %s: arena %u KB, in use %u KB, free %u KB, largest block %u KB", when, (unsigned)mi.arena >> 10,
+	        (unsigned)mi.uordblks >> 10, (unsigned)mi.fordblks >> 10, (unsigned)(heap_largest_free() >> 10));
+#else
+	rbx_log("heap %s: largest block %u KB", when, (unsigned)(heap_largest_free() >> 10));
+#endif
+}
+
 static void free_regions(void)
 {
 	wq_flush();   // (the files still queued for the io worker: written before the game's memory goes)
 	for (int i = 0; i < s_nreg; i++) {
-		free(s_reg_data[i]);
+		if (s_reg_mb[i] && s_cfg.big_free)
+			s_cfg.big_free(s_reg_data[i]);
+		else
+			free(s_reg_data[i]);
 		s_reg_data[i] = NULL;
+		s_reg_mb[i] = 0;
 		blk_free(s_reg_blk[i]);
 		s_reg_blk[i] = NULL;
 		if (s_reg_fp[i])
@@ -1522,7 +1708,7 @@ static uint32_t rd_le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16
 // a region's loads done (MAME rom_load_manager::region_post_process): ROMREGION_INVERT
 static void region_post(const rbx_game *g, int reg)
 {
-	if (reg >= s_nreg || !s_reg_data[reg] || !(g->regions[reg].flags & RBX_REGION_INVERT))
+	if (reg >= s_nreg || !s_reg_data[reg] || s_reg_pre[reg] || !(g->regions[reg].flags & RBX_REGION_INVERT))
 		return;
 	uint8_t *d = s_reg_data[reg];
 	for (uint32_t i = 0; i < s_reg_size[reg]; i++)
@@ -1862,7 +2048,10 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 		if (z)
 			s_zips[s_nzips++] = z;
 	}
+	uint8_t heap_want[MAX_REGIONS];   // (the plain regions: malloc'd after the loop below)
+	memset(heap_want, 0, sizeof(heap_want));
 	s_nreg = 0;
+	s_io_req = 0;
 	s_fail_sticky = 0;
 	memset(s_reg_missing, 0, sizeof(s_reg_missing));
 	for (const rbx_rom_region *r = g->regions; r->name && s_nreg < MAX_REGIONS; r++) {
@@ -1872,6 +2061,8 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 		s_reg_swap16[s_nreg] = 0;
 		for (const char *const *f = drv ? drv->file_regions : NULL; f && *f && !isfile; f++)
 			isfile = !strcmp(*f, r->name);
+		if (isfile && drv->file_region_want && !drv->file_region_want(g, r->name))
+			isfile = 0;
 		for (const rbx_rom_load *l = g->loads; isfile && l->op != RBX_ROM_END; l++)
 			if (l->region == s_nreg && (l->op != RBX_ROM_LOAD || l->offset != next || l->skip ||
 			                            ((l->group > 1 || l->reverse) && !(l->group == 2 && l->reverse == 1)) ||
@@ -1887,6 +2078,7 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 		s_reg_isfile[s_nreg] = (uint8_t)(isfile && loads >= 1 && next == r->size && !(r->flags & RBX_REGION_INVERT));
 		s_reg_fp[s_nreg] = NULL;
 		s_reg_blk[s_nreg] = NULL;
+		s_reg_pre[s_nreg] = 0;
 		int isblk = 0;
 		for (const char *const *f = drv ? drv->block_regions : NULL; f && *f && !isblk; f++)
 			isblk = !strcmp(*f, r->name);
@@ -1906,15 +2098,66 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 			s_nreg++;
 			continue;
 		}
-		s_reg_data[s_nreg] = (uint8_t *)malloc(r->size);
-		if (!s_reg_data[s_nreg]) {
-			rbx_fail("out of memory (%s, %u bytes)", r->name, (unsigned)r->size);
-			return -1;
-		}
-		memset(s_reg_data[s_nreg], r->fill, r->size);
+		s_reg_data[s_nreg] = NULL;   // (allocated below, the largest first)
 		s_reg_size[s_nreg] = r->size;
+		heap_want[s_nreg] = 1;
 		s_nreg++;
 	}
+	// (ADR-521) the plain regions allocated the largest first: after another game the heap may be in pieces (kf2k3pcb
+	// after five ZN games: its 96 MB sprites refused once the 26 MB of smaller regions before them in the table had
+	// taken the largest hole). The total and the heap's largest free block logged for the device
+	{
+		uint64_t total = 0;
+		uint32_t big = 0;
+		for (int i = 0; i < s_nreg; i++)
+			if (heap_want[i]) {
+				total += s_reg_size[i];
+				big = s_reg_size[i] > big ? s_reg_size[i] : big;
+			}
+		const uint32_t hole = heap_largest_free();
+		rbx_log("load: regions %u KB (largest %u KB), heap's largest free block %u KB", (unsigned)(total >> 10),
+		        (unsigned)(big >> 10), (unsigned)(hole >> 10));
+		heap_log("before the regions");
+		// (ADR-539) a region of 32 MB or more in a memory block of its own beyond the heap when the frontend gives
+		// one (the Vita's main memory: rbx_config.big_alloc, its reserve kept), else the heap, else the slower memory
+		// (CDRAM): a 96 MB hole is the first thing another game's leftovers break up
+		uint32_t mb_kb = 0;
+		for (;;) {
+			int k = -1;
+			for (int i = 0; i < s_nreg; i++)
+				if (heap_want[i] && !s_reg_data[i] && (k < 0 || s_reg_size[i] > s_reg_size[k]))
+					k = i;
+			if (k < 0)
+				break;
+			const int large = s_reg_size[k] >= (32u << 20) && s_cfg.big_alloc && s_cfg.big_free;
+			if (large && (s_reg_data[k] = (uint8_t *)s_cfg.big_alloc(s_reg_size[k], 0)) != NULL)
+				s_reg_mb[k] = 1;
+			else if (!(s_reg_data[k] = (uint8_t *)malloc(s_reg_size[k])) && large &&
+			         (s_reg_data[k] = (uint8_t *)s_cfg.big_alloc(s_reg_size[k], 1)) != NULL)
+				s_reg_mb[k] = 1;
+			if (s_reg_mb[k])
+				mb_kb += s_reg_size[k] >> 10;
+			if (!s_reg_data[k]) {
+				const uint32_t now = heap_largest_free();
+				rbx_log("load: out of memory for %s (%u KB): largest free block %u KB (%u KB before the regions)",
+				        g->regions[k].name, (unsigned)(s_reg_size[k] >> 10), (unsigned)(now >> 10),
+				        (unsigned)(hole >> 10));
+				heap_log("at the failure");
+				rbx_fail("out of memory (%s, %u bytes)", g->regions[k].name, (unsigned)s_reg_size[k]);
+				return -1;
+			}
+		}
+		if (mb_kb)
+			rbx_log("load: %u KB of the regions in memory blocks", (unsigned)mb_kb);
+	}
+	for (int i = 0; i < s_nreg; i++)
+		if (heap_want[i]) {
+			const rbx_rom_region *r = &g->regions[i];
+			if (drv && drv->region_preload && drv->region_preload(g, r->name, s_reg_data[i], r->size) == 1)
+				s_reg_pre[i] = 1;
+			else
+				memset(s_reg_data[i], r->fill, r->size);
+		}
 	// (the chosen BIOS in place of the default: kept until the game ends, s_reg_missing may point into it; freed by
 	// release: a static here was reset by the next game's fresh core before it was freed, a leak each game)
 	free(s_bios_loads);
@@ -1932,6 +2175,12 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 			region_post(g, fin);
 		uint8_t *reg = s_reg_data[l->region];
 		uint32_t rsize = s_reg_size[l->region];
+		if (s_reg_pre[l->region]) {   // (the driver gave its bytes)
+			free(file);
+			file = NULL;
+			last = NULL;
+			continue;
+		}
 		if (s_reg_blk[l->region]) {   // (RBX_ROM_LOADs only: blk_layout_ok) a pair's two files read together
 			const rbx_rom_load *pair = NULL;
 			for (const rbx_rom_load *o = loads; o->op != RBX_ROM_END && !pair; o++)
@@ -2056,6 +2305,7 @@ static int32_t s_an_pos[MAX_FIELDS];
 static uint8_t s_an_last[MAX_FIELDS];   // (1: the last move was a key, 2: the stick; a key with no delta: 3 = held)
 static uint8_t s_an_idx[MAX_FIELDS];    // (the field's rbx_ipt_analog in the game's list + 1, 0 none)
 static uint8_t s_an_init[MAX_FIELDS];   // (its position set: at its default, the middle of a light gun's range)
+static uint8_t s_an_second[MAX_FIELDS]; // (a player's second AD_STICK_X / Y: the right stick, analog_init)
 
 int rbx_port_find(const char *tag)
 {
@@ -2226,6 +2476,156 @@ void rbx_set_rstick(int player, int x, int y)
 	}
 }
 
+// ---- light guns, wheels, levers held by the frontend (ADR-425) ----
+// (zero = off: the frontend sets them each frame; a game without them never gets them)
+static uint8_t s_gun_on[4], s_gun_out[4];
+static int s_gun_xy[4][2];
+static uint8_t s_wheel_on[4], s_lever_on[4], s_dual_stick;
+void rbx_set_dual_stick(int on) { s_dual_stick = on != 0; }
+static int s_wheel_v[4], s_lever_v[4];
+void rbx_set_gun(int player, int x, int y)
+{
+	if (player < 0 || player > 3)
+		return;
+	s_gun_on[player] = x != RBX_GUN_OFF;
+	s_gun_out[player] = x == RBX_GUN_OUT;
+	s_gun_xy[player][0] = x < 0 ? 0 : x > 65535 ? 65535 : x;
+	s_gun_xy[player][1] = y < 0 ? 0 : y > 65535 ? 65535 : y;
+}
+static int clamp_axis(int v) { return v < -32767 ? -32767 : v > 32767 ? 32767 : v; }
+void rbx_set_wheel(int player, int v)
+{
+	if (player < 0 || player > 3)
+		return;
+	s_wheel_on[player] = v != RBX_WHEEL_OFF;
+	s_wheel_v[player] = clamp_axis(v);
+}
+void rbx_set_lever(int player, int v)
+{
+	if (player < 0 || player > 3)
+		return;
+	s_lever_on[player] = v != RBX_WHEEL_OFF;
+	s_lever_v[player] = clamp_axis(v);
+}
+int rbx_gun_frac(int player, int axis)
+{
+	if (player < 1 || player > 4 || !s_gun_on[player - 1])
+		return -1;
+	return s_gun_out[player - 1] ? RBX_GUN_FRAC_OUT : s_gun_xy[player - 1][axis ? 1 : 0];
+}
+int rbx_wheel_abs(int player, int *v)
+{
+	if (player < 1 || player > 4 || !s_wheel_on[player - 1])
+		return 0;
+	*v = s_wheel_v[player - 1];
+	return 1;
+}
+int rbx_lever_abs(int player, int *v)
+{
+	if (player < 1 || player > 4 || !s_lever_on[player - 1])
+		return 0;
+	*v = s_lever_v[player - 1];
+	return 1;
+}
+void rbx_gun_log(const char *what, int player, int axis, int v)
+{
+#ifndef VITA
+	static int on = -1, last[8][4][2];
+	static const char *lw[8];
+	if (on < 0)
+		on = getenv("RBX_GUN_LOG") != NULL;
+	if (!on || player < 1 || player > 4)
+		return;
+	int k = 0;
+	while (k < 7 && lw[k] && strcmp(lw[k], what))
+		k++;
+	if (!lw[k]) {
+		lw[k] = what;
+		for (int p = 0; p < 4; p++)
+			last[k][p][0] = last[k][p][1] = -999999;
+	}
+	if (last[k][player - 1][axis & 1] != v) {
+		last[k][player - 1][axis & 1] = v;
+		fprintf(stderr, "gun %s p%d %c %d (0x%x)\n", what, player, axis ? 'y' : 'x', v, (unsigned)v);
+	}
+#else
+	(void)what; (void)player; (void)axis; (void)v;
+#endif
+}
+// the value of field k (its range PORT_MINMAX, else the mask's) that puts MAME's crosshair (PORT_CROSSHAIR: the axis,
+// scale and offset, ioport_field::crosshair_read; the value read with PORT_REVERSE applied) where the player aims:
+// the game sees the shot where the frontend draws its crosshair. Off the screen: the pointer beyond the top left
+static int gun_value(int player, int k)
+{
+	const rbx_ipt_field *f = &s_game->fields[k];
+	int32_t mn = 0, mx = (int32_t)(f->mask >> __builtin_ctz(f->mask));
+	int axis = f->type == RBX_IPT_LIGHTGUN_Y || f->type == RBX_IPT_AD_STICK_Y;
+	float sc = 1.0f, off = 0.0f;
+	if (k < MAX_FIELDS && s_an_idx[k]) {
+		const rbx_ipt_analog *a = &s_game->analog[s_an_idx[k] - 1];
+		mn = (int32_t)a->min;
+		mx = (int32_t)a->max;
+		if (a->ch_axis) {
+			axis = a->ch_axis == 2;
+			sc = a->ch_scale ? a->ch_scale : 1.0f;
+			off = a->ch_off;
+		}
+	}
+	const float fp = s_gun_out[player - 1] ? -1.0f : (float)s_gun_xy[player - 1][axis] / 65535.0f;
+	float n = sc > 0.0f ? (fp - off) / sc : 1.0f - (fp - off) / -sc;
+	n = n < 0.0f ? 0.0f : n > 1.0f ? 1.0f : n;
+	return (int)(mn + (int32_t)((float)(mx - mn) * n + 0.5f));
+}
+// the player's light gun field of a type: that type's, else (a light gun type asked) an AD_STICK of the same axis
+// with a crosshair (Space Gun, Operation Thunderbolt: their guns are MAME analog sticks); -1 none
+static int gun_field(int type, int player)
+{
+	for (int pass = 0; pass < 2; pass++) {
+		const int t = pass ? (type == RBX_IPT_LIGHTGUN_X ? RBX_IPT_AD_STICK_X : type == RBX_IPT_LIGHTGUN_Y ?
+		                      RBX_IPT_AD_STICK_Y : -1) : type;
+		if (t < 0)
+			break;
+		for (int i = 0; s_game && s_game->ports[i].tag; i++) {
+			const rbx_ipt_port *pt = &s_game->ports[i];
+			for (int k = pt->first; k < pt->first + pt->count; k++) {
+				const rbx_ipt_field *f = &s_game->fields[k];
+				if (f->type != t || (f->player ? f->player : 1) != player || !f->mask || k >= MAX_FIELDS)
+					continue;
+				if (pass && !(s_an_idx[k] && s_game->analog[s_an_idx[k] - 1].ch_axis))
+					continue;
+				return k;
+			}
+		}
+	}
+	return -1;
+}
+int rbx_gun_abs(int player, int type, int *v)
+{
+	if (player < 1 || player > 4 || !s_gun_on[player - 1] || !s_game)
+		return 0;
+	const int k = gun_field(type, player);
+	if (k < 0)
+		return 0;
+	if (type >= 0 && type < RBX_IPT_COUNT)
+		s_an_own[player - 1][type] = 1;
+	*v = gun_value(player, k);
+	rbx_gun_log("port", player, type == RBX_IPT_LIGHTGUN_Y, *v);
+	return 1;
+}
+// a field the frontend can aim: a light gun's, or an analog stick's MAME draws a crosshair for
+static int field_aimed(const rbx_game *g, int k)
+{
+	const int t = g->fields[k].type;
+	if (t == RBX_IPT_LIGHTGUN_X || t == RBX_IPT_LIGHTGUN_Y)
+		return 1;
+	if (t != RBX_IPT_AD_STICK_X && t != RBX_IPT_AD_STICK_Y)
+		return 0;
+	for (int a = 0; g->analog && g->analog[a].field != 0xffff; a++)
+		if (g->analog[a].field == k)
+			return g->analog[a].ch_axis != 0;
+	return 0;
+}
+
 // ---- rotary joysticks and dials on the right stick ----
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -2358,6 +2758,16 @@ static void analog_init(const rbx_game *g)
 			s_an_idx[g->analog[k].field] = (uint8_t)(k + 1);
 	for (int i = 0; i < MAX_FIELDS; i++)
 		s_an_pos[i] = 0;
+	// (a player's second AD_STICK_X / Y field: its right stick, gahaha's "Right X / Y" after "Left X / Y")
+	memset(s_an_second, 0, sizeof(s_an_second));
+	int seen[4][2] = { { 0 } };
+	for (const rbx_ipt_port *p = g->ports; p && p->tag; p++)
+		for (int k = p->first; k < p->first + p->count && k < MAX_FIELDS; k++) {
+			const rbx_ipt_field *f = &g->fields[k];
+			const int pl = f->player >= 1 && f->player <= 4 ? f->player : 1;
+			if (f->type == RBX_IPT_AD_STICK_X || f->type == RBX_IPT_AD_STICK_Y)
+				s_an_second[k] = seen[pl - 1][f->type == RBX_IPT_AD_STICK_Y]++ == 1;
+		}
 }
 static int analog_field(int i, const rbx_ipt_field *f)
 {
@@ -2399,6 +2809,32 @@ static int analog_field(int i, const rbx_ipt_field *f)
 		s_an_pos[i] = kind == 2 ? 0 : ((def == mn || def == mx) ? (mn + mx + 1) / 2 : def) * 100;
 	}
 	int32_t p = s_an_pos[i];
+	if (s_gun_on[pl - 1] && (kind == 3 || kind == 1) && field_aimed(s_game, i)) {   // (the frontend's aim, ADR-425)
+		const int gv = gun_value(pl, i);
+		s_an_pos[i] = (rev ? mn + mx - gv : gv) * 100;
+		s_an_last[i] = 0;
+		rbx_gun_log("field", pl, y, gv);
+		return gv;
+	}
+	// a wheel / lever held by the frontend (rbx_set_wheel / rbx_set_lever), or a second analog stick's right stick:
+	// a position -32767..32767 (+ = the field's increasing side), as the stick's below but finer
+	int have_ab = 0;
+	int32_t ab = 0;
+	if (kind == 1 && f->type == RBX_IPT_PADDLE && s_wheel_on[pl - 1]) {
+		have_ab = 1;
+		ab = s_wheel_v[pl - 1];
+	} else if (kind == 1 && f->type == RBX_IPT_AD_STICK_Y && s_lever_on[pl - 1]) {
+		have_ab = 1;
+		ab = -s_lever_v[pl - 1];   // (+ = up: the y axis grows downwards)
+	} else if (kind == 1 && s_an_second[i] && s_dual_stick) {
+		const int r = s_rstick[pl - 1][y];
+		if (r > 24 || r < -24) {
+			have_ab = 1;
+			ab = r * 32767 / 127;
+			ab = ab > 32767 ? 32767 : ab < -32767 ? -32767 : ab;
+		}
+		a = 0;   // (not the left stick)
+	}
 	if (kind == 2) {   // relative: wraps around its range
 		const int32_t d = a ? a * 2 * sens : key;   // (the stick full over: 16 units a frame, as MAME's 1/8 a frame)
 		p = reset ? d : p + d;
@@ -2412,7 +2848,13 @@ static int analog_field(int i, const rbx_ipt_field *f)
 	// absolute: the position in [mn, mx] (1/100 units) from its centre, MAME's middle when the default is an end
 	const int single = def == mn || def == mx;
 	const int32_t c = (single ? (mn + mx + 1) / 2 : def) * 100;
-	if (a && kind == 1) {   // the stick's position
+	if (have_ab) {   // (held at a position: back at the centre once let go, as the stick)
+		if (single)
+			p = mn * 100 + (int32_t)((int64_t)(mx - mn) * 100 * (ab + 32767) / 65534);
+		else
+			p = c + (int32_t)((int64_t)(ab > 0 ? (mx - def) : (def - mn)) * 100 * ab / 32767);
+		s_an_last[i] = 2;
+	} else if (a && kind == 1) {   // the stick's position
 		if (single)
 			p = mn * 100 + (mx - mn) * 100 * (a + 8) / 16;
 		else
@@ -2695,6 +3137,9 @@ static void video_out_timed(void *fb, int pitch)
 	const double a = prof_ms();
 	video_out(fb, pitch);
 	s_vo_ms += prof_ms() - a;
+	if (s_dr_n && s_dr_n % 300 == 0)   // (the device: a log line every 300 frames)
+		rbx_log("outprof: render %.3f video_out %.3f ms (%dx%d)", s_dr_ms / s_dr_n, s_vo_ms / s_dr_n,
+		        rbx_video.width, rbx_video.height);
 }
 #define video_out video_out_timed
 static void drv_render(void)
@@ -2762,13 +3207,27 @@ static void wait_some(void)   // (the workers' waits: the site left as it is)
 		s_cfg.wait_hook();
 }
 
+// (profiling: the emulation thread's time drawing for the render thread instead of waiting for it, rbx_emu_help_us;
+// it counts as busy time in the frontend's perf slots, not as a wait)
+volatile uint32_t rbx_emu_help_us;
+static int emu_help(void)
+{
+	if (!s_drv || !s_drv->render_help)
+		return 0;
+	const uint64_t t0 = rbx_clock_us();
+	const int r = s_drv->render_help(1);
+	if (r)
+		rbx_emu_help_us += (uint32_t)(rbx_clock_us() - t0);
+	return r;
+}
+
 void rbx_video_wait_idle(void)
 {
 	if (!s_rt_on)
 		return;
 	while (__atomic_load_n(&s_rt_done, __ATOMIC_ACQUIRE) != __atomic_load_n(&s_rt_posted, __ATOMIC_ACQUIRE) &&
 	       !__atomic_load_n(&s_rt_stop, __ATOMIC_ACQUIRE))
-		if (!(s_drv && s_drv->render_help && s_drv->render_help(1)))   // (help the render thread instead of waiting)
+		if (!emu_help())   // (help the render thread instead of waiting)
 			wait_site(1);
 }
 
@@ -2790,7 +3249,7 @@ void rbx_video_wait_slot(void)
 		return;
 	while (__atomic_load_n(&s_rt_posted, __ATOMIC_ACQUIRE) - __atomic_load_n(&s_rt_done, __ATOMIC_ACQUIRE) >= (unsigned)s_rt_depth &&
 	       !__atomic_load_n(&s_rt_stop, __ATOMIC_ACQUIRE))
-		if (!(s_drv && s_drv->render_help && s_drv->render_help(1)))   // (help the render thread instead of waiting)
+		if (!emu_help())   // (help the render thread instead of waiting)
 			wait_site(1);
 }
 
@@ -2858,6 +3317,7 @@ typedef struct {
 } aux_worker;
 static aux_worker s_aux[3];
 uint64_t rbx_aux_sync_us[3];   // (profiling: the time waited in each worker's sync, spins and sleeps)
+uint32_t rbx_aux_sync_ran[3];  // (profiling: jobs the waiting thread ran itself, the worker not on them yet)
 
 // the job once, by whoever holds busy: the requests seen before it ran are then served (0: someone else is running it)
 static int aux_claim_run(aux_worker *w)
@@ -2902,8 +3362,10 @@ static void aux_sync(aux_worker *w)
 		}
 		// the worker not on it (asleep, or not woken yet): the job here at once. A thread waiting on the ESP for each
 		// of its register reads lost ~0.8 ms a read to the worker's waking (kirameki: 25 reads a frame, 30 ms frames)
-		if (aux_claim_run(w))
+		if (aux_claim_run(w)) {
+			rbx_aux_sync_ran[w - s_aux]++;
 			continue;
+		}
 		if (spin >= 4000)   // (a short wait spins: a sleep is ~100 us on the Vita)
 			wait_site(2 + (int)(w - s_aux));
 	}
@@ -2962,6 +3424,9 @@ void rbx_aux_set_by_render(int on) { s_aux_by_render = on; }
 static int s_help_cpu1;
 void rbx_render_set_help_cpu1(int on) { s_help_cpu1 = on; }
 int rbx_render_help_cpu1(void) { return s_help_cpu1; }
+static int s_render_by_emu;
+void rbx_render_set_by_emu(int on) { s_render_by_emu = on; }
+int rbx_render_by_emu(void) { return s_render_by_emu; }
 int rbx_aux_by_render(void) { return s_aux_by_render; }
 void rbx_aux_set_spin(int us) { s_aux[0].spin_us = us; }
 void rbx_set_aux_thread(int on) { aux_set_thread(&s_aux[0], on); }
@@ -2974,6 +3439,32 @@ int rbx_aux2_has_job(void) { return s_aux[1].job != NULL; }
 static int s_aux2_alone;
 void rbx_aux2_set_job(void (*job)(void)) { aux_sync(&s_aux[1]); s_aux[1].job = job; if (!job) { s_aux2_alone = 0; s_aux[1].spin_us = 0; } }
 void rbx_aux2_set_spin(int us) { s_aux[1].spin_us = us; }
+int rbx_aux2_threaded(void) { return s_aux[1].on && !__atomic_load_n(&s_aux[1].stop, __ATOMIC_ACQUIRE); }
+void rbx_aux2_wait_until(int (*ready)(void))
+{
+	aux_worker *w = &s_aux[1];
+	if (!w->job || ready())
+		return;
+	if (!w->on) {
+		aux_sync(w);
+		return;
+	}
+	const uint64_t t0 = rbx_clock_us();
+	for (int spin = 0; !ready(); spin++) {
+		if (__atomic_load_n(&w->stop, __ATOMIC_ACQUIRE)) {   // (the worker is gone: the rest here)
+			aux_sync(w);
+			break;
+		}
+		// (the worker not on the queue for a long while (asleep, starved): the job here, all of it, as aux_sync)
+		if (spin >= 4000 && (spin & 15) == 0 && rbx_clock_us() - t0 > 4000 && aux_claim_run(w)) {
+			rbx_aux_sync_ran[1]++;
+			continue;
+		}
+		if (spin >= 4000)
+			wait_site(3);
+	}
+	rbx_aux_sync_us[1] += rbx_clock_us() - t0;
+}
 void rbx_aux2_set_alone(int on) { s_aux2_alone = on; }
 int rbx_aux2_alone(void) { return s_aux2_alone; }
 void rbx_set_aux2_thread(int on) { aux_set_thread(&s_aux[1], on); }
@@ -3127,6 +3618,7 @@ static int audio_out(int16_t *out, int max)
 // (ADR-200) the driver's largest buffers, made before the ROM regions (rbx_driver.early)
 static void *s_early[RBX_EARLY_MAX];
 static size_t s_early_n[RBX_EARLY_MAX];
+static uint8_t s_early_big[RBX_EARLY_MAX];   // (1: a memory block beyond the heap, rbx_config.big_alloc)
 void *rbx_early(int i, size_t *size)
 {
 	if (i < 0 || i >= RBX_EARLY_MAX)
@@ -3138,7 +3630,11 @@ void *rbx_early(int i, size_t *size)
 static void early_free(void)
 {
 	for (int i = 0; i < RBX_EARLY_MAX; i++) {
-		free(s_early[i]);
+		if (s_early_big[i] && s_cfg.big_free)
+			s_cfg.big_free(s_early[i]);
+		else
+			free(s_early[i]);
+		s_early_big[i] = 0;
 		s_early[i] = NULL;
 		s_early_n[i] = 0;
 	}
@@ -3154,7 +3650,15 @@ static int early_make(const rbx_game *g, const rbx_driver *drv)
 	for (int i = 0; i < n; i++) {
 		if (!sz[i])
 			continue;
-		if (!(s_early[i] = calloc(1, sz[i]))) {
+		s_early[i] = calloc(1, sz[i]);
+		if (!s_early[i] && s_cfg.big_alloc && (s_early[i] = s_cfg.big_alloc(sz[i], 0)) != NULL) {
+			// (12-05: the heap without a hole that large after other games' buffers, dfkbl's 64 MB VRAM after
+			// espgal2: a memory block beyond the heap, the main memory's, zeroed as calloc's)
+			memset(s_early[i], 0, sz[i]);
+			s_early_big[i] = 1;
+			rbx_log("core: block %d of %u KB beyond the heap", i, (unsigned)(sz[i] >> 10));
+		}
+		if (!s_early[i]) {
 			rbx_fail("%s: out of memory (a block of %u KB)", g->set, (unsigned)(sz[i] >> 10));
 			early_free();
 			return -1;
@@ -3337,12 +3841,22 @@ void rbx_exit(void)
 		s_drv->exit();
 	s_drv = NULL;
 	s_help_cpu1 = 0;
+	s_render_by_emu = 0;
 	release();
 	s_game = NULL;
 	s_game_index = -1;
 }
 
 int rbx_running_game(void) { return s_game_index; }
+
+static void (*s_pause_hook)(void);
+void rbx_set_pause_hook(void (*fn)(void)) { s_pause_hook = fn; }
+void rbx_paused(void)
+{
+	void (*fn)(void) = s_pause_hook;
+	if (s_drv && fn)
+		fn();
+}
 
 void rbx_reset(void)
 {
@@ -3388,6 +3902,7 @@ typedef struct {
 	void *user;
 	int (*src)(void *user, void *p, uint32_t n);             // load (or check) from a reader (rbx_state_unstream)
 	int (*skip)(void *user, uint32_t n);                     // check: the block's data passed over
+	uint8_t *tmp;   // (streaming: a rbx_state_var block's bytes, freed at the walk's end)
 } state_ctx;
 
 int rbx_state_io(void *vctx, const char *tag, void *data, uint32_t size)
@@ -3449,14 +3964,44 @@ int rbx_state_io(void *vctx, const char *tag, void *data, uint32_t size)
 }
 
 int rbx_state_checking(void *vctx) { return ((state_ctx *)vctx)->check; }
+int rbx_state_sizing(void *vctx)
+{
+	const state_ctx *c = (const state_ctx *)vctx;
+	return !c->load && !c->check && !c->buf && !c->sink;
+}
+int rbx_state_streaming(void *vctx) { return ((state_ctx *)vctx)->sink != NULL; }
 
 void *rbx_state_var(void *vctx, const char *tag, uint32_t *size, int load)
 {
 	state_ctx *c = (state_ctx *)vctx;
 	uint8_t hdr[12] = { 0 };
 	strncpy((char *)hdr, tag, 8);
-	if (c->sink || c->src) {  // (a block filled in place needs the buffer)
-		c->err = 1;
+	if (c->sink || c->src) {  // (streaming: the block through a buffer of its own size)
+		free(c->tmp);
+		c->tmp = NULL;
+		if (c->src) {
+			uint8_t got[12];
+			if (c->src(c->user, got, 12) || memcmp(got, hdr, 8)) {
+				rbx_log("state: block %.8s does not match the file's", tag);
+				c->err = 1;
+				return NULL;
+			}
+			const uint32_t n = (uint32_t)got[8] | (uint32_t)got[9] << 8 | (uint32_t)got[10] << 16 | (uint32_t)got[11] << 24;
+			if (n > c->size - c->pos - 12) {
+				c->err = 1;
+				return NULL;
+			}
+			c->pos += 12 + n;
+			if (!load)
+				return c->skip(c->user, n) ? (c->err = 1, NULL) : NULL;
+			if (!(c->tmp = (uint8_t *)malloc(n ? n : 1)) || c->src(c->user, c->tmp, n)) {
+				c->err = 1;
+				return NULL;
+			}
+			*size = n;
+			return c->tmp;
+		}
+		c->err = 1;   // (saving: a block filled in place needs the buffer; the drivers write theirs with rbx_state_io)
 		return NULL;
 	}
 	if (!load && !c->buf) {   // size pass
@@ -3500,9 +4045,10 @@ static int state_run(state_ctx *c)
 	rbx_state_io(c, "set", set, sizeof(set));
 	if ((c->load || c->check) && (magic[0] != 0x58425252 || magic[1] != 1 || strcmp(set, s_game->set)))
 		return -1;
-	if (c->load ? s_drv->state_load(c) : s_drv->state_save(c))   // (check: the save walk, nothing written)
-		return -1;
-	return c->err ? -1 : 0;
+	const int rc = c->load ? s_drv->state_load(c) : s_drv->state_save(c);   // (check: the save walk, nothing written)
+	free(c->tmp);
+	c->tmp = NULL;
+	return rc || c->err ? -1 : 0;
 }
 
 uint32_t rbx_state_size(void)

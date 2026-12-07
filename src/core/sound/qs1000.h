@@ -41,6 +41,10 @@ typedef struct {
 	uint32_t clock;
 	uint8_t (*p1_in)(void *user);   // NULL: 0
 	uint8_t (*p3_in)(void *user);   // NULL: 0
+	void (*p1_out)(void *user, uint8_t data);   // MAME p1_out / p3_out (NULL: dropped)
+	void (*p3_out)(void *user, uint8_t data);
+	// the 8052's data space reads at 0x0100-0xffff (a board's ROM bank installed there, MAME install_read_bank); NULL: 0
+	uint8_t (*xdata_r)(void *user, uint16_t a);
 	void *user;
 } qs1000_t;
 

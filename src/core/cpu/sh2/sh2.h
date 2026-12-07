@@ -189,6 +189,13 @@ void sh2_write32(sh2_t *c, uint32_t a, uint32_t v);
 // save state: the block from r up to `running` (SH2_STATE_SIZE bytes); after loading it call sh2_post_load
 void sh2_post_load(sh2_t *c);
 
+// the host memory the page of a (masked) takes writes into: its write table entry, or the one the JIT took away from a
+// page holding translated code (its writes then go through the core); NULL = the callbacks
+uint8_t *sh2_wr_host(const sh2_t *c, uint32_t a);
+// the JIT's tables given back (a board's exit; the code memory stays the frontend's). ARM hosts: guest code translated
+// to host code (sh2_jit.inc, ADR-375); RBX_SH2_NOJIT=1: the interpreter only
+void sh2_release(void);
+
 #ifdef __cplusplus
 }
 #endif

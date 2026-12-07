@@ -7,5 +7,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_GAELCO_DIR}/machine/gaelcrpt.c
   ${RBX_GAELCO_DIR}/boards/gaelco2.c
   ${RBX_GAELCO_DIR}/machine/gaelcosnd.c
+  ${RBX_GAELCO_DIR}/boards/gaelcods.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_GAELCO)

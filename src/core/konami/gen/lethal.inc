@@ -246,10 +246,10 @@ static const rbx_ipt_field lethal_ipf_lethalen[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog lethal_ipa_lethalen[] = {
-	{ 19, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 20, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 21, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 22, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 19, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 20, 25, 15, 15, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
+	{ 21, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 22, 25, 15, 15, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port lethal_ipp_lethalen[] = {
@@ -299,10 +299,10 @@ static const rbx_ipt_field lethal_ipf_lethalene[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog lethal_ipa_lethalene[] = {
-	{ 19, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 20, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 21, 25, 15, 15, 0x0, 0xff, 0 },
-	{ 22, 25, 15, 15, 0x0, 0xff, 0 },
+	{ 19, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 20, 25, 15, 15, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
+	{ 21, 25, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 22, 25, 15, 15, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port lethal_ipp_lethalene[] = {
@@ -352,10 +352,10 @@ static const rbx_ipt_field lethal_ipf_lethalenj[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog lethal_ipa_lethalenj[] = {
-	{ 19, 25, 15, 15, 0x0, 0xff, 1 },
-	{ 20, 25, 15, 15, 0x0, 0xff, 1 },
-	{ 21, 25, 15, 15, 0x0, 0xff, 1 },
-	{ 22, 25, 15, 15, 0x0, 0xff, 1 },
+	{ 19, 25, 15, 15, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 20, 25, 15, 15, 0x0, 0xff, 1, 2, -1.0f, 0.0f },
+	{ 21, 25, 15, 15, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 22, 25, 15, 15, 0x0, 0xff, 1, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port lethal_ipp_lethalenj[] = {

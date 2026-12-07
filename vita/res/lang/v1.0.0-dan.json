@@ -1,0 +1,15 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Details": "Detaljer",
+  "Author": "Forfatter",
+  "Minimum version": "Mindste version",
+  "Size": "Størrelse",
+  "Install": "Installer",
+  "Delete": "Slet",
+  "Delete %s?": "Slet %s?",
+  "No description": "Ingen beskrivelse"
+ }
+}

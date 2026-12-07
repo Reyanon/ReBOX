@@ -13,7 +13,8 @@
 #define K056832_PAGE_WIDTH 512
 #define K056832_PAGE_HEIGHT 256
 
-enum { K056832_BPP_4, K056832_BPP_5, K056832_BPP_6, K056832_BPP_8 };
+enum { K056832_BPP_4, K056832_BPP_5, K056832_BPP_6, K056832_BPP_8,
+       K056832_BPP_8LE };   // (charlayout8le: Lethal Enforcers, planes 0-3 from the ROM's second half)
 
 typedef struct k056832_s k056832_t;
 struct k056832_s {
@@ -32,6 +33,7 @@ struct k056832_s {
 	uint32_t rom_size;
 	int bpp, linemap_enabled, djmain_hack;
 	int num_gfx_banks;
+	int ext_linescroll;   // (set_ext_linescroll(true): the scroll data always from the external linescroll page)
 };
 
 void k056832_init(k056832_t *k, const uint8_t *rom, uint32_t rom_size, int bpp, int big, int djmain_hack);

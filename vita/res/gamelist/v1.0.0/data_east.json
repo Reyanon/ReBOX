@@ -1,0 +1,45 @@
+{
+"name":"Data East",
+"order":2,
+"games":[
+{
+"rompath":"/roms/avengrgs.zip",
+"title":"Avengers In Galactic Storm (US/Europe 1.0)",
+"board":"DECO MLC",
+"publisher":"Data East Corporation",
+"year":"1995",
+"genre":"Fighter",
+"port":"DECO MLC",
+"marquee":"/marquee/avengrgs.png",
+"snap":"/snap/avengrgs.png",
+"video":"/video/avengrgs.mp4",
+"description":null
+},
+{
+"rompath":"/roms/lockload.zip",
+"title":"Locked 'n Loaded (World, Master-1 Version 0.0, 1994-11-17)",
+"board":"DECO 32",
+"publisher":"Data East Corporation",
+"year":"1994",
+"genre":"Shooter",
+"port":"DECO 32 Dragon Gun",
+"marquee":"/marquee/lockload.png",
+"snap":"/snap/lockload.png",
+"video":"/video/lockload.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tisland.zip",
+"title":"Treasure Island (Data East)",
+"board":"Classic",
+"publisher":"Data East Corporation",
+"year":"1981",
+"genre":"Maze",
+"port":"DECO Burger Time",
+"marquee":"/marquee/tisland.png",
+"snap":"/snap/tisland.png",
+"video":"/video/tisland.mp4",
+"description":null
+}
+]
+}

@@ -1,0 +1,48 @@
+{
+"name":"U.S. Games, Inc.",
+"order":100,
+"games":[
+{
+"rompath":"/roms/usgames.zip",
+"title":"Games V25.4X",
+"board":"usgames.cpp",
+"publisher":"U.S. Games, Inc.",
+"year":"1992",
+"genre":"Multiplay",
+"port":"usgames",
+"marquee":"/marquee/usgames.png",
+"snap":"/snap/usgames.png",
+"video":"/video/usgames.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/usg32.zip",
+"title":"Super Duper Casino (California V3.2)",
+"board":"usgames.cpp",
+"publisher":"U.S. Games, Inc.",
+"year":"1987",
+"genre":"Multiplay",
+"port":"usgames",
+"marquee":"/marquee/usg32.png",
+"snap":"/snap/usg32.png",
+"video":"/video/usg32.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/superten.zip",
+"title":"Super Ten V8.3",
+"board":"usgames.cpp",
+"publisher":"U.S. Games, Inc.",
+"year":"1988",
+"genre":"Multiplay",
+"port":"usgames",
+"marquee":"/marquee/superten.png",
+"snap":"/snap/superten.png",
+"video":"/video/superten.mp4",
+"description":null,
+"moved":true
+}
+]
+}

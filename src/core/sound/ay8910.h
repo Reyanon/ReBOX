@@ -95,6 +95,8 @@ uint8_t ay8910_data_r(ay8910_t *ay);
 void ay8910_write(ay8910_t *ay, int offset, uint8_t data);   // MAME address_data_w: offset bit 0 = data
 // advance by input clocks; the produced mono samples are added to out[] (at most max); returns the count produced
 int ay8910_render(ay8910_t *ay, uint32_t clocks, int32_t *out, int max);
+// ay8910_render's path for a silent chip (every channel at a fixed volume of 0) on (1, the default) or off: the same results
+extern int ay8910_fast_silent;
 uint32_t ay8910_state_size(void);
 // MAME set_resistors_load (the separate outputs' tables; call after ay8910_init)
 void ay8910_set_res_loads(ay8910_t *ay, double r0, double r1, double r2);

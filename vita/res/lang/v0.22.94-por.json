@@ -1,0 +1,11 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Board Maker": "Fabricante da placa",
+  "Game Maker": "Fabricante do jogo",
+  "Others": "Outros",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Como a lista é agrupada: máquina, fabricante da placa, ano, género, editora ou todos os jogos"
+ }
+}

@@ -278,10 +278,10 @@ static const rbx_ipt_field konamigv_ipf_kdeadeye[] = {
 	{ 0x8000, 0x8000, RBX_IPT_UNKNOWN, 1, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamigv_ipa_kdeadeye[] = {
-	{ 27, 100, 5, 5, 0x4c, 0x1bb, 0 },
-	{ 28, 100, 5, 5, 0x0, 0xef, 0 },
-	{ 29, 100, 5, 5, 0x4c, 0x1bb, 0 },
-	{ 30, 100, 5, 5, 0x0, 0xef, 0 },
+	{ 27, 100, 5, 5, 0x4c, 0x1bb, 0, 1, 1.0f, 0.0f },
+	{ 28, 100, 5, 5, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
+	{ 29, 100, 5, 5, 0x4c, 0x1bb, 0, 1, 1.0f, 0.0f },
+	{ 30, 100, 5, 5, 0x0, 0xef, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigv_ipp_kdeadeye[] = {

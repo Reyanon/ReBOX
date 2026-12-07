@@ -126,7 +126,9 @@ static uint16_t gun_r(int axis)
 static void update_gun(void)
 {
 	for (int axis = 0; axis < 2; axis++) {
-		int v = s_gun[axis] + rbx_analog(1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
+		int v;
+		if (!rbx_gun_abs(1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X, &v))   // (the frontend's aim, else its moves)
+			v = s_gun[axis] + rbx_analog(1, axis ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
 		s_gun[axis] = v < 0 ? 0 : v > 255 ? 255 : v;
 	}
 }

@@ -21,6 +21,8 @@
 #define m68k_cycles_run snd_m68k_cycles_run
 #define m68k_end_timeslice snd_m68k_end_timeslice
 #define m68k_execute snd_m68k_execute
+#define m68k_execute_grid snd_m68k_execute_grid
+#define m68k_execute_grid_whole snd_m68k_execute_grid_whole
 #define m68k_get_context snd_m68k_get_context
 #define m68k_get_reg snd_m68k_get_reg
 #define m68k_init snd_m68k_init
@@ -2039,4 +2041,5 @@
 #define m68k_set_mame_timing snd_m68k_set_mame_timing
 #define m68k_add_int_cycles snd_m68k_add_int_cycles
 #define m68ki_mame_timing snd_m68ki_mame_timing
+#define m68ki_mame_shift020 snd_m68ki_mame_shift020
 #endif

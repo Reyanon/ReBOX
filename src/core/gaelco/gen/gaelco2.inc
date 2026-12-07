@@ -1138,10 +1138,10 @@ static const rbx_ipt_field gaelco2_ipf_bang[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 0, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog gaelco2_ipa_bang[] = {
-	{ 10, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 11, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 12, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 13, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 10, 50, 8, 8, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 11, 50, 8, 8, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 12, 50, 8, 8, 0x0, 0xff, 0, 2, 1.0f, -0.025f },
+	{ 13, 50, 8, 8, 0x0, 0xff, 0, 2, 1.0f, -0.025f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port gaelco2_ipp_bang[] = {

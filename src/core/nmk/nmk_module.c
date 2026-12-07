@@ -4,11 +4,14 @@
 #include "../rbx_module.h"
 
 #include "gen/nmk16.inc"
+#include "gen/quizdna.inc"
 
 extern const rbx_driver rbx_drv_nmk16;
+extern const rbx_driver rbx_drv_quizdna;
 
 static const rbx_board_tab s_boards[] = {
 	{ nmk16_games, NMK16_GAME_COUNT, &rbx_drv_nmk16 },
+	{ quizdna_games, QUIZDNA_GAME_COUNT, &rbx_drv_quizdna },
 };
 
 static const char *const s_groups[] = { "NMK16" };

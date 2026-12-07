@@ -17,6 +17,7 @@
 #define SH_FLAGS (SH_M | SH_Q | SH_I | SH_S | SH_T)
 
 #define SH2_AM   0xc7ffffffu
+#define PAGE(a) (((a) >> SH2_PAGE_SHIFT) & (SH2_PAGES - 1))
 
 // FRT / FTCSR bits (sh7604.h)
 #define ICF   0x80
@@ -35,6 +36,21 @@
 #define UNLIKELY(x) (x)
 #define SH2_INLINE  static inline
 #define SH2_NOINLINE static
+#endif
+
+// the JIT (sh2_jit.inc, ADR-375): ARM hosts only. Pages with translated code in host memory lose their write table
+// entry; their writes come to s2j_write (the CPU's, the DMA's, the idle hook's) through the paths below
+#if defined(__arm__)
+#define SH2_JIT 1
+static uint16_t *s_s2j_hook;   // (by page: its hook slot + 1, 0 = not hooked; NULL = no page hooked)
+static void s2j_write(sh2_t *c, uint32_t a, uint32_t v, int size);
+static void s2j_invalidate(sh2_t *c);   // (the blocks thrown away, the hooked pages' write entries put back)
+static void s2j_forget(sh2_t *c);       // (the same, the CPU's tables not touched: sh2_init clears them)
+static uint8_t *s2j_hooked_host(const sh2_t *c, uint32_t pg);
+#define SH2_HOOK_W(a, v, size) do { if (UNLIKELY(s_s2j_hook != NULL) && s_s2j_hook[PAGE(a)]) { \
+	s2j_write(c, (a) & 0x07ffffff, (v), (size)); return; } } while (0)
+#else
+#define SH2_HOOK_W(a, v, size) do { } while (0)
 #endif
 
 static const int div_tab[4] = { 3, 5, 7, 0 };
@@ -120,7 +136,7 @@ SH2_NOINLINE uint32_t raw_slow_r32(sh2_t *c, uint32_t a)
 
 SH2_NOINLINE void raw_slow_w8(sh2_t *c, uint32_t a, uint8_t v)
 {
-	if (a < 0x08000000) { c->write8(c->user, a, v); return; }
+	if (a < 0x08000000) { SH2_HOOK_W(a, v, 1); c->write8(c->user, a, v); return; }
 	if (a >= 0x40000000 && a < 0xc0000000) return;
 	if (a >= 0xfffffe00) { int sh = (3 - (a & 3)) * 8; onchip_w(c, a & ~3u, (uint32_t)v << sh, 0xffu << sh); return; }
 	c->write8(c->user, a, v);
@@ -129,7 +145,7 @@ SH2_NOINLINE void raw_slow_w8(sh2_t *c, uint32_t a, uint8_t v)
 SH2_NOINLINE void raw_slow_w16(sh2_t *c, uint32_t a, uint16_t v)
 {
 	a &= ~1u;
-	if (a < 0x08000000) { c->write16(c->user, a, v); return; }
+	if (a < 0x08000000) { SH2_HOOK_W(a, v, 2); c->write16(c->user, a, v); return; }
 	if (a >= 0x40000000 && a < 0xc0000000) return;
 	if (a >= 0xfffffe00) { int sh = (a & 2) ? 0 : 16; onchip_w(c, a & ~3u, (uint32_t)v << sh, 0xffffu << sh); return; }
 	c->write16(c->user, a, v);
@@ -138,13 +154,12 @@ SH2_NOINLINE void raw_slow_w16(sh2_t *c, uint32_t a, uint16_t v)
 SH2_NOINLINE void raw_slow_w32(sh2_t *c, uint32_t a, uint32_t v)
 {
 	a &= ~3u;
-	if (a < 0x08000000) { c->write32(c->user, a, v); return; }
+	if (a < 0x08000000) { SH2_HOOK_W(a, v, 4); c->write32(c->user, a, v); return; }
 	if (a >= 0x40000000 && a < 0xc0000000) return;
 	if (a >= 0xfffffe00) { onchip_w(c, a, v, 0xffffffffu); return; }
 	c->write32(c->user, a, v);
 }
 
-#define PAGE(a) (((a) >> SH2_PAGE_SHIFT) & (SH2_PAGES - 1))
 
 // raw accesses (DMA): a < 0x08000000 goes through the page table
 SH2_INLINE uint8_t raw_r8(sh2_t *c, uint32_t a)
@@ -213,6 +228,7 @@ SH2_INLINE void WB(sh2_t *c, uint32_t a, uint32_t v)
 	if (LIKELY(CPU_FAST(a))) {
 		uint8_t *p = c->wr[PAGE(a)];
 		if (LIKELY(p != NULL)) { p[(a & 0xfff) ^ 3] = (uint8_t)v; return; }
+		SH2_HOOK_W(a, v, 1);
 		c->write8(c->user, a & 0x07ffffff, (uint8_t)v);
 		return;
 	}
@@ -223,6 +239,7 @@ SH2_INLINE void WW(sh2_t *c, uint32_t a, uint32_t v)
 	if (LIKELY(CPU_FAST(a))) {
 		uint8_t *p = c->wr[PAGE(a)];
 		if (LIKELY(p != NULL)) { *(uint16_t *)(p + ((a & 0xffe) ^ 2)) = (uint16_t)v; return; }
+		SH2_HOOK_W(a, v, 2);
 		c->write16(c->user, a & 0x07fffffe, (uint16_t)v);
 		return;
 	}
@@ -233,6 +250,7 @@ SH2_INLINE void WL(sh2_t *c, uint32_t a, uint32_t v)
 	if (LIKELY(CPU_FAST(a))) {
 		uint8_t *p = c->wr[PAGE(a)];
 		if (LIKELY(p != NULL)) { *(uint32_t *)(p + (a & 0xffc)) = v; return; }
+		SH2_HOOK_W(a, v, 4);
 		c->write32(c->user, a & 0x07fffffc, v);
 		return;
 	}
@@ -295,6 +313,9 @@ int sh2_map(sh2_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size, in
 	if ((start & 0xfff) || (end & 0xfff) != 0xfff || end < start || end > 0x07ffffff) return -1;
 	if (size == 0) size = end - start + 1;
 	if (size & 0xfff) return -1;
+#ifdef SH2_JIT
+	s2j_invalidate(c);   // (the blocks and the hooked pages go with the old map)
+#endif
 	for (uint32_t a = start, off = 0; ; a += 0x1000) {
 		uint8_t *p = mem ? (uint8_t *)mem + off : NULL;
 		if (!mem || readable) c->rd[PAGE(a)] = p;
@@ -1336,15 +1357,15 @@ SH2_NOINLINE uint32_t cpu_slow_r32(sh2_t *c, uint32_t a)
 }
 SH2_NOINLINE void cpu_slow_w8(sh2_t *c, uint32_t a, uint32_t v)
 {
-	if (CPU_FAST(a)) c->write8(c->user, a & 0x07ffffff, (uint8_t)v); else raw_slow_w8(c, a, (uint8_t)v);
+	if (CPU_FAST(a)) { SH2_HOOK_W(a, v, 1); c->write8(c->user, a & 0x07ffffff, (uint8_t)v); } else raw_slow_w8(c, a, (uint8_t)v);
 }
 SH2_NOINLINE void cpu_slow_w16(sh2_t *c, uint32_t a, uint32_t v)
 {
-	if (CPU_FAST(a)) c->write16(c->user, a & 0x07fffffe, (uint16_t)v); else raw_slow_w16(c, a, (uint16_t)v);
+	if (CPU_FAST(a)) { SH2_HOOK_W(a, v, 2); c->write16(c->user, a & 0x07fffffe, (uint16_t)v); } else raw_slow_w16(c, a, (uint16_t)v);
 }
 SH2_NOINLINE void cpu_slow_w32(sh2_t *c, uint32_t a, uint32_t v)
 {
-	if (CPU_FAST(a)) c->write32(c->user, a & 0x07fffffc, v); else raw_slow_w32(c, a, v);
+	if (CPU_FAST(a)) { SH2_HOOK_W(a, v, 4); c->write32(c->user, a & 0x07fffffc, v); } else raw_slow_w32(c, a, v);
 }
 
 // threaded dispatch: every opcode maps (s_disp, built once) to one handler of this list; each handler ends with its
@@ -1603,26 +1624,55 @@ static void build_disp(const void *const *lab)
 #define NEXT() do { \
 	if (UNLIKELY(tirq)) goto irq_check; \
 	if (UNLIKELY(--icount <= 0)) goto out; \
+	JX(); \
 	FETCH(); pc += 2; goto *s_disp.lab[s_disp.tab[op]]; } while (0)
 // the end of a branch (a delay slot may be pending: no interrupt before it)
 #define NEXT_BR() do { \
 	if (UNLIKELY(tirq) && !delay) goto irq_check; \
 	if (UNLIKELY(--icount <= 0)) goto out; \
+	JX_SLOT(); \
 	DISPATCH(); } while (0)
+
+// the JIT's run loop (sh2_jit.inc): with entry != 0 the interpreter leaves at its next instruction boundary after a
+// taken transfer (a taken BT / BF, a delayed transfer's slot, the interrupt test), the pc there, no delay slot pending
+#ifdef SH2_JIT
+#define JX() do { if (UNLIKELY(jxn)) { SYNC(); return 1; } } while (0)
+#define JX_SLOT() do { if (UNLIKELY(jx) && delay) jxn = 1; } while (0)
+#define JX_TAKEN() do { jxn = jx; } while (0)
+#else
+#define JX() do { } while (0)
+#define JX_SLOT() do { } while (0)
+#define JX_TAKEN() do { } while (0)
+#endif
 
 #define SH2_LAB(n) &&L_##n,
 
-static void run(sh2_t *c)
+// entry 0: a slice's start (on to its end); 1: on at c->pc for the JIT (leaving as above); 2: the same, the interrupt
+// test of the instruction just done first (c->icount before its cycle, as the interpreter's irq_check has it).
+// Returns 0 at the slice's end, 1 when it left for the JIT
+static int run(sh2_t *c, int entry)
 {
 	static const void *const lab[H_COUNT] = { SH2_OPLIST(SH2_LAB) };
 	uint32_t pc, delay, tirq, op;
 	int32_t icount;
 	uint32_t ftag;
 	uintptr_t fptr;
+#ifdef SH2_JIT
+	const int jx = entry != 0;
+	int jxn = 0;
+#else
+	(void)entry;
+#endif
 
 	if (UNLIKELY(!s_disp_ok))
 		build_disp(lab);
 	RELOAD();
+#ifdef SH2_JIT
+	if (entry == 2)
+		goto irq_check;
+	if (jx && delay)   // (a slot pending: on to the transfer's target)
+		jxn = 1;
+#endif
 
 	// an interrupt raised between slices (an event, a DMA end): taken before the first instruction, as MAME's DRC
 	// entry does
@@ -1638,11 +1688,17 @@ irq_check:
 	c->test_irq = 0;
 	tirq = 0;
 	if (UNLIKELY(--icount <= 0)) goto out;
+#ifdef SH2_JIT
+	if (jx) {
+		SYNC();
+		return 1;
+	}
+#endif
 	DISPATCH();
 
 out:
 	SYNC();
-	return;
+	return 0;
 
 	// ---- 0xxx
 L_STC_SR:   RN = c->sr; NEXT();                                                    // STC SR,Rn
@@ -1861,6 +1917,7 @@ L_BT:                                                                           
 	if (c->sr & SH_T) {
 		pc = pc + SEXT8(op) * 2 + 2;
 		icount -= 2;
+		JX_TAKEN();
 		if (UNLIKELY(pc == c->idle_pc[0] || pc == c->idle_pc[1] || pc == c->idle_pc[2] || pc == c->idle_pc[3]))   // (the driver's idle loop: it may skip whole rounds)
 			CALL(c->idle(c));
 	}
@@ -1869,6 +1926,7 @@ L_BF:                                                                           
 	if (!(c->sr & SH_T)) {
 		pc = pc + SEXT8(op) * 2 + 2;
 		icount -= 2;
+		JX_TAKEN();
 		if (UNLIKELY(pc == c->idle_pc[0] || pc == c->idle_pc[1] || pc == c->idle_pc[2] || pc == c->idle_pc[3]))
 			CALL(c->idle(c));
 	}
@@ -1946,6 +2004,10 @@ L_MOVL_I:   { uint32_t v; RD32(v, ((pc + 2) & ~3u) + (op & 0xff) * 4); RN = v; }
 L_MOVI:     RN = SEXT8(op); NEXT();                                                // MOV #imm,Rn
 }
 
+#ifdef SH2_JIT
+#include "sh2_jit.inc"
+#endif
+
 /***************************************************************************
     execute
 ***************************************************************************/
@@ -1971,6 +2033,9 @@ int sh2_execute(sh2_t *c, int cycles)
 	if (cycles > 0)
 		c->target += cycles;
 	c->abort_slice = 0;
+#ifdef SH2_JIT
+	const int jit = s2j_enabled(c);
+#endif
 
 	while (c->total_cycles < c->target && !c->abort_slice) {
 		int64_t stop = next_event(c);
@@ -1989,7 +2054,12 @@ int sh2_execute(sh2_t *c, int cycles)
 			c->slice_end = stop;
 			c->icount = (int32_t)(stop - c->total_cycles);
 			c->running = 1;
-			run(c);
+#ifdef SH2_JIT
+			if (jit)
+				s2j_run(c);
+			else
+#endif
+				run(c, 0);
 			c->running = 0;
 			c->total_cycles = c->slice_end - c->icount;
 		}
@@ -2035,6 +2105,9 @@ static void cheat_wr(void *x, uint32_t a, uint8_t v) { sh2_write8((sh2_t *)x, a,
 void sh2_init(sh2_t *c)
 {
 	rbx_cheat_offer("sh2", cheat_rd, cheat_wr, c, 1, 1);
+#ifdef SH2_JIT
+	s2j_forget(c);
+#endif
 	memset(c, 0, sizeof(*c));
 	c->read8 = dummy_r8; c->read16 = dummy_r16; c->read32 = dummy_r32;
 	c->write8 = dummy_w8; c->write16 = dummy_w16; c->write32 = dummy_w32;
@@ -2047,6 +2120,9 @@ void sh2_init(sh2_t *c)
 
 void sh2_reset(sh2_t *c)
 {
+#ifdef SH2_JIT
+	s2j_invalidate(c);   // (the board clears its memory)
+#endif
 	if (!c->read8) c->read8 = dummy_r8;
 	if (!c->read16) c->read16 = dummy_r16;
 	if (!c->read32) c->read32 = dummy_r32;
@@ -2099,8 +2175,30 @@ void sh2_reset(sh2_t *c)
 
 void sh2_post_load(sh2_t *c)
 {
+#ifdef SH2_JIT
+	s2j_invalidate(c);   // (the memory loaded under the blocks)
+#endif
 	c->running = 0;
 	c->abort_slice = 0;
 	c->fetch_page = ~0u;
 	c->fetch_base = NULL;
+}
+
+uint8_t *sh2_wr_host(const sh2_t *c, uint32_t a)
+{
+	const uint32_t pg = PAGE(a);
+	if (c->wr[pg])
+		return c->wr[pg];
+#ifdef SH2_JIT
+	return s2j_hooked_host(c, pg);
+#else
+	return NULL;
+#endif
+}
+
+void sh2_release(void)
+{
+#ifdef SH2_JIT
+	s2j_release();
+#endif
 }

@@ -722,10 +722,10 @@ static const rbx_ipt_field namconb1_ipf_gunbulet[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 6, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog namconb1_ipa_gunbulet[] = {
-	{ 12, 50, 4, 4, 0x0, 0xff, 0 },
-	{ 13, 50, 4, 4, 0x0, 0xff, 0 },
-	{ 14, 50, 4, 4, 0x0, 0xff, 0 },
-	{ 15, 50, 4, 4, 0x0, 0xff, 0 },
+	{ 12, 50, 4, 4, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 13, 50, 4, 4, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 14, 50, 4, 4, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 15, 50, 4, 4, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namconb1_ipp_gunbulet[] = {

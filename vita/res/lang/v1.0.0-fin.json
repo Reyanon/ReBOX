@@ -1,0 +1,15 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Details": "Tiedot",
+  "Author": "Tekijä",
+  "Minimum version": "Vähimmäisversio",
+  "Size": "Koko",
+  "Install": "Asenna",
+  "Delete": "Poista",
+  "Delete %s?": "Poistetaanko %s?",
+  "No description": "Ei kuvausta"
+ }
+}

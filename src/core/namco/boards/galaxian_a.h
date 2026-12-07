@@ -64,4 +64,41 @@ void galsnd_pitch_w(galsnd_t *g, uint8_t data);
 // n samples added to out[]
 void galsnd_render(galsnd_t *g, int32_t *out, int n);
 
+// ---- Hoei Space Battle (sbhoei_discrete): three noise channels (RCDISC5 + band pass, the noise latched at 2V, 128H
+// and 4V+8V), the fire circuit and the pitch counter, the mixer's two switched resistors
+typedef struct {
+	uint8_t noise_en[3], fire, vol[2], pitch;   // (noise_en: NOISE_1, NOISE_2, NOISE_3)
+	uint8_t lfsr_fb, sq_ff[3], dff_clk[3], dff_q[3];
+	uint32_t lfsr, lfsr_acc, note_frac;
+	int32_t note_c1, note_c2;
+	double sq_left[3];
+	float rc_vcap[3];          // (NODE_155, NODE_202, NODE_207)
+	float bp[3][4];            // (x1, x2, y1, y2 of NODE_157, NODE_204, NODE_203)
+	float fire_rc;
+	galsnd_555_t fire555;
+	float fire_vcap;
+	float mix_c[4];
+	float amp_c;
+} galsnd_sb_state_t;
+
+typedef struct {
+	galsnd_sb_state_t s;       // (saved)
+	float dt, inv_dt;
+	double sdt, sq_half[3];
+	int note_clocks;
+	uint32_t lfsr_step;
+	float e_rc[3], bp_a1[3], bp_a2[3], bp_b0[3], bp_rtot[3], bp_r1[3], bp_r2[3];
+	float fire_t_chg, fire_t_dis, fire_e_chg, fire_e_dis, e_fire_rc, e_fire;
+	float e_mix[4], e_amp;
+	float out_gain;
+} galsnd_sb_t;
+
+#define GALSND_SB_STATE_SIZE ((uint32_t)sizeof(galsnd_sb_state_t))
+
+void galsnd_sb_init(galsnd_sb_t *g, double rate, float gain);
+void galsnd_sb_reset(galsnd_sb_t *g);
+// the writes: 0-2 NOISE_1-3 enable, 3 FIRE, 4-5 VOL1-2 (bit 0), 6 the pitch latch
+void galsnd_sb_w(galsnd_sb_t *g, int which, uint8_t data);
+void galsnd_sb_render(galsnd_sb_t *g, int32_t *out, int n);
+
 #endif

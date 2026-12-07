@@ -7,8 +7,9 @@
 // paints the card into a texture of its own and places the cards with the GPU (rbx_video_strips, as the folder
 // browser), so the page moves at the display's rate: a drag scrolls with the finger and goes on with inertia (a soft
 // stop past the ends), the view eases to keep the card in focus in sight. L / R, the footer's buttons or a sideways
-// swipe turn the page; nothing more is read at a page's end. A card's confirm asks, downloads the zip to
-// themes/<id>.zip with a progress window and offers to use the theme at once.
+// swipe turn the page; nothing more is read at a page's end. A card shows the theme's author and size; its confirm
+// opens the theme's page (ts_detail): Install downloads the zip to themes/<id>.zip with a progress window and offers to
+// use the theme at once, Delete takes an installed theme off.
 
 #include <psp2/kernel/threadmgr.h>
 #include "frontend/storelist.h"
@@ -20,7 +21,7 @@
 #define TS_PER_PAGE 10
 #define TS_COLS     4
 #define TS_CW       212                    // a card's texture: the card, and round it the focus ring's room
-#define TS_CH       156
+#define TS_CH       176
 #define TS_RING     4
 #define TS_GAP      8                      // between two textures (the cards 16 apart)
 #define TS_X0       ((SCREEN_W - TS_COLS * TS_CW - (TS_COLS - 1) * TS_GAP) / 2)
@@ -45,22 +46,22 @@ static volatile int s_ts_gen, s_ts_first, s_ts_need[TS_PER_PAGE];   // the page 
 static volatile int s_ts_hand = -1, s_ts_hand_gen, s_ts_hand_ok;   // a picture handed over (card, page, read or not)
 static uint8_t *s_ts_thumb;                   // its pixels (TS_PW x TS_PH RGBA)
 
-// a picture made card-sized: it fills the box, the part past it cut evenly (each pixel the mean of its source area;
+// a picture made dw x dh: it fills the box, the part past it cut evenly (each pixel the mean of its source area;
 // see-through parts over black)
-static void ts_scale(const uint8_t *src, int sw, int sh, uint8_t *dst)
+static void ts_scale_to(const uint8_t *src, int sw, int sh, uint8_t *dst, int dw, int dh)
 {
 	int cw = sw, ch = sh, cx = 0, cy = 0;
-	if ((long long)sw * TS_PH > (long long)sh * TS_PW) {
-		cw = (int)((long long)sh * TS_PW / TS_PH);
+	if ((long long)sw * dh > (long long)sh * dw) {
+		cw = (int)((long long)sh * dw / dh);
 		cx = (sw - cw) / 2;
 	} else {
-		ch = (int)((long long)sw * TS_PH / TS_PW);
+		ch = (int)((long long)sw * dh / dw);
 		cy = (sh - ch) / 2;
 	}
-	for (int y = 0; y < TS_PH; y++) {
-		const int y0 = cy + y * ch / TS_PH, y1e = cy + (y + 1) * ch / TS_PH, y1 = y1e > y0 ? y1e : y0 + 1;
-		for (int x = 0; x < TS_PW; x++) {
-			const int x0 = cx + x * cw / TS_PW, x1e = cx + (x + 1) * cw / TS_PW, x1 = x1e > x0 ? x1e : x0 + 1;
+	for (int y = 0; y < dh; y++) {
+		const int y0 = cy + y * ch / dh, y1e = cy + (y + 1) * ch / dh, y1 = y1e > y0 ? y1e : y0 + 1;
+		for (int x = 0; x < dw; x++) {
+			const int x0 = cx + x * cw / dw, x1e = cx + (x + 1) * cw / dw, x1 = x1e > x0 ? x1e : x0 + 1;
 			unsigned r = 0, g = 0, b = 0, n = 0;
 			for (int yy = y0; yy < y1 && yy < sh; yy++) {
 				const uint8_t *s = src + ((size_t)yy * sw + x0) * 4;
@@ -71,7 +72,7 @@ static void ts_scale(const uint8_t *src, int sw, int sh, uint8_t *dst)
 					n++;
 				}
 			}
-			uint8_t *d = dst + ((size_t)y * TS_PW + x) * 4;
+			uint8_t *d = dst + ((size_t)y * dw + x) * 4;
 			n = n ? n * 255 : 1;
 			d[0] = (uint8_t)(r / n);
 			d[1] = (uint8_t)(g / n);
@@ -79,6 +80,20 @@ static void ts_scale(const uint8_t *src, int sw, int sh, uint8_t *dst)
 			d[3] = 0xFF;
 		}
 	}
+}
+static void ts_scale(const uint8_t *src, int sw, int sh, uint8_t *dst)
+{
+	ts_scale_to(src, sw, sh, dst, TS_PW, TS_PH);
+}
+
+static void ts_size_text(unsigned bytes, char *out, size_t n)   // "1.4 MB", "620 KB"
+{
+	if (!bytes)
+		snprintf(out, n, "-");
+	else if (bytes >= 1024u * 1024u)
+		snprintf(out, n, "%.1f MB", bytes / (1024.0 * 1024.0));
+	else
+		snprintf(out, n, "%u KB", (bytes + 1023u) / 1024u);
 }
 
 // (the thread) the picture of item it, card-sized into s_ts_thumb; 0 when there is none or it could not be read
@@ -254,12 +269,24 @@ static void ts_card(int i, const rbx_store_item *it)
 		rrect(c, x, y, w, h, h / 2, (th->sel & 0x00FFFFFFu) | 0xF0000000u);
 		ui_text(c, x + 9, y + 16, UI_RGBA(0x14, 0x14, 0x18, 0xFF), 0.7f, m);
 	}
-	// the title under the picture: centred, or from the left and cut when it is too long
-	const int tw = ui_text_width(0.9f, it->title), ty = py + TS_PH + 25;
+	// the title under the picture: centred, or from the left and cut when it is too long; under it the author and the
+	// size (user 12-07)
+	const int tw = ui_text_width(0.9f, it->title), ty = py + TS_PH + 24;
 	if (tw <= bw - 16)
 		ui_text(c, bx + (bw - tw) / 2, ty, COL_TEXT, 0.9f, it->title);
 	else
 		ui_text_clip(c, bx + 8, ty, COL_TEXT, 0.9f, it->title, bx + 8, bx + bw - 8);
+	char sz[24], sub[96];
+	ts_size_text(it->size, sz, sizeof(sz));
+	if (it->author[0])
+		snprintf(sub, sizeof(sub), "%s  |  %s", it->author, sz);
+	else
+		snprintf(sub, sizeof(sub), "%s", sz);
+	const int sw = ui_text_width(0.7f, sub);
+	if (sw <= bw - 16)
+		ui_text(c, bx + (bw - sw) / 2, ty + 20, COL_DIM, 0.7f, sub);
+	else
+		ui_text_clip(c, bx + 8, ty + 20, COL_DIM, 0.7f, sub, bx + 8, bx + bw - 8);
 	ui_commit_to(c, s_ts_tex[i]);
 }
 
@@ -341,7 +368,7 @@ static void ts_paint(UiCanvas *c, int state, int n, int page, int pages, TsBtn *
 	const int band0 = TS_Y1 + 8, h = 28, top = band0 + (SCREEN_H - band0 - h) / 2, y = top + h / 2 + 6;
 	int x = 40 - 8;
 	struct { int key, act, dim; const char *label; } b[4] = {
-		{ ok_key, TSA_OPEN, 0, "Download" }, { back_key, TSA_BACK, 0, "Back" },
+		{ ok_key, TSA_OPEN, 0, "Details" }, { back_key, TSA_BACK, 0, "Back" },
 		{ 'L', TSA_PREV, page <= 0, "< Prev" }, { 'R', TSA_NEXT, page >= pages - 1, "Next >" } };
 	for (int i = 0; i < 4; i++) {
 		if ((b[i].act == TSA_OPEN && (state != TS_READY || !n)) || ((b[i].act == TSA_PREV || b[i].act == TSA_NEXT) && pages < 2))
@@ -496,6 +523,237 @@ static void ts_apply(const char *id)
 	s_changed = 1;
 	s_drawn_h = 0;
 	RBX_LOG("store: theme %s in use", id);
+}
+
+// a theme taken off: themes/<id>.zip, and the folder themes/<id>/ when it was unpacked
+static void ts_rmtree(const char *path)
+{
+	const SceUID d = sceIoDopen(path);
+	if (d >= 0) {
+		SceIoDirent e;
+		while (sceIoDread(d, &e) > 0) {
+			if (!strcmp(e.d_name, ".") || !strcmp(e.d_name, ".."))
+				continue;
+			char p[256];
+			snprintf(p, sizeof(p), "%s/%s", path, e.d_name);
+			if (SCE_S_ISDIR(e.d_stat.st_mode))
+				ts_rmtree(p);
+			else
+				sceIoRemove(p);
+		}
+		sceIoDclose(d);
+	}
+	sceIoRmdir(path);
+}
+static void ts_remove(const char *id)
+{
+	if (!id[0] || id[0] == '.' || strchr(id, '/'))
+		return;
+	char p[128];
+	SceIoStat st;
+	snprintf(p, sizeof(p), TS_DIR "%s.zip", id);
+	sceIoRemove(p);
+	snprintf(p, sizeof(p), TS_DIR "%s", id);
+	if (sceIoGetstat(p, &st) >= 0 && SCE_S_ISDIR(st.st_mode))
+		ts_rmtree(p);
+	s_lt_count = 0;   // (Settings > Theme lists it no more)
+	if (!strcasecmp(g_settings.layout, id)) {   // (the theme in use: back to the default one)
+		g_settings.layout[0] = 0;
+		s_lt = rbx_lt();
+		s_changed = 1;
+		s_drawn_h = 0;
+	}
+	RBX_LOG("store: theme %s removed", id);
+}
+
+// ---- a theme's page (user 12-07): on the left its picture, author, oldest version and size, on the right its
+// description, at the bottom Install (Delete when it is installed) and Back
+#define TD_PX 40
+#define TD_PY 84
+#define TD_PW 400
+#define TD_PH 225
+#define TD_RX 480
+#define TD_RW (SCREEN_W - TD_RX - 40)
+static void td_paint(UiCanvas *c, const rbx_store_item *it, const uint8_t *pic, int inst, TsBtn *bt, int *nbt, int ok_key,
+                     int back_key)
+{
+	const Theme *th = theme();
+	ui_fill_rows(c, theme_rows(0), 0, 0, SCREEN_W, SCREEN_H);
+	ui_rect(c, 0, 0, SCREEN_W, TS_Y0 - 12, (th->band & 0x00FFFFFFu) | 0x90000000u);
+	ui_rect(c, 0, TS_Y0 - 12, SCREEN_W, 2, (th->edge & 0x00FFFFFFu) | 0xB0000000u);
+	ui_rect(c, 0, TS_Y1 + 8, SCREEN_W, SCREEN_H - TS_Y1 - 8, (th->band & 0x00FFFFFFu) | 0x90000000u);
+	ui_rect(c, 0, TS_Y1 + 6, SCREEN_W, 2, (th->edge & 0x00FFFFFFu) | 0xB0000000u);
+	for (int k = 0; k < 4; k++)
+		rrect(c, 40 + (k & 1) * 16, 18 + (k >> 1) * 13, 13, 10, 3, k ? th->toggle_on : COL_SEL);
+	ui_text_clip(c, 84, 38, COL_TEXT, 1.0f, it->title, 84, SCREEN_W - 260);
+	{
+		const char *m = T("Theme Store");
+		ui_text(c, SCREEN_W - 40 - ui_text_width(0.85f, m), 38, COL_DIM, 0.85f, m);
+	}
+	// the picture
+	rrect(c, TD_PX - 4, TD_PY - 4, TD_PW + 8, TD_PH + 8, 10, (th->band & 0x00FFFFFFu) | 0xE8000000u);
+	if (pic) {
+		uint32_t *px = ui_pixels(c);
+		for (int y = 0; y < TD_PH; y++) {
+			uint32_t *row = px + (size_t)(TD_PY + y) * SCREEN_W + TD_PX;
+			const uint8_t *s = pic + (size_t)y * TD_PW * 4;
+			for (int x = 0; x < TD_PW; x++)
+				row[x] = (uint32_t)s[x * 4] | ((uint32_t)s[x * 4 + 1] << 8) | ((uint32_t)s[x * 4 + 2] << 16) | 0xFF000000u;
+		}
+		ui_touch_rect(c, TD_PX, TD_PY, TD_PW, TD_PH);
+	} else {
+		rrect(c, TD_PX, TD_PY, TD_PW, TD_PH, 8, UI_RGBA(0, 0, 0, 0x60));
+		const char *m = T("No preview");
+		ui_text(c, TD_PX + (TD_PW - ui_text_width(0.9f, m)) / 2, TD_PY + TD_PH / 2 + 6, COL_DIM, 0.9f, m);
+	}
+	if (inst) {
+		const char *m = T("Installed");
+		const int w = ui_text_width(0.75f, m) + 20, h = 24, x = TD_PX + TD_PW - w - 8, y = TD_PY + 8;
+		rrect(c, x, y, w, h, h / 2, (th->sel & 0x00FFFFFFu) | 0xF0000000u);
+		ui_text(c, x + 10, y + 17, UI_RGBA(0x14, 0x14, 0x18, 0xFF), 0.75f, m);
+	}
+	// author, oldest version, size
+	char sz[24];
+	ts_size_text(it->size, sz, sizeof(sz));
+	const char *lab[3] = { T("Author"), T("Minimum version"), T("Size") };
+	const char *val[3] = { it->author[0] ? it->author : "-", it->minver[0] ? it->minver : "-", sz };
+	for (int i = 0; i < 3; i++) {
+		const int y = TD_PY + TD_PH + 40 + i * 30;
+		ui_text(c, TD_PX, y, COL_DIM, 0.85f, lab[i]);
+		ui_text_clip(c, TD_PX + 190, y, COL_TEXT, 0.85f, val[i], TD_PX + 190, TD_PX + TD_PW);
+	}
+	// the description, word-wrapped, cut at the footer
+	{
+		const char *q = it->desc[0] ? it->desc : T("No description");
+		const uint32_t col = it->desc[0] ? COL_TEXT : COL_DIM;
+		for (int y = TD_PY + 16; *q && y <= TS_Y1 - 4; y += 26) {
+			char line[200];
+			int take = 0, last_sp = -1;
+			while (q[take] && q[take] != '\n' && take < (int)sizeof(line) - 1) {
+				line[take] = q[take];
+				line[take + 1] = 0;
+				if (q[take] == ' ')
+					last_sp = take;
+				if (ui_text_width(0.85f, line) > TD_RW) {
+					if (last_sp > 0)
+						take = last_sp;
+					else
+						while (take > 1 && ((unsigned char)q[take] & 0xC0) == 0x80)   // (not inside a UTF-8 letter)
+							take--;
+					break;
+				}
+				take++;
+			}
+			snprintf(line, sizeof(line), "%.*s", take, q);
+			ui_text(c, TD_RX, y, col, 0.85f, line);
+			q += take;
+			while (*q == ' ' || *q == '\n')
+				q++;
+		}
+	}
+	// the footer: Install / Delete, Back
+	const int band0 = TS_Y1 + 8, h = 28, top = band0 + (SCREEN_H - band0 - h) / 2;
+	const char *l1 = inst ? T("Delete") : T("Install"), *l2 = T("Back");
+	const int w1 = ts_pill_w(ok_key, l1), w2 = ts_pill_w(back_key, l2);
+	int x = (SCREEN_W - w1 - 12 - w2) / 2;
+	*nbt = 0;
+	ts_pill(c, x, top, h, ok_key, l1, 0);
+	bt[(*nbt)++] = (TsBtn){ x, band0, x + w1, SCREEN_H, TSA_OPEN };
+	x += w1 + 12;
+	ts_pill(c, x, top, h, back_key, l2, 0);
+	bt[(*nbt)++] = (TsBtn){ x, band0, x + w2, SCREEN_H, TSA_BACK };
+}
+
+// the page of item it (card i of the page) until Back
+static void ts_detail(const rbx_store_item *it, int card, int ok_key, int back_key, uint32_t ok, uint32_t back)
+{
+	UiCanvas *c = s_cv;
+	uint8_t *pic = NULL;
+	if (s_ts_have[card] == 1) {   // (its picture is in the cache: read again at the page's size)
+		char path[128];
+		int w = 0, h = 0;
+		snprintf(path, sizeof(path), TS_CACHE "%s.png", it->tag);
+		uint8_t *px = rbx_video_load_png(path, &w, &h);
+		if (px && w > 0 && h > 0 && (pic = (uint8_t *)malloc((size_t)TD_PW * TD_PH * 4)) != NULL)
+			ts_scale_to(px, w, h, pic, TD_PW, TD_PH);
+		free(px);
+	}
+	rbx_video_strips(NULL, 0, 0, 0);   // (the cards hidden under the page)
+	TsBtn bt[2];
+	int nbt = 0, painted = 0, done = 0, t_down = 0, t_x0 = 0, t_y0 = 0;
+	uint32_t prev = 0xffffffffu;
+	for (unsigned fr = 0; !done; fr++) {
+		if (!painted) {
+			td_paint(c, it, pic, s_ts_inst[card], bt, &nbt, ok_key, back_key);
+			ui_commit(c);
+			painted = 1;
+		}
+		SceCtrlData pad;
+		re_pad_poll();
+		re_pad_read_all(&pad);
+		const uint32_t b = pad.buttons | rbx_testpad_step(), pr = b & ~prev;
+		prev = b;
+		int act = 0;
+		if (pr & ok)
+			act = TSA_OPEN;
+		else if (pr & (back | SCE_CTRL_START))
+			act = TSA_BACK;
+		int tx[6], ty[6];
+		if (touch_read(tx, ty)) {
+			if (!t_down) {
+				t_down = 1;
+				t_x0 = tx[0];
+				t_y0 = ty[0];
+			}
+		} else if (t_down) {
+			t_down = 0;
+			for (int i = 0; i < nbt; i++)
+				if (t_x0 >= bt[i].x0 && t_x0 < bt[i].x1 && t_y0 >= bt[i].y0 && t_y0 < bt[i].y1)
+					act = bt[i].act;
+		}
+		if (act == TSA_BACK)
+			done = 1;
+		else if (act == TSA_OPEN) {
+			char line[160];
+			if (s_ts_inst[card]) {
+				snprintf(line, sizeof(line), T("Delete %s?"), it->title);
+				if (ts_ask(line, T("Delete"), T("Cancel"), ok_key, back_key, ok, back)) {
+					ts_remove(it->id);
+					s_ts_inst[card] = ts_installed(it);
+				}
+			} else {
+				char dest[128];
+				snprintf(dest, sizeof(dest), TS_DIR "%s.zip", it->id);
+				s_ts_dl_title = it->title;
+				ts_progress("Downloading", 0);
+				const char *err = rbx_http_download(it->zip, dest, "PK", ts_progress);
+				RBX_LOG("store: %s to %s: %s", it->zip, dest, err ? err : "done");
+				ts_dlg_hide();
+				if (err) {
+					snprintf(line, sizeof(line), T("Download failed: %s"), T(err));
+					ts_ask(line, NULL, T("Close"), ok_key, back_key, ok, back);
+				} else {
+					s_lt_count = 0;   // (Settings > Theme lists it)
+					s_ts_inst[card] = 1;
+					td_paint(c, it, pic, 1, bt, &nbt, ok_key, back_key);
+					ui_commit(c);
+					if (ts_ask(T("Installed. Choose it in Settings > Theme."), T("Apply now"), T("Close"), ok_key, back_key, ok,
+						back))
+						ts_apply(it->id);
+				}
+			}
+			ts_dlg_hide();
+			prev = 0xffffffffu;   // (the button that closed the window, still down)
+			t_down = 0;
+			painted = 0;
+		}
+		shot_check(c);
+		rbx_video_present();
+		if ((fr & 31) == 0)
+			sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+	}
+	free(pic);
+	ts_card(card, it);   // ("Installed" as it is now)
 }
 
 static void theme_store(void)
@@ -718,39 +976,9 @@ static void theme_store(void)
 				slide = act == TSA_NEXT ? 90.0f : -90.0f;
 				gen_drawn = -1;
 			}
-		} else if (act == TSA_OPEN && state == TS_READY && sel < cnt) {
-			const rbx_store_item *it = &s_ts_items[s_ts_first + sel];
-			char line[160];
-			snprintf(line, sizeof(line), T("Download %s?"), it->title);
-			// (the cards dimmed under the window: the strips as they were drawn last, fainter)
-			ReiStrip dst[TS_PER_PAGE + 1];
-			int dn = 0;
-			for (int i = 0; i < cnt && dn < TS_PER_PAGE; i++) {
-				const int x = TS_X0 + (i % TS_COLS) * (TS_CW + TS_GAP), y = TS_Y0 + TS_PAD + (i / TS_COLS) * TS_STEP - (int)floorf(pos + 0.5f);
-				dst[dn++] = (ReiStrip){ .t = s_ts_tex[i], .x = x, .y = y, .dim = 170 };
-			}
-			rbx_video_strips(dst, dn, TS_Y0, TS_Y1);
-			if (ts_ask(line, T("Download"), T("Cancel"), ok_key, back_key, ok, back)) {
-				char dest[128];
-				snprintf(dest, sizeof(dest), TS_DIR "%s.zip", it->id);
-				s_ts_dl_title = it->title;
-				ts_progress("Downloading", 0);   // (at once: the store's thread may finish a picture first)
-				const char *err = rbx_http_download(it->zip, dest, "PK", ts_progress);
-				RBX_LOG("store: %s to %s: %s", it->zip, dest, err ? err : "done");
-				if (err) {
-					snprintf(line, sizeof(line), T("Download failed: %s"), T(err));
-					ts_ask(line, NULL, T("Close"), ok_key, back_key, ok, back);
-				} else {
-					s_lt_count = 0;   // (Settings > Theme lists it)
-					s_ts_inst[sel] = 1;
-					ts_card(sel, it);   // (its "Installed": the texture under the window, drawn again)
-					if (ts_ask(T("Installed. Choose it in Settings > Theme."), T("Apply now"), T("Close"), ok_key, back_key, ok,
-						back))
-						ts_apply(it->id);
-				}
-			}
-			ts_dlg_hide();
-			prev = 0xffffffffu;   // (the button that closed the window, still down)
+		} else if (act == TSA_OPEN && state == TS_READY && sel < cnt) {   // the theme's page
+			ts_detail(&s_ts_items[s_ts_first + sel], sel, ok_key, back_key, ok, back);
+			prev = 0xffffffffu;   // (the button that closed it, still down)
 			t_down = 0;
 			painted = 0;
 		}
@@ -817,7 +1045,7 @@ static void theme_store(void)
 	ts_dlg_hide();
 	rbx_video_strips(NULL, 0, 0, 0);
 	rbx_video_strips_keep(0);
-	ui_clear(c);
+	under_back(c);
 	s_drawn_h = 0;
 	s_dirty = 1;
 	s_mt_block = rbx_time_us() + 300000;   // (the finger that tapped a button: not a tap on the menu)

@@ -1,0 +1,48 @@
+{
+"name":"Sidam",
+"order":100,
+"games":[
+{
+"rompath":"/roms/unkitpkr.zip",
+"title":"unknown Italian poker game",
+"board":"wallc.cpp",
+"publisher":"<unknown>",
+"year":"198?",
+"genre":"Gambling",
+"port":"wallc",
+"marquee":"/marquee/unkitpkr.png",
+"snap":"/snap/unkitpkr.png",
+"video":"/video/unkitpkr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sidampkr.zip",
+"title":"unknown Sidam poker (vertical)",
+"board":"wallc.cpp",
+"publisher":"Sidam",
+"year":"1984",
+"genre":"Gambling",
+"port":"wallc",
+"marquee":"/marquee/sidampkr.png",
+"snap":"/snap/sidampkr.png",
+"video":"/video/sidampkr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/wallc.zip",
+"title":"Wall Crash (set 1)",
+"board":"wallc.cpp",
+"publisher":"Midcoin",
+"year":"1984",
+"genre":"Ball & Paddle",
+"port":"wallc",
+"marquee":"/marquee/wallc.png",
+"snap":"/snap/wallc.png",
+"video":"/video/wallc.mp4",
+"description":null,
+"moved":true
+}
+]
+}

@@ -576,6 +576,14 @@ public:
 
 	// generate samples of sound
 	void generate(output_data *output, uint32_t numsamples = 1);
+	// ReBOX: generate()'s clock count and ADPCM-B steps without the sound (rbx_ym: another chip makes it; what a read
+	// sees: the ADPCM-B end / ready / playing flags and its memory position)
+	void clock_status(uint32_t numsamples = 1)
+	{
+		m_fm.count_clocks(numsamples);
+		for (uint32_t i = 0; i < numsamples; i++)
+			m_adpcm_b.clock();
+	}
 
 protected:
 	// internal state

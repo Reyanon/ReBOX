@@ -1,0 +1,11 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Board Maker": "Platinenhersteller",
+  "Game Maker": "Spielehersteller",
+  "Others": "Andere",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Gruppierung der Spieleliste: System, Platinenhersteller, Jahr, Genre, Herausgeber oder alle Spiele"
+ }
+}

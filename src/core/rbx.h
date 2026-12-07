@@ -68,7 +68,10 @@ typedef struct { const char *tag; uint16_t first, count; } rbx_ipt_port;
 // an analog field's MAME settings (PORT_SENSITIVITY, PORT_KEYDELTA, PORT_CENTERDELTA, PORT_MINMAX shifted down to the
 // field's bit 0, PORT_REVERSE / PORT_RESET as RBX_AN_*): the core moves the fields no driver reads itself as MAME's
 // keys and sticks would (update_ports). A game's list ends with field 0xffff
-typedef struct { uint16_t field, sens, delta, cdelta; uint32_t min, max; uint8_t flags; } rbx_ipt_analog;
+// ch_axis: the field's PORT_CROSSHAIR (1 = the screen's x, 2 = y; 0 none) with its scale and offset: where MAME draws
+// the aim, (value - min) / (max - min) x scale + offset (a negative scale from the other side), ADR-425
+typedef struct { uint16_t field, sens, delta, cdelta; uint32_t min, max; uint8_t flags; uint8_t ch_axis; float ch_scale,
+	ch_off; } rbx_ipt_analog;
 #define RBX_AN_REVERSE 1
 #define RBX_AN_RESET   2
 
@@ -115,12 +118,22 @@ typedef struct {
 	// regions made only of word-interleaved pairs (ROM_LOAD32_WORD: group 2, skip 2), kept as 8 KB chunks each stored
 	// once (chunks with the same bytes shared), so a sprite ROM full of blank or repeated pages takes its distinct ones
 	const char *const *block_regions;
+	// optional (ADR-436): of file_regions, the ones this game keeps in a file (1) or loads into memory as any other
+	// region (0, rbx_region gives its bytes); NULL: all in files
+	int (*file_region_want)(const rbx_game *g, const char *name);
+	// optional (ADR-506): a memory region's final bytes from the driver's own cache (made by an earlier run of the
+	// game), given into dst before its ROMs are read: 1 = given (its ROM loads skipped, no post-processing), else
+	// 0 (dst's bytes do not matter: the region is filled and loaded as usual). Called in region order, before init
+	int (*region_preload)(const rbx_game *g, const char *name, uint8_t *dst, uint32_t size);
 } rbx_driver;
 #define RBX_EARLY_MAX 4
 void *rbx_early(int i, size_t *size);   // block i of rbx_driver.early (NULL: none)
 
 // ---- services for drivers ----
 void rbx_log(const char *fmt, ...);
+// called by rbx_paused on the emulation thread between frames (the frontend's menu opened); NULL = none. Set in init,
+// cleared in exit
+void rbx_set_pause_hook(void (*fn)(void));
 uint64_t rbx_clock_us(void);   // the frontend's clock (0 without one): profiling logs only
 // executable memory from the frontend (rbx_config jit_*), `size` bytes of one block for the app's life, given out once
 // (only appended to, never rewritten): NULL = none (the driver interprets); the emulation thread
@@ -160,6 +173,19 @@ void rbx_region_blocks_each(const char *name, void (*fn)(uint8_t *chunk, void *u
 // rbx_io_ready: done by the worker (finish will not wait); rbx_io_queued: not started; rbx_io_drop: no longer needed.
 // The emulation thread only; every id submitted is finished or dropped before the driver's exit returns
 int rbx_io_on(void);
+// (ADR-357) a driver job on the io worker (CPU1 on the Vita): rbx_cpu1_post = 1 when posted (it runs there once; 0: no
+// worker, nothing posted: the driver does the work itself), rbx_cpu1_sync waits until it is done (or runs it here if
+// it has not started). One job at a time; set_job(NULL) at the exit (syncs first)
+void rbx_cpu1_set_job(void (*job)(void));
+int rbx_cpu1_post(void);
+void rbx_cpu1_sync(void);
+// (ADR-506) the job posted and not finished (a driver posting again only when it is free does not wait)
+int rbx_cpu1_busy(void);
+// (ADR-506) the game wants the io worker though it has no file region (its cpu1 jobs: a cache file written); init
+void rbx_io_request(void);
+// (ADR-521) the cpu1 job is background work nothing waits for (a cache file written): the frontend runs the io worker
+// below the sound and render threads, on any core with room, while this is on
+void rbx_cpu1_set_background(int on);
 // a file written whole (an NVRAM, a memory card) off the emulation thread when the io worker runs (ADR-224: an SD card
 // write stops a frame for 100+ ms), else here; the bytes are copied. The writes of one path land in the order given.
 // rbx_file_put_now: here, after the queued ones (the game's exit). 0 = queued or written
@@ -203,6 +229,19 @@ int rbx_analog(int player, int type);
 // rbx_analog, or without that device moving the d-pad's: step counts a frame (left / right for x axes and dials, up /
 // down for y axes), as MAME's key delta x sensitivity / 100 (games with only a dial / trackball play on the d-pad)
 int rbx_analog_dpad(int player, int type, int step);
+// the frontend's light gun aim (rbx_core.h rbx_set_gun) for a driver that keeps its own gun position. rbx_gun_abs:
+// 1 = aimed, *v = the value of the game's light gun field of that type (RBX_IPT_LIGHTGUN_X / Y) and player as MAME maps
+// a pointer onto it (PORT_MINMAX across the screen, then PORT_REVERSE; off the screen: the minimum before PORT_REVERSE);
+// 0 = not aimed (move it by rbx_analog as before). rbx_gun_frac: the aim itself, 0..65535 of the screen (axis 0 x,
+// 1 y), RBX_GUN_FRAC_OUT off the screen, -1 not aimed
+int rbx_gun_abs(int player, int type, int *v);
+#define RBX_GUN_FRAC_OUT (-2)
+int rbx_gun_frac(int player, int axis);
+// a wheel / lever held by the frontend (rbx_set_wheel / rbx_set_lever): 1 = *v -32767..32767 (+ right / up), 0 = none
+int rbx_wheel_abs(int player, int *v);
+int rbx_lever_abs(int player, int *v);
+// RBX_GUN_LOG=1 (PC): a line on stderr when a driver's gun / wheel value changes (input scripts check the ranges)
+void rbx_gun_log(const char *what, int player, int axis, int v);
 // a throttle lever (MAME IPT_AD_STICK_Z) as the general inputs Throttle Up / Down leave it (rbx_core.h RBX_GEN_*):
 // the game's first AD_STICK_Z field's rest value at start, then moved by those keys a step a frame and held where they
 // leave it (0 .. 255). A driver that reads it makes the game list the two keys
@@ -263,6 +302,10 @@ void rbx_aux_set_by_render(int on);
 // a second drawing helper on the sound threads' core (CPU1 on the Vita, below them, one band at a time): a board whose
 // drawing is heavy and whose CPU1 jobs are light (System 24: its YM2151). Set in init, cleared at the exit
 void rbx_render_set_help_cpu1(int on);
+// the render thread on the emulation thread's core, below it (CPU0 on the Vita): a board whose render is a light
+// conversion and whose drawing has a thread of its own on the render thread's core (System 12's GPU thread, CPU2).
+// Set in init, cleared at the exit
+void rbx_render_set_by_emu(int on);
 // a second job on its own worker thread, the same way (the F3 ES5505 voices), and a third (the F3 sound board)
 void rbx_aux2_set_job(void (*job)(void));
 void rbx_aux2_kick(void);
@@ -275,12 +318,20 @@ void rbx_aux2_sync(void);
 #endif
 void rbx_aux2_set_alone(int on);
 void rbx_aux2_set_spin(int us);   // (as rbx_aux_set_spin, for the second worker; cleared with the job)
+int rbx_aux2_threaded(void);      // 1: the second job runs on its own thread now (0: at each kick, as without one)
+// wait until ready() (the job's own progress mark, set by the job) without asking for all queued so far, as rbx_aux2_sync
+// would: the worker goes on with later requests meanwhile. Without the thread (or with it stopped): rbx_aux2_sync
+void rbx_aux2_wait_until(int (*ready)(void));
 void rbx_aux3_set_job(void (*job)(void));
 void rbx_aux3_kick(void);
 void rbx_aux3_nudge(void);   // rbx_aux3_kick with its thread only (without, nothing)
 void rbx_aux3_sync(void);
 // the third job's thread alone on CPU3 at a low priority on the Vita (the CV1000 blitter's second lane: work the
-// others take over when it falls behind); set before the game starts, cleared with the job
+// others take over when it falls behind); RBX_AUX3_CPU1: on CPU1 instead, below the sound and io threads there (a
+// whole core when CPU1 has only light jobs, ADR-416); set before the game starts, cleared with the job
+#ifndef RBX_AUX3_CPU1   // (also in rbx_core.h)
+#define RBX_AUX3_CPU1 2
+#endif
 void rbx_aux3_set_alone(int on);
 // a moment's wait (the frontend's: a sleep) on the emulation thread for worker w (0..2: rbx_aux, aux2, aux3; profiled
 // as that worker's wait), and on a worker thread
@@ -334,6 +385,8 @@ void *rbx_state_var(void *ctx, const char *tag, uint32_t *size, int load);
 // the load's check walk (the save walk over a loaded state, headers compared only): a block's packed size need not be
 // computed then (rbx_state_var reads it from the file)
 int rbx_state_checking(void *ctx);
+int rbx_state_sizing(void *ctx);   // (a save's pass that only adds the sizes up)
+int rbx_state_streaming(void *ctx);   // (a save written straight to a writer: no rbx_state_var)
 
 // clocks of a CPU for the next scanline at a frame rate in milli-Hz (fractions carried in *frac)
 // floor(num / den) without a 64-bit division (a libgcc call of a few hundred cycles on ARM): a double estimate
@@ -364,6 +417,35 @@ static inline uint32_t rbx_popcount(uint32_t v)
 #else
 	return (uint32_t)__builtin_popcount(v);
 #endif
+}
+// (double)v without ARMv7's conversion call (__aeabi_l2d): the halves' exact sum rounded once, the same value
+static inline double rbx_i64_to_d(int64_t v)
+{
+	return (double)(int32_t)(v >> 32) * 4294967296.0 + (double)(uint32_t)v;
+}
+// n / d (C's division) for d > 0 without ARMv7's 64-bit division call (__aeabi_ldivmod, a bit loop): the quotient
+// estimated in double from the 32-bit halves (hardware conversions) and corrected exactly; n < 0 or a quotient past
+// 2^31 by the plain division (the same path on the PC, where its results are checked)
+static inline int64_t rbx_div64(int64_t n, int64_t d)
+{
+	if (n < 0 || (n >> 61))
+		return n / d;
+	const double dn = (double)(uint32_t)((uint64_t)n >> 32) * 4294967296.0 + (double)(uint32_t)n;
+	const double dd = (double)(uint32_t)((uint64_t)d >> 32) * 4294967296.0 + (double)(uint32_t)d;
+	const double dq = dn / dd;
+	if (!(dq < 2147483000.0))
+		return n / d;
+	int64_t q = (int32_t)dq;
+	int64_t r = n - q * d;
+	while (r < 0) {
+		q--;
+		r += d;
+	}
+	while (r >= d) {
+		q++;
+		r -= d;
+	}
+	return q;
 }
 static inline uint32_t rbx_wrap(uint32_t v, uint32_t n) { return v < n ? v : n ? v % n : 0; }
 static inline uint32_t rbx_muldiv(uint32_t a, uint32_t b, uint32_t c)

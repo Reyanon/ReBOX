@@ -12,7 +12,7 @@
 #include "../../sound/k007232.h"
 #include "../../sound/rbx_ym.h"
 #include "../machine/k051733.h"
-#include "../video/k051316.h"
+#include "../../video/k051316.h"
 #include "../video/k055673.h"
 #include "konamigx.h"
 

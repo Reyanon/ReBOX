@@ -40,6 +40,8 @@ struct m6809_s {
 	// loops it knows exactly)
 	uint16_t idle_pc[2];
 	void (*idle_hook)(m6809_t *c);
+	// set by a bus handler: m6809_run_until returns after this instruction (MAME abort_timeslice); cleared on entry
+	uint8_t stop;
 };
 
 // clear registers and the bus tables (call once, then set the bus and m6809_reset)

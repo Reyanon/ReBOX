@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; 22 makers, about 90 boards, 4454 sets
+  MAME drivers ported to C &middot; version 1.0.0 &middot; <!--n:sets-->8097<!--/n--> sets, <!--n:drivers-->580<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -38,11 +38,14 @@ Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> �
 ## 1. Introduction
 
 ReBOX is an arcade board emulator for the PS Vita. It covers boards from Capcom, Taito, Data East, Konami, Sega, SNK,
-Namco, Irem, Seibu, Cave, Midway, Atari, Toaplan and more.
+Namco, Sony, Irem, IGS, Seibu, Cave, Midway, Atari, Toaplan, Kaneko, Incredible Technologies and many more.
 
 Each board is a C port of its [MAME](https://www.mamedev.org/) driver: memory map, machine configuration, video
 chips and sound chips follow MAME. The MAME device framework is not used; the drivers are written directly against a
-small shared core, so that they run on a PS Vita at full speed.
+small shared core, so that they run on a PS Vita at full speed. The PlayStation-based boards (Sony ZN-1 / ZN-2 and
+Namco System 10 / 11 / 12) run on a PS1 core built from [PCSX-ReARMed](https://github.com/notaz/pcsx_rearmed).
+
+Version 1.0.0 is the first full release.
 
 The target for every game is a locked 60 fps on a PS Vita at 444 MHz without frame skipping, sound without dropouts,
 and no errors that affect play. Every frame is emulated and drawn.
@@ -50,16 +53,21 @@ and no errors that affect play. Every frame is emulated and drawn.
 ## 2. Highlights
 
 **Core**
-- Board drivers ported from MAME 0.289, from 8-bit classics up to CPS3, Sega System 32 and Y-Board, Cave CV1000, PGM, PGM2,
-  Seibu SPI, the Williams 6809 boards, Bally Midway MCR / MCR-3 / MCR-68k and the Midway T / Wolf / Y units (see
+- Board drivers ported from MAME 0.289, from 8-bit classics and vector games up to CPS3, Neo Geo, Sega System 32 and
+  Y-Board, Cave CV1000, PGM, PGM2, Seibu SPI, Kaneko Super Nova, Incredible Technologies 32-bit, the Hyperstone E1
+  boards, the Williams 6809 boards, Bally Midway MCR and the Midway T / Wolf / Y units (see
   [Supported Boards](#3-supported-boards)).
+- PlayStation-based boards: Sony ZN-1 / ZN-2 (Capcom, Raizing, Tecmo, Taito, ...) and Namco System 10 / 11 / 12 (Tekken 3,
+  Tekken Tag Tournament, Soul Calibur, ...), on a PS1 core built from PCSX-ReARMed with its dynamic recompiler; the
+  boards' own parts (sound boards, protection, flash) follow MAME.
 - CPUs:
   - Musashi (68000, 68EC020) and superzazu/z80.
-  - Ports of MAME's cores: SH-2 and SH-3 (with a dynamic recompiler to ARM), V60 / V70, TMS34010, i386, ARM7,
-    NEC V20-V35, HuC6280, HD6309, 6502, 6800, 6805, 6809, Konami, 8080, MCS-48 / 51, M37710, TLCS-90, ADSP-2100,
-    TMS320C1x, TMS57002, PIC16C5x, uPD7810 and Hyperstone E1.
-- Sound: ymfm for the Yamaha FM chips and ports of MAME's PCM and PSG chips (QSound, YMZ770, YMF271, ICS2115, C140,
-  C352, MultiPCM, K054539, ES5505, QS1000, OKI MSM6295, AY-3-8910, ...).
+  - Ports of MAME's cores: SH-2 and SH-3 (with a dynamic recompiler to ARM), V60 / V70, TMS34010, i386, i8086 / 80186,
+    ARM7, NEC V20-V35, HuC6280, HD6309, 6502, 6800, 6805, 6809, Konami, 8080, MCS-48 / 51, M37710, M740, TLCS-90,
+    TLCS-900, ADSP-2100, TMS320C1x, TMS57002, uPD7725, PIC16C5x, uPD7810, S2650, T11, H8, MB88xx, HMCS40, the
+    Cinematronics CCPU and Hyperstone E1.
+- Sound: ymfm for the Yamaha FM chips and ports of MAME's PCM and PSG chips (QSound, YMZ770, YMF271, YMZ280B, ICS2115,
+  C140, C352, MultiPCM, K054539, ES5505 / ES5506, QS1000, OKI MSM6295, AY-3-8910, POKEY, TMS5220, Votrax, ...).
 - Game lists, ROM layouts and input ports (with DIP switches) are generated from the MAME sources.
 - Drawing and the heavier sound chips run on other CPU cores, so emulation, drawing and sound of a frame overlap.
 
@@ -80,172 +88,562 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **6478 sets**, parents and clones: about 30% of the 20545 arcade sets that work in MAME 0.289.
+ReBOX runs **<!--n:sets-->8097<!--/n--> sets**, parents and clones (<!--n:parents-->2395<!--/n--> parents), from
+the drivers of <!--n:drivers-->580<!--/n--> MAME source files: about <!--n:pct-->39<!--/n-->% of
+the <!--n:working-->20554<!--/n--> arcade sets that work in MAME 0.289.
 
-The columns of the table:
+Click a maker to open its boards. The columns:
 - *Sets*: the number of sets ReBOX runs on that board.
 - *Ported*: the share of the sets that MAME 0.289 runs on the same drivers.
 
 A board below 100% has sets that are not done yet: for example another cabinet, a device that is not emulated, or
-ROMs that do not match. The game list in the app shows every set with its board, year, publisher and genre. It also
-shows the other working MAME boards that are not ported yet, greyed out.
+ROMs that do not match. CPS3 runs the "no CD" sets only, so the CD sets count as not ported. The game list in the app
+shows every set with its board, year, publisher and genre. It also shows the sets and the other working MAME boards
+that are not ported yet, greyed out.
 
-| Maker | Board | Sets | Ported |
-|---|---|---:|---:|
-| **Capcom** | CPS1 | 212 | 93% |
-|  | CPS2 | 323 | 100% |
-|  | CPS3 | 61 | 100% |
-|  | Classic boards (19 drivers: 1942, 1943, bionicc, blktiger, ...) | 162 | 87% |
-| **Taito** | B System | 38 | 100% |
-|  | F2 System | 68 | 96% |
-|  | F3 System | 98 | 98% |
-|  | H System | 9 | 100% |
-|  | L System | 33 | 92% |
-|  | O System | 2 | 100% |
-|  | SJ System | 28 | 100% |
-|  | X System | 10 | 100% |
-|  | Z System | 37 | 100% |
-|  | Classic boards (33 drivers: 40love, 8080bw, arkanoid, bking, ...) | 154 | 50% |
-|  | Single-game boards (25 drivers: arkanoid, asuka, bigevglf, bublbobl, ...) | 220 | 91% |
-| **Data East** | DECO 156 | 19 | 100% |
-|  | DECO 16 | 115 | 97% |
-|  | DECO 32 | 26 | 90% |
-|  | DECO Cassette | 61 | 100% |
-|  | DECO dec0 | 35 | 90% |
-|  | DECO dec8 | 32 | 100% |
-|  | DECO Karnov | 7 | 70% |
-|  | DECO MLC | 12 | 86% |
-|  | Classic boards (13 drivers: astrof, btime, bwing, chanbara, ...) | 88 | 97% |
-|  | Single-game boards (11 drivers: actfancr, battlera, brkthru, compgolf, ...) | 44 | 98% |
-| **Konami** | GX | 22 | 54% |
-|  | Medal | 27 | 100% |
-|  | Mystic Warriors | 30 | 97% |
-|  | Nemesis | 19 | 83% |
-|  | Super Contra | 10 | 100% |
-|  | TMNT | 17 | 94% |
-|  | TMNT 2 | 38 | 88% |
-|  | Twin 16 | 14 | 100% |
-|  | Classic boards (22 drivers: circusc, finalizr, gberet, gyruss, ...) | 75 | 82% |
-|  | Single-game boards (36 drivers: 88games, ajax, aliens, asterix, ...) | 177 | 93% |
-| **Sega** | System 16 | 210 | 89% |
-|  | System 1 / 2 | 92 | 98% |
-|  | Out Run | 27 | 100% |
-|  | System 24 | 27 | 100% |
-|  | System 32 | 54 | 86% |
-|  | X-Board | 39 | 91% |
-|  | Y-Board | 20 | 95% |
-|  | System C / C2 | 51 | 89% |
-|  | System E | 10 | 100% |
-|  | VIC Dual | 60 | 100% |
-|  | Mega Drive based bootlegs | 16 | 76% |
-|  | Zaxxon (Zaxxon, Super Zaxxon, Future Spy, Congo Bongo, ...) | 12 | 100% |
-| **SNK** | Alpha 68K | 27 | 100% |
-|  | Neo Geo | 241 | 85% |
-|  | SNK 68000 | 16 | 94% |
-|  | Triple Z80 (Ikari Warriors, TNK III, Guerrilla War, ...) | 55 | 100% |
-|  | SNK 6502 (Vanguard, Fantasy, Nibbler, Satan of Saturn, ...) | 24 | 100% |
-|  | Single-game boards (1 drivers: prehisle) | 5 | 100% |
-| **Seibu** | COP | 66 | 89% |
-|  | SPI | 60 | 100% |
-|  | Wiz | 10 | 100% |
-|  | Classic boards (1 drivers: kncljoe) | 3 | 100% |
-|  | Single-game boards (17 drivers: airraid, bloodbro, cabal, darkmist, ...) | 64 | 86% |
-| **Namco** | 8-bit | 33 | 100% |
-|  | Galaxian (with Scramble / Super Cobra) | 355 | 96% |
-|  | NA-1/NA-2 | 26 | 100% |
-|  | NB-1/NB-2 | 21 | 100% |
-|  | Pac-Man | 148 | 98% |
-|  | System 1 | 40 | 100% |
-|  | System 2 | 61 | 100% |
-|  | System 86 | 11 | 100% |
-| **Irem** | M107 | 6 | 100% |
-|  | M52 | 4 | 100% |
-|  | M57 | 2 | 100% |
-|  | M58 | 6 | 100% |
-|  | M62 | 26 | 100% |
-|  | M63 | 4 | 100% |
-|  | M72 | 45 | 88% |
-|  | M90 | 19 | 100% |
-|  | M92 | 40 | 95% |
-|  | Classic boards (7 drivers: m10, m14, olibochu, redalert, ...) | 38 | 97% |
-| **IGS** | PGM | 150 | 100% |
-|  | PGM2 | 22 | 95% |
-| **Midway** | MCR | 33 | 100% |
-|  | Astrocade (Gorf, Wizard of Wor, Robby Roto, Professor Pac-Man, ...) | 13 | 93% |
-|  | MCR-3 | 11 | 100% |
-|  | MCR-68k | 12 | 92% |
-|  | T-Unit | 29 | 100% |
-|  | Williams 6809 | 60 | 100% |
-|  | Wolf Unit | 25 | 100% |
-|  | Y-Unit | 43 | 73% |
-| **Atari** | Gauntlet | 28 | 100% |
-|  | System 1 | 27 | 100% |
-|  | Single-game boards (8 drivers: blstroid, cyberbal, eprom, klax, ...) | 40 | 82% |
-|  | VAD (ThunderJaws, Batman, Relief Pitcher, Off the Wall, Shuuz) | 10 | 100% |
-|  | Arcade Classics / Sparkz | 2 | 100% |
-| **Technos** | Double Dragon | 23 | 85% |
-|  | Double Dragon 3 | 16 | 100% |
-|  | Classic boards (6 drivers: bogeyman, dogfgt, matmania, mystston, ...) | 13 | 87% |
-|  | Single-game boards (10 drivers: battlane, blockout, chinagat, matmania, ...) | 42 | 93% |
-| **Cave** | Cave | 63 | 88% |
-|  | CV1000 | 29 | 100% |
-| **Toaplan** | GP9001 | 57 | 81% |
-|  | Toaplan 1 | 13 | 57% |
-|  | Twin Cobra | 20 | 100% |
-|  | Snow Bros (Pandora, SemiCom, Barko) | 37 | 95% |
-| **Seta** | Seta Hardware | 67 | 100% |
-|  | Seta 2 | 28 | 100% |
-|  | SSV | 32 | 97% |
-|  | DownTown (Thundercade, Twin Eagle, Calibre 50, ...) | 11 | 100% |
-| **Jaleco** | Mega System 1 | 54 | 98% |
-|  | Mega System 32 | 18 | 86% |
-| **Psikyo** | 68EC020 | 17 | 89% |
-|  | PS3/PS5 | 14 | 88% |
-|  | PS4 | 8 | 100% |
-| **Kaneko** | Kaneko16 | 38 | 100% |
-|  | EXPRO-02 (Gals Panic and the Comad boards) | 34 | 100% |
-| **NMK** | NMK16 | 36 | 36% |
-| **Video System** | Video System | 32 | 100% |
-| **Tecmo** | Ninja Gaiden | 14 | 93% |
-|  | Tecmo 16 | 7 | 100% |
-|  | Single-game boards (1 drivers: spbactn) | 2 | 67% |
-|  | Bomb Jack (Bomb Jack, Calorie Kun vs Moguranian) | 6 | 100% |
-| **Metro** | Metro (Imagetek I4100 / I4220 / I4300) | 48 | 100% |
-| **Eolith** | Gradation 2D | 21 | 100% |
-|  | 16-bit | 1 | 100% |
-| **Gaelco** | Gaelco (Big Karnak, Thunder Hoop, Biomechanical Toy, ...) | 27 | 100% |
-|  | CG-1V / GAE1 (Alligator Hunt, World Rally 2, Snow Board, Bang!, ...) | 42 | 93% |
-| **Nintendo** | VS. System / DualSystem | 56 | 100% |
-|  | Punch-Out!! / Super Punch-Out!! / Arm Wrestling | 9 | 100% |
-|  | Donkey Kong (Donkey Kong, Donkey Kong Jr., Donkey Kong 3, Radar Scope, ...) | 38 | 79% |
-| **Nichibutsu** | Armed F (Terra Force, Legion, Crazy Climber 2, ...) | 19 | 100% |
-|  | Crazy Climber (Crazy Kong, River Patrol, Swimmer, ...) | 40 | 95% |
-|  | Terra Cresta (Terra Cresta, Kid no Hore Hore Daisakusen, ...) | 11 | 100% |
-|  | Galivan (Galivan, Dangar, Ninja Emaki, ...) | 14 | 100% |
-| **Orca** | Kyugo (Gyrodine, Repulse, Airwolf, ...) | 21 | 100% |
-|  | Marine Boy | 8 | 80% |
-|  | OVG-40c (Zodiack, Dog Fight, Moguchan, ...) | 6 | 100% |
-| **Yun Sung** | Yun Sung 16 (Magic Bubble, Paparazzi, Shocking, Bomb Kick) | 10 | 100% |
-|  | NMG5 (Multi 5, Search Eye, Puzzle Club, ...) | 12 | 100% |
-|  | Paradise (Paradise, Target Ball, Penky, Torus, Mad Ball) | 13 | 100% |
-| **Exidy** | Exidy 6502 (Venture, Mouse Trap, Pepper II, Targ, ...) | 28 | 100% |
-| **Dooyong** | Dooyong (The Last Day, Gulf Storm, Pollux, Blue Hawk, ...) | 25 | 100% |
-| **ESD** | ESD 16-bit (Multi Champ, Head Panic, Jumping Pop, ...) | 21 | 91% |
-| **SunA** | SunA 8-bit (Hard Head, Super Ranger, Spark Man, ...) | 21 | 95% |
-| **Cinematronics** | Jack the Giantkiller hardware (Jack, Treasure Hunt, Zzyzzyxx, ...) | 17 | 100% |
-| **Universal** | Mr. Do's Castle hardware (Do's Castle, Do! Run Run, ...) | 17 | 100% |
-|  | Mr. Do! | 9 | 100% |
-|  | Lady Bug (Lady Bug, Snap Jack, Cosmic Avenger, Dorodon) | 7 | 100% |
-| **UPL** | Ninja-Kid II hardware (Ninja-Kid II, Mutant Night, Atomic Robo-kid, ...) | 16 | 100% |
-| **Playmark** | Playmark (Big Twin, World Beach Volley, Excelsior, Hard Times, ...) | 14 | 100% |
-| **Epos** | Tristar 8000 / 9000 (Megadon, Catapult, The Glob, ...) | 12 | 100% |
-| **Amstar / Centuri** | Phoenix (Phoenix, Pleiads, Capitol, Survival, ...) | 50 | 100% |
-| **Valadon** | Bagman (Bagman, Super Bagman, Pickin', Botanic, ...) | 18 | 100% |
+<!-- boards:start -->
+<details><summary><b>Capcom</b> — 760 sets, 26 boards</summary>
 
-**Speed.** The heaviest game of each board was measured on a PS Vita at 444 MHz in play (coin, start, buttons
-pressed):
-- 108 of the 125 games measured hold 60 fps.
+| Board | Sets | Ported |
+|---|---:|---:|
+| CPS2 | 325 | 99% |
+| CPS1 (with the bootleg boards) | 253 | 94% |
+| Mitchell | 24 | 67% |
+| CPS3 | 24 | 39% |
+| Legendary Wings | 16 | 72% |
+| Ghosts'n Goblins | 14 | 93% |
+| Side Arms | 13 | 100% |
+| Capcom 1943 | 10 | 100% |
+| Commando | 10 | 100% |
+| Last Duel | 10 | 100% |
+| Classic boards (13: Tiger Road, Gun.Smoke, Street Fighter, Bionic Commando, ...) | 61 | 89% |
+
+</details>
+
+<details><summary><b>Taito</b> — 827 sets, 74 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Space Invaders (8080) | 134 | 99% |
+| F3 System | 98 | 100% |
+| F2 System | 68 | 97% |
+| B System | 38 | 100% |
+| Z System | 37 | 100% |
+| TNZS | 33 | 100% |
+| L System | 33 | 91% |
+| Asuka & Asuka | 31 | 100% |
+| Arkanoid | 29 | 100% |
+| SJ System | 28 | 100% |
+| Round-Up / The Pit | 27 | 100% |
+| Bubble Bobble | 25 | 100% |
+| Qix | 17 | 89% |
+| Samurai Nihon-Ichi | 15 | 100% |
+| Super Qix | 11 | 100% |
+| Rastan | 10 | 100% |
+| X System | 10 | 100% |
+| H System | 9 | 100% |
+| O System | 2 | 100% |
+| Single-game boards (26: KiKi KaiKai, Operation Wolf, World Grand Prix, Operation Thunderbolt, ...) | 103 | 100% |
+| Classic boards (29: The Legend of Kage, Return of the Invaders, The FairyLand Story, Forty-Love, ...) | 69 | 100% |
+
+</details>
+
+<details><summary><b>Data East</b> — 437 sets, 50 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| DECO 16 (DECO Tumble Pop bootlegs, Caveman Ninja, Rohga, Diet Go Go, ...) | 114 | 98% |
+| DECO Cassette System | 60 | 100% |
+| DECO dec0 | 35 | 100% |
+| DECO dec8 | 32 | 100% |
+| DECO 32 (Fighter's History, Captain America, Dragon Gun) | 26 | 100% |
+| DECO Burger Time | 24 | 100% |
+| DECO Astro Fighter | 21 | 100% |
+| DECO 156 (DECO Simple 156, Heavy Smash, Backfire) | 19 | 100% |
+| DECO MLC | 12 | 80% |
+| DECO Liberation | 11 | 100% |
+| DECO Karate Champ | 10 | 100% |
+| 8-bit boards (11: DECO Express Raider, DECO Pocket Gal, DECO Break Thru, DECO Fire Trap, ...) | 38 | 100% |
+| 16-bit boards (5: DECO Karnov, DECO Act-Fancer, DECO Battle Rangers, DECO Mad Motor, ...) | 20 | 90% |
+| Classic boards (4: DECO King of Boxer, DECO B-Wings, DECO Mad Alien, DECO Pro Golf) | 15 | 100% |
+
+</details>
+
+<details><summary><b>Konami</b> — 441 sets, 74 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| TMNT 2 | 38 | 100% |
+| Mystic Warriors | 30 | 96% |
+| Medal (68000, Quick Pick 5, Mogura Desse, Target Panic, ...) | 27 | 95% |
+| GX | 22 | 33% |
+| Nemesis | 19 | 82% |
+| TMNT | 17 | 94% |
+| Twin 16 | 14 | 100% |
+| Vendetta | 13 | 100% |
+| X-Men | 11 | 84% |
+| Contra | 10 | 100% |
+| Super Contra | 10 | 100% |
+| Wild West C.O.W.-Boys of Moo Mesa | 10 | 100% |
+| 8-bit boards (26: Lethal Enforcers, The Main Event, The Simpsons, Aliens, ...) | 105 | 99% |
+| Classic boards (22: Circus Charlie, Hyper Sports, Mega Zone, Time Pilot, ...) | 75 | 83% |
+| 16-bit boards (9: G.I. Joe, WEC Le Mans 24, Asterix, Gradius III, ...) | 40 | 80% |
+
+</details>
+
+<details><summary><b>Sega</b> — 690 sets, 24 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| System 16 (System 16B, System 18, System 16A, Gremlin Blockade) | 215 | 88% |
+| System 1 | 91 | 98% |
+| VIC Dual | 60 | 100% |
+| System 32 | 54 | 87% |
+| System C2 | 51 | 100% |
+| Out Run (Hang-On) | 45 | 100% |
+| X-Board | 39 | 92% |
+| G80 (Raster, Vector) | 28 | 100% |
+| System 24 | 25 | 71% |
+| Mega Drive Bootleg | 22 | 100% |
+| Y-Board | 20 | 95% |
+| Zaxxon | 12 | 100% |
+| System E | 10 | 100% |
+| Other boards (6: Deniam 16, Dottori Kun, Sanritsu Appoooh, Sanritsu Bank Panic, ...) | 18 | 100% |
+
+</details>
+
+<details><summary><b>SNK</b> — 452 sets, 17 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Neo Geo (JAMMA PCB) | 279 | 97% |
+| Triple Z80 | 55 | 100% |
+| SNK 6502 (Lasso) | 31 | 100% |
+| Alpha Denshi (Champion Base Ball, Equites, Splendor Blast) | 26 | 100% |
+| Alpha 68K | 18 | 100% |
+| SNK 68000 | 16 | 94% |
+| Beast Busters (Mechanized Attack) | 9 | 100% |
+| Alpha 68K N | 5 | 100% |
+| Prehistoric Isle | 5 | 100% |
+| Alpha 68K I | 4 | 100% |
+| Z80 (Main Event, Munch Mobile) | 4 | 100% |
+
+</details>
+
+<details><summary><b>Seibu</b> — 197 sets, 23 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| COP (Raiden II, Legionnaire, Raiden II V33, Cup Soccer Bootleg) | 66 | 100% |
+| SPI | 57 | 95% |
+| Wiz | 10 | 100% |
+| 16-bit boards (10: Raiden, Cabal, Dynamite Duke, Blood Bros, ...) | 44 | 81% |
+| 8-bit boards (7: Street Fight, Air Raid, Knuckle Joe, Mustache Boy, ...) | 20 | 94% |
+
+</details>
+
+<details><summary><b>Namco</b> — 928 sets, 21 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Galaxian | 390 | 97% |
+| Pac-Man (Sega Pengo) | 160 | 98% |
+| Namco 8-bit (Galaga, Rally-X, Mappy, Warp & Warp, ...) | 107 | 95% |
+| System 2 | 61 | 100% |
+| System 12 | 57 | 98% |
+| System 1 | 40 | 100% |
+| System 11 | 36 | 100% |
+| NA-1/NA-2 | 26 | 100% |
+| NB-1/NB-2 | 21 | 100% |
+| System 10 | 19 | 100% |
+| System 86 | 11 | 100% |
+
+</details>
+
+<details><summary><b>Sony</b> — 101 sets, 1 board</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| ZN-1/ZN-2 | 101 | 97% |
+
+</details>
+
+<details><summary><b>Irem</b> — 195 sets, 16 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| M72 | 45 | 91% |
+| M92 | 40 | 97% |
+| M62 | 26 | 100% |
+| M90 | 19 | 100% |
+| Vigilante | 14 | 93% |
+| M107 | 6 | 100% |
+| M58 | 6 | 100% |
+| M52 | 4 | 100% |
+| M63 | 4 | 100% |
+| M57 | 2 | 100% |
+| Classic boards (6: M10, Traverse USA, M80, Red Alert, ...) | 29 | 96% |
+
+</details>
+
+<details><summary><b>IGS</b> — 175 sets, 3 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| PGM | 150 | 100% |
+| PGM2 | 21 | 100% |
+| Lord of Gun | 4 | 100% |
+
+</details>
+
+<details><summary><b>Midway</b> — 265 sets, 9 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Williams 6809 | 60 | 100% |
+| MCR (MCR-68k, MCR-3) | 56 | 98% |
+| Y-Unit | 43 | 72% |
+| Bally/Sente SAC-1 | 39 | 97% |
+| T-Unit | 29 | 100% |
+| Wolf Unit | 25 | 100% |
+| Astrocade | 13 | 100% |
+
+</details>
+
+<details><summary><b>Atari</b> — 279 sets, 33 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| System 2 | 34 | 100% |
+| Gauntlet | 28 | 100% |
+| System 1 | 27 | 100% |
+| Asteroids | 21 | 100% |
+| G1 | 13 | 100% |
+| GX2 | 12 | 100% |
+| Black Widow | 10 | 100% |
+| Centipede | 9 | 52% |
+| Missile Command | 9 | 80% |
+| Cloak & Dagger | 8 | 100% |
+| Crystal Castles | 8 | 100% |
+| Tetris | 8 | 66% |
+| Vindicators | 8 | 100% |
+| Battlezone | 6 | 100% |
+| Klax | 6 | 75% |
+| Major Havoc | 6 | 100% |
+| Tempest | 6 | 100% |
+| Toobin' | 6 | 100% |
+| Blasteroids | 5 | 100% |
+| Escape | 5 | 100% |
+| G42 | 5 | 100% |
+| Skull & Crossbones | 5 | 100% |
+| Star Wars | 5 | 100% |
+| Xybots | 5 | 100% |
+| Cyberball | 4 | 40% |
+| Food Fight | 4 | 100% |
+| Rampart | 4 | 100% |
+| Relief Pitcher | 3 | 100% |
+| Arcade Classics | 2 | 100% |
+| Off the Wall | 2 | 100% |
+| Shuuz | 2 | 100% |
+| ThunderJaws | 2 | 100% |
+| Batman | 1 | 100% |
+
+</details>
+
+<details><summary><b>Technos</b> — 94 sets, 17 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Double Dragon | 23 | 100% |
+| Double Dragon 3 | 16 | 100% |
+| WWF Superstars | 8 | 100% |
+| Block Out | 6 | 100% |
+| Xain'd Sleena | 6 | 100% |
+| Mat Mania | 4 | 100% |
+| Renegade | 4 | 100% |
+| U.S. Championship V'ball | 4 | 100% |
+| Battle Lane | 3 | 100% |
+| China Gate | 3 | 75% |
+| Dog Fight | 3 | 100% |
+| Mysterious Stones | 3 | 100% |
+| Shadow Force | 3 | 100% |
+| Super Dodge Ball | 3 | 100% |
+| Tag Team Wrestling | 3 | 100% |
+| Bogey Manor | 1 | 100% |
+| Syusse Oozumou | 1 | 100% |
+
+</details>
+
+<details><summary><b>Cave</b> — 97 sets, 3 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Cave 68000 | 63 | 88% |
+| CV1000 | 28 | 100% |
+| Face LINDA | 6 | 100% |
+
+</details>
+
+<details><summary><b>Toaplan</b> — 162 sets, 6 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| GP9001 | 65 | 79% |
+| Snow Bros | 39 | 100% |
+| Toaplan 1 | 20 | 83% |
+| Slap Fight | 18 | 94% |
+| Twin Cobra | 15 | 100% |
+| Wardner | 5 | 100% |
+
+</details>
+
+<details><summary><b>Seta</b> — 129 sets, 4 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Seta Hardware (DownTown) | 78 | 100% |
+| Seta 2 | 27 | 96% |
+| SSV | 24 | 72% |
+
+</details>
+
+<details><summary><b>Jaleco</b> — 134 sets, 21 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Mega System 1 | 54 | 98% |
+| Mega System 32 | 13 | 65% |
+| Tetris Plus 2 | 9 | 81% |
+| Classic boards (18: Driving Games, Scud Hammer, Exerion, Blue Print, ...) | 58 | 100% |
+
+</details>
+
+<details><summary><b>Psikyo</b> — 33 sets, 3 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Psikyo 68EC020 | 17 | 94% |
+| PS3/PS5 | 13 | 92% |
+| PS4 | 3 | 37% |
+
+</details>
+
+<details><summary><b>Kaneko</b> — 135 sets, 9 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Kaneko16 (Kaneko 16, EXPRO-02, Gals Panic, Jackie Chan, ...) | 82 | 100% |
+| Super Nova System | 40 | 100% |
+| Air Buster (DJ Boy, Heavy Unit) | 13 | 100% |
+
+</details>
+
+<details><summary><b>NMK</b> — 44 sets, 2 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| NMK16 | 44 | 43% |
+
+</details>
+
+<details><summary><b>Video System</b> — 67 sets, 12 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Power Spikes | 31 | 100% |
+| Aero Fighters | 1 | 100% |
+| Other boards (10: Pipe Dream, Rabbit Punch, F-1 Grand Prix, Tail to Nose, ...) | 35 | 97% |
+
+</details>
+
+<details><summary><b>Tecmo</b> — 90 sets, 13 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| World Cup (Tehkan World Cup, '90, '90 bootleg) | 21 | 100% |
+| Rygar | 15 | 100% |
+| Ninja Gaiden | 14 | 100% |
+| Tehkan Senjyo | 8 | 100% |
+| Tecmo 16 | 7 | 100% |
+| Bomb Jack | 6 | 100% |
+| Tehkan Pinball Action | 6 | 100% |
+| Tecmo System | 5 | 100% |
+| Tecmo Bowl | 4 | 100% |
+| Solomon's Key | 2 | 100% |
+| Super Pinball Action | 2 | 66% |
+
+</details>
+
+<details><summary><b>Metro</b> — 43 sets, 1 board</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Metro | 43 | 89% |
+
+</details>
+
+<details><summary><b>Eolith</b> — 22 sets, 2 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Gradation 2D, 16-bit | 22 | 91% |
+
+</details>
+
+<details><summary><b>Gaelco</b> — 106 sets, 3 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Gaelco (CG-1V/GAE1, World Rally) | 106 | 100% |
+
+</details>
+
+<details><summary><b>Nintendo</b> — 145 sets, 6 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| VS. System | 56 | 100% |
+| Donkey Kong | 48 | 100% |
+| Nintendo 8080 | 12 | 100% |
+| Popeye | 10 | 100% |
+| Space Firebird | 10 | 100% |
+| Punch-Out!! | 9 | 100% |
+
+</details>
+
+<details><summary><b>Nichibutsu</b> — 101 sets, 8 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Nichibutsu (Crazy Climber, Armed F, Seicross, Cop 01, ...) | 76 | 98% |
+| Galivan | 14 | 100% |
+| Terra Cresta | 11 | 100% |
+
+</details>
+
+<details><summary><b>Orca</b> — 45 sets, 5 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Orca (Kyugo, Marine Boy, OVG-40c, Espial, ...) | 45 | 93% |
+
+</details>
+
+<details><summary><b>Yun Sung</b> — 40 sets, 4 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Yun Sung (Paradise, NMG5, 16, 8-bit) | 40 | 100% |
+
+</details>
+
+<details><summary><b>Exidy</b> — 57 sets, 4 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Exidy (6502, 440, Universal Game Board, Star Fire) | 57 | 100% |
+
+</details>
+
+<details><summary><b>Dooyong</b> — 33 sets, 2 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Dooyong | 25 | 100% |
+| Gun Dealer | 8 | 100% |
+
+</details>
+
+<details><summary><b>ESD</b> — 21 sets, 1 board</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| ESD 16-bit | 21 | 100% |
+
+</details>
+
+<details><summary><b>SunA</b> — 30 sets, 3 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| SunA 8 Bit (Goindol) | 25 | 100% |
+| SunA 16 Bit | 5 | 100% |
+
+</details>
+
+<details><summary><b>Cinematronics</b> — 82 sets, 3 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Cinematronics (Vector, Jack, Leland) | 82 | 100% |
+
+</details>
+
+<details><summary><b>Universal</b> — 58 sets, 5 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Universal (Cosmic Alien, Mr. Do's Castle, Zero Hour) | 42 | 100% |
+| Mr. Do! | 9 | 100% |
+| Lady Bug | 7 | 100% |
+
+</details>
+
+<details><summary><b>UPL</b> — 26 sets, 2 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| UPL (Ninja-Kid II, Nova 2001) | 26 | 100% |
+
+</details>
+
+<details><summary><b>Playmark</b> — 14 sets, 1 board</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Playmark | 14 | 100% |
+
+</details>
+
+<details><summary><b>Fuuki</b> — 4 sets, 1 board</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| FG-2 | 4 | 100% |
+
+</details>
+
+<details><summary><b>Other makers</b> — 538 sets, 48 boards</summary>
+
+| Board | Sets | Ported |
+|---|---:|---:|
+| Incredible Technologies (32-bit, 8-bit) | 119 | 99% |
+| Amstar Phoenix | 50 | 100% |
+| Sun Electronics (Route 16, Shanghai III, Kangaroo, Markham, ...) | 41 | 95% |
+| Hyperstone E1 (SemiCom, F2 System, Limenko Power System 2, ...) | 39 | 100% |
+| Dynax / Nakanihon | 29 | 47% |
+| Century CVS | 23 | 100% |
+| Gottlieb System 80 | 22 | 78% |
+| Nihon System Free Kick | 20 | 100% |
+| Valadon Bagman | 18 | 100% |
+| Jaleco Naughty Boy | 14 | 100% |
+| The Game Room Lethal Justice | 13 | 100% |
+| Epos Tristar | 12 | 100% |
+| SemiCom 68020 | 7 | 100% |
+| Unico | 5 | 100% |
+| Other boards (25: Centuri Killer Comet, Electronic Devices Fantasy Land, Konami Kamikaze / Astro Invader, Min Corp. Gumbo, ...) | 126 | 100% |
+
+</details>
+
+<!-- boards:end -->
+
+### Speed
+
+The heaviest game of each board was measured on a PS Vita at 444 MHz in play (coin, start, buttons pressed):
+- 108 of the first 125 games measured hold 60 fps.
 - 11 more drop below 60 fps only in a few heavy moments.
+- Not every board ported after that measurement has been measured yet. Sony ZN-1 / ZN-2 games hold 60 fps, also
+  right after loading a save state.
 
 Known slower games:
 
@@ -266,7 +664,8 @@ Known slower games:
 
 The app sets 444 MHz by itself, so an overclock plugin is not needed.
 
-**Known issues**
+### Known issues
+
 - Irem 8-bit boards (M52, M58, M62, M63): sound is the plain mix of the AY and MSM chips, without the board's filter
   and drum circuits.
 - Seibu SPI cartridge sets write their sound flash on the first start. That first start takes several minutes; later
@@ -276,7 +675,8 @@ The app sets 444 MHz by itself, so an overclock plugin is not needed.
 
 ## 4. Download
 
-Prebuilt binaries are published on the [Releases](../../releases) page:
+Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.0.0**, the first
+full release; the next releases are 1.1.0, 1.2.0, ..., with fixes between them numbered 1.1.1, 1.1.2, ...
 
 | File | Platform | Contents |
 |---|---|---|
@@ -626,7 +1026,7 @@ rebuilds the sets that are missing or incomplete.
 1. **Connect the card.** In VitaShell press SELECT and connect the Vita by USB: the memory card (`ux0:`) appears as a
    drive. Or put the SD2Vita / microSD card in a card reader. FTP is not supported.
 2. **Start** `rebox-romcopy.exe`. The top line shows the ROM list it loaded, for example
-   `ROM list: ReBOX v0.19.1 (latest release), 5525 sets`.
+   `ROM list: ReBOX v1.0.0 (latest release), 8097 sets`.
 3. **Source folders.** Press *Add folder...* and pick your MAME ROM folder. Add more folders if your sets are split
    over several (for example the BIOS zips in another folder). *x* removes a folder.
 4. **Target folder.** Press *Browse...* and pick `data/rebox/roms` on the card, for example `F:\data\rebox\roms`.
@@ -710,6 +1110,7 @@ src/core/            shared core: front-end API, ROM loader (zip, CRC), MAME inp
   cpu/ sound/        CPU cores and sound chips shared by the makers
   machine/ video/    shared devices and video chips
   capcom/ taito/ sega/ ...   one module for each maker: board drivers, custom chips, generated tables
+  psx/               the PS1 core (from PCSX-ReARMed) of the Sony ZN and Namco System 10 / 11 / 12 boards
 vita/                PS Vita port: frontend, video output (libvita2d), kernel helper, RePad, LiveArea assets
 vita/res/gamelist/   the game lists shipped in the release zip
 romcopy/             the ROM copy tool (Rust, egui window and command line)
@@ -728,7 +1129,9 @@ romcopy/             the ROM copy tool (Rust, egui window and command line)
 
 **License.** ReBOX is distributed under the [GNU General Public License, version 3](LICENSE).
 - The ReBOX code and the parts ported from MAME are GPL-2.0-or-later or BSD-3-Clause, as stated at the top of each file.
-- Musashi and superzazu/z80 are MIT, ymfm is BSD-3-Clause.
+- The PS1 core in `src/core/psx/` comes from PCSX-ReARMed; only its GPL-2.0-or-later files (or files under a more
+  permissive compatible license) are used.
+- Musashi and superzazu/z80 are MIT, ymfm is BSD-3-Clause, minimp3 is public domain (CC0).
 
 The original copyright headers are kept in all imported sources.
 
@@ -736,7 +1139,9 @@ The original copyright headers are kept in all imported sources.
 - [MAME](https://www.mamedev.org/) developers: board drivers, video and sound chips, CPU cores, ROM definitions and
   hardware research.
 - [Musashi](https://github.com/kstenerud/Musashi) (Karl Stenerud), [superzazu/z80](https://github.com/superzazu/z80),
-  [ymfm](https://github.com/aaronsgiles/ymfm) (Aaron Giles).
+  [ymfm](https://github.com/aaronsgiles/ymfm) (Aaron Giles), [minimp3](https://github.com/lieff/minimp3) (lieff).
+- [PCSX-ReARMed](https://github.com/notaz/pcsx_rearmed) (notaz and the PCSX teams): the PS1 core, its dynamic
+  recompiler, GPU and SPU.
 - [catver.ini](https://github.com/AntoPISA/MAME_SupportFiles) (AntoPISA): game genres in the game lists.
 - [VitaSDK](https://vitasdk.org/), [libvita2d](https://github.com/xerpi/libvita2d) (xerpi),
   [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), [libpng](https://github.com/pnggroup/libpng),

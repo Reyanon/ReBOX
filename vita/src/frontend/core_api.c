@@ -6,6 +6,7 @@
 #include "platform/timer.h"
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
+#include <psp2/kernel/threadmgr.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
@@ -91,6 +92,43 @@ int rbx_core_twin_stick(void)   // (each frame: the answer kept for the game)
 	}
 	return twin;
 }
+static int s_aim_last = -2, s_aim, s_aim_guns, s_aim_pl[2];
+static void aim_take(void)   // (each frame: the answers kept for the game)
+{
+	const int g = rbx_running_game();
+	if (g == s_aim_last)
+		return;
+	s_aim_last = g;
+	s_aim = s_aim_pl[0] = s_aim_pl[1] = 0;
+	s_aim_guns = g >= 0 ? rbx_game_gun(g) : 0;
+	if (g < 0)
+		return;
+	const int wh = rbx_game_wheel(g), lv = rbx_game_lever(g);
+	for (int p = 0; p < 2; p++)
+		s_aim_pl[p] = ((s_aim_guns >> p & 1) ? RBX_AIM_GUN : 0) | ((wh >> p & 1) ? RBX_AIM_WHEEL : 0) |
+			((lv >> p & 1) ? RBX_AIM_LEVER : 0);
+	if (s_aim_guns)
+		s_aim |= RBX_AIM_GUN;
+	if (wh)
+		s_aim |= RBX_AIM_WHEEL;
+	if (lv)
+		s_aim |= RBX_AIM_LEVER;
+	if (rbx_game_dual_stick(g))
+		s_aim |= RBX_AIM_DUAL;
+}
+int rbx_core_aim_player(int pl) { aim_take(); return pl >= 0 && pl < 2 ? s_aim_pl[pl] : 0; }
+int rbx_core_aim(void) { aim_take(); return s_aim; }
+int rbx_core_gun_players(void) { aim_take(); return s_aim_guns; }
+int rbx_core_spin(void)   // (each frame: the answer kept for the game)
+{
+	static int last = -2, spin;
+	const int g = rbx_running_game();
+	if (g != last) {
+		last = g;
+		spin = g >= 0 ? rbx_game_spin(g) : 0;
+	}
+	return spin;
+}
 int rbx_core_pedals(int player)   // (each frame: kept for the game)
 {
 	static int last = -2, m[4];
@@ -131,8 +169,80 @@ int rbx_core_run_frame(void *fb, int pitch, int16_t *audio, int max)
 	return rbx_run_frame(fb, pitch, audio, max);
 }
 
+// the state's file written by a thread of its own (12-04: a CV1000 state, 15-28 MB, took 2-4 s to write to the card with
+// the game stopped): the save returns when the state is in memory. Any other use of the states (a load, another save,
+// a slot's check, the game's end) waits for it first. Written to <path>.tmp, then renamed (a slot shows the old file
+// until the new one is whole)
+static SceUID s_wr_thread = -1, s_wr_go = -1, s_wr_done = -1;
+static uint8_t *volatile s_wr_buf;
+static uint32_t s_wr_n;
+static char s_wr_path[160];
+static int wr_main(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	for (;;) {
+		sceKernelWaitSema(s_wr_go, 1, NULL);
+		const uint64_t t0 = rbx_time_us();
+		char tmp[176];
+		snprintf(tmp, sizeof(tmp), "%s.tmp", s_wr_path);
+		int rc = -1;
+		const SceUID fd = sceIoOpen(tmp, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+		if (fd >= 0) {
+			rc = 0;
+			for (uint32_t o = 0; o < s_wr_n && !rc; o += 0x100000) {   // (in 1 MB parts)
+				const uint32_t k = s_wr_n - o < 0x100000 ? s_wr_n - o : 0x100000;
+				rc = sceIoWrite(fd, s_wr_buf + o, k) == (int)k ? 0 : -1;
+			}
+			sceIoClose(fd);
+			if (!rc) {
+				sceIoRemove(s_wr_path);
+				rc = sceIoRename(tmp, s_wr_path) < 0 ? -1 : 0;
+			} else
+				sceIoRemove(tmp);
+		}
+		RBX_LOG("state: %s written (%u KB) rc %d, %u ms", s_wr_path, s_wr_n >> 10, rc, (unsigned)((rbx_time_us() - t0) / 1000));
+		free(s_wr_buf);
+		s_wr_buf = NULL;
+		sceKernelSignalSema(s_wr_done, 1);
+	}
+	return 0;
+}
+void rbx_core_state_wait(void)
+{
+	if (s_wr_buf) {
+		const uint64_t t0 = rbx_time_us();
+		sceKernelWaitSema(s_wr_done, 1, NULL);
+		sceKernelSignalSema(s_wr_done, 1);
+		RBX_LOG("state: waited %u ms for the file", (unsigned)((rbx_time_us() - t0) / 1000));
+	}
+}
+// buf (malloc'd, freed after) written to path behind; 0 when the thread could not be made (the caller writes it)
+static int state_write_behind(const char *path, uint8_t *buf, uint32_t n)
+{
+	if (s_wr_thread < 0) {
+		s_wr_go = sceKernelCreateSema("rbx_stw_go", 0, 0, 1, NULL);
+		s_wr_done = sceKernelCreateSema("rbx_stw_done", 0, 1, 1, NULL);
+		s_wr_thread = sceKernelCreateThread("rbx_state_write", wr_main, 0xA0, 0x4000, 0, SCE_KERNEL_CPU_MASK_USER_1, NULL);
+		if (s_wr_go < 0 || s_wr_done < 0 || s_wr_thread < 0 || sceKernelStartThread(s_wr_thread, 0, NULL) < 0) {
+			s_wr_thread = -1;
+			return 0;
+		}
+	}
+	sceKernelWaitSema(s_wr_done, 1, NULL);   // (taken: the thread's until it gives it back)
+	snprintf(s_wr_path, sizeof(s_wr_path), "%s", path);
+	s_wr_n = n;
+	s_wr_buf = buf;
+	sceKernelSignalSema(s_wr_go, 1);
+	return 1;
+}
+
+int rbx_core_state_pending(const char *path) { return s_wr_buf && !strcmp(path, s_wr_path); }
+
 int rbx_core_state_exists(const char *path)
 {
+	if (rbx_core_state_pending(path))   // (being written: there, without waiting)
+		return 1;
 	SceIoStat st;
 	return sceIoGetstat(path, &st) >= 0;
 }
@@ -184,6 +294,8 @@ static int state_save_stream(const char *path)
 
 int rbx_core_state_save(const char *path)
 {
+	rbx_core_state_wait();
+	const uint64_t t0 = rbx_time_us();
 	const uint32_t n = rbx_state_size();
 	if (!n)
 		return -1;
@@ -191,12 +303,19 @@ int rbx_core_state_save(const char *path)
 	if (!buf)
 		return state_save_stream(path);
 	int rc = -1;
+	const uint64_t t1 = rbx_time_us();
 	if (!rbx_state_write(buf, n)) {
+		const uint64_t t2 = rbx_time_us();
+		RBX_LOG("state: %u KB: size walk %u ms, write walk %u ms", n >> 10, (unsigned)((t1 - t0) / 1000), (unsigned)((t2 - t1) / 1000));
+		if (state_write_behind(path, buf, n))
+			return 0;   // (the file follows; buf is the thread's)
 		const SceUID fd = sceIoOpen(path, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
 		if (fd >= 0) {
 			rc = sceIoWrite(fd, buf, n) == (int)n ? 0 : -1;
 			sceIoClose(fd);
 		}
+		RBX_LOG("state: %u KB: size walk %u ms, write walk %u ms, file %u ms", n >> 10, (unsigned)((t1 - t0) / 1000),
+			(unsigned)((t2 - t1) / 1000), (unsigned)((rbx_time_us() - t2) / 1000));
 	}
 	free(buf);
 	return rc;
@@ -219,6 +338,7 @@ static int state_rewind(void *user)
 
 int rbx_core_state_load(const char *path)
 {
+	rbx_core_state_wait();
 	const uint64_t t0 = rbx_time_us();
 	SceIoStat st;
 	if (sceIoGetstat(path, &st) < 0 || st.st_size <= 0)

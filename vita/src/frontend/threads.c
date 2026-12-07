@@ -1,3 +1,4 @@
+#include "sampler.h"
 #include "frontend/threads.h"
 
 #include <stdlib.h>
@@ -108,6 +109,7 @@ int rbx_threads_start_sound(void)
 		return -1;
 	}
 	sceKernelStartThread(s_sound, 0, NULL);
+	rbx_sampler_watch(s_sound);
 	RBX_LOG("threads: sound thread started on CPU1");
 	return 0;
 }
@@ -147,7 +149,9 @@ static void start_aux2(void)
 	SceIoStat st_c3;
 	const int alone = rbx_aux2_alone();
 	const int cpu2 = alone == RBX_AUX2_BY_RENDER && sceIoGetstat(RBX_DATA_DIR "aux2cpu3", &st_c3) < 0;
-	const int cpu3 = !cpu2 && alone && rbx_cpu3_usable();
+	// (RBX_DATA_DIR "aux2cpu1": a worker asking for CPU3 alone on CPU1 instead, a whole core when nothing else of the
+	// board's is there: testing, the Leland 80186 board (ADR-411))
+	const int cpu3 = !cpu2 && alone && rbx_cpu3_usable() && sceIoGetstat(RBX_DATA_DIR "aux2cpu1", &st_c3) < 0;
 	s_aux2 = sceKernelCreateThread("rbx_aux2", aux2_thread, cpu2 ? SOUND_PRIORITY + 20 : SOUND_PRIORITY, 64 * 1024, 0,
 		cpu2 ? SCE_KERNEL_CPU_MASK_USER_2 : cpu3 ? 0x00080000 : SCE_KERNEL_CPU_MASK_USER_1, NULL);
 	if (s_aux2 < 0) {
@@ -156,6 +160,7 @@ static void start_aux2(void)
 		return;
 	}
 	sceKernelStartThread(s_aux2, 0, NULL);
+	rbx_sampler_watch(s_aux2);
 	RBX_LOG("threads: second worker started on CPU%d", cpu2 ? 2 : cpu3 ? 3 : 1);
 }
 
@@ -196,38 +201,42 @@ static void start_aux3(void)
 {
 	if (!RBX_AUX3_THREAD || !rbx_aux3_has_job())
 		return;
-	if (!rbx_cpu3_usable()) {   // (on CPU2 alone it slowed the render thread: ridingf 52.6 -> 46.7 fps)
-		RBX_LOG("threads: third worker off (CPU3 closed: the sound board on the emulation thread)");
-		return;
-	}
 	// (rbx_aux3_set_alone: alone on CPU3 below everything else of ours (110), on from the start: the CV1000 blitter's
 	// second lane, whose work the others take over when it falls behind (ADR-120). RBX_DATA_DIR "e12nocpu3": not
 	// started, the lane drawn by the second worker and the emulation thread)
-	const int alone = rbx_aux3_alone();
-	if (alone) {
-		SceIoStat st_n3;
-		if (sceIoGetstat(RBX_DATA_DIR "e12nocpu3", &st_n3) >= 0) {
-			RBX_LOG("threads: third worker off (e12nocpu3)");
-			return;
-		}
+	// (RBX_AUX3_CPU1, ADR-416: alone on CPU1 at 110 instead, below the audio output, the io worker and the sound
+	// threads there; RBX_DATA_DIR "e12cpu3": on CPU3 as before)
+	int alone = rbx_aux3_alone();
+	SceIoStat st_n3;
+	if (alone == RBX_AUX3_CPU1 && sceIoGetstat(RBX_DATA_DIR "e12cpu3", &st_n3) >= 0)
+		alone = 1;
+	const int cpu1 = alone == RBX_AUX3_CPU1;
+	if (!cpu1 && !rbx_cpu3_usable()) {   // (on CPU2 alone it slowed the render thread: ridingf 52.6 -> 46.7 fps)
+		RBX_LOG("threads: third worker off (CPU3 closed: the sound board on the emulation thread)");
+		return;
+	}
+	if (alone && sceIoGetstat(RBX_DATA_DIR "e12nocpu3", &st_n3) >= 0) {
+		RBX_LOG("threads: third worker off (e12nocpu3)");
+		return;
 	}
 	s_aux3_sema = sceKernelCreateSema("rbx_aux3", 0, 0, 1000, NULL);
 	s_aux3_quit = 0;
 	s_aux3_on = 0;
 	rbx_set_aux3_wake(aux3_wake);
 	s_aux3 = sceKernelCreateThread("rbx_aux3", aux3_thread, alone ? SOUND_PRIORITY + 30 : SOUND_PRIORITY - 10, 256 * 1024,
-		0, alone ? 0x00080000 /* CPU3 */ : 0x000c0000 /* CPU2-3 */, NULL);
+		0, cpu1 ? SCE_KERNEL_CPU_MASK_USER_1 : alone ? 0x00080000 /* CPU3 */ : 0x000c0000 /* CPU2-3 */, NULL);
 	if (s_aux3 < 0) {
 		RBX_LOG("threads: third worker create failed 0x%08x", s_aux3);
 		rbx_set_aux3_thread(0);
 		return;
 	}
 	sceKernelStartThread(s_aux3, 0, NULL);
+	rbx_sampler_watch(s_aux3);
 	if (alone) {
 		rbx_set_aux3_thread(1);
 		s_aux3_on = 1;
 		s_aux3_alone = 1;
-		RBX_LOG("threads: third worker started on CPU3 (alone)");
+		RBX_LOG("threads: third worker started on CPU%d (alone)", cpu1 ? 1 : 3);
 		return;
 	}
 	RBX_LOG("threads: third worker started (CPU2-3, on by the drawing load)");
@@ -255,6 +264,7 @@ int rbx_threads_start_ym(void)
 		}
 		s_ym_is_z80 = 1;
 		sceKernelStartThread(s_ym, 0, NULL);
+		rbx_sampler_watch(s_ym);
 		RBX_LOG("threads: Z80 worker started on CPU1");
 		return 0;
 	}
@@ -280,6 +290,7 @@ int rbx_threads_start_ym(void)
 		return -1;
 	}
 	sceKernelStartThread(s_ym, 0, NULL);
+	rbx_sampler_watch(s_ym);
 	RBX_LOG("threads: worker started on CPU%d%s", cpu2 ? 2 : 1, high ? " above the render thread (ymzhigh)" : "");
 	start_aux2();
 	start_aux3();
@@ -292,8 +303,14 @@ int rbx_threads_start_ym(void)
 // blitter lane's 110), "nandsync" / "nandold": no worker (the reads on the emulation thread as before; main.c sets
 // RBX_NAND_AHEAD=0 / RBX_NAND_OLD=1 for the driver)
 #define IO_PRIORITY 72
+// (ADR-4ua) while the board's job is background work (rbx_cpu1_background: the Neo Geo graphics cache written, 99 MB
+// at the card's 4 MB/s), the worker runs below the game's threads (present 150, the state writer 0xA0) on CPU3 (else
+// CPU1-2; SIBLING_NOTES: late work on CPU3): at 72 on CPU1 its writes took the sound thread's (80) core, 60 fps
+// windows 33/41 and 402 underruns. RBX_IO_BGPRIO=0: as before
+#define IO_BG_PRIORITY 0xB0
 static SceUID s_io = -1, s_io_sema = -1;
 static volatile int s_io_quit;
+static int s_io_mask, s_io_bg_mask, s_io_bg_off;
 static void io_wake(void)
 {
 	sceKernelSignalSema(s_io_sema, 1);   // (once a chunk or so: about one a frame; a wake too many only loops once more)
@@ -302,7 +319,16 @@ static int io_thread(SceSize args, void *argp)
 {
 	(void)args;
 	(void)argp;
+	int bg = 0;
 	while (!__atomic_load_n(&s_io_quit, __ATOMIC_ACQUIRE)) {
+		const int want = !s_io_bg_off && rbx_cpu1_background();
+		if (want != bg) {
+			const int rp = sceKernelChangeThreadPriority(0, want ? IO_BG_PRIORITY : IO_PRIORITY);
+			const int ra = sceKernelChangeThreadCpuAffinityMask(0, want ? s_io_bg_mask : s_io_mask);
+			bg = want;
+			RBX_LOG("threads: io worker %s (priority %d, mask 0x%x; 0x%08x 0x%08x)", bg ? "in the background" : "back",
+				bg ? IO_BG_PRIORITY : IO_PRIORITY, (unsigned)(bg ? s_io_bg_mask : s_io_mask), (unsigned)rp, (unsigned)ra);
+		}
 		if (rbx_io_run())
 			continue;
 		SceUInt timeout = 20000;   // (us: a wake missed costs at most this, the emulation thread reads it itself)
@@ -327,9 +353,11 @@ void rbx_threads_start_io(void)
 		return;
 	}
 	s_io_quit = 0;
+	s_io_mask = cpu3 ? 0x00080000 : SCE_KERNEL_CPU_MASK_USER_1;
+	s_io_bg_mask = rbx_cpu3_usable() ? 0x00080000 : SCE_KERNEL_CPU_MASK_USER_1 | SCE_KERNEL_CPU_MASK_USER_2;
+	s_io_bg_off = getenv("RBX_IO_BGPRIO") && !atoi(getenv("RBX_IO_BGPRIO"));
 	rbx_set_io_wake(io_wake);
-	s_io = sceKernelCreateThread("rbx_io", io_thread, IO_PRIORITY, 64 * 1024, 0,
-		cpu3 ? 0x00080000 : SCE_KERNEL_CPU_MASK_USER_1, NULL);
+	s_io = sceKernelCreateThread("rbx_io", io_thread, IO_PRIORITY, 64 * 1024, 0, s_io_mask, NULL);
 	if (s_io < 0) {
 		RBX_LOG("threads: io worker create failed 0x%08x", s_io);
 		rbx_set_io_wake(NULL);
@@ -338,6 +366,7 @@ void rbx_threads_start_io(void)
 		return;
 	}
 	sceKernelStartThread(s_io, 0, NULL);
+	rbx_sampler_watch(s_io);
 	rbx_set_io_thread(1);
 	RBX_LOG("threads: io worker started on CPU%d, priority %d", cpu3 ? 3 : 1, IO_PRIORITY);
 }

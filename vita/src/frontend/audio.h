@@ -12,6 +12,9 @@
 int rbx_audio_init(void);
 void rbx_audio_fini(void);     // game end (the output port stays open)
 void rbx_audio_shutdown(void); // app exit: thread and port released
+// (ADR-460) the gap fill of ADR-265 for this game (Cave boards only; others play silence when the ring runs dry).
+// Call after rbx_audio_init
+void rbx_audio_set_gap(int on);
 
 // Interleaved stereo INT16, frames = sample pairs. Excess is dropped when full
 void rbx_audio_push(const int16_t *samples, int frames);

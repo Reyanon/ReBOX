@@ -1423,8 +1423,11 @@ static void ns2_frame(void)
 	s_mix_n = 0;
 	for (int i = 0; i < 8; i++)
 		if (s_an_gun[i]) {
-			int v = rbx_analog(s_an_player[i], s_an_gun[i]);
-			v = b.gun[i] + (s_an_rev[i] ? -v : v);
+			int v;
+			if (!rbx_gun_abs(s_an_player[i], s_an_gun[i], &v)) {   // (the frontend's aim, else its moves)
+				v = rbx_analog(s_an_player[i], s_an_gun[i]);
+				v = b.gun[i] + (s_an_rev[i] ? -v : v);
+			}
 			b.gun[i] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 		}
 	for (int line = 0; line < LINES; line++) {

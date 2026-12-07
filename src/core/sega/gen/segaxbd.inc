@@ -2830,10 +2830,10 @@ static const rbx_ipt_field segaxbd_ipf_loffire[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 48, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog segaxbd_ipa_loffire[] = {
-	{ 25, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 26, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 27, 50, 5, 5, 0x0, 0xff, 0 },
-	{ 28, 50, 5, 5, 0x0, 0xff, 0 },
+	{ 25, 50, 5, 5, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 26, 50, 5, 5, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 27, 50, 5, 5, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 28, 50, 5, 5, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port segaxbd_ipp_loffire[] = {

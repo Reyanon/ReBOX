@@ -74,7 +74,7 @@ struct sh3_s {
 	uint32_t dma_active[4];
 	int64_t dma_event[4];
 	// SH7709S cache / bus timing (sh7709s.cpp: MAME's DRC charges these)
-	sh3_ctag_t cache[256][4];
+	sh3_ctag_t cache[256][4];       // (the calibrated model: its tags live in cs[], here only in the save, ADR-405)
 	uint32_t wb_address, last_area, wb_active_cycles, last_sdram_page, precharge_remaining;
 	uint32_t arg0;                  // MAME m_sh2_state->arg0: the last data address (or a helper's opcode)
 	uint32_t drc_pc;                // MAME m_sh2_state->pc as the DRC leaves it (the instruction fetch penalty's address)
@@ -113,7 +113,6 @@ struct sh3_s {
 		uint32_t npure;             // (statistics: recordings with the loop proven to write nothing, ADR-175)
 		uint8_t snap[10240];
 	} idle;
-	uint32_t cache_gen;             // (raised by every change of the cache array the C code makes)
 	struct sh3_spinr {              // (sh3_spin_round)
 		uint32_t pc, v, ns, cg;
 		int n;
@@ -144,15 +143,32 @@ struct sh3_s {
 	uint32_t flush_pc;
 	// debugging: called before each instruction with its address (NULL = off)
 	void (*trace)(sh3_t *c, uint32_t pc);
+	// (ADR-405) the calibrated model's tag array (c->exact 0) and the JIT's line shadow, one 32-byte record a set so
+	// that one host register reaches both (sh3_jit.inc r9): t[0] the set's way used last, t[2] the other way (t[1],
+	// t[3] unused); sh[] (OPT2_SHD, ADR-403) {line, host - guest page} for reads, then the same for writes. A line in
+	// sh[] (not ~0) is the set's way used last and its page has that entry (rd / wr); every change of a way used last
+	// or of a page entry takes lines away (sh3_jsh_clear, tpenalty). The save keeps the tags where they were, in
+	// cache[][] (set s way w at the flat entry 2s + w): sh3_state_image puts them there, sh3_post_load takes them back.
+	// Right before cache_gen: the JIT reaches the last sets from rd with a negative offset too (OPT_KTAG)
+	struct sh3_cset { uint32_t t[4], sh[4]; } __attribute__((aligned(32))) cs[512];
 	// page table: host memory of each 4 KB page of the physical space (NULL = callbacks); host-order 32-bit words:
 	// the guest byte at a is at base[(a & 0xfff) ^ 3], the word at base + ((a & 0xffe) ^ 2), the long at
 	// base + (a & 0xffc)
+	uint32_t cache_gen;            // (raised by every change of the cache array the C code makes)
+	// tcost as words (sh3_set_timing), right before rd: the JIT reaches them and cache_gen from its rd pointer with a
+	// negative offset (sh3_jit.inc OPT2_TPX). Writes: class k at tcw32[k]; reads: class k at tcr32[63 - k]
+	uint32_t tcw32[64];
+	uint32_t tcr32[64];
 	uint8_t *rd[SH3_PAGES];
 	uint8_t *wr[SH3_PAGES];
 	// (ADR-175) 1 while a slow read is made by a load known to be outside a delay slot (the interpreter's loads and the
 	// JIT's, set around their slow_r); 0 otherwise (unknown). Not state
 	int rnorm;
 };
+// (OPT2_SHD) no line in the JIT's shadow
+void sh3_jsh_clear(sh3_t *c);
+// (ADR-405) the calibrated model's tags into cache[][] (the save's bytes as before): before the state is read as bytes
+void sh3_state_image(sh3_t *c);
 
 #define SH3_STATE_SIZE ((uint32_t)offsetof(sh3_t, running))
 
@@ -184,7 +200,7 @@ int64_t sh3_total_cycles(const sh3_t *c);
 void sh3_swap32(void *p, uint32_t size);
 uint32_t sh3_read32(sh3_t *c, uint32_t a);
 uint16_t sh3_read16(sh3_t *c, uint32_t a);
-// save state: SH3_STATE_SIZE bytes from r; then sh3_post_load
+// save state: SH3_STATE_SIZE bytes from r (sh3_state_image first); then sh3_post_load
 void sh3_post_load(sh3_t *c);
 // the timing model: rd / wr = the 64 classes' costs (clocks, by address >> 26) or NULL = MAME's exact model (ADR-076)
 void sh3_set_timing(sh3_t *c, const uint16_t *rd, const uint16_t *wr);

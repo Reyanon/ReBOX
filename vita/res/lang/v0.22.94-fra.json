@@ -1,0 +1,11 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Board Maker": "Fabricant de carte",
+  "Game Maker": "Fabricant du jeu",
+  "Others": "Autres",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Regroupement de la liste : machine, fabricant de carte, année, genre, éditeur ou tous les jeux"
+ }
+}

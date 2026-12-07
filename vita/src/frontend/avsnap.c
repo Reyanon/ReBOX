@@ -5,6 +5,7 @@
 #include "frontend/avsnap.h"
 #include "frontend/ltheme.h"
 #include "frontend/video.h"
+#include "rbx_games.h"
 
 #include <malloc.h>
 #include <stdio.h>
@@ -24,7 +25,8 @@
 #include "platform/log.h"
 
 #define FADE_FRAMES 40
-#define FRAME_BLOCK 0x40000u   // (a copied frame's memory: 320 x 240 and more)
+#define FRAME_BLOCK 0x40000u   // (a copied frame's memory: in steps of this, to the frame's size)
+#define FRAME_MAX   0x300000u  // (the biggest frame copied: 1920 x 1088)
 
 static SceUID s_thread = -1, s_sema = -1;
 static volatile unsigned s_req;       // the newest request's number
@@ -33,6 +35,16 @@ static SceAvPlayerHandle s_player;    // (the thread's)
 static int s_loaded;
 static SceUInt64 s_open_us;   // (when the player was opened)
 static volatile int s_had_frame;   // (the open player gave a frame)
+// (user 12-05: some videos stopped about 1 s at their start: the ROM folders' check behind the list (up to 4 min on a
+// card of many zips) read the card meanwhile. It waits while a video starts: until 1.5 s after its first frame, 3 s at most)
+static int s_card_held;
+static void card_hold(int on)
+{
+	if (on == s_card_held)
+		return;
+	s_card_held = on;
+	rbx_games_check_pause(on);
+}
 #define BAD_MAX 64
 static char s_bad[BAD_MAX][48], s_open_path[48];   // the videos that gave no frame this run, the one open
 static uint8_t s_bad_n[BAD_MAX];                      // (their failures)
@@ -64,6 +76,8 @@ static volatile int s_extra_on;
 static volatile int s_none;   // (the request was done and the game has no snap: the blank picture shown)   // (they are this request's: the thread set it once they were read)
 static vita2d_texture s_tex;          // the video's picture
 static void *s_buf[2];
+static uint32_t s_buf_sz[2];   // (their sizes: grown for a bigger video, 12-04 futari15's 480 x 640 had only its sound)
+static SceUID s_buf_uid[2];
 static int s_cur, s_have, s_fade_n;
 static int s_port = -1, s_port_grain, s_port_rate, s_port_mode;
 
@@ -231,6 +245,7 @@ static int open_video(const char *path)
 	sceAvPlayerSetLooping(s_player, SCE_TRUE);
 	s_had_frame = 0;
 	s_open_us = sceKernelGetProcessTimeWide();
+	card_hold(1);
 	snprintf(s_open_path, sizeof(s_open_path), "%s", path);
 	RBX_LOG("avsnap: %s opened", path);
 	mem_note("opened");
@@ -252,6 +267,7 @@ static void mem_note(const char *what)
 
 static void close_all(void)
 {
+	card_hold(0);
 	s_kind = RBX_SNAP_NONE;
 	sceKernelDelayThread(40000);   // (the frames being drawn are done with what was shown)
 	if (s_player) {
@@ -436,8 +452,25 @@ static void play_sound(void)
 		s_port_rate = rate;
 		s_port_mode = mode;
 	}
+#ifdef RBX_ENABLE_LOG
+	const uint64_t t0 = sceKernelGetProcessTimeWide();
+#endif
 	if (s_port >= 0)
 		sceAudioOutOutput(s_port, f.pData);
+#ifdef RBX_ENABLE_LOG
+	{
+		static uint64_t last;
+		static int first_open = -1;
+		const uint64_t now = sceKernelGetProcessTimeWide();
+		if (first_open != (int)(s_open_us & 0x7fffffff)) {
+			first_open = (int)(s_open_us & 0x7fffffff);
+			RBX_LOG("avsnap: first sound at %u ms (grain %d rate %d ch %d)", (unsigned)((now - s_open_us) / 1000), grain, rate, ch);
+		} else if (now - s_open_us < 5000000 && now - last > 80000)
+			RBX_LOG("avsnap: sound gap %u ms at %u ms (output %u ms)", (unsigned)((now - last) / 1000),
+			        (unsigned)((now - s_open_us) / 1000), (unsigned)((now - t0) / 1000));
+		last = now;
+	}
+#endif
 }
 
 static int snap_thread(SceSize args, void *argp)
@@ -462,6 +495,11 @@ static int snap_thread(SceSize args, void *argp)
 		}
 		if (s_player)
 			play_sound();
+		if (s_card_held) {
+			const uint64_t t = sceKernelGetProcessTimeWide() - s_open_us;
+			if (!s_player || t > 3000000 || (s_had_frame && t > 1500000))
+				card_hold(0);
+		}
 	}
 	return 0;
 }
@@ -502,20 +540,41 @@ vita2d_texture *rbx_snap_frame(void)
 		SceAvPlayerFrameInfo f;
 		memset(&f, 0, sizeof(f));
 		if (sceAvPlayerIsActive(s_player) && sceAvPlayerGetVideoData(s_player, &f) && f.pData) {
+#ifdef RBX_ENABLE_LOG
+			{	// (user 12-05: a video stops about 1 s early on: the gaps between its frames in its first 5 s)
+				static uint64_t last;
+				static uint32_t lts, nf;
+				const uint64_t now = sceKernelGetProcessTimeWide();
+				if (!s_have)
+					nf = 0;
+				nf++;
+				if (s_have && now - s_open_us < 5000000 && now - last > 60000)
+					RBX_LOG("avsnap: frame gap %u ms at %u ms, frame %u (pts %u -> %u)", (unsigned)((now - last) / 1000),
+					        (unsigned)((now - s_open_us) / 1000), (unsigned)nf, (unsigned)lts, (unsigned)f.timeStamp);
+				last = now;
+				lts = (uint32_t)f.timeStamp;
+			}
+#endif
 			const uint32_t w = f.details.video.width, h = f.details.video.height, size = w * h * 3 / 2;
 			if (!s_have)
-				RBX_LOG("avsnap: first frame %ux%u", (unsigned)w, (unsigned)h);
+				RBX_LOG("avsnap: first frame %ux%u at %u ms", (unsigned)w, (unsigned)h,
+				        (unsigned)((sceKernelGetProcessTimeWide() - s_open_us) / 1000));
 			s_had_frame = 1;
-			if (size > FRAME_BLOCK) {
+			if (size > FRAME_MAX) {
 				static unsigned big;
 				if (big++ % 120 == 0)
 					RBX_LOG("avsnap: frame %ux%u too big for our copy (%u bytes)", (unsigned)w, (unsigned)h, (unsigned)size);
 			}
-			if (size <= FRAME_BLOCK) {
+			if (size <= FRAME_MAX) {
 				const int next = !s_cur;
-				if (!s_buf[next]) {
-					SceUID uid;   // (kept for the run)
-					s_buf[next] = gpu_alloc(FRAME_BLOCK, 0, &uid);
+				const uint32_t need = (size + FRAME_BLOCK - 1) / FRAME_BLOCK * FRAME_BLOCK;
+				if (s_buf[next] && s_buf_sz[next] < need) {   // (a bigger video: this one's buffer made again; the GPU drew from
+					gpu_free(s_buf[next], s_buf_uid[next]);   // it two frames ago)
+					s_buf[next] = NULL;
+				}
+				if (!s_buf[next]) {   // (kept for the run)
+					s_buf[next] = gpu_alloc(need, 0, &s_buf_uid[next]);
+					s_buf_sz[next] = s_buf[next] ? need : 0;
 				}
 				if (s_buf[next]) {
 					memcpy(s_buf[next], f.pData, size);

@@ -7,5 +7,6 @@
 
 void rbx_sampler_start(void);   // at a game's start (after its threads)
 void rbx_sampler_stop(void);    // at its end
+void rbx_sampler_watch(int uid); // a game thread whose run time and preemptions the reports show (log builds)
 
 #endif

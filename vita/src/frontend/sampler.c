@@ -25,6 +25,70 @@
 static SceUID s_thread = -1;
 static volatile int s_run;
 
+// (RBX_DATA_DIR "profpc": the samples in the JIT counted by the block entered last, rbx_prof_pc; the top 16 a report)
+#define PC_N 4096
+static struct { uint32_t pc, n; } s_pc[PC_N];
+static int s_jit_id = -2;
+static void pc_count(uint32_t pc)
+{
+	uint32_t h = (pc * 2654435761u) >> 20;
+	for (int k = 0; k < 64; k++, h = (h + 1) & (PC_N - 1))
+		if (s_pc[h].pc == pc || !s_pc[h].n) {
+			s_pc[h].pc = pc;
+			s_pc[h].n++;
+			return;
+		}
+}
+static void pc_report(unsigned total)
+{
+	char line[480];
+	int len = snprintf(line, sizeof(line), "profpc: of %u:", total);
+	for (int k = 0; k < 16 && len < (int)sizeof(line) - 24; k++) {
+		int best = -1;
+		for (int i = 0; i < PC_N; i++)
+			if (s_pc[i].n && (best < 0 || s_pc[i].n > s_pc[best].n))
+				best = i;
+		if (best < 0)
+			break;
+		len += snprintf(line + len, sizeof(line) - len, " %08x %.1f", (unsigned)s_pc[best].pc, 100.0 * s_pc[best].n / total);
+		s_pc[best].n = 0;
+	}
+	RBX_LOG("%s", line);
+	memset(s_pc, 0, sizeof(s_pc));
+}
+
+// (the game's threads: each one's share of the window it ran, the times another thread took its core, its core)
+#define WATCH_N 16
+static SceUID s_watch[WATCH_N];
+static uint64_t s_wrun[WATCH_N];
+static uint32_t s_wpre[WATCH_N];
+static int s_nwatch;
+void rbx_sampler_watch(int uid)
+{
+	if (uid >= 0 && s_nwatch < WATCH_N)
+		s_watch[s_nwatch++] = uid;
+}
+static void watch_report(uint64_t us)
+{
+	char line[480];
+	int len = snprintf(line, sizeof(line), "threads:");
+	for (int i = 0; i < s_nwatch && len < (int)sizeof(line) - 48; i++) {
+		SceKernelThreadInfo ti;
+		memset(&ti, 0, sizeof(ti));
+		ti.size = sizeof(ti);
+		if (sceKernelGetThreadInfo(s_watch[i], &ti) < 0)
+			continue;
+		const uint64_t run = ti.runClocks;
+		if (s_wrun[i] && us)
+			len += snprintf(line + len, sizeof(line) - len, " %.10s %.1f%% p%u c%d", ti.name + (ti.name[0] == 'r' && ti.name[3] == '_' ? 4 : 0),
+			                100.0 * (double)(run - s_wrun[i]) / (double)us, (unsigned)(ti.threadPreemptCount - s_wpre[i]),
+			                (int)ti.lastExecutedCpuId);
+		s_wrun[i] = run;
+		s_wpre[i] = ti.threadPreemptCount;
+	}
+	RBX_LOG("%s", line);
+}
+
 static void report(const unsigned *n, unsigned total, uint64_t us)
 {
 	unsigned left[RBX_PROF_IDS + 1];
@@ -60,11 +124,24 @@ static int sampler_thread(SceSize args, void *argp)
 		sceKernelDelayThread(PERIOD_US);
 		const unsigned a = rbx_prof_cur;
 		n[a < RBX_PROF_IDS ? a : RBX_PROF_IDS]++;
+		if (rbx_prof_pc_on) {
+			if (s_jit_id == -2) {
+				s_jit_id = -1;
+				for (unsigned i = 0; i < RBX_PROF_IDS; i++)
+					if (!strcmp(rbx_prof_get_name(i), "sh3 jit"))
+						s_jit_id = (int)i;
+			}
+			if ((int)a == s_jit_id)
+				pc_count(rbx_prof_pc);
+		}
 		total++;
 		if ((total & 255) == 0) {   // (the clock read here, on this thread, every 64 ms or so)
 			const uint64_t t = rbx_time_us();
 			if (t - t0 >= REPORT_US) {
 				report(n, total, t - t0);
+				watch_report(t - t0);
+				if (rbx_prof_pc_on)
+					pc_report(total);
 				memset(n, 0, sizeof(n));
 				total = 0;
 				t0 = t;
@@ -80,10 +157,12 @@ void rbx_sampler_start(void)
 		return;
 	SceIoStat st;
 	const int hi = sceIoGetstat(RBX_DATA_DIR "profhi", &st) >= 0;
+	rbx_prof_pc_on = sceIoGetstat(RBX_DATA_DIR "profpc", &st) >= 0;
 	if (!hi && sceIoGetstat(RBX_DATA_DIR "prof", &st) < 0)
 		return;
 	// (CPU3: the second blitter lane's core, 110; lowest 191 = below everything there, or 64 = above it. CPU3 closed:
 	// CPU2, below or above the render thread and the first lane)
+	rbx_sampler_watch(sceKernelGetThreadId());   // (the emulation thread)
 	const int cpu3 = rbx_cpu3_usable();
 	const int prio = hi ? 64 : 191;
 	s_run = 1;
@@ -100,6 +179,8 @@ void rbx_sampler_start(void)
 
 void rbx_sampler_stop(void)
 {
+	s_nwatch = 0;   // (the next game's threads registered as they start)
+	memset(s_wrun, 0, sizeof(s_wrun));
 	if (s_thread < 0)
 		return;
 	s_run = 0;
@@ -111,5 +192,6 @@ void rbx_sampler_stop(void)
 
 void rbx_sampler_start(void) {}
 void rbx_sampler_stop(void) {}
+void rbx_sampler_watch(int uid) { (void)uid; }
 
 #endif

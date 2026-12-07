@@ -2143,8 +2143,8 @@ static const rbx_ipt_field si8080_ipf_claybust[] = {
 	{ 0xff, 0xa0, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 8, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog si8080_ipa_claybust[] = {
-	{ 8, 56, 5, 5, 0x0, 0xff, 0 },
-	{ 9, 64, 5, 5, 0x20, 0xff, 0 },
+	{ 8, 56, 5, 5, 0x0, 0xff, 0, 1, 0.984375f, 0.015625f },
+	{ 9, 64, 5, 5, 0x20, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port si8080_ipp_claybust[] = {
@@ -2418,8 +2418,8 @@ static const rbx_ipt_field si8080_ipf_gunchamp[] = {
 	{ 0xff, 0xa0, RBX_IPT_LIGHTGUN_Y, 1, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog si8080_ipa_gunchamp[] = {
-	{ 6, 56, 5, 5, 0x0, 0xff, 0 },
-	{ 7, 64, 5, 5, 0x20, 0xff, 0 },
+	{ 6, 56, 5, 5, 0x0, 0xff, 0, 1, 0.984375f, 0.015625f },
+	{ 7, 64, 5, 5, 0x20, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port si8080_ipp_gunchamp[] = {

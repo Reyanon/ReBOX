@@ -32,6 +32,7 @@ typedef struct {
 	const uint8_t *rom;      // the samples
 	uint32_t rom_size, rom_mask;
 	uint16_t *reg[256];
+	struct qsound_async *as;   // (qsound_set_async: the worker's copy and its queue; NULL: none)
 } qsound_t;
 
 #define QSOUND_STATE_SIZE ((uint32_t)__builtin_offsetof(qsound_t, state_end))
@@ -41,5 +42,19 @@ void qsound_reset(qsound_t *q);
 void qsound_w(qsound_t *q, int offset, uint8_t data);   // offsets 0, 1: the data latch; 2: the register
 uint8_t qsound_r(qsound_t *q);                          // the ready flag
 void qsound_render(qsound_t *q, int32_t *l, int32_t *r, int n);   // n samples added
+
+// Async (ReBOX ADR-495): the samples made by a copy of the chip on a worker thread. The owner's chip takes every
+// write and steps only its control state per sample (the state machine and the ready flag the CPU reads), the worker's
+// copy gets the same writes and sample counts in order and makes the samples (the same values), each clamped to 16
+// bits and kept (up to out_cap pairs) until qsound_async_take. qsound_w and qsound_reset queue themselves for the
+// copy. kick: the worker has work queued; sync: wait until the worker has done everything queued (without a worker
+// thread both run the job themselves: the same results)
+int qsound_set_async(qsound_t *q, int out_cap, void (*kick)(void), void (*sync)(void));   // 0 ok
+void qsound_async_free(qsound_t *q);                     // (syncs first)
+void qsound_async_job(qsound_t *q);                      // the worker's job: what was queued so far
+void qsound_step(qsound_t *q, int n);                    // n samples: queued for the worker (async only)
+int qsound_async_take(qsound_t *q, int16_t *dst, int max);   // syncs; the samples made since the last take (pairs)
+void qsound_async_save_prep(qsound_t *q);                // syncs; the owner gets the copy's full state
+void qsound_async_loaded(qsound_t *q);                   // syncs; the copy gets the owner's (loaded) state
 
 #endif

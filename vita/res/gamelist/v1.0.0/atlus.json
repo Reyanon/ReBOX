@@ -1,0 +1,48 @@
+{
+"name":"Atlus",
+"order":100,
+"games":[
+{
+"rompath":"/roms/naname.zip",
+"title":"Naname de Magic! (Japan)",
+"board":"ohmygod.cpp",
+"publisher":"Atlus",
+"year":"1994",
+"genre":"Puzzle",
+"port":"ohmygod",
+"marquee":"/marquee/naname.png",
+"snap":"/snap/naname.png",
+"video":"/video/naname.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/ohmygod.zip",
+"title":"Oh My God! (Japan)",
+"board":"ohmygod.cpp",
+"publisher":"Atlus",
+"year":"1993",
+"genre":"Puzzle",
+"port":"ohmygod",
+"marquee":"/marquee/ohmygod.png",
+"snap":"/snap/ohmygod.png",
+"video":"/video/ohmygod.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/patapata.zip",
+"title":"Pata Pata Panic",
+"board":"patapata.cpp",
+"publisher":"Atlus",
+"year":"1993",
+"genre":"Medal Game",
+"port":"patapata",
+"marquee":"/marquee/patapata.png",
+"snap":"/snap/patapata.png",
+"video":"/video/patapata.mp4",
+"description":null,
+"moved":true
+}
+]
+}

@@ -23,7 +23,7 @@ typedef struct {
 typedef struct {
 	int w, h, planes;
 	uint32_t planeoffs[4];
-	uint32_t xoffs[16], yoffs[16];
+	uint32_t xoffs[16], yoffs[32];
 	uint32_t charinc;
 } vsg_layout;
 
@@ -69,5 +69,33 @@ typedef struct {
 
 // the layer's pixels of screen line y, columns x0..x1 (bm and pri: column x at [x - x0])
 void vsg_layer_line(const vsg_layer *l, int y, int x0, int x1, uint16_t *bm, uint8_t *pri);
+
+// a frame's sprite draws, listed at the vblank and drawn by the render bands (zoomed 16x16 tiles of up to 4 sets)
+typedef struct {
+	int16_t sx, sy;
+	uint8_t gfx, flags;   // flags: 1 flip x, 2 flip y, 4 priority (prio_zoom_transpen)
+	uint16_t color;
+	uint32_t code, zx, zy, pmask;
+} vsg_op;
+typedef struct {
+	vsg_op *ops;
+	int n, cap;
+	int vx0, vx1, vy0, vy1;   // the visible area (draws wholly outside it are dropped)
+} vsg_oplist;
+void vsg_op_add(vsg_oplist *o, int gfx, uint32_t code, uint32_t color, int fx, int fy, int sx, int sy, uint32_t zx,
+                uint32_t zy, int use_pri, uint32_t pmask);
+// the draws whose top is within maxh lines above the clip's
+void vsg_op_draw(const vsg_oplist *o, const vsg_t *gfx, const vsg_target *t, int maxh);
+
+// MAME vsystem_spr2_device::draw_sprites_common (VS8904 / VS8905): pritype 0 (turbo force), 1 (spinlbrk), 2 (f1gp:
+// usepri = pri_param), 3 (pipedrm: drawgfx, filtered by pri_param), -1 (welltris: drawgfx); tile: the board's look-up
+// (NULL: the code as it is)
+void vsg_spr2(vsg_oplist *o, int gfx, const uint16_t *ram, int palbank, int pri_param, int flip, int pritype, int xoffs,
+              int yoffs, uint32_t (*tile)(uint32_t map));
+
+// MAME vsystem_spr_device::draw_sprites (CG10103 / VS9108) for boards without a priority callback: the list in order,
+// zoom_transpen at pen 15; tile: the board's tile_indirect_cb (map, 17 bits, to code)
+void vsg_spr1(vsg_oplist *o, int gfx, const uint16_t *ram, int ram_words, int xoffs, int yoffs, uint32_t pal_mask,
+              uint32_t pal_base, uint32_t (*tile)(uint32_t map));
 
 #endif

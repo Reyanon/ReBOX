@@ -4370,10 +4370,10 @@ static const rbx_ipt_field namcos2_ipf_bubbletr[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog namcos2_ipa_bubbletr[] = {
-	{ 13, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 14, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 15, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 16, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 13, 50, 8, 8, 0x0, 0xff, 0, 1, -1.0f, 0.0f },
+	{ 14, 50, 8, 8, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
+	{ 15, 50, 8, 8, 0x0, 0xff, 0, 1, -1.0f, 0.0f },
+	{ 16, 50, 8, 8, 0x0, 0xff, 0, 2, -1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_bubbletr[] = {
@@ -4853,10 +4853,10 @@ static const rbx_ipt_field namcos2_ipf_gollygho[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog namcos2_ipa_gollygho[] = {
-	{ 13, 50, 8, 8, 0x0, 0xff, 1 },
-	{ 14, 50, 8, 8, 0x0, 0xff, 1 },
-	{ 15, 50, 8, 8, 0x0, 0xff, 1 },
-	{ 16, 50, 8, 8, 0x0, 0xff, 1 },
+	{ 13, 50, 8, 8, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 14, 50, 8, 8, 0x0, 0xff, 1, 2, 1.0f, 0.0f },
+	{ 15, 50, 8, 8, 0x0, 0xff, 1, 1, 1.0f, 0.0f },
+	{ 16, 50, 8, 8, 0x0, 0xff, 1, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_gollygho[] = {
@@ -5013,10 +5013,10 @@ static const rbx_ipt_field namcos2_ipf_luckywld[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog namcos2_ipa_luckywld[] = {
-	{ 9, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 10, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 11, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 12, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 9, 50, 8, 8, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 10, 50, 8, 8, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 11, 50, 8, 8, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 12, 50, 8, 8, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
 	{ 13, 100, 20, 20, 0x1, 0xff, 0 },
 	{ 14, 100, 15, 15, 0x0, 0x40, 0 },
 	{ 15, 100, 15, 15, 0x0, 0x80, 0 },
@@ -5172,10 +5172,10 @@ static const rbx_ipt_field namcos2_ipf_sgunner[] = {
 	{ 0xff, 0xff, RBX_IPT_UNUSED, 1, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog namcos2_ipa_sgunner[] = {
-	{ 12, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 13, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 14, 50, 8, 8, 0x0, 0xff, 0 },
-	{ 15, 50, 8, 8, 0x0, 0xff, 0 },
+	{ 12, 50, 8, 8, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 13, 50, 8, 8, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 14, 50, 8, 8, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 15, 50, 8, 8, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port namcos2_ipp_sgunner[] = {

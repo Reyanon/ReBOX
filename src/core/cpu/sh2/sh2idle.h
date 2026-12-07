@@ -8,6 +8,9 @@
       compare: L: MOV.L @(disp,PC),Ra / MOV.L @(disp,PC),Rb / MOV.L @Ra,Ra / MOV.L @Rb,Rb / CMP/EQ / BT 1f / BRA out /
               NOP / 1: BRA L / NOP (Fever Soccer's vblank wait): rounds are skipped while the two words are equal (the
               round then the same: its loads give the same values), measured only across rounds that saw them equal
+      poll:   L: MOV.L @(disp,PC),Ra / MOV.B|W|L @Ra,Rb / CMP/PZ Rb | CMP/PL Rb | TST Rb,Rb / BT|BF out / BRA L / NOP
+              (the Super Nova BIOS's wait at 0x6f6 for the flag its interrupts set): rounds are skipped while the value
+              keeps the loop going (only when the driver turns the form on: sh2_idle_t.poll)
     Inside a slice nothing else changes what the loop reads (interrupts come between the driver's slices, the CPU's
     own events end slices), so the rounds left out are those the interpreter would run; a round's cycles are measured
     between two rounds of one slice. Memory read by a loop must be plain pages (host memory both ways).
@@ -24,10 +27,11 @@ extern "C" {
 
 typedef struct {
 	uint32_t top;
-	int kind;            // 0 count, 1 spin, 2 compare (cnt, flag: the two words)
+	int kind;            // 0 count, 1 spin, 2 compare (cnt, flag: the two words), 3 poll (flag: the value read,
+	                     // rx: its size 0-2, rc: the test (0x11 CMP/PZ, 0x15 CMP/PL, 0x08 TST), rbt: the exit a BT)
 	int rc;              // the counter's register, -1: at cnt
 	uint32_t cnt, flag;  // addresses
-	int rx;
+	int rx, rbt;
 	int32_t iter, last_icount;
 	int64_t last_end;
 } sh2_idle_loop;
@@ -35,6 +39,7 @@ typedef struct {
 typedef struct {
 	sh2_idle_loop l[4];  // (the core's idle_pc[4])
 	int next, off;
+	int poll;            // the poll form looked for (set by the driver after sh2_idle_reset)
 	int64_t skipped;     // cycles left out (statistics)
 } sh2_idle_t;
 

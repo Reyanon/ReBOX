@@ -16,5 +16,7 @@ rbx_zip *rbx_samples_open(const char *name);
 int16_t *rbx_wav_decode(const uint8_t *b, uint32_t n, uint32_t out_rate, uint32_t *len);
 // <name>.wav from the zip, decoded; NULL: missing
 int16_t *rbx_sample_load(rbx_zip *z, const char *name, uint32_t out_rate, uint32_t *len);
+// the sample rate of <name>.wav in the zip (0: missing / not a WAV)
+uint32_t rbx_sample_rate(rbx_zip *z, const char *name);
 
 #endif

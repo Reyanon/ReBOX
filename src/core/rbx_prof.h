@@ -38,6 +38,10 @@ enum {
 };
 
 extern volatile uint8_t rbx_prof_cur;
+// (testing) a CPU's JIT stores the guest address of the block it enters here when rbx_prof_pc_on (the sampler's
+// "profpc": the samples of the JIT's activity counted by block)
+extern volatile uint32_t rbx_prof_pc;
+extern int rbx_prof_pc_on;
 
 #ifdef RBX_PROF_CNT   // (testing, -DRBX_PROF_CNT: the marks counted, the harness prints them a frame at the exit)
 extern unsigned long long rbx_prof_cnt;

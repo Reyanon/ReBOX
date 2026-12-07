@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-enum { ZP_RTYPE, ZP_M72, ZP_PROT, ZP_RTYPE2, ZP_M99, ZP_DYNA };   // the Z80's port maps
+enum { ZP_RTYPE, ZP_M72, ZP_PROT, ZP_RTYPE2, ZP_M99, ZP_DYNA, ZP_SHISEN };   // the Z80's port maps
 enum { ZN_NONE, ZN_PULSE, ZN_FAKE, ZN_FAKE80, ZN_IRQHOLD };       // the periodic interrupt
 
 typedef struct {

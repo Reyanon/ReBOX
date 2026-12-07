@@ -166,6 +166,15 @@ A colour is one of the palette's, or written as `"#RRGGBB"` or `"#RRGGBBAA"` (`A
 | `bar_inset` | `12` | How far the cursor bar (one line) and the separator stay from the list's left and right (0 to 100). A grown row's bar stays 12 px in. |
 | `marquee` | `true` | The cursor row's title, when longer than its room (from `text_indent`, +22 after a favourite's star, to the bar's inset or the play mark), scrolls: it waits `hold` ms, moves left at `speed` px a second until its end shows, waits `hold` ms, jumps back to its start and repeats. Only the cursor row scrolls. `true` / `false`, or `{ "enable": true, "speed": 60, "hold": 1000 }` (`speed` 10 to 300, `hold` 0 to 5000; keys left out keep these defaults). |
 | `scrollbar` | `true` | The scroll bar. |
+| `index` | `true` | The quick index left of the scroll bar (`#`, `0`-`9`, `A`-`Z`), shown while a finger scrolls the list: a finger on it turns it, and the character in the middle puts the cursor on its first game. `true` / `false`, or an object with the keys below. Left out: shown. |
+| `index.show` | `true` | Shown or not. |
+| `index.size` | `32` | A button's size (px, 20-60). |
+| `index.zoom` | `true` | With a finger on it, the buttons near the middle bigger, smaller to the ends. |
+| `index.zoom_max`, `index.zoom_min` | `1.45`, `0.6` | The middle's size and the ends' (times `size`). |
+| `index.opacity`, `index.scroll_opacity` | `0.8`, `0.4` | With a finger on it; while a finger scrolls the list. |
+| `index.text_scale`, `index.scroll_text_scale` | `1.0`, `0.8` | The letters on the buttons; while the list scrolls (one size, no buttons). |
+| `index.radius` | `0.34` | The corners (times the button's size, `0.5` round). |
+| `index.fill`, `index.border`, `index.color`, `index.focus` | palette | The buttons, their borders, the letters, the middle one. Left out: the palette's panel, edge, the list's text colour, the accent. |
 | `fade` | `20` | How many pixels the rows fade over at the band's top and bottom. |
 | `spacing` | `0` | More space between the rows (0 to 40 px). |
 | `opacity` | `1` | The rows' (and the boards column's) opacity, 0 to 1. |
@@ -208,6 +217,7 @@ The footer's buttons, the group bar and a `"pill"` tab indicator.
 | `style` | `"pill"` | `"pill"`: each button in a pill. `"text"`: the words alone, no pills (the gear keeps its own). |
 | `align` | `"left"` | `"left"` (from `x`), `"center"` (the middle of the screen) or `"right"` (ending before the gear, or 16 px from the edge without it). |
 | `x` | `16` | The first button's x, with `"align": "left"`. |
+| `y` | in the band | The buttons' (and the gear's) top, anywhere on the screen. |
 | `gap` | `8` | The space between the buttons (0 to 80). |
 | `uppercase` | `false` | The buttons' words in capitals. |
 
@@ -233,7 +243,9 @@ How the game list is grouped when the theme is put in use (when ReBOX starts wit
 "group": { "mode": "publisher", "lock": false }
 ```
 
-`mode`: `machine`, `year`, `genre`, `publisher`, `all`, or `hardware` (every maker's machines in one column, no maker tabs). With `"lock": true` the list stays grouped that way and the
+`mode`: `machine`, `maker` (Board Maker: every board of a board maker together), `gamemaker` (Game Maker: the game makers as the
+tabs, their games' boards at the left; makers with few games in one Others tab), `year`, `genre`, `publisher`, `all`, or
+`hardware` (read as `machine`). With `"lock": true` the list stays grouped that way and the
 options' **Group games by** row is hidden; without it, the user may change it afterwards.
 
 ### `controls`

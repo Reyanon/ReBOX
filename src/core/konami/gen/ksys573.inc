@@ -3753,8 +3753,8 @@ static const rbx_ipt_field ksys573_ipf_gunmania[] = {
 	{ 0x80, 0x0, RBX_IPT_BUTTON8, 4, 0, 0, "", 10, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog ksys573_ipa_gunmania[] = {
-	{ 54, 100, 15, 15, 0x0, 0x5f, 0 },
-	{ 56, 100, 15, 15, 0x0, 0x3f, 0 },
+	{ 54, 100, 15, 15, 0x0, 0x5f, 0, 1, 1.0f, 0.0f },
+	{ 56, 100, 15, 15, 0x0, 0x3f, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port ksys573_ipp_gunmania[] = {

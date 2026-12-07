@@ -1,6 +1,6 @@
 /*  Motorola 6800 / 6802 / 6808 CPU, ported to C from MAME src/devices/cpu/m6800 (m6800.cpp, 6800ops.hxx;
     BSD-3-Clause, copyright-holders: Aaron Giles; "m6800: Portable 6800 class emulator", John Butler, Haruki Ikeda).
-    Flag macros, opcode handlers and the cycles_6800 table are MAME's. Interrupt lines are sampled before every
+    Flag macros, opcode handlers and the cycles_6800 / cycles_nsc8105 tables are MAME's. Interrupt lines are sampled before every
     instruction; after CLI (with I set before) and TAP one more instruction runs first, as in MAME.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -55,6 +55,25 @@ static const uint8_t cycles_6800[256] = {
 	   3, 3, 3,XX, 3, 3, 3, 4, 3, 3, 3, 3,XX,XX, 4, 5,
 	   5, 5, 5,XX, 5, 5, 5, 6, 5, 5, 5, 5,XX,XX, 6, 7,
 	   4, 4, 4,XX, 4, 4, 4, 5, 4, 4, 4, 4,XX,XX, 5, 6
+};
+static const uint8_t cycles_nsc8105[256] = {
+	/* 0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F */
+	  XX,XX, 2,XX,XX, 2,XX, 2, 4, 2, 4, 2, 2, 2, 2, 2,
+	   2,XX, 2,XX,XX, 2,XX, 2,XX,XX, 2, 2,XX,XX,XX,XX,
+	   4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+	   4, 4, 4, 4, 4, 4, 4, 4,XX,XX, 5,10,XX, 9,XX,12,
+	   2, 2, 2,XX, 2, 2, 2, 3, 2, 2, 2, 2, 3, 3, 8, 4,
+	   3, 3, 3,XX, 3, 3, 3, 4, 3, 3, 3, 3, 4, 4, 6, 5,
+	   5, 5, 5,XX, 5, 5, 5, 6, 5, 5, 5, 5, 6, 6, 8, 7,
+	   4, 4, 4,XX, 4, 4, 4, 5, 4, 4, 4, 4, 5, 5, 9, 6,
+	   2,XX,XX, 2, 2, 2,XX, 2, 2, 2, 2,XX, 2,XX, 2, 2,
+	   2,XX,XX, 2, 2, 2,XX, 2, 2, 2, 2,XX, 2,XX, 2, 2,
+	   7,XX,XX, 7, 7, 7,XX, 7, 7, 7, 7,XX, 7, 4, 7, 7,
+	   6,XX, 6, 6, 6, 6,XX, 6, 6, 6, 6, 6, 6, 3, 6, 6,
+	   2, 2, 2,XX, 2, 2, 2, 3, 2, 2, 2, 2,XX, 3,XX, 4,
+	   3, 3, 3,XX, 3, 3, 3, 4, 3, 3, 3, 3,XX, 4,XX, 5,
+	   5, 5, 5,XX, 5, 5, 5, 6, 5, 5, 5, 5, 5, 6,XX, 7,
+	   4, 4, 4,XX, 4, 4, 4, 5, 4, 4, 4, 4, 4, 5,XX, 6
 };
 #undef XX
 
@@ -328,6 +347,55 @@ static void execute(m6800_t *c, uint8_t op)
 	// illegal 1-byte opcodes: nothing
 }
 
+// the NSC8105: its own opcodes (MAME 6800ops.hxx adcx_im, addx_ex, btst_ix, stx_nsc), the others are the 6800's
+// with opcode bits 6-7 and 0-1 swapped (MAME nsc8105_insn)
+static void execute_nsc8105(m6800_t *c, uint8_t op)
+{
+	switch (op) {
+	case 0xb2: {   // stx_nsc: store the first byte to (X + disp8)
+		const uint8_t val = RM(c, PC);
+		PC++;
+		const uint16_t ea = (uint16_t)(X + RM(c, PC));
+		PC++;
+		CLR_NZV;
+		SET_NZ8(val);
+		WM(c, ea, val);
+		return;
+	}
+	case 0xbb: {   // btst_ix: mask & [X + disp8]
+		const uint8_t mask = RM(c, PC);
+		const uint16_t ea = (uint16_t)(X + RM(c, (uint16_t)(PC + 1)));
+		PC += 2;
+		const uint8_t val = (uint8_t)(RM(c, ea) & mask);
+		CLR_NZVC;
+		SET_NZ8(val);
+		return;
+	}
+	case 0xec: {   // adcx_im (actually ADDX immediate; flags as addb_im)
+		const uint16_t t = RM(c, PC);
+		PC++;
+		const uint16_t r = (uint16_t)(X + t);
+		CLR_HNZVC;
+		SET_FLAGS8(X, t, r);
+		SET_H(X, t, r);
+		X = r;
+		return;
+	}
+	case 0xfc: {   // addx_ex
+		const uint16_t ea = IMMWORD();
+		const uint32_t b = RM16(c, ea), d = X, r = d + b;
+		CLR_NZVC;
+		SET_N16(r);
+		SET_Z16(r);
+		CC |= (uint8_t)(((d ^ b ^ r ^ (r >> 1)) & 0x8000) >> 14);
+		CC |= (uint8_t)((r & 0x10000) >> 16);
+		X = (uint16_t)r;
+		return;
+	}
+	}
+	execute(c, (uint8_t)((op & 0x3c) | (op & 0x80) >> 1 | (op & 0x40) << 1 | (op & 2) >> 1 | (op & 1) << 1));
+}
+
 // (the cheats' access to this CPU's program space: cheat_cpu.h)
 static uint8_t cheat_rd(void *x, uint32_t a)   // (as the CPU: its direct pages, else the callbacks)
 {
@@ -375,8 +443,13 @@ int m6800_step(m6800_t *c)
 	}
 	uint8_t op = RM(c, PC);
 	PC++;
-	execute(c, op);
-	c->cycles += cycles_6800[op];
+	if (c->nsc8105) {
+		execute_nsc8105(c, op);
+		c->cycles += cycles_nsc8105[op];
+	} else {
+		execute(c, op);
+		c->cycles += cycles_6800[op];
+	}
 	return (int)(c->cycles - start);
 }
 

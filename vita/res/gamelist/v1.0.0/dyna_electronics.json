@@ -1,0 +1,48 @@
+{
+"name":"Dyna Electronics",
+"order":100,
+"games":[
+{
+"rompath":"/roms/gldnpkr.zip",
+"title":"Golden Poker (8VXEC037, New Zealand)",
+"board":"aristmk4.cpp",
+"publisher":"Ainsworth Nominees P.L.",
+"year":"1986",
+"genre":"Gambling",
+"port":"aristmk4",
+"marquee":"/marquee/gldnpkr.png",
+"snap":"/snap/gldnpkr.png",
+"video":"/video/gldnpkr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/rcasino.zip",
+"title":"Royal Casino (D-2608208A1-2)",
+"board":"caswin.cpp",
+"publisher":"Dyna Electronics",
+"year":"1984",
+"genre":"Gambling",
+"port":"caswin",
+"marquee":"/marquee/rcasino.png",
+"snap":"/snap/rcasino.png",
+"video":"/video/rcasino.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/wildone.zip",
+"title":"Wild One (4VXEC5357, New Zealand)",
+"board":"aristmk4.cpp",
+"publisher":"Aristocrat",
+"year":"1997",
+"genre":"Gambling",
+"port":"aristmk4",
+"marquee":"/marquee/wildone.png",
+"snap":"/snap/wildone.png",
+"video":"/video/wildone.mp4",
+"description":null,
+"moved":true
+}
+]
+}

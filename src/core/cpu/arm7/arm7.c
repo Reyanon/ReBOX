@@ -11,8 +11,9 @@
     ReBOX: the registers of the current mode are kept in r[0..15] (MAME looks each access up through
     sRegisterTable); the bank is switched where the CPSR mode changes. Memory goes through a two-level table of 1 KB
     pages, the rest to callbacks.
-    Not ported: the MMU / TLB / FCSE translation and the data / prefetch aborts (CP15 writes are stored and ignored;
-    fetches and accesses are never translated), the instruction prefetch buffer (instructions are read when they
+    The MMU (translation, FCSE PID, domains, permissions, data / prefetch aborts, the high vectors) only for the ARM9
+    CPUs (arm9 set: arm7_mmu.inc); the others store their CP15 writes and never translate, as before.
+    Not ported: the instruction prefetch buffer (instructions are read when they
     run, which differs only for code that rewrites the next two words), 26-bit mode (MAME's ARM7 has no
     ARCHFLAG_MODE26, so set_cpsr always forces bit 4), the ARM9 (archRev >= 5) cond = NV table, the disassembler,
     the debugger and the DRC. Invalid CPSR modes (4-6, 8-a, c-e) use the user bank (MAME maps every register of
@@ -102,6 +103,8 @@ static const uint8_t regtab[16][7] = {
 // m_r[] index of the SPSR in each mode, 0 = MAME's table entry 0 (R0: USR, SYS and invalid modes)
 static const uint8_t spsrtab[16] = { 0, eSPSR_FIQ, eSPSR_IRQ, eSPSR_SVC, 0, 0, 0, eSPSR_ABT, 0, 0, 0, eSPSR_UND, 0, 0, 0, 0 };
 
+static void mmu_mode_changed(arm7_t *c, uint32_t o, uint32_t m);   // (arm7_mmu.inc)
+
 static void rebank(arm7_t *c, uint32_t o, uint32_t m)
 {
 	for (int i = 0; i < 7; i++) {
@@ -111,6 +114,8 @@ static void rebank(arm7_t *c, uint32_t o, uint32_t m)
 			c->r[8 + i] = c->bank[ni];
 		}
 	}
+	if (UNLIKELY(c->mmu_on))
+		mmu_mode_changed(c, o, m);
 }
 
 // MAME set_cpsr (no ARCHFLAG_MODE26: bit 4 forced)
@@ -267,10 +272,14 @@ A7_INLINE uint32_t FETCH16(arm7_t *c, uint32_t a)
 
 A7_INLINE void update_irq_state(arm7_t *c)
 {
-	c->pending_interrupt = (uint8_t)(c->pending_und || c->pending_swi || c->pending_fiq || c->pending_irq);
+	c->pending_interrupt = (uint8_t)(c->pending_und || c->pending_swi || c->pending_fiq || c->pending_irq ||
+	                                 c->pending_abtd || c->pending_abtp);
 }
 
-// exception priorities (MAME): data abort (not emulated), FIQ, IRQ, prefetch abort (not emulated), undefined, SWI
+#include "arm7_mmu.inc"
+
+// exception priorities (MAME): data abort, FIQ, IRQ, prefetch abort, undefined, SWI (the aborts: arm9's MMU only).
+// The vectors at vec_hi (0xffff0000 with the MMU's high vectors, else 0)
 static void check_irq_state(arm7_t *c)
 {
 	if (!c->pending_interrupt)
@@ -278,6 +287,18 @@ static void check_irq_state(arm7_t *c)
 
 	const uint32_t cpsr = c->cpsr;       // save current CPSR
 	const uint32_t pc = c->r[15] + 4;    // save old pc (already incremented in pipeline)
+
+	if (c->pending_abtd) {
+		switch_mode(c, ARM7_MODE_ABT);
+		c->r[14] = pc - 8 + 8;
+		*spsr_reg(c) = cpsr;
+		set_cpsr(c, c->cpsr | I_MASK);
+		set_cpsr(c, c->cpsr & ~T_MASK);
+		R15 = 0x10 | c->vec_hi;
+		c->pending_abtd = 0;
+		update_irq_state(c);
+		return;
+	}
 
 	if (c->pending_fiq && (cpsr & F_MASK) == 0) {
 		if (c->irq_ack)
@@ -287,7 +308,7 @@ static void check_irq_state(arm7_t *c)
 		*spsr_reg(c) = cpsr;
 		set_cpsr(c, c->cpsr | I_MASK | F_MASK);
 		set_cpsr(c, c->cpsr & ~T_MASK);
-		R15 = 0x1c;
+		R15 = 0x1c | c->vec_hi;
 		return;
 	}
 
@@ -299,7 +320,19 @@ static void check_irq_state(arm7_t *c)
 		*spsr_reg(c) = cpsr;
 		set_cpsr(c, c->cpsr | I_MASK);
 		set_cpsr(c, c->cpsr & ~T_MASK);
-		R15 = 0x18;
+		R15 = 0x18 | c->vec_hi;
+		return;
+	}
+
+	if (c->pending_abtp) {
+		switch_mode(c, ARM7_MODE_ABT);
+		c->r[14] = pc - 4 + 4;
+		*spsr_reg(c) = cpsr;
+		set_cpsr(c, c->cpsr | I_MASK);
+		set_cpsr(c, c->cpsr & ~T_MASK);
+		R15 = 0x0c | c->vec_hi;
+		c->pending_abtp = 0;
+		update_irq_state(c);
 		return;
 	}
 
@@ -310,7 +343,7 @@ static void check_irq_state(arm7_t *c)
 		*spsr_reg(c) = cpsr;
 		set_cpsr(c, c->cpsr | I_MASK);
 		set_cpsr(c, c->cpsr & ~T_MASK);
-		R15 = 0x04;
+		R15 = 0x04 | c->vec_hi;
 		c->pending_und = 0;
 		update_irq_state(c);
 		return;
@@ -322,7 +355,7 @@ static void check_irq_state(arm7_t *c)
 		*spsr_reg(c) = cpsr;
 		set_cpsr(c, c->cpsr | I_MASK);
 		set_cpsr(c, c->cpsr & ~T_MASK);
-		R15 = 0x08;
+		R15 = 0x08 | c->vec_hi;
 		c->pending_swi = 0;
 		update_irq_state(c);
 		return;
@@ -339,7 +372,7 @@ static uint32_t rt_r_callback(arm7_t *c, uint32_t opcode)
 	const uint32_t cpnum = (opcode >> 8) & 0xf;
 	uint32_t data = 0;
 
-	if (c->arch5) {   // MAME arm946es_cpu_device::arm7_rt_r_callback
+	if (c->arch5 && !c->arm9) {   // MAME arm946es_cpu_device::arm7_rt_r_callback
 		if (cpnum != 15)
 			return 0;
 		switch (cReg) {
@@ -367,7 +400,7 @@ static uint32_t rt_r_callback(arm7_t *c, uint32_t opcode)
 	switch (cReg) {
 	case 0: // ID
 		switch (op2) {
-		case 0: data = COPRO_ID; break;
+		case 0: data = c->arm9 ? c->copro_id : COPRO_ID; break;
 		case 1: data = 0x0f0d2112u; break; // cache type (MAME's value)
 		default: data = 0; break;
 		}
@@ -392,7 +425,7 @@ static void rt_w_callback(arm7_t *c, uint32_t opcode, uint32_t data)
 	const uint32_t op3 = opcode & 0xf;
 	const uint32_t cpnum = (opcode >> 8) & 0xf;
 
-	if (c->arch5) {   // MAME arm946es_cpu_device::arm7_rt_w_callback (MPU, cache commands: ignored)
+	if (c->arch5 && !c->arm9) {   // MAME arm946es_cpu_device::arm7_rt_w_callback (MPU, cache commands: ignored)
 		if (cpnum != 15)
 			return;
 		const uint32_t op2 = (opcode >> 5) & 7;
@@ -413,6 +446,10 @@ static void rt_w_callback(arm7_t *c, uint32_t opcode, uint32_t data)
 			return; // MAME eats CP14 writes
 		c->pending_und = 1;
 		update_irq_state(c);
+		return;
+	}
+	if (c->arm9) {
+		rt_w_arm9(c, cReg, (opcode >> 5) & 7, op3, data);
 		return;
 	}
 	switch (cReg) {
@@ -1317,7 +1354,7 @@ void arm7_init(arm7_t *c)
 	rbx_cheat_offer("arm7", cheat_rd, cheat_wr, c, 0, 1);
 	memset(c, 0, sizeof(*c));
 	build_cond_table();
-	for (int k = 0; k < 4; k++)
+	for (int k = 0; k < ARM7_TLB_N; k++)
 		c->tlb_r[k].tag = c->tlb_w[k].tag = 0xffffffffu;
 }
 
@@ -1326,12 +1363,15 @@ void arm7_reset(arm7_t *c)
 	memset(c->r, 0, sizeof(c->r));
 	memset(c->bank, 0, sizeof(c->bank));
 	c->pending_irq = c->pending_fiq = c->pending_und = c->pending_swi = c->pending_interrupt = 0;
+	c->pending_abtd = c->pending_abtp = 0;
 	c->cp15_control = c->cp15_tlb_base = c->cp15_dac = c->cp15_far = c->cp15_pid = 0;
 	c->cp15_fsr[0] = c->cp15_fsr[1] = 0;
-	if (c->arch5) {   // (MAME arm946es: cp15_control 0x78 from the constructor, the TCM registers 0)
+	if (c->arch5 && !c->arm9) {   // (MAME arm946es: cp15_control 0x78 from the constructor, the TCM registers 0)
 		c->cp15_control = 0x78;
 		c->cp15_itcm_reg = c->cp15_dtcm_reg = 0;
 	}
+	if (c->arm9)   // (translation off: the bus map back)
+		mmu_sync(c);
 	c->icount = 0;
 	c->total_cycles = 0;
 	// start up in SVC mode with interrupts disabled (the registers are all 0, so no bank switch is needed)
@@ -1413,20 +1453,18 @@ static int idle_check(arm7_t *c)
 
 #include "arm7_jit.inc"
 
-int arm7_run(arm7_t *c, int cycles)
+// the run loop (arm7_run), made twice: mmu 0 for the CPUs without translation (as it always was), mmu 1 with it (no
+// translated code; fetches that miss the virtual pages translated, a failure taking the prefetch abort; the code
+// page cache dropped when the pages are flushed)
+uint32_t arm7_count[A7C_N];
+
+A7_INLINE void run_loop(arm7_t *c, const int mmu)
 {
-	if (cycles <= 0)
-		return 0;
-	c->slice = cycles;
-	c->icount = cycles;
-	c->running = 1;
-#ifdef ARM7_JIT_HOST
-	s_jin_run++;
-#endif
 	// (the code page cache of this slice: page tables do not change while it runs, except through arm7_map from a
-	// handler, which no PGM handler does for a code page)
+	// handler, which no PGM handler does for a code page, or the MMU's flushes, which move mmu_gen)
 	uint32_t fpage = 0xffffffffu;
 	const uint8_t *fbase = NULL;
+	uint32_t gen = c->mmu_gen;
 #ifdef ARM7_JIT_HOST
 	int natural = 0;   // (the pc came by a jump or a block's end: a block may start here; arm7_jit.inc)
 #endif
@@ -1435,6 +1473,7 @@ int arm7_run(arm7_t *c, int cycles)
 		if (c->jit && !(R15 & ((c->cpsr & T_MASK) ? 1u : 3u))) {   // (translated code: arm7_jit.inc)
 			const jit_block_fn f = jit_lookup(c, (c->cpsr & T_MASK) ? R15 | 1 : R15, natural);
 			const uint32_t prev = f ? f(c) : 1;
+			arm7_count[f ? (prev != 1 ? A7C_DISP : A7C_NOTRUN) : A7C_NOBLK]++;
 			if (prev != 1) {   // (1: not run, near the slice's end)
 				natural = 1;   // (a jump, or the end of a block; or the slice's end, and then the loop ends)
 				if (UNLIKELY(R15 < prev) && prev - R15 <= 0x40 && c->idle_skip && idle_check(c))
@@ -1444,11 +1483,33 @@ int arm7_run(arm7_t *c, int cycles)
 		}
 #endif
 		const uint32_t prev_pc = R15;
+		arm7_count[A7C_INTERP]++;
 		if (UNLIKELY(prev_pc == c->hook_pc) && c->hook_eat)
 			c->icount -= c->hook_eat;
+		if (mmu && UNLIKELY(c->mmu_gen != gen)) {
+			gen = c->mmu_gen;
+			fpage = 0xffffffffu;
+		}
 		if (c->cpsr & T_MASK) {
 			// "In Thumb state, bit [0] is undefined and must be ignored."
-			const uint32_t op = FETCH16(c, R15 & ~1u);
+			uint32_t op;
+			if (mmu) {
+				const uint32_t ta = R15 & ~1u;
+				const uint8_t *p = page_r(c, ta);
+				uint32_t w;
+				if (p) {
+					uint16_t h;
+					memcpy(&h, p + POFS(ta), 2);
+					op = h;
+				} else if (mmu_fetch32(c, ta & ~3u, &w))
+					op = (uint16_t)(w >> ((ta & 2) ? 16 : 0));
+				else {
+					c->pending_abtp = 1;
+					update_irq_state(c);
+					goto skip_exec;
+				}
+			} else
+				op = FETCH16(c, R15 & ~1u);
 			thumb_exec(c, op);
 		} else {
 			// "In ARM state, bits [1:0] of r15 are undefined and must be ignored."
@@ -1460,7 +1521,15 @@ int arm7_run(arm7_t *c, int cycles)
 			else {
 				fpage = fa >> ARM7_PAGE_SHIFT;
 				fbase = page_r(c, fa);
-				insn = FETCH32(c, fa);
+				if (!mmu)
+					insn = FETCH32(c, fa);
+				else if (fbase)
+					memcpy(&insn, fbase + POFS(fa), 4);
+				else if (!mmu_fetch32(c, fa, &insn)) {
+					c->pending_abtp = 1;
+					update_irq_state(c);
+					goto skip_exec;
+				}
 			}
 			const uint32_t cond = insn >> 28;
 			if (LIKELY(cond == 0xe) || ((cond_ok[cond] >> (c->cpsr >> 28)) & 1)) {
@@ -1519,6 +1588,7 @@ int arm7_run(arm7_t *c, int cycles)
 				c->icount += 2;
 			}
 		}
+	skip_exec:
 		if (c->pending_interrupt)
 			check_irq_state(c);
 		// all instructions remove 3 cycles (the others have adjusted icount already)
@@ -1533,6 +1603,31 @@ int arm7_run(arm7_t *c, int cycles)
 		if (UNLIKELY(R15 < prev_pc) && prev_pc - R15 <= 0x40 && c->idle_skip && idle_check(c))
 			break;
 	} while (c->icount > 0);
+}
+
+int arm7_run(arm7_t *c, int cycles)
+{
+	if (cycles <= 0)
+		return 0;
+	c->slice = cycles;
+	c->icount = cycles;
+	c->running = 1;
+#ifdef ARM7_JIT_HOST
+	s_jin_run++;
+#endif
+	for (;;) {
+		if (UNLIKELY(c->mmu_on))
+			run_loop(c, 1);
+		else
+			run_loop(c, 0);
+		if (LIKELY(!c->mmu_switch))
+			break;
+		// (translation switched on or off inside the slice: the cycles left in the other loop)
+		c->mmu_switch = 0;
+		c->icount += c->mmu_resume;
+		if (c->icount <= 0)
+			break;
+	}
 	c->running = 0;
 #ifdef ARM7_JIT_HOST
 	s_jin_run--;
@@ -1557,25 +1652,31 @@ int arm7_map(arm7_t *c, uint32_t start, uint32_t end, void *mem, int writable)
 {
 	if ((start & 0x3ff) != 0 || (end & 0x3ff) != 0x3ff || end < start)
 		return -1;
-	for (int k = 0; k < 4; k++)   // (the translated code's page cache)
+	for (int k = 0; k < ARM7_TLB_N; k++)   // (the translated code's page cache)
 		c->tlb_r[k].tag = c->tlb_w[k].tag = 0xffffffffu;
+	// (translation on: the bus map kept aside changes, the virtual pages are dropped)
+	uint8_t *l1 = c->mmu_on ? c->mmu->l1 : c->l1;
+	int *l2_used = c->mmu_on ? &c->mmu->l2_used : &c->l2_used;
+	arm7_l2_t *l2 = c->mmu_on ? c->mmu->l2 : c->l2;
+	if (c->mmu_on)
+		mmu_flush(c);
 	uint8_t *base = (uint8_t *)mem;
 	uint32_t a = start;
 	for (;;) {
 		const uint32_t blk = a >> ARM7_L1_SHIFT;
-		if (c->l1[blk] == 0) {
+		if (l1[blk] == 0) {
 			if (mem == NULL)
 				goto next; // nothing mapped in this block
-			if (c->l2_used >= ARM7_L2_POOL)
+			if (*l2_used >= ARM7_L2_POOL)
 				return -1;
-			memset(&c->l2[c->l2_used], 0, sizeof(c->l2[0]));
-			c->l1[blk] = (uint8_t)(++c->l2_used);
+			memset(&l2[*l2_used], 0, sizeof(l2[0]));
+			l1[blk] = (uint8_t)(++*l2_used);
 		}
 		{
 			const uint32_t pg = (a >> ARM7_PAGE_SHIFT) & (ARM7_L2_SIZE - 1);
 			uint8_t *p = base ? base + (a - start) : NULL;
-			c->l2[c->l1[blk] - 1].r[pg] = p;
-			c->l2[c->l1[blk] - 1].w[pg] = writable ? p : NULL;
+			l2[l1[blk] - 1].r[pg] = p;
+			l2[l1[blk] - 1].w[pg] = writable ? p : NULL;
 		}
 	next:
 		if (a >= end - 0x3ff)
@@ -1583,6 +1684,31 @@ int arm7_map(arm7_t *c, uint32_t start, uint32_t end, void *mem, int writable)
 		a += 0x400;
 	}
 	return 0;
+}
+
+void arm7_exit(arm7_t *c)
+{
+	if (c->mmu_on) {
+		c->cp15_control &= ~1u;
+		const int running = c->running;
+		c->running = 0;
+		mmu_sync(c);
+		c->running = running;
+	}
+	free(c->mmu);
+	c->mmu = NULL;
+	if (s_mmu_cpu == c)
+		s_mmu_cpu = NULL;
+}
+
+void arm7_post_load(arm7_t *c)
+{
+	if (!c->arm9)
+		return;
+	const int running = c->running;
+	c->running = 0;
+	mmu_sync(c);   // (on: the virtual pages flushed; off: the bus map)
+	c->running = running;
 }
 
 void arm7_end_timeslice(arm7_t *c)

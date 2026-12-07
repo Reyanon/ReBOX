@@ -1,0 +1,15 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Details": "詳細",
+  "Author": "作者",
+  "Minimum version": "最低バージョン",
+  "Size": "サイズ",
+  "Install": "インストール",
+  "Delete": "削除",
+  "Delete %s?": "%s を削除しますか?",
+  "No description": "説明なし"
+ }
+}

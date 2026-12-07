@@ -1,0 +1,15 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Details": "Detaljer",
+  "Author": "Skapare",
+  "Minimum version": "Lägsta version",
+  "Size": "Storlek",
+  "Install": "Installera",
+  "Delete": "Ta bort",
+  "Delete %s?": "Ta bort %s?",
+  "No description": "Ingen beskrivning"
+ }
+}

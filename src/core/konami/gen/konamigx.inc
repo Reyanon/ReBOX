@@ -1753,10 +1753,10 @@ static const rbx_ipt_field konamigx_ipf_le2[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamigx_ipa_le2[] = {
-	{ 70, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 71, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 72, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 73, 35, 15, 15, 0x0, 0xff, 0 },
+	{ 70, 35, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 71, 35, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
+	{ 72, 35, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 73, 35, 15, 15, 0x0, 0xff, 0, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigx_ipp_le2[] = {
@@ -1866,10 +1866,10 @@ static const rbx_ipt_field konamigx_ipf_le2j[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamigx_ipa_le2j[] = {
-	{ 70, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 71, 35, 15, 15, 0x0, 0xff, 1 },
-	{ 72, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 73, 35, 15, 15, 0x0, 0xff, 1 },
+	{ 70, 35, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 71, 35, 15, 15, 0x0, 0xff, 1, 2, 1.0f, 0.0f },
+	{ 72, 35, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 73, 35, 15, 15, 0x0, 0xff, 1, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigx_ipp_le2j[] = {
@@ -1979,10 +1979,10 @@ static const rbx_ipt_field konamigx_ipf_le2u[] = {
 	{ 0xff, 0x80, RBX_IPT_LIGHTGUN_Y, 2, 0, 0, "", 16, 0, 255, 0, 0x0, 0x0 },
 };
 static const rbx_ipt_analog konamigx_ipa_le2u[] = {
-	{ 70, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 71, 35, 15, 15, 0x0, 0xff, 1 },
-	{ 72, 35, 15, 15, 0x0, 0xff, 0 },
-	{ 73, 35, 15, 15, 0x0, 0xff, 1 },
+	{ 70, 35, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 71, 35, 15, 15, 0x0, 0xff, 1, 2, 1.0f, 0.0f },
+	{ 72, 35, 15, 15, 0x0, 0xff, 0, 1, 1.0f, 0.0f },
+	{ 73, 35, 15, 15, 0x0, 0xff, 1, 2, 1.0f, 0.0f },
 	{ 0xffff, 0, 0, 0, 0, 0, 0 }
 };
 static const rbx_ipt_port konamigx_ipp_le2u[] = {

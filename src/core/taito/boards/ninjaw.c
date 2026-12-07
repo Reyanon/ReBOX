@@ -377,6 +377,7 @@ static int ninjaw_init(const rbx_game *g)
 		if (i) {
 			c->tiles = s_scn[0]->tiles;
 			c->tile_used = s_scn[0]->tile_used;
+			c->col_shift = 4;
 			c->ntiles = s_scn[0]->ntiles;
 			c->code_mask = 0xffff;
 			c->owned = NULL;

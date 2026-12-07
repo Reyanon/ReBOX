@@ -473,7 +473,7 @@ void rbx_update_check_start(void)
 		return; // (the dev loop's autostart, except a test; ux0:data/rebox/noupdate turns the check off)
 	// a build without a release version ("unknown": built where git could not be read, or "-dirty") is not compared
 	// with the releases: every release would look newer and the update window would come back each start (user 11-26)
-	if (!test && (RBX_VERSION[0] != 'v' || RBX_VERSION[1] < '0' || RBX_VERSION[1] > '9' || strstr(RBX_VERSION, "dirty"))) {
+	if (!test && (RBX_VERSION[0] != 'v' || RBX_VERSION[1] < '0' || RBX_VERSION[1] > '9' || strstr(RBX_VERSION, "dirty") || strstr(RBX_VERSION, "-dev"))) {
 		RBX_LOG("update: build version %s, no check", RBX_VERSION);
 		return;
 	}

@@ -1,0 +1,15 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Details": "Detalles",
+  "Author": "Autor",
+  "Minimum version": "Versión mínima",
+  "Size": "Tamaño",
+  "Install": "Instalar",
+  "Delete": "Eliminar",
+  "Delete %s?": "¿Eliminar %s?",
+  "No description": "Sin descripción"
+ }
+}

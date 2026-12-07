@@ -1,0 +1,76 @@
+{
+"name":"Comad",
+"order":100,
+"games":[
+{
+"rompath":"/roms/funybubl.zip",
+"title":"Funny Bubble",
+"board":"funybubl.cpp",
+"publisher":"In Chang Electronic Co",
+"year":"1999",
+"genre":"Puzzle",
+"port":"funybubl",
+"marquee":"/marquee/funybubl.png",
+"snap":"/snap/funybubl.png",
+"video":"/video/funybubl.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/galspnbl.zip",
+"title":"Gals Pinball",
+"board":"galspnbl.cpp",
+"publisher":"Comad",
+"year":"1996",
+"genre":"Arcade",
+"port":"galspnbl",
+"marquee":"/marquee/galspnbl.png",
+"snap":"/snap/galspnbl.png",
+"video":"/video/galspnbl.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/hotpinbl.zip",
+"title":"Hot Pinball",
+"board":"galspnbl.cpp",
+"publisher":"Comad & New Japan System",
+"year":"1995",
+"genre":"Arcade",
+"port":"galspnbl",
+"marquee":"/marquee/hotpinbl.png",
+"snap":"/snap/hotpinbl.png",
+"video":"/video/hotpinbl.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/lvgirl94.zip",
+"title":"Las Vegas Girl (Girl '94)",
+"board":"zerozone.cpp",
+"publisher":"Comad",
+"year":"1994",
+"genre":"Puzzle",
+"port":"zerozone",
+"marquee":"/marquee/lvgirl94.png",
+"snap":"/snap/lvgirl94.png",
+"video":"/video/lvgirl94.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/zerozone.zip",
+"title":"Zero Zone",
+"board":"zerozone.cpp",
+"publisher":"Comad",
+"year":"1993",
+"genre":"Puzzle",
+"port":"zerozone",
+"marquee":"/marquee/zerozone.png",
+"snap":"/snap/zerozone.png",
+"video":"/video/zerozone.mp4",
+"description":null,
+"moved":true
+}
+]
+}

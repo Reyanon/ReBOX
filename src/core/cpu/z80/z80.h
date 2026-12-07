@@ -42,9 +42,12 @@ struct z80 {
 void z80_init(z80* const z);
 void z80_step(z80* const z);
 void z80_run(z80* const z, unsigned long end, int* const line, int hold);
+void z80_run_plain(z80* const z, unsigned long end, int* const line, int hold);   // ReBOX: z80_run for plain opcode reads
 int z80_halt_skip(z80* const z, unsigned long end, int int_line);
 extern int z80_break;   // ReBOX: z80_run ends after the instruction that sets it
 extern void (*z80_reti_hook)(z80* z);   // ReBOX: after a RETI (the daisy chain), NULL = none
+extern void (*z80_ld_i_hook)(z80* z);   // ReBOX: after an LD I,A (MAME refresh_cb users), NULL = none
+extern uint8_t (*z80_m1_read)(z80* z, uint16_t addr);   // ReBOX: M1 fetches when op_rom is NULL (NULL = rb); a board sets it at init, clears it at exit
 extern int z80_outi_mame;   // ReBOX: OUTI / OUTD decrement B before the port write (MAME); a board sets it at init, clears it at exit
 // ReBOX: 1 when the CPU's last instruction was an EI (MAME takes no interrupt before the instruction after it; a
 // board checking its INT line between z80_run calls asks first)

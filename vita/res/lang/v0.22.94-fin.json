@@ -1,0 +1,11 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Board Maker": "Piirilevyn valmistaja",
+  "Game Maker": "Pelin valmistaja",
+  "Others": "Muut",
+  "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games": "Pelilistan ryhmittely: piirilevy, piirilevyn valmistaja, vuosi, lajityyppi, julkaisija tai kaikki pelit"
+ }
+}

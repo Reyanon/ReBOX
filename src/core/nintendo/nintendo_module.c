@@ -8,15 +8,24 @@
 #include "gen/vsnes.inc"
 #include "gen/punchout.inc"
 #include "gen/dkong.inc"
+#include "gen/popeye.inc"
+#include "gen/n8080.inc"
+#include "gen/spacefb.inc"
 
 extern const rbx_driver rbx_drv_vsnes;
 extern const rbx_driver rbx_drv_punchout;
 extern const rbx_driver rbx_drv_dkong;
+extern const rbx_driver rbx_drv_popeye;
+extern const rbx_driver rbx_drv_n8080;
+extern const rbx_driver rbx_drv_spacefb;
 
 static const rbx_board_tab s_boards[] = {
 	{ vsnes_games, VSNES_GAME_COUNT, &rbx_drv_vsnes },
 	{ punchout_games, PUNCHOUT_GAME_COUNT, &rbx_drv_punchout },
 	{ dkong_games, DKONG_GAME_COUNT, &rbx_drv_dkong },
+	{ popeye_games, POPEYE_GAME_COUNT, &rbx_drv_popeye },
+	{ n8080_games, N8080_GAME_COUNT, &rbx_drv_n8080 },
+	{ spacefb_games, SPACEFB_GAME_COUNT, &rbx_drv_spacefb },
 };
 
 static const char *const s_groups[] = { "VS. System", "Classic", "Donkey Kong" };

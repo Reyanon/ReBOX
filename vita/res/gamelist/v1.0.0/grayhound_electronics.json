@@ -1,0 +1,90 @@
+{
+"name":"Grayhound Electronics",
+"order":100,
+"games":[
+{
+"rompath":"/roms/geimulti.zip",
+"title":"GEI Multi Game",
+"board":"gei.cpp",
+"publisher":"Grayhound Electronics",
+"year":"1992",
+"genre":"Gambling",
+"port":"gei",
+"marquee":"/marquee/geimulti.png",
+"snap":"/snap/geimulti.png",
+"video":"/video/geimulti.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/reelfun.zip",
+"title":"Reel Fun (Version 7.03)",
+"board":"gei.cpp",
+"publisher":"Grayhound Electronics",
+"year":"1986",
+"genre":"Quiz",
+"port":"gei",
+"marquee":"/marquee/reelfun.png",
+"snap":"/snap/reelfun.png",
+"video":"/video/reelfun.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/sexappl.zip",
+"title":"Sex Appeal (Version 6.02)",
+"board":"gei.cpp",
+"publisher":"Grayhound Electronics",
+"year":"1992",
+"genre":"Quiz",
+"port":"gei",
+"marquee":"/marquee/sexappl.png",
+"snap":"/snap/sexappl.png",
+"video":"/video/sexappl.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/suprpokr.zip",
+"title":"Super Poker (Version 10.19S)",
+"board":"gei.cpp",
+"publisher":"Grayhound Electronics",
+"year":"1986",
+"genre":"Gambling",
+"port":"gei",
+"marquee":"/marquee/suprpokr.png",
+"snap":"/snap/suprpokr.png",
+"video":"/video/suprpokr.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/bigjoke.zip",
+"title":"The Big Joke (Version 0.00)",
+"board":"gei.cpp",
+"publisher":"Grayhound Electronics",
+"year":"1987",
+"genre":"Quiz",
+"port":"gei",
+"marquee":"/marquee/bigjoke.png",
+"snap":"/snap/bigjoke.png",
+"video":"/video/bigjoke.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/gt507uk.zip",
+"title":"Trivia (UK Version 5.07)",
+"board":"gei.cpp",
+"publisher":"Grayhound Electronics",
+"year":"1986",
+"genre":"Quiz",
+"port":"gei",
+"marquee":"/marquee/gt507uk.png",
+"snap":"/snap/gt507uk.png",
+"video":"/video/gt507uk.mp4",
+"description":null,
+"moved":true
+}
+]
+}

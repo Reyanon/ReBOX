@@ -1,0 +1,62 @@
+{
+"name":"Video Games GmbH",
+"order":100,
+"games":[
+{
+"rompath":"/roms/looping.zip",
+"title":"Looping (Europe)",
+"board":"looping.cpp",
+"publisher":"Video Games GmbH",
+"year":"1982",
+"genre":"Shooter",
+"port":"looping",
+"marquee":"/marquee/looping.png",
+"snap":"/snap/looping.png",
+"video":"/video/looping.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/skybump.zip",
+"title":"Sky Bumper",
+"board":"looping.cpp",
+"publisher":"Venture Line",
+"year":"1982",
+"genre":"Shooter",
+"port":"looping",
+"marquee":"/marquee/skybump.png",
+"snap":"/snap/skybump.png",
+"video":"/video/skybump.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/supertnk.zip",
+"title":"Super Tank",
+"board":"supertnk.cpp",
+"publisher":"Video Games GmbH",
+"year":"1981",
+"genre":"Shooter",
+"port":"supertnk",
+"marquee":"/marquee/supertnk.png",
+"snap":"/snap/supertnk.png",
+"video":"/video/supertnk.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/video21.zip",
+"title":"Video 21",
+"board":"video21.cpp",
+"publisher":"Video Games GmbH",
+"year":"1980?",
+"genre":"Gambling",
+"port":"video21",
+"marquee":"/marquee/video21.png",
+"snap":"/snap/video21.png",
+"video":"/video/video21.mp4",
+"description":null,
+"moved":true
+}
+]
+}

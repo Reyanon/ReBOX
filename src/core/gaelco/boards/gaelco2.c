@@ -632,7 +632,10 @@ static void g2_frame(void)
 	if (s_cfg->map == MAP_BANG)
 		for (int p = 0; p < 2; p++)
 			for (int a = 0; a < 2; a++) {
-				const int v = b.gun[p][a] + rbx_analog(p + 1, a ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X);
+				const int t = a ? RBX_IPT_LIGHTGUN_Y : RBX_IPT_LIGHTGUN_X;
+				int v;
+				if (!rbx_gun_abs(p + 1, t, &v))   // (the frontend's aim, else its moves)
+					v = b.gun[p][a] + rbx_analog(p + 1, t);
 				b.gun[p][a] = (int16_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 			}
 	if (s_cfg->map == MAP_WRALLY)

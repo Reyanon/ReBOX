@@ -28,7 +28,7 @@
 // the sampled activity (rbx_prof.h, ADR-155): the emulation thread's blitter work (the driver names the ids, cv1k.c):
 // the operation list read at the exec write, and the queue's syncs (the emulation thread drawing or waiting for the
 // lanes: the ring full, the state, the screen)
-enum { EPIC12_PA_LIST = RBX_PA_DRV + 1, EPIC12_PA_SYNC = RBX_PA_DRV + 2 };
+enum { EPIC12_PA_LIST = RBX_PA_DRV + 1, EPIC12_PA_SYNC = RBX_PA_DRV + 2, EPIC12_PA_QUEUE = RBX_PA_DRV + 13 };
 #define EPIC12_PIXELS ((size_t)EPIC12_STRIDE * EPIC12_H)
 
 typedef struct {
@@ -64,6 +64,18 @@ typedef struct {
 	uint32_t st_exec, st_draw, st_up, st_full, st_sync, st_skip, st_solo;   // (counts for RBX_EPIC12_STAT)
 	uint32_t st_ent[3][2], st_block[3], st_help[3], st_take;
 	uint64_t st_px[3][2];   // (pixels drawn: by who, lane)
+	// (ADR-357) the list read on another thread (CPU1 on the Vita) from a copy of its words taken at the exec write, as
+	// MAME does: l_post (the driver's) has epic12_list_job run there (0: no such thread, read at the write); l_join
+	// waits for it. Every call from the emulation thread joins first: the list's reader is the queue's one writer and
+	// sets busy_until. lram: the RAM the list is read from (ram, or the copy at its addresses)
+	int (*l_post)(void);
+	void (*l_join)(void);
+	uint8_t *lbuf;
+	uint32_t lcap, laddr, lclip_x, lclip_y;   // (the clip registers as at the exec write)
+	const uint8_t *lram;
+	int64_t lnow;
+	int lpend, lworker;
+	uint32_t st_async;
 } epic12_t;
 
 #define EPIC12_STATE_SIZE ((uint32_t)offsetof(epic12_t, vram))
@@ -82,6 +94,9 @@ enum { EPIC12_WHO_W0, EPIC12_WHO_W1, EPIC12_WHO_EMU };
 // where it waits for it, and when its own is done)
 void epic12_drain_lane(epic12_t *e, int lane);
 void epic12_sync(epic12_t *e);    // all the queued drawing done
+// the emulation thread, waiting for the render thread: the lanes drawn up to entry upto as far as it can take them
+// now; 1 when it drew something
+int epic12_help(epic12_t *e, uint32_t upto);
 // the queued drawing done as far as the w x h screen at the scroll registers needs it (the rest may still run)
 void epic12_sync_screen(epic12_t *e, int w, int h);
 // copy the 320 x 240 screen (scrolled, wrapping) as ARGB1555
@@ -91,5 +106,17 @@ void epic12_screen(const epic12_t *e, uint16_t *dst, int w, int h);
 // emulation thread: draws there as epic12_sync does; 0 on another thread: waits for lane 0)
 uint32_t epic12_queue_shot(epic12_t *e, uint16_t *dst, int w, int h);
 void epic12_shot_wait(epic12_t *e, uint32_t k, int emu);
+// (ADR-357) the list posted at the last exec write read (the emulation thread: before reading busy_until itself; the
+// other registers' writes need not wait, the list's reader has its own copies);
+// epic12_list_job: the driver's job on the other thread; epic12_list_async: the copy buffer (cap bytes, 0 = off)
+static inline void epic12_join(epic12_t *e)
+{
+	if (e->lpend) {
+		e->l_join();
+		e->lpend = 0;
+	}
+}
+void epic12_list_job(epic12_t *e);
+int epic12_list_async(epic12_t *e, uint32_t cap, int (*post)(void), void (*join)(void));
 
 #endif

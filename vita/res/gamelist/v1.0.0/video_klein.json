@@ -1,0 +1,90 @@
+{
+"name":"Video Klein",
+"order":100,
+"games":[
+{
+"rompath":"/roms/witchjol.zip",
+"title":"Jolli Witch (Export, 6T/12T ver 1.57D)",
+"board":"goldnpkr.cpp",
+"publisher":"Video Klein",
+"year":"1994",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/witchjol.png",
+"snap":"/snap/witchjol.png",
+"video":"/video/witchjol.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/wldwitch.zip",
+"title":"Wild Witch (Export, 6T/12T ver 1.84A)",
+"board":"goldnpkr.cpp",
+"publisher":"Video Klein",
+"year":"2001",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/wldwitch.png",
+"snap":"/snap/wldwitch.png",
+"video":"/video/wldwitch.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/witchgme.zip",
+"title":"Witch Game (Video Klein, set 1)",
+"board":"goldnpkr.cpp",
+"publisher":"Video Klein",
+"year":"1991",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/witchgme.png",
+"snap":"/snap/witchgme.png",
+"video":"/video/witchgme.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/wtchjack.zip",
+"title":"Witch Jack (Export, 6T/12T ver 0.87-89)",
+"board":"goldnpkr.cpp",
+"publisher":"Video Klein",
+"year":"1996",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/wtchjack.png",
+"snap":"/snap/wtchjack.png",
+"video":"/video/wtchjack.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/wstrike.zip",
+"title":"Witch Strike (Export, 6T/12T ver 1.01A)",
+"board":"goldnpkr.cpp",
+"publisher":"Video Klein",
+"year":"1992",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/wstrike.png",
+"snap":"/snap/wstrike.png",
+"video":"/video/wstrike.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/wupndown.zip",
+"title":"Witch Up & Down (Export, 6T/12T ver 1.02)",
+"board":"goldnpkr.cpp",
+"publisher":"Video Klein",
+"year":"1998",
+"genre":"Gambling",
+"port":"goldnpkr",
+"marquee":"/marquee/wupndown.png",
+"snap":"/snap/wupndown.png",
+"video":"/video/wupndown.mp4",
+"description":null,
+"moved":true
+}
+]
+}

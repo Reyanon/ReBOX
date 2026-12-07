@@ -590,8 +590,12 @@ void phx_snd_render(int32_t *out, int n)
 		const int frac = (int)s.tms_pos;
 		const int tms = s.tms_prev + (int)(((int64_t)(s.tms_cur - s.tms_prev) * frac) >> 16);
 		double v;
-		if (s_pleiads)
+		if (s_pleiads == PHX_SND_PLEIADS)
 			v = tms * 0.75 + custom * 0.40;
+		else if (s_pleiads == PHX_SND_NAUGHTYB)
+			v = tms * 0.60 + custom * 0.40;
+		else if (s_pleiads == PHX_SND_POPFLAME)
+			v = tms * 0.60 + custom * 1.0;
 		else
 			v = tms * 0.5 + custom * 0.4 + disc * 0.6;
 		out[k] = (int32_t)v;
@@ -620,9 +624,32 @@ void phx_snd_reset(void)
 		s.polybit_resistor = 47;
 		s.opamp_resistor = 20;
 		s.pn_freq = 1412;
+		if (s_pleiads == PHX_SND_NAUGHTYB) {   // naughtyb_sound_device::device_start
+			s.pc4.charge_time = 0.05 * 10;
+			s.pc4.discharge_time = 0.02 * 10;
+			s.pa5_resistor = 100;
+			s.pc5_resistor = 78;
+			s.tone3.max_freq = 322;
+			s.pn_freq = 713;
+		} else if (s_pleiads == PHX_SND_POPFLAME) {   // popflame_sound_device::device_start
+			s.pb4.charge_time = 0.02;
+			s.pb4.discharge_time = 0.02;
+			s.pc4.charge_time = 0.000242;
+			s.pc4.discharge_time = 0.00022;
+			s.pc5.charge_time = 0.22;
+			s.tone2.max_freq = 1309;
+			s.tone3.max_freq = 1108;
+			s.polybit_resistor = 20;
+			s.pn_freq = 713;
+		}
 		s.pc4.level = PC4_MIN;
-		static const double dec[6] = { 0.33, 0.33, 0, 0.33, 0, 0.33 };
-		tms36xx_init(&s_tms, 247, dec, 0);
+		if (s_pleiads == PHX_SND_PLEIADS) {
+			static const double dec[6] = { 0.33, 0.33, 0, 0.33, 0, 0.33 };
+			tms36xx_init(&s_tms, 247, dec, 0);
+		} else {   // naughtyb_base: the TMS3615 at 350 Hz
+			static const double dec[6] = { 0.15, 0.20, 0, 0, 0, 0 };
+			tms36xx_init(&s_tms, 350, dec, 0);
+		}
 	} else {
 		disc_reset();
 		static const double dec[6] = { 0.50, 0, 0, 1.05, 0, 0 };

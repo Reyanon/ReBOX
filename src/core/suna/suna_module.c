@@ -3,20 +3,25 @@
 */
 #include "../rbx_module.h"
 
-#include "gen/suna8.inc"
+#include <string.h>
 
-extern const rbx_driver rbx_drv_suna8;
+#include "gen/suna8.inc"
+#include "gen/suna16.inc"
+#include "gen/goindol.inc"
+
+extern const rbx_driver rbx_drv_suna8, rbx_drv_suna16, rbx_drv_goindol;
 
 static const rbx_board_tab s_boards[] = {
 	{ suna8_games, SUNA8_GAME_COUNT, &rbx_drv_suna8 },
+	{ suna16_games, SUNA16_GAME_COUNT, &rbx_drv_suna16 },
+	{ goindol_games, GOINDOL_GAME_COUNT, &rbx_drv_goindol },
 };
 
-static const char *const s_groups[] = { "SunA 8 Bit" };
+static const char *const s_groups[] = { "SunA 8 Bit", "SunA 16 Bit" };
 
 static int group(const rbx_game *g)
 {
-	(void)g;
-	return 0;
+	return !strcmp(g->board, "SunA 16 Bit");   // (Goindol: with the 8-bit boards)
 }
 
 static int board_order(const char *board)

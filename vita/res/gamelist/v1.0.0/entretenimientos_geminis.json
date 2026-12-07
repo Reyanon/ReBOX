@@ -1,0 +1,76 @@
+{
+"name":"Entretenimientos GEMINIS",
+"order":100,
+"games":[
+{
+"rompath":"/roms/bs94.zip",
+"title":"Buena Suerte '94",
+"board":"re900.cpp",
+"publisher":"Entretenimientos GEMINIS",
+"year":"1994",
+"genre":"Gambling",
+"port":"re900",
+"marquee":"/marquee/bs94.png",
+"snap":"/snap/bs94.png",
+"video":"/video/bs94.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/rcirulet.zip",
+"title":"Ruleta RCI (6-players, Spanish)",
+"board":"corona.cpp",
+"publisher":"Entretenimientos GEMINIS",
+"year":"199?",
+"genre":"Gambling",
+"port":"corona",
+"marquee":"/marquee/rcirulet.png",
+"snap":"/snap/rcirulet.png",
+"video":"/video/rcirulet.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/re800v1.zip",
+"title":"Ruleta RE-800 (v1.0, set 1)",
+"board":"corona.cpp",
+"publisher":"Entretenimientos GEMINIS",
+"year":"1991",
+"genre":"Gambling",
+"port":"corona",
+"marquee":"/marquee/re800v1.png",
+"snap":"/snap/re800v1.png",
+"video":"/video/re800v1.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/re800v3.zip",
+"title":"Ruleta RE-800 (v3.0)",
+"board":"corona.cpp",
+"publisher":"Entretenimientos GEMINIS",
+"year":"1991",
+"genre":"Gambling",
+"port":"corona",
+"marquee":"/marquee/re800v3.png",
+"snap":"/snap/re800v3.png",
+"video":"/video/re800v3.mp4",
+"description":null,
+"moved":true
+},
+{
+"rompath":"/roms/re900.zip",
+"title":"Ruleta RE-900",
+"board":"re900.cpp",
+"publisher":"Entretenimientos GEMINIS",
+"year":"1993",
+"genre":"Gambling",
+"port":"re900",
+"marquee":"/marquee/re900.png",
+"snap":"/snap/re900.png",
+"video":"/video/re900.mp4",
+"description":null,
+"moved":true
+}
+]
+}

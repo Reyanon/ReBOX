@@ -44,6 +44,20 @@ struct h6280_s {
 	                           // m_icount is, so a memory handler sees the same time MAME's would
 	// ---- configuration / bus (not saved) ----
 	int timer_scale;           // MAME set_timer_scale (default 1; kept by reset)
+	// set by a driver whose CPU's memory nothing else writes: h6280_run_until's poll loop watch goes on from one run
+	// to the next (the run's end clocks, the loop's head and its last arrival); 0: each run starts afresh
+	uint8_t poll_carry;
+	int32_t poll_loop;
+	int64_t poll_end, poll_at;
+	// counts for a driver's profile (not saved; the driver clears them): instructions run, interrupts taken, block
+	// transfer bytes, clocks passed by the wait loop skips
+	uint32_t n_insn, n_irq, n_xfer;
+	int64_t n_skip;
+	// the logical 8 KB banks' pages: rpage / wpage[mmr[k]], made again at each run's start (h6280_run_until,
+	// h6280_step, h6280_reset) and by TAM; a memory handler that changes rpage / wpage during a run calls
+	// h6280_pages_changed
+	const uint8_t *lr[8];
+	uint8_t *lw[8];
 	// Physical 8 KB pages read / written directly when set, else through read / write.
 	// Page 255 ($1FE000-$1FFFFF) is the I/O page: keep rpage[255] / wpage[255] NULL (h6280_reset clears them);
 	// $1FE800-$1FEBFF PSG, $1FEC00-$1FEFFF timer, $1FF000-$1FF3FF port, $1FF400-$1FF7FF interrupts;
@@ -74,6 +88,8 @@ void h6280_run_until(h6280_t *c, int64_t target);
 void h6280_set_irq(h6280_t *c, int line, int state);
 // NMI is edge triggered: only state 1 has an effect
 void h6280_set_nmi(h6280_t *c, int state);
+// rpage / wpage changed by a memory handler during a run (the logical banks' pages made again)
+void h6280_pages_changed(h6280_t *c);
 // logical -> physical (MAME translated)
 static inline uint32_t h6280_translate(const h6280_t *c, uint16_t a)
 {
