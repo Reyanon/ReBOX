@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; version 1.1.0 &middot; <!--n:sets-->8099<!--/n--> sets, <!--n:drivers-->581<!--/n--> MAME drivers
+  MAME drivers ported to C &middot; version 1.1.1 &middot; <!--n:sets-->8099<!--/n--> sets, <!--n:drivers-->581<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -675,7 +675,7 @@ The app sets 444 MHz by itself, so an overclock plugin is not needed.
 
 ## 4. Download
 
-Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.1.0**; 1.0.0 was the first
+Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.1.1**; 1.0.0 was the first
 full release; the next releases are 1.2.0, 1.3.0, ..., with fixes between them numbered 1.1.1, 1.1.2, ...
 
 | File | Platform | Contents |

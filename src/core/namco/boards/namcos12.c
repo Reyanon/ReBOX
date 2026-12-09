@@ -59,6 +59,24 @@ static void read_inputs(void)
 		const rbx_ipt_field *f = s_game->fields + port->first;
 		const int n = port->count;
 		const uint32_t v = rbx_port_read(s_ports[pi]);
+		// (the JVS player ports by their bits, as MAME's in_r and JVS reader do: a game's own port types may sit on
+		// other wires, e.g. tekken3's IPT_BUTTON3/4 on the BUTTON4/5 bits, issue #41)
+		const int jvs = !strcmp(port->tag, "JVS_PLAYER1") ? 0 : !strcmp(port->tag, "JVS_PLAYER2") ? 1 : -1;
+		if (jvs >= 0) {
+			static const struct { uint32_t bit, in; } wires[] = {
+				{ 0x80, S12_IN_START }, { 0x40, S12_IN_SERVICE }, { 0x20, S12_IN_UP }, { 0x10, S12_IN_DOWN },
+				{ 0x08, S12_IN_LEFT }, { 0x04, S12_IN_RIGHT }, { 0x02, S12_IN_B1 }, { 0x01, S12_IN_B2 },
+				{ 0x8000, S12_IN_B3 }, { 0x4000, S12_IN_B4 }, { 0x2000, S12_IN_B5 }, { 0x1000, S12_IN_B6 },
+				{ 0x0800, S12_IN_B7 }, { 0x0400, S12_IN_B8 } };
+			uint32_t act = 0;   // (the bits pressed: active high fields away from their default)
+			for (int i = 0; i < n; i++)
+				if (f[i].type != RBX_IPT_UNUSED)
+					act |= (v ^ f[i].def) & f[i].mask;
+			for (int w = 0; w < (int)(sizeof(wires) / sizeof(wires[0])); w++)
+				if (act & wires[w].bit)
+					pl[jvs] |= wires[w].in;
+			continue;
+		}
 		for (int i = 0; i < n; i++) {
 			const int on = ((v ^ f[i].def) & f[i].mask) != 0;
 			if (!on)
@@ -91,13 +109,8 @@ static void read_inputs(void)
 	// the DSW's service mode switch (bit 7, active low)
 	if (s_dsw >= 0 && !(rbx_port_read(s_dsw) & 0x80))
 		sys |= S12_SYS_DSW_SERVICE;
-	if (s12.game && s12.game->state == S12_S_GOLGO13) {
-		// (golgo13's JVS bits are not its MAME types' (namcos12.cpp: "Trigger" IPT_BUTTON1 on P1 BUTTON2, "Sensor"
-		// IPT_BUTTON2 on P1 BUTTON7, "Enter" IPT_BUTTON3 on P1 BUTTON1): ReSys12's trigger B2, sensor B7, ADR-425)
-		const uint32_t b = pl[0];
-		pl[0] &= ~(S12_IN_B1 | S12_IN_B2 | S12_IN_B3);
-		pl[0] |= ((b & S12_IN_B1) ? S12_IN_B2 : 0) | ((b & S12_IN_B2) ? S12_IN_B7 : 0) | ((b & S12_IN_B3) ? S12_IN_B1 : 0);
-	}
+	// (golgo13's "Trigger" IPT_BUTTON1 on the BUTTON2 wire, "Sensor" IPT_BUTTON2 on BUTTON7, "Enter" IPT_BUTTON3 on
+	// BUTTON1, ADR-425: now by the JVS bits above, no remap)
 	if (getenv("RBX_S12_INDBG") && (pl[0] | pl[1] | sys))
 		fprintf(stderr, "s12 in %x %x %x\n", pl[0], pl[1], sys);
 	s12.in.player[0] = pl[0];
