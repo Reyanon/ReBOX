@@ -69,6 +69,19 @@ struct mcs51_t {
 	mcs51_state orb_st;
 	mcs51_state52 orb_st2;
 	mcs51_uart orb_uart;
+	// orbits over slices (orb_slices set: mcs51.c orbit_check2): orbits seen at any jump back, by target (a few at
+	// once), a round longer than the slices taken by parking at its start: the cycles given kept (st.icount > 0
+	// between calls) and whole rounds taken from them, the rest run before anything from outside (mcs51_settle)
+	struct mcs51_orbit {
+		uint16_t pc;
+		uint8_t used, armed, wait, back;
+		uint32_t at, len, ev;
+		mcs51_state st;
+		mcs51_state52 st2;
+		mcs51_uart u;
+	} orb_tab[6];
+	uint32_t orb_ev;           // (events from outside, counted: callbacks, inputs, interrupts, timer events)
+	uint8_t orb_next, orb_park, orb_nopark;
 	// the serial port (opt-in): a byte sent (data | TB8 << 8) at its stop bit, timed by the baud clock (timer 1 /
 	// timer 2 overflows, as MAME), TI set then. NULL: the serial port is not emulated (SBUF writes latched only).
 	// Bytes arrive with mcs51_uart_rx (the receiver at byte level, not MAME's RxD pin sampling)
@@ -76,6 +89,10 @@ struct mcs51_t {
 	// configuration (not saved)
 	int is_8052;               // set after mcs51_init, before mcs51_reset
 	int movx_ri_8bit;          // MOVX @Ri without P2 as the high byte (DS5002FP external_ram_iaddr)
+	int orb_slices;            // idle orbits longer than a slice taken (exact; the board calls mcs51_settle before
+	                           // reading or saving the CPU's state from outside)
+	uint8_t port_local;        // ports (bit n) whose writes reach nothing outside: not an event for the orbits
+	int xdata_r_pure;          // MOVX reads see only what the CPU's own MOVX writes (and events) change: not events
 	const uint8_t *rom;        // program memory (internal ROM, or the external program ROM of an 8031)
 	uint32_t rom_size;         // bytes; addresses at or past the end read 0 (MAME unmapped)
 	uint8_t forced_inputs[4];
@@ -90,6 +107,9 @@ void mcs51_init(mcs51_t *c, const uint8_t *rom, uint32_t rom_size);   // clears 
 void mcs51_reset(mcs51_t *c);                  // MAME device_reset (writes 0xff to the ports)
 int mcs51_execute(mcs51_t *c, int cycles);      // run at least `cycles` machine cycles; returns cycles spent
 void mcs51_set_input(mcs51_t *c, int line, int state);
+// with orb_slices: the cycles kept at an orbit's start run, the state as it is at the end of the last mcs51_execute
+// (done by mcs51_set_input and mcs51_uart_rx themselves)
+void mcs51_settle(mcs51_t *c);
 // a byte received by the serial port (data | the 9th bit << 8): SBUF, RB8 and RI as MAME's receiver sets them at the
 // stop bit (dropped when REN is off, in mode 0, or while RI is still set)
 void mcs51_uart_rx(mcs51_t *c, int data);

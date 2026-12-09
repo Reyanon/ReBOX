@@ -382,8 +382,8 @@ static uint16_t main_r16(uint32_t a)
 		if (a == 0x100000) {   // protection_peekaboo_r
 			switch (b.prot_val) {
 			case 0x02: return 0x03;
-			case 0x51: return port16(s_port_p1);
-			case 0x52: return port16(s_port_p2);
+			case 0x51: return port16(s_port_p1) & 0xff;   // (the paddles' 8 bits, MAME's read)
+			case 0x52: return port16(s_port_p2) & 0xff;
 			default: return b.prot_val;
 			}
 		}

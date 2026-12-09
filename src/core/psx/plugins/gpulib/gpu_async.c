@@ -23,6 +23,9 @@
 // ReSys12: profiling counters (microseconds, read by the frontend perf line):
 // time the GPU thread spends rendering, and time the emulation thread waits for it
 volatile uint64_t rs12_gpu_busy_us, rs12_gpu_wait_us;
+// ReBOX (ADR-598): flips queued for the GPU thread (emulation thread) and done by it (GPU thread): the frame end
+// sees whether a picture is still on its way
+volatile uint32_t rs12_flip_queued, rs12_flip_done_async;
 extern volatile uint32_t rs12_gpu_act; // gpu_neon psx_gpu_parse.c
 static inline uint64_t agpu_now_us(void)
 {
@@ -629,6 +632,7 @@ static STRHEAD_RET_TYPE gpu_async_thread(void *unused)
           renderer_flush_queues();
           renderer_dirty = 0;
           vout_flip_do(gpup, &((const union cmd_flip *)list)->r);
+          __atomic_add_fetch(&rs12_flip_done_async, 1, __ATOMIC_RELEASE);
           done += sizeof(union cmd_flip) / 4;
           break;
         default:
@@ -678,6 +682,7 @@ int gpu_async_queue_flip(struct psx_gpu *gpu, int src_x, int src_y)
     return 0;
   cmd.cmd = HTOLE32(FAKECMD_FLIP << 24);
   do_add_with_wait(agpu, cmd.u32s, sizeof(cmd) / 4);
+  rs12_flip_queued++;
   slock_lock(agpu->lock);
   run_thread_nolock(agpu);
   slock_unlock(agpu->lock);

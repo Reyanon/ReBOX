@@ -191,8 +191,10 @@ int rbx_store_parse(const char *json, size_t n, rbx_store_item *out, int max)
 						it->title[s - 1] = 0;
 				}
 			}
-			if (it->zip[0])
+			if (it->zip[0]) {
+				bundle_info(p, oe, it, 1);   // (its author, version, description and date from its own text)
 				count++;
+			}
 		}
 		p = oe;
 	}

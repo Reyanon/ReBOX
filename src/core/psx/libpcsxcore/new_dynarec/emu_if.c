@@ -1097,7 +1097,9 @@ static void clear_local_cache(void)
 		// while on v6 this is always required, on v7 it depends on
 		// "Multiprocessing Extensions" being present, but that is difficult
 		// to detect so do it always for now
-		new_dyna_clear_cache(ndrc_g.thread.dirty_start, ndrc_g.thread.dirty_end);
+		// ReBOX (ADR-602): the ranges written, not their min..max span (megabytes after the cache wrapped)
+		void ndrc_sync_compiler_writes(void);
+		ndrc_sync_compiler_writes();
 #endif
 		ndrc_g.thread.dirty_start = ndrc_g.thread.dirty_end = 0;
 	}

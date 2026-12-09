@@ -426,20 +426,31 @@ static void lcd_timer_exp(s3c2410_t *s)
 				}
 				break;
 			case 0x0c: {   // TFT 16 bpp (lcd_dma_read's halfwords one at a time: the same pixels)
-				// (the 8 inside one line of memory and of the screen, on it and in the SDRAM: straight)
+				// (the runs of 8 inside one line of memory and of the screen, on it and in the SDRAM — as many as one
+				// at a time would take: the same steps — straight, a copy when the halfwords are in the host's order
+				// (the Ghost games: 320 a line))
 				const int x = ST.lcd_hpos - (int)ST.hpos_min, y = ST.lcd_vpos - (int)ST.vpos_min;
 				const uint32_t o = ST.vramaddr_cur - s->sdram_base;
-				if (ST.pagewidth_cur + 8 < ST.pagewidth_max && x >= 0 && x + 8 < (int)ST.pagewidth_max &&
-				    x + 8 <= s->fb_w && (unsigned)y < (unsigned)s->fb_h && o >= 2 && o + 16 <= s->sdram_size) {
+				int n = ((int)ST.pagewidth_max - 1 - (int)ST.pagewidth_cur) / 8;
+				if (n > ((int)ST.pagewidth_max - 1 - x) / 8)
+					n = ((int)ST.pagewidth_max - 1 - x) / 8;
+				if (n > (s->fb_w - x) / 8)
+					n = (s->fb_w - x) / 8;
+				n *= 8;
+				if (n >= 8 && x >= 0 && (unsigned)y < (unsigned)s->fb_h && o >= 2 &&
+				    (uint64_t)o + 2u * (uint32_t)n <= s->sdram_size) {
 					uint16_t *d = s->fb + y * S3C2410_FB_W + x;
 					const uint32_t sw = ST.hwswp == ST.bswp ? 2u : 0u;
-					for (uint32_t k = 0; k < 8; k++) {
-						const uint8_t *b = s->sdram + ((o + 2 * k) ^ sw);
-						d[k] = ST.bswp ? (uint16_t)(b[0] << 8 | b[1]) : (uint16_t)(b[1] << 8 | b[0]);
-					}
-					ST.vramaddr_cur += 16;
-					ST.pagewidth_cur += 8;
-					ST.lcd_hpos += 8;
+					if (!sw && !ST.bswp)
+						memcpy(d, s->sdram + o, 2u * (uint32_t)n);
+					else
+						for (int k = 0; k < n; k++) {
+							const uint8_t *b = s->sdram + ((o + 2u * (uint32_t)k) ^ sw);
+							d[k] = ST.bswp ? (uint16_t)(b[0] << 8 | b[1]) : (uint16_t)(b[1] << 8 | b[0]);
+						}
+					ST.vramaddr_cur += 2u * (uint32_t)n;
+					ST.pagewidth_cur += (uint32_t)n;
+					ST.lcd_hpos += n;
 					break;
 				}
 				for (int i = 0; i < 8; i++) {

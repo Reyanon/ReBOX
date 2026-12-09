@@ -12,6 +12,12 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#if defined(__arm__) && !defined(E132XS_PCPROF)
+#include "../../rbx_prof.h"
+#endif
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 
 #define FI static inline __attribute__((always_inline))
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
@@ -488,6 +494,11 @@ static uint32_t get_global_register(e132xs_t *c, uint32_t code)
 		// it is common to poll this in a loop
 		if ((uint32_t)c->icount > c->tr_clocks_per_tick / 2)   // (MAME's signed / unsigned compare kept)
 			c->icount -= (int32_t)(c->tr_clocks_per_tick / 2);
+		if (c->tr_hook) {
+			const int32_t k = c->tr_hook(c);
+			if (k > 0 && k < c->icount)
+				c->icount -= k;
+		}
 		compute_tr(c);
 		return c->tr_result;
 	}
@@ -751,8 +762,739 @@ static void execute_exception(e132xs_t *c, uint32_t trapno)
 	ICOUNT -= (int32_t)CC2;
 }
 
-static void execute_software(e132xs_t *c)
+// ---- the Hyperstone C library's double add / subtract / multiply trap routines (FADDD, FSUBD, FMULD) in C ----
+// (fort2b: 600 a frame when many missiles fly, a third of such a frame. Done as the routine does it: the registers it
+// leaves (its frame's 16 locals, the result through its LDW.S / STW.S of the caller's Ld), FER, the delay state, the
+// cycles and its RET; its words found by their sum at the trap vector's target (looked at again each frame). An Inf /
+// NaN operand, a 0 / denormal destination or a denormal source to a multiply, a destination under 2^-54 of the source
+// in a sum, a denormal result, a
+// rounding mode other than nearest, an under / overflow, an inexact trap, the result's register in the routine's
+// frame, a FRAME spill or a RET fill, FDIVD and the others: the routine, as before. Only with no interrupt pending and
+// the cycles in the run segment (nothing can come between, as for the JIT's blocks). E1_NOSWFAST=1: not.
+// E1_SWVERIFY=1 in the e1prof build: the two compared at each RET)
+typedef struct {
+	uint32_t L[16];     // the routine's frame (at entry L0 the caller's Ld's stack address, L1:L2 Ls, L3 PC, L4 SR)
+	uint32_t fer, dpc;  // FER, delay_pc
+	uint32_t st[2], si[2];   // the result's words and their l[] places (Ld, Ldf)
+	int nst;                 // (0: no STW.S, the destination as it was)
+	unsigned n;         // cycles in cc1
+} sw_t;
+#define SW_SUM_ADD 0xd2a92035e0702830ull   // (b5e-d24 in fort2b: FSUBD's entry, FADDD's 10 bytes on)
+#define SW_SUM_MUL 0x4f3af962c2a54bf7ull   // (e7c-f76)
+static uint32_t s_sw_epoch = 1;            // (frames: the routines' words summed again in each one)
+static struct { uint32_t at, epoch; int ok; } s_swv[3];
+static int s_sw_off = -1;
+#define SW_SHRD(h, l, k) do { const uint64_t v_ = ((uint64_t)(h) << 32 | (l)) >> (k); (h) = (uint32_t)(v_ >> 32); (l) = (uint32_t)v_; } while (0)
+#define SW_SHLD(h, l, k) do { const uint64_t v_ = ((uint64_t)(h) << 32 | (l)) << (k); (h) = (uint32_t)(v_ >> 32); (l) = (uint32_t)v_; } while (0)
+#define SW_SARD(h, l, k) do { const uint64_t v_ = (uint64_t)((int64_t)((uint64_t)(h) << 32 | (l)) >> (k)); (h) = (uint32_t)(v_ >> 32); (l) = (uint32_t)v_; } while (0)
+#define SW_MULC(s, d) ((s) <= 0xffffu && (d) <= 0xffffu ? 4u : 6u)   // (MULU's cycles)
+#define SWA(x) (A0 + ((x) - base))
+
+static uint64_t sw_sum(e132xs_t *c, uint32_t a, uint32_t words)
 {
+	uint64_t h = 0xcbf29ce484222325ull;
+	for (uint32_t i = 0; i < words; i++) {
+		h ^= pr16(c, a + 2 * i);
+		h *= 0x100000001b3ull;
+	}
+	return h;
+}
+
+// LDW.S L0, Ld, 4 / 0 (the caller's register: the stack address above SP); 0: below it
+static int sw_lds(e132xs_t *c, sw_t *s)
+{
+	if (s->L[0] < SP || s->L[0] + 4 < SP)
+		return 0;
+	s->L[5] = c->l[(s->L[0] & 0xfc) >> 2];
+	s->L[0] += 4;
+	s->L[6] = c->l[(s->L[0] & 0xfc) >> 2];
+	s->n += 6;
+	return 1;
+}
+// STW.S L0, hi's, -4 / lo's (Ldf), STW.S L0, hi, 0 (Ld) and the RET
+static void sw_sts(sw_t *s, uint32_t lo, uint32_t hi)
+{
+	s->si[1] = (s->L[0] & 0xfc) >> 2;
+	s->st[1] = lo;
+	s->L[0] -= 4;
+	s->si[0] = (s->L[0] & 0xfc) >> 2;
+	s->st[0] = hi;
+	s->nst = 1;
+	s->n += 3 + 3 + 2;
+}
+
+// FADDD at b68, FSUBD at b5e (A0: b5e's place)
+static int sw_add(e132xs_t *c, sw_t *s, const uint32_t A0, const int sub)
+{
+	const uint32_t base = 0xb5e;
+	uint32_t *const L = s->L;
+	uint32_t cy, t;
+	uint64_t v;
+	s->n = 2;   // ADDI PC (the vector), FRAME L0, 0
+	if (sub) {   // MOVI L15, 0x15; DBR b6e / XORI L1, 0x80000000
+		L[15] = 0x15;
+		L[1] ^= 0x80000000u;
+		s->dpc = SWA(0xb68);
+		s->n += 1 + 2 + 1;
+	} else {     // MOVI L15, 0x11
+		L[15] = 0x11;
+		s->n += 1;
+	}
+	// b6e CMPBI L4, 0x8000; DBNE b7a / MOVD L13, L1; ANDNI SR, 0x8000 (L as the caller's); ANDNI FER, 0x1f00; MOVD L11, L3
+	if (L[4] & L_MASK) {
+		s->dpc = SWA(0xb76);
+		s->n += 1 + 2 + 2;
+	} else
+		s->n += 1 + 1 + 2 + 1;
+	L[13] = L[1];
+	L[14] = L[2];
+	s->fer &= ~0x1f00u;
+	L[11] = L[3];
+	L[12] = L[4];
+	s->n += 1 + 2;
+	if (!sw_lds(c, s))
+		return 0;
+	// b88 ADD L2, L2; ADDC L1, L1; SET L3, 10; MOV L9, L3; ADD L6, L6; ADDC L5, L5; SET L7, 10; ADD L9, L7 (signs)
+	cy = L[2] >> 31;
+	L[2] <<= 1;
+	t = L[1];
+	L[1] = t << 1 | cy;
+	L[3] = t >> 31;
+	L[9] = L[3];
+	cy = L[6] >> 31;
+	L[6] <<= 1;
+	t = L[5];
+	L[5] = t << 1 | cy;
+	L[7] = t >> 31;
+	L[9] += L[7];
+	s->n += 8;
+	// b98 CMPI L5, 0xffe00000; BNC da0; CMPI L1, 0xffe00000; BNC dd4 (an Inf / NaN)
+	if (L[5] >= 0xffe00000u || L[1] >= 0xffe00000u)
+		return 0;
+	s->n += 4;
+	// bac MOV L8, L5; SHRI L8, 21; BE bba / SHRDI L5, 1; SHLI L5, 11; ORI L5, 0x80000000; SHRI L5, 11
+	L[8] = L[5] >> 21;
+	if (!L[8])
+		s->n += 2 + 2;
+	else {
+		SW_SHRD(L[5], L[6], 1);
+		L[5] = (L[5] << 11 | 0x80000000u) >> 11;
+		s->n += 2 + 1 + 2 + 3;
+	}
+	// bba CMPI L7, 0; DBE bc8 / MOV L4, L1; NOT L6; NOT L5; ADDI L6, 1; ADDC L5, SR (negative: negated)
+	L[4] = L[1];
+	if (!L[7]) {
+		s->dpc = SWA(0xbc0);
+		s->n += 1 + 2 + 1;
+	} else {
+		L[6] = ~L[6] + 1;
+		L[5] = ~L[5] + (L[6] == 0);
+		s->n += 1 + 1 + 1 + 4;
+	}
+	// bc8 SHRI L4, 21; BE bd4 / SHRDI L1, 1; SHLI L1, 11; ORI L1, 0x80000000; SHRI L1, 11
+	L[4] >>= 21;
+	if (!L[4])
+		s->n += 1 + 2;
+	else {
+		SW_SHRD(L[1], L[2], 1);
+		L[1] = (L[1] << 11 | 0x80000000u) >> 11;
+		s->n += 1 + 1 + 2 + 3;
+	}
+	// bd4 CMPI L3, 0; DBE be2 / MOV L10, L8; NOT L2; NOT L1; ADDI L2, 1; ADDC L1, SR
+	L[10] = L[8];
+	if (!L[3]) {
+		s->dpc = SWA(0xbda);
+		s->n += 1 + 2 + 1;
+	} else {
+		L[2] = ~L[2] + 1;
+		L[1] = ~L[1] + (L[2] == 0);
+		s->n += 1 + 1 + 1 + 4;
+	}
+	// be2 SUB L10, L4; BN c2e
+	L[10] -= L[4];
+	if ((int32_t)L[10] < 0) {
+		s->n += 1 + 2;
+		// c2e NEG L10, L10; CMPI L10, 0x36; DBLE c4c / MOVD L7, SR (a gap over 54: the routine)
+		L[10] = -L[10];
+		if ((int32_t)L[10] > 0x36)
+			return 0;
+		s->dpc = SWA(0xc38);
+		L[7] = L[8] = 0;
+		s->n += 1 + 1 + 2 + 2;
+		// c4c CMPI L10, 32; BN c5a / MOV L7, L6; MOV L6, L5; SETH L5, 6; ADDI L10, -32
+		if ((int32_t)L[10] < 32)
+			s->n += 1 + 2;
+		else {
+			L[7] = L[6];
+			L[6] = L[5];
+			L[5] = (int32_t)L[6] < 0 ? 0xffffffffu : 0;
+			L[10] -= 32;
+			s->n += 1 + 1 + 4;
+		}
+		// c5a SHRD L7, L10; SHL L7, L10; SHRD L6, L10; SHL L6, L10; SARD L5, L10; MOV L10, L4; MOVD L3, SR
+		const uint32_t k = L[10] & 31;
+		SW_SHRD(L[7], L[8], k);
+		L[7] <<= k;
+		SW_SHRD(L[6], L[7], k);
+		L[6] <<= k;
+		SW_SARD(L[5], L[6], k);
+		L[10] = L[4];
+		L[3] = L[4] = 0;
+		s->n += 2 + 1 + 2 + 1 + 2 + 1 + 2;
+	} else {
+		// be6 DBE c28 / MOVD L3, SR; CMPI L10, 0x36; BLE c10 (a gap over 54: the routine)
+		s->n += 1 + 1;
+		L[3] = L[4] = 0;
+		if (!L[10]) {
+			s->dpc = SWA(0xbea);
+			s->n += 2 + 2;
+		} else {
+			if ((int32_t)L[10] > 0x36) {
+				// bf0 CMPBI SR, 0x6000; BNE d46 (rounding: the routine); MOVD L1, L1; BE c0e / ORI FER, 0x100; CMPBI SR,
+				// 0x100; BNE 137a (an inexact trap: the routine); ANDNI FER, 0x1f00; ORI FER, 1; c0e RET PC, L11 (the
+				// source too small to change the destination, which stays)
+				if (SR & 0x6000u)
+					return 0;
+				s->n += 1 + 2 + 1 + 1 + 1 + 1 + 2;
+				if (L[1] | L[2]) {
+					if (SR & 0x100)
+						return 0;
+					s->fer = (s->fer & ~0x1f00u) | 1;
+					s->n += 1 + 1 + 1 + 1 + 1 + 1;
+				} else
+					s->n += 2;
+				s->n += 2;
+				return 1;
+			}
+			s->n += 1 + 2 + 1 + 2;
+			// c10 CMPI L10, 32; BN c1e / MOV L3, L2; MOV L2, L1; SETH L1, 6; ADDI L10, -32
+			if ((int32_t)L[10] < 32)
+				s->n += 1 + 2;
+			else {
+				L[3] = L[2];
+				L[2] = L[1];
+				L[1] = (int32_t)L[2] < 0 ? 0xffffffffu : 0;
+				L[10] -= 32;
+				s->n += 1 + 1 + 4;
+			}
+			// c1e SHRD L3, L10; SHL L3, L10; SHRD L2, L10; SHL L2, L10; SARD L1, L10
+			const uint32_t k = L[10] & 31;
+			SW_SHRD(L[3], L[4], k);
+			L[3] <<= k;
+			SW_SHRD(L[2], L[3], k);
+			L[2] <<= k;
+			SW_SARD(L[1], L[2], k);
+			s->n += 2 + 1 + 2 + 1 + 2;
+		}
+		// c28 MOV L10, L8; DBR c68 / MOVD L7, SR
+		L[10] = L[8];
+		s->dpc = SWA(0xc2e);
+		L[7] = L[8] = 0;
+		s->n += 1 + 2 + 2;
+	}
+	// c68 ADD L8, L4; ADDC L7, L3; ADDC L6, L2; ADDC L5, L1 (Z: all 0); BE d0c
+	v = (uint64_t)L[8] + L[4];
+	L[8] = (uint32_t)v;
+	int z = !L[8];
+	v = (uint64_t)L[7] + L[3] + (v >> 32);
+	L[7] = (uint32_t)v;
+	z &= !L[7];
+	v = (uint64_t)L[6] + L[2] + (v >> 32);
+	L[6] = (uint32_t)v;
+	z &= !L[6];
+	v = (uint64_t)L[5] + L[1] + (v >> 32);
+	L[5] = (uint32_t)v;
+	z &= !L[5];
+	s->n += 4;
+	if (z) {
+		// d0c SET L10, 3 (0); SHRI L9, 1; BNC d18 / MOV L9, SR; SHRI L9, 14; BC d1a; d18 SHRDI L9, 1; d1a STW.S L0, SR
+		// (0), -4; STW.S L0, L10, 0; RET PC, L11
+		L[10] = 0;
+		cy = L[9] & 1;
+		L[9] >>= 1;
+		s->n += 2 + 1 + 1;
+		if (cy) {   // (opposite signs: SR from bit 14 at the MOV: FP, FL 0, ILC 1 (BNC), S, P, L the caller's, FRM)
+			s->n += 1;
+			const uint32_t sr = (SR & (0xfe000000u | S_MASK | 0x6000u)) | (1u << ILC_SHIFT) | P_MASK | (L[12] & L_MASK);
+			L[9] = sr >> 14;
+			s->n += 1 + 1;
+			if (sr & 0x2000u) {
+				s->n += 2;
+				sw_sts(s, 0, L[10]);
+				return 1;
+			}
+			s->n += 1;
+		} else
+			s->n += 2;
+		SW_SHRD(L[9], L[10], 1);
+		s->n += 2;
+		sw_sts(s, 0, L[10]);
+		return 1;
+	}
+	s->n += 1;
+	// c74 DBNN c88 / SET L9, 6; NOT L8 .. L5; ADDI L8, 1; ADDC L7, SR; ADDC L6, SR; ADDC L5, SR (negative: negated)
+	if (!(L[5] >> 31)) {
+		s->dpc = SWA(0xc78);
+		L[9] = 0;
+		s->n += 2 + 1;
+	} else {
+		L[9] = 1;
+		L[8] = ~L[8] + 1;
+		v = (uint64_t)(uint32_t)~L[7] + (L[8] == 0);
+		L[7] = (uint32_t)v;
+		v = (uint64_t)(uint32_t)~L[6] + (v >> 32);
+		L[6] = (uint32_t)v;
+		L[5] = ~L[5] + (uint32_t)(v >> 32);
+		s->n += 1 + 1 + 8;
+	}
+	// c88 TESTLZ L4, L5; ADDI L4, -11; BE cac; DBN ca0 / SUB L10, L4; (left) SHLD L5, L4; SHR L6, L4; SHLD L6, L4;
+	// SHR L7, L4; DBR c88 / SHLD L7, L4; ca0 (right) NEG L4, L4; SHRD L7, L4; SHL L7, L4; SHRD L6, L4; SHL L6, L4;
+	// SHRD L5, L4
+	for (int i = 0;; i++) {
+		if (i == 8)
+			return 0;
+		L[4] = (L[5] ? (uint32_t)__builtin_clz(L[5]) : 32u) - 11;
+		s->n += 2 + 1;
+		if (!L[4]) {
+			s->n += 2;
+			break;
+		}
+		L[10] -= L[4];
+		if ((int32_t)L[4] < 0) {
+			L[4] = -L[4];
+			const uint32_t k = L[4] & 31;
+			SW_SHRD(L[7], L[8], k);
+			L[7] <<= k;
+			SW_SHRD(L[6], L[7], k);
+			L[6] <<= k;
+			SW_SHRD(L[5], L[6], k);
+			s->dpc = SWA(0xc94);
+			s->n += 1 + 2 + 1 + 1 + 2 + 1 + 2 + 1 + 2;
+			break;
+		}
+		const uint32_t k = L[4] & 31;
+		SW_SHLD(L[5], L[6], k);
+		L[6] >>= k;
+		SW_SHLD(L[6], L[7], k);
+		L[7] >>= k;
+		SW_SHLD(L[7], L[8], k);
+		s->dpc = SWA(0xca0);
+		s->n += 1 + 1 + 1 + 2 + 1 + 2 + 1 + 2 + 2;
+	}
+	// cac CMPI L10, 0; BLE 123a (a denormal: the routine); SHLDI L7, 0 (Z: the bits below); BE cba / ORI FER, 0x100;
+	// CMPBI SR, 0x6000; BNE d24 (a rounding mode other than nearest: the routine)
+	if ((int32_t)L[10] <= 0 || (SR & 0x6000u))
+		return 0;
+	if (L[7] | L[8]) {
+		s->fer |= 0x100;
+		s->n += 2 + 2 + 1 + 1;
+	} else
+		s->n += 2 + 2 + 2;
+	s->n += 2;
+	// cc0 ADD L8, L8; ADDC L7, L7; ADDI L6, 0 (C and (not Z or odd)); ADD L5, SR (to nearest, even)
+	cy = L[8] >> 31;
+	L[8] <<= 1;
+	z = !L[8];
+	t = L[7];
+	L[7] = t << 1 | cy;
+	cy = t >> 31;
+	z &= !L[7];
+	cy &= !z | (L[6] & 1);
+	L[6] += cy;
+	L[5] += cy && !L[6];
+	s->n += 4;
+	// cc8 CMPBI L5, 0x200000; DBE cd4 / MOVD L3, L11; ADDI L10, 1
+	L[3] = L[11];
+	L[4] = L[12];
+	if (!(L[5] & 0x200000u)) {
+		s->dpc = SWA(0xcd2);
+		s->n += 1 + 2 + 2;
+	} else {
+		L[10]++;
+		s->n += 1 + 1 + 2 + 1;
+	}
+	// cd4 CMPI L10, 0x7ff; BNN 139c (an overflow: the routine); SHLI L10, 20; BE 1250
+	if ((int32_t)L[10] >= 0x7ff || !(L[10] << 20))
+		return 0;
+	L[10] <<= 20;
+	s->n += 4;
+	// ce2 ANDNI L5, 0xfff00000; OR L5, L10; SHLI L9, 31; CMPBI FER, 0x100; DBE d02 / OR L5, L9; CMPBI SR, 0x100; BNE
+	// 1386 (an inexact trap: the routine); ANDNI FER, 0x1f00; ORI FER, 1
+	L[9] <<= 31;
+	L[5] = (L[5] & ~0xfff00000u) | L[10] | L[9];
+	s->n += 3 + 1;
+	if (!(s->fer & 0x100)) {
+		s->dpc = SWA(0xcf4);
+		s->n += 2 + 1;
+	} else {
+		if (SR & 0x100)
+			return 0;
+		s->fer = (s->fer & ~0x1f00u) | 1;
+		s->n += 1 + 1 + 1 + 1 + 2;
+	}
+	// d02 STW.S L0, L6, -4; STW.S L0, L5, 0; RET PC, L11
+	sw_sts(s, L[6], L[5]);
+	return 1;
+}
+
+// FMULD at e7c
+static int sw_mul(e132xs_t *c, sw_t *s, const uint32_t A0)
+{
+	const uint32_t base = 0xe7c;
+	uint32_t *const L = s->L;
+	uint32_t cy, t;
+	uint64_t v;
+	// ADDI PC (the vector), FRAME L0, 0; MOVI L15, 0x19; CMPBI L4, 0x8000; DBNE e8e / MOVD L13, L1; ANDNI SR, 0x8000
+	L[15] = 0x19;
+	if (L[4] & L_MASK) {
+		s->dpc = SWA(0xe8a);
+		s->n = 3 + 1 + 2 + 2;
+	} else
+		s->n = 3 + 1 + 1 + 2 + 1;
+	L[13] = L[1];
+	L[14] = L[2];
+	if (!sw_lds(c, s))
+		return 0;
+	// e96 ADD L2, L2; ADDC L1, L1; SET L11, 10; ADD L6, L6; ADDC L5, L5; ADD L11, SR (the signs' sum)
+	cy = L[2] >> 31;
+	L[2] <<= 1;
+	t = L[1];
+	L[1] = t << 1 | cy;
+	L[11] = t >> 31;
+	cy = L[6] >> 31;
+	L[6] <<= 1;
+	t = L[5];
+	L[5] = t << 1 | cy;
+	L[11] += t >> 31;
+	s->n += 6;
+	// ea2 CMPI L5, 0xffe00000; BNC fb8; CMPI L1, 0xffe00000; BNC faa (an Inf / NaN); MOV L12, L5; SHRI L12, 21; BE e1e
+	// (a 0 / denormal)
+	L[12] = L[5] >> 21;
+	if (L[5] >= 0xffe00000u || L[1] >= 0xffe00000u || !L[12])
+		return 0;
+	s->n += 4 + 3;
+	// ebe SHLDI L5, 5; SHLI L5, 5; ORI L5, 0x80000000; SHRI L5, 5; MOV L10, L1; SHRI L10, 21; DBE e46 / ADD L12, L10
+	// (a 0 / denormal)
+	SW_SHLD(L[5], L[6], 5);
+	L[5] = (L[5] << 5 | 0x80000000u) >> 5;
+	L[10] = L[1] >> 21;
+	if (!L[10]) {
+		// (DBE e46 / ADD L12, L10 (0)) e46 TESTLZ L9, L1; CMPI L9, 32; BN e60 / MOV L1, L2; SET L2, 3; ADDI L12, -32;
+		// TESTLZ L9, L1; CMPI L9, 5; BNC e60; e60 ADDI L9, -5; SHLD L1, L9; BE e6c; e6c MOVD L5, L1; SHLI L11, 31; OR L5,
+		// L11; STW.S L0, L6, -4; STW.S L0, L5, 0; RET PC, L3 (a 0 source: a 0 of the signs' sign; a denormal: the routine)
+		if (L[1] | L[2])
+			return 0;
+		s->dpc = SWA(0xed0);
+		L[12] -= 32;
+		L[9] = 27;
+		L[11] <<= 31;
+		L[5] = L[11];
+		L[6] = 0;
+		s->n += 2 + 3 + 2 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 2 + 1 + 2 + 2 + 2 + 1 + 1;
+		sw_sts(s, 0, L[5]);
+		return 1;
+	}
+	L[12] += L[10];
+	s->n += 2 + 3 + 2 + 1 + 1;
+	// ed0 SHLDI L1, 4; SHLI L1, 6; ORI L1, 0x80000000; SHRI L1, 6
+	SW_SHLD(L[1], L[2], 4);
+	L[1] = (L[1] << 6 | 0x80000000u) >> 6;
+	s->n += 2 + 3;
+	// ed8 MOV L9, L2; MULU L9, L6; MOV L7, L1; MULU L7, L6; ADD L9, L8; SET L8, 3; ADDC L8, L7; MOV L6, L2; MULU L6, L5;
+	// ADD L9, L7; ADDC L8, L6; MULU L5, L1; SET L7, 3; ADD L8, L6; ADDC L7, L5 (the product's top 128 bits)
+	s->n += 11 + SW_MULC(L[6], L[2]) + SW_MULC(L[6], L[1]) + SW_MULC(L[5], L[2]) + SW_MULC(L[1], L[5]);
+	v = (uint64_t)L[6] * L[2];
+	L[9] = (uint32_t)(v >> 32);
+	L[10] = (uint32_t)v;
+	v = (uint64_t)L[6] * L[1];
+	L[7] = (uint32_t)(v >> 32);
+	L[8] = (uint32_t)v;
+	v = (uint64_t)L[9] + L[8];
+	L[9] = (uint32_t)v;
+	L[8] = L[7] + (uint32_t)(v >> 32);
+	v = (uint64_t)L[5] * L[2];
+	L[6] = (uint32_t)(v >> 32);
+	L[7] = (uint32_t)v;
+	v = (uint64_t)L[9] + L[7];
+	L[9] = (uint32_t)v;
+	L[8] += L[6] + (uint32_t)(v >> 32);
+	v = (uint64_t)L[5] * L[1];
+	L[5] = (uint32_t)(v >> 32);
+	L[6] = (uint32_t)v;
+	v = (uint64_t)L[8] + L[6];
+	L[8] = (uint32_t)v;
+	L[7] = L[5] + (uint32_t)(v >> 32);
+	// ef6 TESTLZ L6, L7; ADDI L6, -11; BE f1c; BN f0e / (left) SUB L12, L6; SHLD L7, L6; SHR L8, L6; SHLD L8, L6;
+	// SHR L9, L6; DBR f1c / SHLD L9, L6; f0e (right) NEG L6, L6; ADD L12, L6; SHRD L9, L6; SHL L9, L6; SHRD L8, L6;
+	// SHL L8, L6; SHRD L7, L6
+	L[6] = (L[7] ? (uint32_t)__builtin_clz(L[7]) : 32u) - 11;
+	s->n += 2 + 1;
+	if (!L[6])
+		s->n += 2;
+	else if ((int32_t)L[6] < 0) {
+		L[6] = -L[6];
+		L[12] += L[6];
+		const uint32_t k = L[6] & 31;
+		SW_SHRD(L[9], L[10], k);
+		L[9] <<= k;
+		SW_SHRD(L[8], L[9], k);
+		L[8] <<= k;
+		SW_SHRD(L[7], L[8], k);
+		s->n += 1 + 2 + 1 + 1 + 2 + 1 + 2 + 1 + 2;
+	} else {
+		L[12] -= L[6];
+		const uint32_t k = L[6] & 31;
+		SW_SHLD(L[7], L[8], k);
+		L[8] >>= k;
+		SW_SHLD(L[8], L[9], k);
+		L[9] >>= k;
+		SW_SHLD(L[9], L[10], k);
+		s->dpc = SWA(0xf0e);
+		s->n += 1 + 1 + 1 + 2 + 1 + 2 + 1 + 2 + 2;
+	}
+	// f1c ADDI L12, -1022; BLE f76 (an underflow: the routine); SHLDI L9, 0 (Z: the bits below); BE f2a / ORI FER,
+	// 0x100; CMPBI SR, 0x6000; BNE f90 (a rounding mode other than nearest: the routine)
+	L[12] += 0xfffffc02u;
+	if ((int32_t)L[12] <= 0 || (SR & 0x6000u))
+		return 0;
+	if (L[9] | L[10]) {
+		s->fer |= 0x100;
+		s->n += 2 + 2 + 1 + 1;
+	} else
+		s->n += 2 + 2 + 2;
+	s->n += 2;
+	// f30 ADD L10, L10; ADDC L9, L9; ADDI L8, 0 (C and (not Z or odd)); ADD L7, SR (to nearest, even)
+	cy = L[10] >> 31;
+	L[10] <<= 1;
+	int z = !L[10];
+	t = L[9];
+	L[9] = t << 1 | cy;
+	cy = t >> 31;
+	z &= !L[9];
+	cy &= !z | (L[8] & 1);
+	L[8] += cy;
+	L[7] += cy && !L[8];
+	s->n += 4;
+	// f38 CMPBI L7, 0x200000; BE f42 / ADDI L12, 1; CMPI L12, 0x7ff; BNN f80 (an overflow: the routine); SHLI L12, 20;
+	// BE f88
+	if (L[7] & 0x200000u) {
+		L[12]++;
+		s->n += 1 + 1 + 1;
+	} else
+		s->n += 1 + 2;
+	if ((int32_t)L[12] >= 0x7ff || !(L[12] << 20))
+		return 0;
+	L[12] <<= 20;
+	s->n += 4;
+	// f4c ANDNI L7, 0xfff00000; OR L7, L12; SHLI L11, 31; OR L7, L11; STW.S L0, L8, -4; STW.S L0, L7, 0
+	L[11] <<= 31;
+	L[7] = (L[7] & ~0xfff00000u) | L[12] | L[11];
+	s->n += 4;
+	sw_sts(s, L[8], L[7]);   // (and the RET's 2)
+	// f60 CMPBI FER, 0x100; BE f74 / CMPBI SR, 0x100; BNE 1386 (an inexact trap: the routine); ANDNI FER, 0x1f00; ORI
+	// FER, 1; f74 RET PC, L3
+	if (!(s->fer & 0x100))
+		s->n += 1 + 2;
+	else {
+		if (SR & 0x100)
+			return 0;
+		s->fer = (s->fer & ~0x1f00u) | 1;
+		s->n += 1 + 1 + 1 + 1 + 2;
+	}
+	return 1;
+}
+
+// after execute_software: the routine done here (1: as after its RET), or 0: left to run
+static int sw_fast(e132xs_t *c)
+{
+	const uint32_t hi = OP >> 8;
+	const int k = hi == 0xc1 ? 0 : hi == 0xc3 ? 1 : hi == 0xc5 ? 2 : -1;
+	if (k < 0)
+		return 0;
+	if (UNLIKELY(s_sw_off < 0))
+		s_sw_off = getenv("E1_NOSWFAST") != NULL;
+	if (s_sw_off || (c->timer_int_pending | (ISR & 0x7f)) || pr16(c, PC) != 0x6902)   // (the vector: ADDI PC, imm16)
+		return 0;
+	const uint32_t at = PC + 4 + pr16(c, PC + 2);
+	const uint32_t A0 = k == 0 ? at - 10 : at;
+	if (s_swv[k].at != at || s_swv[k].epoch != s_sw_epoch) {
+		s_swv[k].at = at;
+		s_swv[k].epoch = s_sw_epoch;
+		s_swv[k].ok = k == 2 ? sw_sum(c, A0, 125) == SW_SUM_MUL : sw_sum(c, A0, 227) == SW_SUM_ADD;
+	}
+	if (!s_swv[k].ok)
+		return 0;
+	sw_t s;
+	const uint32_t fp = GET_FP;
+	const uint32_t f0 = fp & 0x3f, nlo = f0 <= 48 ? 16 : 64 - f0;   // (the 16 locals: one piece, or two at the wrap)
+	memcpy(s.L, &c->l[f0], nlo * 4);
+	memcpy(s.L + nlo, c->l, (16 - nlo) * 4);
+	// (the result's registers outside the routine's frame; FRAME L0, 0 without a spill, the RET without a fill; no trace)
+	const uint32_t di = (s.L[0] & 0xfc) >> 2;
+	if (((di - fp) & 0x3f) < 16 || ((di + 1 - fp) & 0x3f) < 16 || (s.L[4] & T_MASK) ||
+	    sext7(((SP & 0x1fc) >> 2) + (64 - 10) - (fp + 16)) < 0 || sext7((s.L[4] >> 25) - ((SP & 0x1fc) >> 2)) < 0)
+		return 0;
+	s.fer = c->g[2];
+	s.dpc = c->delay_pc;
+	s.nst = 0;
+	if (!(k == 2 ? sw_mul(c, &s, A0) : sw_add(c, &s, A0, k == 1)))
+		return 0;
+	const int32_t cyc = (int32_t)(s.n << c->clck_scale);
+	if (ICOUNT - cyc + (int32_t)CC2 <= 0)   // (the RET's start in the segment)
+		return 0;
+	memcpy(&c->l[f0], s.L, nlo * 4);
+	memcpy(c->l, s.L + nlo, (16 - nlo) * 4);
+	if (s.nst) {
+		c->l[s.si[0]] = s.st[0];
+		c->l[s.si[1]] = s.st[1];
+	}
+	c->g[2] = s.fer;
+	const uint32_t rpc = s.L[k == 2 ? 3 : 11], rsr = s.L[k == 2 ? 4 : 12];
+	PC = rpc & ~1u;
+	SR = (rsr & ~(ILC_MASK | S_MASK)) | ((rpc & 1) << S_SHIFT);
+	c->delay_pc = s.dpc;
+	c->delay_slot = 0;
+	c->delay_slot_taken = 0;
+	c->intblock = 0;
+	c->instruction_length = 1 << ILC_SHIFT;
+	OP = k == 2 ? 0x0503 : 0x050b;
+	ICOUNT -= cyc;
+	return 1;
+}
+
+// FADDD / FSUBD / FMULD outside a delay slot, before execute_software: the state its entry and sw_fast's success leave,
+// made at once (the routine's 16 locals built here, not written to l[] and copied back; the vector's words and the
+// routine's sum looked at once a frame, as the sum was). 0: nothing changed (execute_software then, as before).
+// E1_NOSWDIRECT=1: not
+static struct { uint32_t vec, at, epoch; int ok; } s_swd[3];
+static int s_swd_off = -1;
+static int sw_direct(e132xs_t *c)
+{
+	const uint32_t hi = OP >> 8;
+	const int k = hi == 0xc1 ? 0 : hi == 0xc3 ? 1 : 2;
+	if (UNLIKELY(s_swd_off < 0)) {
+		s_swd_off = getenv("E1_NOSWDIRECT") != NULL;
+		if (s_sw_off < 0)
+			s_sw_off = getenv("E1_NOSWFAST") != NULL;
+	}
+	if (s_swd_off || s_sw_off || (c->timer_int_pending | (ISR & 0x7f)))
+		return 0;
+	const uint32_t vec = get_emu_code_addr(c, hi);
+	if (s_swd[k].vec != vec || s_swd[k].epoch != s_sw_epoch) {
+		s_swd[k].vec = vec;
+		s_swd[k].epoch = s_sw_epoch;
+		s_swd[k].ok = 0;
+		if (pr16(c, vec) == 0x6902) {   // (the vector: ADDI PC, imm16)
+			const uint32_t at = vec + 4 + pr16(c, vec + 2), A0 = k == 0 ? at - 10 : at;
+			s_swd[k].at = A0;
+			s_swd[k].ok = k == 2 ? sw_sum(c, A0, 125) == SW_SUM_MUL : sw_sum(c, A0, 227) == SW_SUM_ADD;
+		}
+	}
+	if (!s_swd[k].ok)
+		return 0;
+	const uint32_t A0 = s_swd[k].at;
+	// (execute_software's entry: ILC 1, the frame at FP + FL with L0 the destination's stack address, L1:L2 the source,
+	// L3 the return PC, L4 SR; FL 6, M T off, L on)
+	const uint32_t sr0 = (SR & 0xffe7ffffu) | (1u << ILC_SHIFT), fp0 = sr0 >> 25;
+	const uint32_t fl0 = ((((sr0 >> 21) & 0xf) - 1) & 0xf) + 1;
+	const uint32_t fp = (fp0 + fl0) & 0x7f, f0 = fp & 0x3f;
+	sw_t s;
+	s.L[0] = (SP & ~0xffu) + 0x100 + (((fp0 + DST_CODE) & 0x3f) << 2);
+	s.L[1] = c->l[(SRC_CODE + fp0) & 0x3f];
+	s.L[2] = c->l[(SRC_CODE + 1 + fp0) & 0x3f];
+	s.L[3] = (PC & ~1u) | ((sr0 & S_MASK) >> 18);
+	s.L[4] = sr0;
+	const uint32_t nlo = f0 <= 48 ? 16 : 64 - f0;   // (the 16 locals: one piece, or two at the wrap)
+	if (nlo == 16)
+		memcpy(s.L + 5, &c->l[f0 + 5], 11 * 4);
+	else
+		for (uint32_t i = 5; i < 16; i++)
+			s.L[i] = c->l[(f0 + i) & 0x3f];
+	const uint32_t di = (s.L[0] & 0xfc) >> 2;
+	if (((di - fp) & 0x3f) < 16 || ((di + 1 - fp) & 0x3f) < 16 || (s.L[4] & T_MASK) ||
+	    sext7(((SP & 0x1fc) >> 2) + (64 - 10) - (fp + 16)) < 0 || sext7((s.L[4] >> 25) - ((SP & 0x1fc) >> 2)) < 0)
+		return 0;
+	s.fer = c->g[2];
+	s.dpc = c->delay_pc;
+	s.nst = 0;
+	// (the routines read SR as at their entry: put there while they run, back when they leave it to execute_software)
+	const uint32_t sr_in = SR;
+	SR = (sr0 & ~(0xfe000000u | 0x01e00000u | M_MASK | T_MASK)) | fp << 25 | 6u << 21 | L_MASK;
+	const int ok = k == 2 ? sw_mul(c, &s, A0) : sw_add(c, &s, A0, k == 1);
+	const int32_t cyc = (int32_t)(s.n << c->clck_scale) + (int32_t)c->cc6;
+	if (!ok || ICOUNT - cyc + (int32_t)CC2 <= 0) {
+		SR = sr_in;
+		return 0;
+	}
+	memcpy(&c->l[f0], s.L, nlo * 4);
+	memcpy(c->l, s.L + nlo, (16 - nlo) * 4);
+	if (s.nst) {
+		c->l[s.si[0]] = s.st[0];
+		c->l[s.si[1]] = s.st[1];
+	}
+	c->g[2] = s.fer;
+	const uint32_t rpc = s.L[k == 2 ? 3 : 11], rsr = s.L[k == 2 ? 4 : 12];
+	PC = rpc & ~1u;
+	SR = (rsr & ~(ILC_MASK | S_MASK)) | ((rpc & 1) << S_SHIFT);
+	c->delay_pc = s.dpc;
+	c->delay_slot = 0;
+	c->delay_slot_taken = 0;
+	c->intblock = 0;
+	c->instruction_length = 1 << ILC_SHIFT;
+	OP = k == 2 ? 0x0503 : 0x050b;
+	ICOUNT -= cyc;
+	return 1;
+}
+#undef SWA
+
+#ifdef E132XS_PCPROF
+// E1_SWVERIFY=1 (the e1prof build): sw_fast on a copy, the routine run, the two compared at its RET
+static int s_swv_on = -1, s_swv_pend;
+static e132xs_t s_swv_c;
+static unsigned long s_swv_n[2], s_swv_bad, s_swv_all;
+static void sw_verify(e132xs_t *c)
+{
+	if (PC != s_swv_c.g[0] || GET_FP != (s_swv_c.g[1] >> 25))
+		return;
+	s_swv_pend = 0;
+	const e132xs_t *const h = &s_swv_c;
+	const int bad = memcmp(c->g, h->g, sizeof(c->g)) || memcmp(c->l, h->l, sizeof(c->l)) || c->delay_pc != h->delay_pc ||
+		c->delay_slot != h->delay_slot || c->delay_slot_taken != h->delay_slot_taken || c->intblock != h->intblock ||
+		c->instruction_length != h->instruction_length || c->op != h->op ||
+		c->seg_end - c->icount != h->seg_end - h->icount;
+	s_swv_n[(h->op & 0xf) == 3]++;
+	if (bad && s_swv_bad++ < 12) {
+		fprintf(stderr, "e1 swfast differs (op %04x): cycles %lld / %lld, dpc %08x / %08x, ib %d / %d, il %x / %x\n", h->op,
+			(long long)(c->seg_end - c->icount), (long long)(h->seg_end - h->icount), c->delay_pc, h->delay_pc, c->intblock,
+			h->intblock, c->instruction_length, h->instruction_length);
+		for (int i = 0; i < 32; i++)
+			if (c->g[i] != h->g[i])
+				fprintf(stderr, "  g%d %08x / %08x\n", i, c->g[i], h->g[i]);
+		for (int i = 0; i < 64; i++)
+			if (c->l[i] != h->l[i])
+				fprintf(stderr, "  l%d %08x / %08x\n", i, c->l[i], h->l[i]);
+	}
+	if (((s_swv_n[0] + s_swv_n[1]) & 0xffff) == 0)
+		fprintf(stderr, "e1 swfast verify: %lu FADDD/FSUBD, %lu FMULD done, %lu differ, of %lu\n", s_swv_n[0], s_swv_n[1],
+			s_swv_bad, s_swv_all);
+}
+#endif
+
+static int execute_software(e132xs_t *c)
+{
+#if !defined(E132XS_PCPROF)
+	if (!c->delay_slot && ((OP >> 8) == 0xc1 || (OP >> 8) == 0xc3 || (OP >> 8) == 0xc5)) {
+#if defined(__arm__)
+		const unsigned m = rbx_prof_enter(RBX_PA_CPU + 15);
+		const int r = sw_direct(c);
+		rbx_prof_leave(m);
+#else
+		const int r = sw_direct(c);
+#endif
+		if (r)
+			return 1;
+	}
+#endif
 	check_delay_pc(c);
 	const uint32_t fp = GET_FP;
 	const uint32_t src_code = SRC_CODE;
@@ -775,6 +1517,25 @@ static void execute_software(e132xs_t *c)
 	SR |= L_MASK;
 	PC = addr;
 	ICOUNT -= (int32_t)c->cc6;
+#ifdef E132XS_PCPROF
+	if (UNLIKELY(s_swv_on < 0))
+		s_swv_on = getenv("E1_SWVERIFY") != NULL;
+	if (s_swv_on) {
+		const uint32_t hi = OP >> 8;
+		s_swv_all += hi == 0xc1 || hi == 0xc3 || hi == 0xc5;
+		s_swv_c = *c;
+		s_swv_pend = sw_fast(&s_swv_c);
+		return 0;
+	}
+#endif
+#if defined(__arm__) && !defined(E132XS_PCPROF)
+	const unsigned m = rbx_prof_enter(RBX_PA_CPU + 15);   // ("e1 sw fast": FADDD / FSUBD / FMULD's routines in C)
+	const int r = sw_fast(c);
+	rbx_prof_leave(m);
+	return r;
+#else
+	return sw_fast(c);
+#endif
 }
 
 // MAME standard_irq_callback
@@ -2690,6 +3451,70 @@ static inline __attribute__((always_inline)) void lf_stq(uint32_t *d, uint32_t v
 	*d = (*d & keep) | (v & ~keep);
 }
 
+// n words copied into a q15 page as lf_stq stores them one by one, from the first (the ranges may meet only with d
+// at or below s: a word read is never one written before it)
+static inline void lf_q15_copy(uint32_t *d, const uint32_t *s, uint32_t n)
+{
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+	// (the lines of both asked for at once first, and further ahead as it goes: the sprites' source mostly not in the
+	// cache, each line's wait otherwise one after another)
+	for (uint32_t i = 0; i < n && i < 64; i += 8) {
+		__builtin_prefetch(s + i);
+		__builtin_prefetch(d + i, 1);
+	}
+	if ((uintptr_t)d <= (uintptr_t)s || (uintptr_t)d >= (uintptr_t)(s + n))   // (else one by one)
+		for (; n >= 4; n -= 4, d += 4, s += 4) {   // (a halfword lane kept where the source's has bit 15 set)
+			if (!((uintptr_t)s & 31)) {
+				__builtin_prefetch(s + 64);
+				__builtin_prefetch(d + 64, 1);
+			}
+			const uint16x8_t v = vreinterpretq_u16_u32(vld1q_u32(s));
+			const uint16x8_t m = vreinterpretq_u16_s16(vshrq_n_s16(vreinterpretq_s16_u16(v), 15));
+			vst1q_u32(d, vreinterpretq_u32_u16(vbslq_u16(m, vreinterpretq_u16_u32(vld1q_u32(d)), v)));
+		}
+#endif
+	for (; n; n--)
+		lf_stq(d++, *s++);
+}
+
+// n words of halfwords copied from a source one halfword past a word (s: the word holding the halfword before the
+// first and the first, s[n] read too) to a word-aligned destination, as one halfword store at a time would (q15: those
+// with bit 15 set not stored); the ranges apart. Guest halfwords g(i): s[j] holds g(2j - 1) high, g(2j) low; d[k]
+// gets g(2k) high, g(2k + 1) low (s[k] << 16 | s[k + 1] >> 16)
+static int s_noodd;   // (E1_NOF2ODD=1: such copies a halfword at a time, as before)
+static inline void lf_copy_odd(uint32_t *d, const uint32_t *s, uint32_t n, int q15)
+{
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+	for (uint32_t i = 0; i < n && i < 64; i += 8) {
+		__builtin_prefetch(s + i);
+		if (q15)
+			__builtin_prefetch(d + i, 1);
+	}
+	for (; n >= 4; n -= 4, d += 4, s += 4) {
+		if (!((uintptr_t)s & 31)) {
+			__builtin_prefetch(s + 64);
+			if (q15)
+				__builtin_prefetch(d + 64, 1);
+		}
+		const uint32x4_t v = vsriq_n_u32(vshlq_n_u32(vld1q_u32(s), 16), vld1q_u32(s + 1), 16);
+		if (!q15)
+			vst1q_u32(d, v);
+		else {
+			const uint16x8_t h = vreinterpretq_u16_u32(v);
+			const uint16x8_t m = vreinterpretq_u16_s16(vshrq_n_s16(vreinterpretq_s16_u16(h), 15));
+			vst1q_u32(d, vreinterpretq_u32_u16(vbslq_u16(m, vreinterpretq_u16_u32(vld1q_u32(d)), h)));
+		}
+	}
+#endif
+	for (; n; n--, d++, s++) {
+		const uint32_t v = s[0] << 16 | s[1] >> 16;
+		if (q15)
+			lf_stq(d, v);
+		else
+			*d = v;
+	}
+}
+
 // n rounds of loop_fast's copy (store v, load the next) with the load kind L, store kind S and page kind q15 fixed
 // (inlined per combination: the per-round kind switches become none); returns the last loaded value
 static inline __attribute__((always_inline)) uint32_t lf_pix(int L, int S, int q15, const uint8_t *rb, uint32_t rm,
@@ -2752,8 +3577,7 @@ static int lf_wcopy(uint8_t *wb, uint32_t wm, const uint8_t *rb, uint32_t rm, ui
 		memcpy(d + 1, s, span);
 	} else {
 		lf_stq(d, v);
-		for (uint32_t i = 1; i < n; i++)
-			lf_stq(d + i, s[i - 1]);
+		lf_q15_copy(d + 1, s, n - 1);
 	}
 	*vp = s[n - 1];
 	return 1;
@@ -3315,6 +4139,73 @@ static inline __attribute__((always_inline)) void f2_rounds(int L, int S, int q1
 	*v2p = v2;
 }
 
+// n rounds of loop_fast2 that copy what they load (the store's register the load's, both pointers stepping the access
+// size: LDD.N / STD.N 8, LDW / STW 4, LDHU.N / STHU.N 2) at once when both sides start on a word and lie in one piece
+// of host memory apart from each other: the words in a row (memcpy, or a q15 page's halves with bit 15 clear), the
+// last round's loaded registers into *vp / *v2p. 0: nothing done (the rounds one by one)
+static int f2_bulk(int ld, int st, int q15, const uint8_t *rb, uint32_t rm, uint8_t *wb, uint32_t wm, uint32_t lp,
+	uint32_t sp, uint32_t n, uint32_t inc, uint32_t *vp, uint32_t *v2p)
+{
+	uint32_t size;
+	if (ld == FL_LDD && st == FL_STD)
+		size = 8;
+	else if ((ld == FL_LDW || ld == FL_LDWP) && (st == FL_STW || st == FL_STWP))
+		size = 4;
+	else if (ld == FL_LDHU && st == FL_STHU)
+		size = 2;
+	else
+		return 0;
+	if (size == 2 && inc == 2 && !(sp & 3) && (lp & 3) == 2 && !s_noodd) {
+		// (the source a halfword past a word: Fortress 2's sprite rows of odd widths. The words from the one before it)
+		const uint32_t span = 2 * n - 1, lb = lp - 2;
+		const uint32_t ws = sp & wm, rs = lb & rm;
+		if (((sp + span) & wm) != ws + span || ((lb + span + 2) & rm) != rs + span + 2)
+			return 0;
+		uint32_t *const d = (uint32_t *)(wb + ws);
+		const uint32_t *const s = (const uint32_t *)(rb + rs);
+		if ((const uint8_t *)d + span >= (const uint8_t *)s && (const uint8_t *)s + span + 2 >= (const uint8_t *)d)
+			return 0;
+		lf_copy_odd(d, s, n >> 1, q15);
+		const uint16_t x = *(const uint16_t *)((const uint8_t *)s + ((2 * n) ^ 2));   // (the last, g(n - 1))
+		if ((n & 1) && (!q15 || !(x & 0x8000)))
+			*(uint16_t *)((uint8_t *)d + ((2 * (n - 1)) ^ 2)) = x;
+		*vp = x;
+		return 1;
+	}
+	if (size >= 4 && !s_noodd)
+		lp &= ~3u, sp &= ~3u;   // (word accesses: the address's low bits not used, Fortress 2's pointers a halfword off)
+	if (inc != size || ((lp | sp) & 3))
+		return 0;
+	const uint32_t span = n * size - 1;   // (the last byte's offset)
+	const uint32_t ws = sp & wm, rs = lp & rm;
+	if (((sp + span) & wm) != ws + span || ((lp + span) & rm) != rs + span)
+		return 0;
+	uint32_t *const d = (uint32_t *)(wb + ws);
+	const uint32_t *const s = (const uint32_t *)(rb + rs);
+	if ((const uint8_t *)d + span >= (const uint8_t *)s && (const uint8_t *)s + span >= (const uint8_t *)d)
+		return 0;   // (the ranges meet: the rounds' order matters)
+	const uint32_t nw = (n * size) >> 2;   // (whole words; a halfword copy of odd n leaves one half)
+	if (!q15)
+		memcpy(d, s, (size_t)nw * 4);
+	else
+		lf_q15_copy(d, s, nw);
+	if (size == 2) {
+		const uint32_t last = 2 * (n - 1);   // (the last halfword: its host place in its word)
+		if (n & 1) {
+			const uint16_t x = *(const uint16_t *)((const uint8_t *)s + (last ^ 2));
+			if (!q15 || !(x & 0x8000))
+				*(uint16_t *)((uint8_t *)d + (last ^ 2)) = x;
+		}
+		*vp = *(const uint16_t *)((const uint8_t *)s + (last ^ 2));
+	} else if (size == 4)
+		*vp = s[n - 1];
+	else {
+		*vp = s[2 * n - 2];
+		*v2p = s[2 * n - 1];
+	}
+	return 1;
+}
+
 // The other copy loop shape (Fortress 2 Blue Arcade's blits), a BNE back over a load, a store and an ADDI:
 //     T: LDxx Ls, Ld      (as loop_fast's loads)
 //        STxx Ls', Ld'    (as loop_fast's stores)
@@ -3325,6 +4216,48 @@ static inline __attribute__((always_inline)) void f2_rounds(int L, int S, int q1
 // inside a host page and not 0, run at once with the interpreter's memory, register and flag effects and cycles (it
 // leaves right after a BNE taken, as it came). Anything else is left to the interpreter.
 static void loop_fill(e132xs_t *c, uint32_t A);
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+// The next row's lines asked for while this one is copied (a sprite's rows: the same loop again with both pointers a
+// fixed step on; the device's time in these loops mostly the source's and the screen's cache misses, one row's after
+// another): when this call's pointers moved from the last call's at T by the same steps as that one's did, the lines
+// one more step on, in the same pages. Only a hint (no state; E1_NOF2PLD=1: not)
+static int s_nof2pld;
+static struct { uint32_t T, lp, sp, dl, ds; } s_f2a;
+static void f2_ahead(uint32_t T, uint32_t lp, uint32_t sp, uint32_t n, uint32_t ld_inc, uint32_t st_step,
+	const uint8_t *rb, uint32_t rm, const uint8_t *wb, uint32_t wm, int q15)
+{
+	const uint32_t dl = lp - s_f2a.lp, ds = sp - s_f2a.sp;
+	const int same = s_f2a.T == T && dl == s_f2a.dl && ds == s_f2a.ds;
+	s_f2a.T = T, s_f2a.lp = lp, s_f2a.sp = sp, s_f2a.dl = dl, s_f2a.ds = ds;
+	if (!same || s_nof2pld)
+		return;
+	uint32_t lb = n * ld_inc, sb = n * st_step;   // (the row's bytes; a falling pointer's row below it)
+	uint32_t l0 = lp + dl, s0 = sp + ds;
+	if ((int32_t)lb < 0)
+		lb = 0u - lb, l0 -= lb;
+	if ((int32_t)sb < 0)
+		sb = 0u - sb, s0 -= sb;
+	if (lb > 2048 || sb > 2048)
+		return;
+	const uint32_t PS = 1u << E132XS_PAGE_SHIFT;
+	if ((l0 ^ lp) >= PS || ((l0 + lb) ^ lp) >= PS || (s0 ^ sp) >= PS || ((s0 + sb) ^ sp) >= PS)
+		return;   // (another page: its host memory not known here)
+	if (((l0 + lb) & rm) != (l0 & rm) + lb || ((s0 + sb) & wm) != (s0 & wm) + sb)
+		return;
+	const uint8_t *const ls = rb + (l0 & rm), *const ss = wb + (s0 & wm);
+	for (uint32_t i = 0; i <= lb; i += 32)
+		__builtin_prefetch(ls + i);
+	if (q15)   // (read too: kept halves; a plain store's lines not fetched)
+		for (uint32_t i = 0; i <= sb; i += 32)
+			__builtin_prefetch(ss + i, 1);
+}
+#endif
+static int s_nof2end;   // (E1_NOF2END=1: loop_fast2 leaves the last round to the interpreter, as before)
+static int s_nof2add;   // (E1_NOF2ADD=1: no ADDI of a pointer before the count's, as before)
+static int s_norect2;   // (E1_NORECT2=1: loop_rect with its own registers only, as before)
+static int fl_addi_at(e132xs_t *c, uint32_t a, uint32_t fp, uint32_t *imm, uint32_t *reg);
+// (also with an ADDI of the load's or the store's pointer between the store and the count's ADDI: Fortress 2's mirrored
+// sprite rows, LDHU.N L2, L7, 2 / STHU.N L9, L7, 2 / ADDI L2, -4 / ADDI L10, -2 / BNE: the pointer's step the sum)
 static void loop_fast2(e132xs_t *c, uint32_t A)
 {
 	const uint32_t T = PC, fp = GET_FP;
@@ -3338,8 +4271,14 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 	if (!ll)
 		return;
 	const uint32_t sl = fl_store_at(c, T + 2 * ll, fp, &st, &st_inc, &std_, &sts);
-	if (!sl || T + 2 * (ll + sl) + 2 != A)
+	if (!sl)
 		return;
+	uint32_t preg = ~0u, pimm = 0, extra = 0;
+	if (T + 2 * (ll + sl) + 2 != A) {
+		if (s_nof2add || T + 2 * (ll + sl) + 4 != A || !fl_addi_at(c, A - 4, fp, &pimm, &preg))
+			return;
+		extra = 1;
+	}
 	const uint32_t wa = pr16(c, A - 2);
 	uint32_t imm;
 	if ((wa >> 8) == 0x6a && (wa & 0x0f))
@@ -3357,31 +4296,46 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 		return;
 	if (st == FL_STD && (sts2 == std_ || sts2 == ldd || sts2 == cnt || (ld == FL_LDD ? sts != lds && (sts2 == lds || sts2 == lds2) : sts2 == lds)))
 		return;
+	if (extra && preg != ldd && preg != std_)
+		return;   // (the ADDI of another register)
 	uint32_t *const l = c->l;
-	const uint32_t per = (3 + (ld == FL_LDD) + (st == FL_STD)) * c->cc1 + c->cc2, st_step = st == FL_STWP ? 4 : st_inc;
+	const uint32_t per = (3 + extra + (ld == FL_LDD) + (st == FL_STD)) * c->cc1 + c->cc2;
+	const uint32_t st_step = (st == FL_STWP ? 4 : st_inc) + (preg == std_ ? pimm : 0);
+	ld_inc += preg == ldd ? pimm : 0;
 	uint32_t lp = l[ldd], sp = l[std_], cv = l[cnt];
 	uint32_t n = c->icount > 0 ? (uint32_t)(c->icount - 1) / per : 0;
+	// (the last round too, its BNE not taken, when it follows the n taken ones with the cycles for its instructions
+	// before the BNE's test: PC then past the BNE, as the interpreter leaves it. E1_NOF2END=1: not)
+	const uint32_t body = (3 + extra + (ld == FL_LDD) + (st == FL_STD)) * c->cc1;
+	uint32_t fin = 0;
 	{
 		const uint32_t step = (int32_t)imm < 0 ? 0u - imm : imm;
 		const uint32_t m = (int32_t)imm < 0 ? cv : 0u - cv;
 		const uint32_t k = m && m % step == 0 ? m / step : 0xffffffffu / step + 1;
-		if (k - 1 < n)
+		if (k - 1 <= n) {
 			n = k - 1;
+			fin = !s_nof2end && (int64_t)c->icount - (int64_t)n * per > (int64_t)body;
+		}
 	}
-	n = fl_page_rounds(lp, ld_inc, n);
-	n = fl_page_rounds(sp, st_step, n);
+	uint32_t r = fl_page_rounds(lp, ld_inc, n + fin);
+	r = fl_page_rounds(sp, st_step, r);
 	if (ld == FL_LDD) {   // (the second word in the same page every round)
 		if (((lp + 4) ^ lp) >> E132XS_PAGE_SHIFT)
 			return;
-		n = fl_page_rounds(lp + 4, ld_inc, n);
+		r = fl_page_rounds(lp + 4, ld_inc, r);
 	}
 	if (st == FL_STD) {
 		if (((sp + 4) ^ sp) >> E132XS_PAGE_SHIFT)
 			return;
-		n = fl_page_rounds(sp + 4, st_step, n);
+		r = fl_page_rounds(sp + 4, st_step, r);
 	}
-	if (!n)
+	if (r < n + fin) {   // (the pages end first: taken rounds only)
+		fin = 0;
+		n = r < n ? r : n;
+	}
+	if (!n && !fin)
 		return;
+	n += fin;   // (the rounds run, the last one the final round when fin)
 	const e132xs_page *wp = &c->wr[sp >> E132XS_PAGE_SHIFT], *rp = &c->rd[lp >> E132XS_PAGE_SHIFT];
 	PGW(c, sp);
 	const int q15 = !wp->base;
@@ -3397,8 +4351,15 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 	const uint32_t sconst = l[sts], sconst2 = l[sts2];
 	const int s_is_v = sts == lds;
 	uint32_t v = l[lds], v2 = l[lds2];
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+	f2_ahead(T, lp, sp, n, ld_inc, st_step, rb, rm, wb, wm, q15);
+#endif
 	{
 		const int s2src = s_is_v && ld == FL_LDD ? 2 : sts2 == lds ? 1 : 0;   // (the STD's second source: const / v / v2)
+		if (s_is_v && ld_inc == st_step && n > 1 && f2_bulk(ld, st, q15, rb, rm, wb, wm, lp, sp, n, ld_inc, &v, &v2)) {
+			lp += n * ld_inc;
+			sp += n * st_step;
+		} else
 #define F2_ST(L, S) \
 		if (q15) f2_rounds(L, S, 1, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sconst2, s_is_v, s2src, &v, &v2); \
 		else f2_rounds(L, S, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sconst2, s_is_v, s2src, &v, &v2)
@@ -3417,14 +4378,18 @@ static void loop_fast2(e132xs_t *c, uint32_t A)
 	l[ldd] = lp;
 	l[std_] = sp;
 	l[cnt] = cv;
-	const uint32_t dreg = cv - imm;   // (the last ADDI's flags; its BNE cleared M)
+	const uint32_t dreg = cv - imm;   // (the last ADDI's flags; a BNE taken cleared M: the one that called this at least)
 	const uint64_t tmp = (uint64_t)imm + dreg;
 	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK);
 	sr |= (uint32_t)(tmp >> 32) & 1;
 	sr |= (uint32_t)(((imm ^ tmp) & (dreg ^ tmp) & 0x80000000u) >> 28);
 	sr |= SIGN_TO_N(cv);
+	if (!cv)
+		sr |= Z_MASK;   // (the final round's)
 	SR = sr;
-	c->icount -= (int32_t)(n * per);
+	c->icount -= (int32_t)((n - fin) * per + fin * (body + c->cc1));   // (the final BNE not taken: one cycle)
+	if (fin)
+		PC = A + 2;
 }
 
 // the store page of a pointer for n rounds of `step` (`words` 32-bit words a round from it): its host page, or NULL
@@ -4216,6 +5181,15 @@ static void loop_dcopy(e132xs_t *c)
 							}
 							x0 = s0;
 							x1 = s1;
+						} else if (m0 == 1 && m1 == 2 && ((uintptr_t)(dp + 2 * n) <= (uintptr_t)sw ||
+						                                   (uintptr_t)(sw + 2 * n) <= (uintptr_t)dp)) {   // (q15, apart)
+							lf_stq(dp, s0);
+							lf_stq(dp + 1, s1);
+							lf_q15_copy(dp + 2, sw, 2 * n - 2);
+							x0 = sw[2 * n - 2];
+							x1 = sw[2 * n - 1];
+							dp += 2 * n;
+							sw += 2 * n;
 						} else {
 							for (uint32_t i = 0; i < n; i++, dp += 2, sw += 2) {
 								if (!q15) {
@@ -4398,16 +5372,37 @@ static void loop_rect(e132xs_t *c)
 {
 	static const uint16_t code[8] = { 0x2778, 0xd525, 0x6b7e, 0xe37b, 0xdda5, 0x6b9f, 0xe373, 0x2bab };
 	const uint32_t T = c->delay_pc;
-	if (!lib_code(c, T, code, 8))
-		return;
+	// (the registers as there, or (E1_NORECT2=1: not) others in the same words: MOV Li, Lw / LDW.P Ls, Lv / ADDI Li, -k
+	// (k 1, 2 or 4) / DBNE / STW.P Ld, Lv / ADDI Lr, -1 / DBNE / ADD Ld, Lt, seven registers apart: Fortress 2's
+	// 0x9e7a, the count in words)
+	uint32_t ri = 7, rw = 8, rs = 2, rv = 5, rr = 9, rd = 0xa, rt = 0xb, k = 2;
+	if (!lib_code(c, T, code, 8)) {
+		if (s_norect2)
+			return;
+		uint16_t w[8];
+		for (int i = 0; i < 8; i++)
+			w[i] = pr16(c, T + 2 * (uint32_t)i);
+		if ((w[0] >> 8) != 0x27 || (w[1] >> 8) != 0xd5 || (w[2] >> 8) != 0x6b || w[3] != 0xe37b || (w[4] >> 8) != 0xdd ||
+		    w[5] >> 8 != 0x6b || w[6] != 0xe373 || (w[7] >> 8) != 0x2b || (w[5] & 15) != 0xf)
+			return;
+		const uint32_t ki = w[2] & 15;
+		k = ki == 0xf ? 1 : ki == 0xe ? 2 : ki == 0xc ? 4 : 0;
+		ri = (w[0] >> 4) & 15, rw = w[0] & 15, rs = (w[1] >> 4) & 15, rv = w[1] & 15, rr = (w[5] >> 4) & 15;
+		rd = (w[4] >> 4) & 15, rt = w[7] & 15;
+		if (!k || ((w[2] >> 4) & 15) != ri || (w[4] & 15) != rv || ((w[7] >> 4) & 15) != rd)
+			return;
+		const uint32_t regs = 1u << ri | 1u << rw | 1u << rs | 1u << rv | 1u << rr | 1u << rd | 1u << rt;
+		if (__builtin_popcount(regs) != 7)
+			return;
+	}
 	const uint32_t fp = GET_FP;
 	uint32_t *const l = c->l;
-	uint32_t *const r2 = &l[(2 + fp) & 0x3f], *const r5 = &l[(5 + fp) & 0x3f], *const r7 = &l[(7 + fp) & 0x3f];
-	uint32_t *const r9 = &l[(9 + fp) & 0x3f], *const ra = &l[(0xa + fp) & 0x3f];
-	const uint32_t width = l[(8 + fp) & 0x3f], stride = l[(0xb + fp) & 0x3f];
-	if ((width & 1) || width < 2 || width > 0x2000)
+	uint32_t *const r2 = &l[(rs + fp) & 0x3f], *const r5 = &l[(rv + fp) & 0x3f], *const r7 = &l[(ri + fp) & 0x3f];
+	uint32_t *const r9 = &l[(rr + fp) & 0x3f], *const ra = &l[(rd + fp) & 0x3f];
+	const uint32_t width = l[(rw + fp) & 0x3f], stride = l[(rt + fp) & 0x3f];
+	if (width % k || width < k || width > 0x1000 * k)
 		return;
-	const uint32_t w = width >> 1, c1 = c->cc1;
+	const uint32_t w = width / k, c1 = c->cc1;
 	const int32_t row = (int32_t)((5 * w + 4) * c1);
 	int32_t icount = c->icount;
 	uint32_t s = *r2, d = *ra, rows = *r9, v = *r5;
@@ -4436,7 +5431,10 @@ static void loop_rect(e132xs_t *c)
 						x = sw[i];
 						dw[i] = x;
 					}
-				else
+				else if ((uintptr_t)(dw + w) <= (uintptr_t)sw || (uintptr_t)(sw + w) <= (uintptr_t)dw) {
+					x = sw[w - 1];   // (apart: the last word read before any store)
+					lf_q15_copy(dw, sw, w);
+				} else
 					for (uint32_t i = 0; i < w; i++) {
 						x = sw[i];
 						fl_store_q15(dw + i, x);
@@ -4473,6 +5471,580 @@ static void loop_rect(e132xs_t *c)
 	c->icount = icount;
 }
 
+// The Eolith library's depacker (aPLib's, L0 the packed bytes, L9 the output, L8 the bits' tag, L10 the last offset;
+// Fortress 2's scene data, 150-180K instructions in one frame), one of its tokens at a time:
+//     A: LDBU.N L0, L12, 1      ANDNI L5, 0xff      OR L5, L12      STBU.N L9, L12, 1      (a literal)
+//     L: CMPI L2, 0      BE T      MOVI L13, 1      CALL L14, L2, 0      CMPI L13, 0      BE end
+//     T: the token: its bits (GB: ANDNI L8, 0xffffff00 ... ORI SR, 1 / ANDNI SR, 1: C the bit) and its copy (LDBU.N
+//        Lp, L6, 1      STBU.N L9, L6, 1      ADDI L7, -1      BNE), back to A or L
+// Called with PC = T (the BE before it, or the JIT's run loop there), nothing pending (no interrupt block, line, timer or
+// power down), no trace or delay slot, H clear: the token, worked out first with no writes, runs when its cycles leave
+// some in the segment, with the interpreter's memory, register and flag effects and cycles, and leaves at L. The end of
+// the data, pointers 0 or memory that is not plain RAM / ROM: left to the interpreter (nothing done). E1_NODPK=1: not
+static int s_nodpk;
+static int s_nodpkc;   // (E1_NODPKC=1: a match's copy over a segment's end one step at a time, as before)
+static const uint16_t s_dpk_code[139] = {   // (from A; 0xffff: a bit's 19 words, s_dpk_bit)
+	0x970c, 0x1001, 0x7752, 0x00ff, 0x3b5c, 0x9f9c, 0x1001, 0x6220, 0xf20c, 0x66d1, 0xefe2, 0x0000, 0x62d0, 0xf280, 0x02d2, 0xffff,
+	0xf53b, 0xffff, 0xf580, 0x00ee, 0x3f55, 0xffff, 0xf580, 0x021e, 0xffff, 0x5355, 0xffff, 0x5355, 0xffff, 0x5355, 0xffff, 0x5355,
+	0x6250, 0xf20a, 0x27b9, 0x4bb5, 0x97bc, 0x1000, 0xfc06, 0x27c5, 0x77c3, 0xff00, 0x9f9c, 0x1001, 0x7752, 0x00ff, 0x3b5c, 0xfcff,
+	0xfeb1, 0x6651, 0xffff, 0x5355, 0xffff, 0xf431, 0x6b5e, 0xf366, 0x6671, 0xffff, 0x5377, 0xffff, 0xf431, 0x27b9, 0x4bba, 0x97b6,
+	0x1001, 0x9f96, 0x1001, 0x6b7f, 0xf375, 0xfcff, 0xfdf5, 0x6b5f, 0xaa58, 0x970c, 0x1001, 0x7752, 0x00ff, 0x3b5c, 0x27a5, 0x6671,
+	0xffff, 0x5377, 0xffff, 0xf431, 0x6352, 0x7d00, 0xf522, 0x6352, 0x0500, 0xf416, 0x6a71, 0x27b9, 0x4bb5, 0x97b6, 0x1001, 0x9f96,
+	0x1001, 0x6b7f, 0xf375, 0xfcff, 0xfd71, 0x6352, 0x007f, 0xf702, 0x6a72, 0x27b9, 0x4bb5, 0x97b6, 0x1001, 0x9f96, 0x1001, 0x6b7f,
+	0xf375, 0xfcff, 0xfd55, 0x970c, 0x1001, 0x7752, 0x00ff, 0x3b5c, 0x66b2, 0x3f77, 0xa2c1, 0xf21e, 0x537b, 0x7752, 0x00ff, 0x3b5c,
+	0x27a5, 0x27b9, 0x4bb5, 0x97b6, 0x1001, 0x9f96, 0x1001, 0x6b7f, 0xf375, 0xfcff, 0xfd25,
+};
+// a bit: ANDNI L8, 0xffffff00; ADD L8, L8; CMPI L8, 0x100; BNE b / LDBU.N L0, L8, 1; BN a / ADD L8, L8; ADDI L8, 1; BR b
+// / a: ADD L8, L8 / b: CMPI L8, 0xff; BLE z / ORI SR, 1; BR e / z: ANDNI SR, 1 / e:
+static const uint16_t s_dpk_bit[19] = { 0x7783, 0xff00, 0x2b88, 0x6382, 0x0100, 0xf30e, 0x9708, 0x1001, 0xf806, 0x2b88,
+	0x6a81, 0xfc02, 0x2b88, 0x6382, 0x00ff, 0xfa04, 0x7811, 0xfc02, 0x7411 };
+#define DPK_T 0x1e        // (T - A)
+#define DPK_END 0x2ea     // (the words' end - A)
+static uint32_t s_dpk_at = ~0u, s_dpk_pg, s_dpk_lg;   // (A where the words were last found, its page's and line's writes then)
+// the depacker's words at T - DPK_T (A)
+static int dpk_code(e132xs_t *c, uint32_t T)
+{
+	const uint32_t A = T - DPK_T;
+	const int one = c->pgw && c->lgw && (A >> 12) == ((A + DPK_END - 1) >> 12) && (A >> E132XS_PAGE_SHIFT) == ((A + DPK_END - 1) >> E132XS_PAGE_SHIFT);
+	if (one && s_dpk_at == A && c->pgw[A >> E132XS_PAGE_SHIFT] == s_dpk_pg && c->lgw[E132XS_LINE(A)] == s_dpk_lg)
+		return 1;   // (no write in its page or line since)
+	uint32_t a = A;
+	int ok = 1;
+	for (unsigned i = 0; ok && i < sizeof(s_dpk_code) / sizeof(s_dpk_code[0]); i++)
+		if (s_dpk_code[i] == 0xffff) {
+			for (unsigned j = 0; ok && j < 19; j++, a += 2)
+				ok = pr16(c, a) == s_dpk_bit[j];
+		} else {
+			ok = pr16(c, a) == s_dpk_code[i];
+			a += 2;
+		}
+	if (!ok) {
+		if (s_dpk_at == A)
+			s_dpk_at = ~0u;   // (written over: the JIT's blocks there again)
+		return 0;
+	}
+	if (one) {
+		s_dpk_at = A;
+		s_dpk_pg = c->pgw[A >> E132XS_PAGE_SHIFT];
+		s_dpk_lg = c->lgw[E132XS_LINE(A)];
+	}
+	return 1;
+}
+// pages of [a, a + n) all host memory (rd / wr)
+static int dpk_pages(const e132xs_page *pt, uint32_t a, uint32_t n)
+{
+	if (!a || a + n < a)
+		return 0;
+	for (uint32_t p = a >> E132XS_PAGE_SHIFT; p <= (a + n - 1) >> E132XS_PAGE_SHIFT; p++)
+		if (!pt[p].base)
+			return 0;
+	return 1;
+}
+// the words as instructions (from A, by halfword; built once from s_dpk_code: k 0 not one of them or not an
+// instruction's start), for dpk_steps
+enum { DK_NONE, DK_MOV, DK_ADD, DK_SUB, DK_ADDC, DK_OR, DK_XOR, DK_CMPI, DK_MOVI, DK_ADDI, DK_ANDNI, DK_ANDNISR, DK_ORISR,
+       DK_SHLI, DK_SHRI, DK_LDBU, DK_STBU, DK_B, DK_BR };
+typedef struct {
+	uint8_t k, d, s, len;   // (DK_B: s the condition, d 1 when set)
+	uint16_t op;
+	uint32_t imm;           // (branches: the target - A)
+} dpk_u;
+static dpk_u s_dpk_u[DPK_END / 2];
+static int s_dpk_built;
+static void dpk_build(void)
+{
+	uint16_t w[DPK_END / 2 + 2] = { 0 };
+	unsigned n = 0;
+	for (unsigned i = 0; i < sizeof(s_dpk_code) / sizeof(s_dpk_code[0]); i++)
+		if (s_dpk_code[i] == 0xffff)
+			for (unsigned j = 0; j < 19; j++)
+				w[n++] = s_dpk_bit[j];
+		else
+			w[n++] = s_dpk_code[i];
+	memset(s_dpk_u, 0, sizeof(s_dpk_u));
+	for (unsigned i = 0; i < n;) {
+		const uint32_t op = w[i], hi = op >> 8, d = (op >> 4) & 15, s = op & 15, w1 = w[i + 1];
+		dpk_u u = { 0, (uint8_t)d, (uint8_t)s, 1, (uint16_t)op, 0 };
+		uint32_t limm = s_immediate_values[s];   // (decode_immediate_s)
+		unsigned llen = 1;
+		if (s == 0)
+			limm = 16;
+		else if (s == 1)
+			limm = (uint32_t)w1 << 16 | w[i + 2], llen = 3;
+		else if (s == 2)
+			limm = w1, llen = 2;
+		else if (s == 3)
+			limm = 0xffff0000u | w1, llen = 2;
+		switch (hi) {
+		case 0x27: u.k = DK_MOV; break;
+		case 0x2b: u.k = DK_ADD; break;
+		case 0x4b: u.k = DK_SUB; break;
+		case 0x53: u.k = DK_ADDC; break;
+		case 0x3b: u.k = DK_OR; break;
+		case 0x3f: u.k = DK_XOR; break;
+		case 0x62: u.k = DK_CMPI, u.imm = s; break;
+		case 0x63: u.k = DK_CMPI, u.imm = limm, u.len = (uint8_t)llen; break;
+		case 0x66: u.k = DK_MOVI, u.imm = s; break;
+		case 0x6a: if (s) u.k = DK_ADDI, u.imm = s; break;   // (ADDI's 0 form: C's, not here)
+		case 0x6b: u.k = DK_ADDI, u.imm = limm, u.len = (uint8_t)llen; break;
+		case 0x74: if (d == SR_REGISTER) u.k = DK_ANDNISR, u.imm = s; break;
+		case 0x77: u.k = DK_ANDNI, u.imm = s == 0xf ? 0x7fffffffu : limm, u.len = (uint8_t)llen; break;
+		case 0x78: if (d == SR_REGISTER) u.k = DK_ORISR, u.imm = s; break;
+		case 0xa2: u.k = DK_SHRI, u.imm = s; break;
+		case 0xaa: u.k = DK_SHLI, u.imm = s; break;
+		case 0x97: case 0x9f:   // (LDBU.N / STBU.N, one word of displacement)
+			if ((w1 & 0x3000) == 0x1000 && !(w1 & 0x8000))
+				u.k = hi == 0x97 ? DK_LDBU : DK_STBU, u.imm = (w1 & 0xfff) | ((w1 & 0x4000) ? 0xfffff000u : 0), u.len = 2;
+			break;
+		default:
+			if (hi >= 0xf0 && hi <= 0xfc) {
+				uint32_t off;
+				if (op & 0x80)
+					off = (op & 0x7f) << 16 | (w1 & 0xfffe) | ((w1 & 1) ? 0xff800000u : 0), u.len = 2;
+				else
+					off = (op & 0x7e) | ((op & 1) ? 0xffffff80u : 0);
+				u.k = hi == 0xfc ? DK_BR : DK_B;
+				u.s = (uint8_t)((hi - 0xf0) >> 1);
+				u.d = (uint8_t)!(hi & 1);
+				u.imm = 2 * (i + u.len) + off;
+			}
+			break;
+		}
+		s_dpk_u[i] = u;
+		i += u.k ? u.len : 1;
+	}
+	s_dpk_built = 1;
+}
+// the instructions from PC (inside the words) on as the interpreter's steps, until L, the words' end, one it does not
+// take or the segment's end (1: some run)
+static int dpk_steps(e132xs_t *c, uint32_t A)
+{
+	if (!s_dpk_built)
+		dpk_build();
+	const uint32_t fp = GET_FP, L = A + 0xe;
+	uint32_t *const l = c->l, pc = PC, sr = SR, op = 0, ilen = 0;
+	int32_t ic = c->icount;
+	int ran = 0;
+#define DR(n) l[((n) + fp) & 0x3f]
+	while (ic > 0 && pc != L && pc - A < DPK_END) {
+		const dpk_u *u = &s_dpk_u[(pc - A) >> 1];
+		if (u->op == 0x97b6 && !s_nodpkc) {
+			// a match's copy (LDBU.N L11, L6, 1 / STBU.N L9, L6, 1 / ADDI L7, -1 / BNE back): the whole rounds whose BNE
+			// is taken and that leave cycles, at once (a long match is most of a token's steps: it never fits a segment)
+			const uint32_t o = pc - A;
+			const dpk_u *const ub = &s_dpk_u[(o + 10) >> 1];
+			if (s_dpk_u[(o + 4) >> 1].op == 0x9f96 && s_dpk_u[(o + 8) >> 1].op == 0x6b7f && ub->op == 0xf375 &&
+			    A + ub->imm == pc) {
+				uint32_t *const p11 = &DR(0xb), *const p6 = &DR(6), *const p9 = &DR(9), *const p7 = &DR(7);
+				const uint32_t per = 3 * c->cc1 + c->cc2;
+				uint32_t r = *p7 - 1;   // (the rounds whose ADDI leaves L7 not 0)
+				const uint32_t m = (uint32_t)(ic - 1) / per;
+				if (r > m)
+					r = m;
+				if (r && dpk_pages(c->rd, *p11, r) && dpk_pages(c->wr, *p9, r)) {
+					const uint32_t s0 = *p11, d0 = *p9;
+					uint32_t v = 0;
+					for (uint32_t i = 0; i < r; i++) {   // (in order: a match may read what it just wrote)
+						v = rd8(c, s0 + i);
+						wr8(c, d0 + i, (uint8_t)v);
+					}
+					*p6 = v;
+					*p11 = s0 + r;
+					*p9 = d0 + r;
+					const uint32_t a = *p7 - (r - 1), res = a - 1;   // (the last ADDI: a + 0xffffffff, not 0)
+					const uint64_t t = (uint64_t)a + 0xffffffffu;
+					*p7 = res;
+					sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK);   // (BNE taken: M cleared)
+					sr |= (uint32_t)(t >> 32) & 1;
+					sr |= (uint32_t)((((uint32_t)t ^ 0xffffffffu) & ((uint32_t)t ^ a) & 0x80000000u) >> 28);
+					sr |= SIGN_TO_N(res);
+					op = 0xf375;
+					ilen = 1u << ILC_SHIFT;
+					ic -= (int32_t)(r * per);
+					ran = 1;
+					continue;
+				}
+			}
+		}
+		uint32_t *const rd = &DR(u->d), *const rs = &DR(u->s);
+		int32_t cyc = (int32_t)c->cc1;
+		uint32_t npc = pc + 2 * u->len;
+		switch (u->k) {
+		case DK_MOV: {   // (locals: H cleared)
+			const uint32_t v = *rs;
+			sr &= ~(H_MASK | Z_MASK | N_MASK);
+			sr |= (v ? 0 : Z_MASK) | SIGN_TO_N(v);
+			*rd = v;
+			break;
+		}
+		case DK_ADD: case DK_ADDI: {
+			const uint32_t a = *rd, b = u->k == DK_ADD ? *rs : u->imm;
+			const uint64_t t = (uint64_t)a + b;
+			sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+			sr |= (uint32_t)(t >> 32) & 1;
+			sr |= (uint32_t)(((b ^ t) & (a ^ t) & 0x80000000u) >> 28);
+			*rd = (uint32_t)t;
+			sr |= (*rd ? 0 : Z_MASK) | SIGN_TO_N(*rd);
+			break;
+		}
+		case DK_SUB: {
+			const uint32_t a = *rd, b = *rs;
+			const uint64_t t = (uint64_t)a - b;
+			sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+			sr |= (uint32_t)((t & 0x100000000ull) >> 32);
+			sr |= (uint32_t)(((t ^ a) & (a ^ b) & 0x80000000u) >> 28);
+			*rd = a - b;
+			sr |= (*rd ? 0 : Z_MASK) | SIGN_TO_N(*rd);
+			break;
+		}
+		case DK_ADDC: {
+			const uint32_t b = *rs, a = *rd, cc = sr & C_MASK;
+			const int oz = (sr & Z_MASK) != 0;
+			sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+			const uint64_t t = (uint64_t)b + a + cc;
+			sr |= (uint32_t)(((b ^ t) & (a ^ t) & t & 0x80000000u) >> 28);
+			sr |= (uint32_t)((t & 0x100000000ull) >> 32);
+			*rd = a + b + cc;
+			sr |= (*rd == 0 && oz ? Z_MASK : 0) | SIGN_TO_N(*rd);
+			break;
+		}
+		case DK_OR: case DK_XOR: case DK_ANDNI: {
+			const uint32_t v = u->k == DK_OR ? *rd | *rs : u->k == DK_XOR ? *rd ^ *rs : *rd & ~u->imm;
+			sr = v ? sr & ~Z_MASK : sr | Z_MASK;
+			*rd = v;
+			break;
+		}
+		case DK_ANDNISR: case DK_ORISR: {   // (SET_LOW_SR, bit 6 cleared; its L bit kept: no privilege error)
+			const uint32_t v = u->k == DK_ORISR ? sr | u->imm : sr & ~u->imm;
+			sr = ((sr & 0xffff0000u) | (v & 0xffffu)) & ~0x40u;
+			break;
+		}
+		case DK_CMPI: {
+			const uint32_t a = *rd, b = u->imm;
+			const uint64_t t = (uint64_t)a - b;
+			sr &= ~(V_MASK | Z_MASK | N_MASK | C_MASK);
+			sr |= (uint32_t)(((t ^ a) & (a ^ b) & 0x80000000u) >> 28);
+			sr |= a < b ? C_MASK : a == b ? Z_MASK : 0;
+			sr |= (int32_t)a < (int32_t)b ? N_MASK : 0;
+			break;
+		}
+		case DK_MOVI:
+			sr &= ~(H_MASK | Z_MASK | N_MASK | V_MASK);
+			sr |= (u->imm ? 0 : Z_MASK) | SIGN_TO_N(u->imm);
+			*rd = u->imm;
+			break;
+		case DK_SHRI: {
+			uint32_t v = *rd;
+			const uint32_t n = u->imm;
+			sr &= ~(C_MASK | Z_MASK | N_MASK);
+			if (n)
+				sr |= (v >> (n - 1)) & 1;
+			v >>= n;
+			sr |= (v ? 0 : Z_MASK) | SIGN_TO_N(v);
+			*rd = v;
+			break;
+		}
+		case DK_SHLI: {   // (shl_common)
+			const uint32_t base = *rd, n = u->imm, mask = n ? (0xffffffffu << (32 - n)) : 0, v = base << n;
+			sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+			sr |= (n && ((base << (n - 1)) & 0x80000000u)) ? C_MASK : 0;
+			if (!(v & 0x80000000u) ? (base & mask) : ((base & mask) ^ mask))
+				sr |= V_MASK;
+			sr |= (v ? 0 : Z_MASK) | SIGN_TO_N(v);
+			*rd = v;
+			break;
+		}
+		case DK_LDBU: {   // LDBU.N Ld (the pointer), Ls, disp
+			const uint32_t p = *rd;
+			if (!p || !pg_rd(c, p))
+				goto out;
+			*rs = rd8(c, p);
+			if (rs != rd)
+				*rd = p + u->imm;
+			break;
+		}
+		case DK_STBU: {
+			const uint32_t p = *rd, v = *rs;
+			if (!p || !c->wr[p >> E132XS_PAGE_SHIFT].base)
+				goto out;
+			wr8(c, p, (uint8_t)v);
+			*rd = p + u->imm;
+			break;
+		}
+		case DK_B:
+			if (((sr & s_condition_masks[u->s]) != 0) != (u->d != 0))
+				break;
+			/* fall through */
+		case DK_BR:
+			npc = A + u->imm;
+			sr &= ~M_MASK;
+			cyc = (int32_t)c->cc2;
+			break;
+		default:
+			goto out;
+		}
+		op = u->op;
+		ilen = (uint32_t)u->len << ILC_SHIFT;
+		ic -= cyc;
+		pc = npc;
+		ran = 1;
+	}
+out:
+#undef DR
+	if (!ran)
+		return 0;
+	SR = (sr & 0xffe7ffffu) | ilen | P_MASK;
+	OP = op;
+	c->instruction_length = ilen;
+	c->icount = ic;
+	PC = pc;
+	return 1;
+}
+// one token (1: done, PC at L)
+static int dpk_token(e132xs_t *c)
+{
+	const uint32_t T = PC;
+	const uint32_t fp = GET_FP;
+	uint32_t *const l = c->l;
+#define DPK_L(n) l[((n) + fp) & 0x3f]
+	uint32_t L0 = DPK_L(0), L5 = DPK_L(5), L7 = DPK_L(7), L8 = DPK_L(8), L9 = DPK_L(9), L10 = DPK_L(10), L11 = DPK_L(11);
+	uint32_t L12 = DPK_L(12);
+	uint32_t n1 = 0, n2 = 0, bit = 0;   // (the cycles: CC1s, CC2s)
+	// (a bit as the 19 words: L8 shifted, a byte read when it empties (BN never taken: N of CMPI L8, 0x100 equal), C)
+#define DPK_BIT() do { \
+		L8 = (L8 & 0xffu) << 1; \
+		if (L8 != 0x100) \
+			n1 += 4, n2 += 1; \
+		else { \
+			if (!L0 || !pg_rd(c, L0)) \
+				return 0; \
+			L8 = 2u * rd8(c, L0) + 1; \
+			L0++; \
+			n1 += 9, n2 += 1; \
+		} \
+		bit = L8 > 0xff; \
+		n1 += bit ? 2 : 1; \
+		n2 += 1; \
+	} while (0)
+#define DPK_RD(p, v) do { if (!(p) || !pg_rd(c, p)) return 0; (v) = rd8(c, p); } while (0)
+	uint32_t sr = SR & ~(C_MASK | V_MASK | Z_MASK | N_MASK | M_MASK | 0x40u);   // (bit 6: ORI / ANDNI SR clear it)
+	uint32_t op = 0xfcff, copy = 0, src = 0, loop = 0;   // (the last instruction; a copy of `copy` bytes from src, its loop - A)
+	DPK_BIT();
+	if (!bit) {   // BNC A: a literal
+		n2++;
+		if (!L0 || !pg_rd(c, L0) || !pg_wr(c, L9) || !L9 || !c->wr[L9 >> E132XS_PAGE_SHIFT].base)
+			return 0;
+		n1 += 4;
+		if ((int64_t)c->icount - (int64_t)(n1 * c->cc1 + n2 * c->cc2) < 1)
+			return 0;
+		L12 = rd8(c, L0);
+		L0++;
+		L5 = (L5 & ~0xffu) | L12;
+		wr8(c, L9, (uint8_t)L12);
+		L9++;
+		// (C: ANDNI SR, 1; N V: CMPI L8, 0xff; Z: OR)
+		sr |= (int32_t)L8 < 0xff ? N_MASK : 0;
+		sr |= L5 ? 0 : Z_MASK;
+		op = 0x9f9c;
+		goto done;
+	}
+	n1++;
+	DPK_BIT();
+	if (bit) {
+		n1++;
+		L5 = 0;   // XOR L5, L5
+		n1++;
+		DPK_BIT();
+		if (bit) {   // four bits: a byte at that offset back, or 0
+			n1++;
+			for (int i = 0; i < 4; i++) {
+				DPK_BIT();
+				L5 = 2 * L5 + bit;   // ADDC L5, L5
+				n1++;
+			}
+			n1++;   // CMPI L5, 0
+			if (L5) {
+				n1++;   // BE not taken
+				L11 = L9 - L5;   // MOV L11, L9; SUB L11, L5 (C V N: the SUB's)
+				sr |= (uint32_t)(((uint64_t)L9 - L5) >> 32) & 1;
+				sr |= ((L11 ^ L9) & (L9 ^ L5) & 0x80000000u) >> 28;
+				sr |= SIGN_TO_N(L11);
+				DPK_RD(L11, L12);   // LDBU.N L11, L12, 0
+				n1 += 3, n2 += 1;   // (BR)
+			} else {
+				n2++;   // BE taken
+				L12 = 0;   // MOV L12, L5; ANDNI L12, 0xffffff00 (C V: the CMPI's, N: the MOV's, all 0)
+				n1 += 2;
+			}
+			if (!L9 || !c->wr[L9 >> E132XS_PAGE_SHIFT].base)
+				return 0;
+			n1 += 3, n2 += 1;   // STBU.N L9, L12, 1; ANDNI L5, 0xff; OR L5, L12; BR L
+			if ((int64_t)c->icount - (int64_t)(n1 * c->cc1 + n2 * c->cc2) < 1)
+				return 0;
+			wr8(c, L9, (uint8_t)L12);
+			L9++;
+			L5 = (L5 & ~0xffu) | L12;
+			sr |= L5 ? 0 : Z_MASK;
+			goto done;
+		}
+		// a short match: a byte (7 bits of offset, 1 of length; 0: the end)
+		n2++;
+		DPK_RD(L0, L12);   // LDBU.N L0, L12, 1
+		L0++;
+		L5 = (L5 & ~0xffu) | L12;   // ANDNI L5, 0xff; OR L5, L12
+		L11 = 2;   // MOVI L11, 2
+		const uint32_t cb = L12 & 1;   // XOR L7, L7; SHRI L12, 1
+		L12 >>= 1;
+		n1 += 6;
+		if (!L12)
+			return 0;   // (BE: the end)
+		n1++;
+		L7 = 2 + cb;   // ADDC L7, L11
+		L5 = (L5 & ~0xffu) | L12;
+		L10 = L5;   // MOV L10, L5
+		src = L9 - L5;   // MOV L11, L9; SUB L11, L5
+		n1 += 6;
+		copy = L7;
+		loop = 0x2da;
+	} else {   // a gamma: 2 for the last offset again, else the offset's high part
+		n2++;
+		L5 = 1;   // MOVI L5, 1
+		n1++;
+		do {
+			DPK_BIT();
+			L5 = 2 * L5 + bit;   // ADDC L5, L5
+			n1++;
+			DPK_BIT();
+			bit ? n2++ : n1++;   // BC
+		} while (bit);
+		L5 -= 2;   // ADDI L5, -2
+		n1++;
+		if (!L5) {
+			n1++;   // BNE not taken
+			L7 = 1;   // MOVI L7, 1
+			n1++;
+			do {
+				DPK_BIT();
+				L7 = 2 * L7 + bit;
+				n1++;
+				DPK_BIT();
+				bit ? n2++ : n1++;
+			} while (bit);
+			src = L9 - L10;   // MOV L11, L9; SUB L11, L10
+			n1 += 2;
+			copy = L7;
+			loop = 0x20a;
+		} else {
+			n2++;   // BNE taken
+			L5 = (L5 - 1) << 8;   // ADDI L5, -1; SHLI L5, 8
+			DPK_RD(L0, L12);   // LDBU.N L0, L12, 1
+			L0++;
+			L5 = (L5 & ~0xffu) | L12;
+			L10 = L5;   // MOV L10, L5
+			L7 = 1;   // MOVI L7, 1
+			n1 += 7;
+			do {
+				DPK_BIT();
+				L7 = 2 * L7 + bit;
+				n1++;
+				DPK_BIT();
+				bit ? n2++ : n1++;
+			} while (bit);
+			n1++;   // CMPI L5, 0x7d00
+			if (L5 >= 0x7d00) {
+				n2++;   // BNC taken
+				L7 += 2;   // ADDI L7, 2
+				n1++;
+			} else {
+				n1 += 2;   // BNC not taken; CMPI L5, 0x500
+				if (L5 >= 0x500) {
+					n1++;   // BC not taken
+					L7 += 1;   // ADDI L7, 1
+					n1++;
+				} else {
+					n2++;   // BC taken
+					n1++;   // CMPI L5, 0x7f
+					if (L5 > 0x7f)
+						n2++;   // BHT taken
+					else {
+						n1++;
+						L7 += 2;
+						n1++;
+					}
+				}
+			}
+			src = L9 - L5;   // MOV L11, L9; SUB L11, L5
+			n1 += 2;
+			copy = L7;
+			loop = L5 >= 0x500 && L5 < 0x7d00 ? 0x28e : 0x2aa;
+		}
+	}
+	// the copy: LDBU.N L11, L6, 1; STBU.N L9, L6, 1; ADDI L7, -1; BNE (taken but the last), then BR L
+	if (!copy || !dpk_pages(c->rd, src, copy) || !dpk_pages(c->wr, L9, copy))
+		return 0;
+	const int64_t pre = (int64_t)((uint64_t)n1 * c->cc1 + (uint64_t)n2 * c->cc2);   // (up to the copy's loop)
+	n1 += 3 * copy + 1, n2 += copy;
+	if ((int64_t)c->icount - (int64_t)((uint64_t)n1 * c->cc1 + (uint64_t)n2 * c->cc2) < 1) {
+		// the copy past the segment's end (a long match): the bits here, PC at its loop after MOV L11, L9 / SUB L11, Lo
+		// (Lo: L10 for the last offset again, else L5), the loop's rounds by dpk_steps
+		if (s_nodpkc || (int64_t)c->icount - pre < 1)
+			return 0;
+		const uint32_t b = L9 - src;   // (the SUB's operand)
+		const uint64_t t = (uint64_t)L9 - b;
+		sr &= ~(C_MASK | V_MASK | Z_MASK | N_MASK);
+		sr |= (uint32_t)(t >> 32) & 1;
+		sr |= (uint32_t)(((src ^ L9) & (L9 ^ b) & 0x80000000u) >> 28);
+		sr |= (src ? 0 : Z_MASK) | SIGN_TO_N(src);
+		DPK_L(0) = L0, DPK_L(5) = L5, DPK_L(7) = copy, DPK_L(8) = L8, DPK_L(9) = L9, DPK_L(10) = L10, DPK_L(11) = src;
+		DPK_L(12) = L12;
+		SR = (sr & 0xffe7ffffu) | (1u << ILC_SHIFT) | P_MASK;
+		OP = loop == 0x20a ? 0x4bba : 0x4bb5;
+		c->instruction_length = 1u << ILC_SHIFT;
+		c->icount -= (int32_t)pre;
+		PC = T - DPK_T + loop;
+		dpk_steps(c, T - DPK_T);
+		return 1;
+	}
+	{
+		uint32_t v = 0;
+		for (uint32_t i = 0; i < copy; i++) {
+			v = rd8(c, src + i);
+			wr8(c, L9 + i, (uint8_t)v);
+		}
+		DPK_L(6) = v;
+	}
+	L11 = src + copy;
+	L9 += copy;
+	L7 = 0;
+	sr = (sr & ~(C_MASK | V_MASK | Z_MASK | N_MASK)) | C_MASK | Z_MASK;   // (ADDI L7, -1 to 0)
+done:
+#undef DPK_BIT
+#undef DPK_RD
+	DPK_L(0) = L0, DPK_L(5) = L5, DPK_L(7) = L7, DPK_L(8) = L8, DPK_L(9) = L9, DPK_L(10) = L10, DPK_L(11) = L11;
+	DPK_L(12) = L12;
+#undef DPK_L
+	SR = (sr & 0xffe7ffffu) | (2u << ILC_SHIFT) | P_MASK;
+	OP = op;
+	c->instruction_length = 2u << ILC_SHIFT;
+	c->icount -= (int32_t)(n1 * c->cc1 + n2 * c->cc2);
+	PC = T - DPK_T + 0xe;   // (L)
+	return 1;
+}
+// PC at T (a token) or (the JIT's run loop) elsewhere in the words: the token at once, or (its cycles past the
+// segment's end, or a place inside it) the steps to L or to the segment's end (1: something run)
+static int lib_depack(e132xs_t *c)
+{
+	const uint32_t P = PC;
+	if (s_nodpk || !LIB_OK(c))
+		return 0;
+	const uint32_t A = s_dpk_at != ~0u && P - s_dpk_at < DPK_END ? s_dpk_at : P - DPK_T;
+	if (!dpk_code(c, A + DPK_T))
+		return 0;
+	if (P == A + DPK_T && dpk_token(c))
+		return 1;
+	return dpk_steps(c, A);
+}
+
 // ---------------------------------------------------------------- the execution loop
 
 
@@ -4491,7 +6063,8 @@ static uint64_t *e1_opw;
 // (the sampled profile: the loops' time apart, RBX_PA_CPU + 8 "e1 loops", e132xs_jit.inc)
 #if defined(__arm__) && !defined(E132XS_PCPROF)
 #include "../../rbx_prof.h"
-#define LOOP_MARK(i, call) do { const unsigned m_ = rbx_prof_enter(RBX_PA_CPU + (i)); call; rbx_prof_leave(m_); } while (0)
+static uint64_t s_e1_loopn[16];   // (E1_JITFRAME: the loops' calls)
+#define LOOP_MARK(i, call) do { const unsigned m_ = rbx_prof_enter(RBX_PA_CPU + (i)); s_e1_loopn[i]++; call; rbx_prof_leave(m_); } while (0)
 #else
 #define LOOP_MARK(i, call) call
 #endif
@@ -4698,7 +6271,8 @@ FI int exec_op(e132xs_t *c, const uint32_t hi)
 	case 0xbf: op_mul(c, L, L); break;
 	case 0xc0: case 0xc1: case 0xc2: case 0xc3: case 0xc4: case 0xc5: case 0xc6: case 0xc7:
 	case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc: case 0xcd:
-		execute_software(c);   // fadd ... fcvtd
+		if (execute_software(c))   // fadd ... fcvtd (1: done here, as after the routine's RET)
+			return 1;
 		break;
 	case 0xce: op_extend(c); break;
 	case 0xcf: break;   // DO (MAME: fatalerror)
@@ -4767,7 +6341,11 @@ FI int exec_op(e132xs_t *c, const uint32_t hi)
 	case 0xef: op_call(c, L); break;
 	case 0xf0: op_b(c, 0, 1); break;
 	case 0xf1: op_b(c, 0, 0); break;
-	case 0xf2: op_b(c, 1, 1); break;
+	case 0xf2:
+		op_b(c, 1, 1);
+		if (pr16(c, PC) == 0x7783 && pr16(c, PC + 4) == 0x2b88 && pr16(c, PC - 6) == 0x62d0)
+			LOOP_MARK(14, lib_depack(c));   // (the depacker's token)
+		break;
 	case 0xf3: {
 		const uint32_t a = PC - 2;
 		op_b(c, 1, 0);
@@ -4860,6 +6438,10 @@ static void run(e132xs_t *c)
 
 		if (!exec_op(c, op >> 8))   // anything other than RET updates ILC and sets P
 			SR = (SR & 0xffe7ffffu) | (uint32_t)c->instruction_length | P_MASK;
+#ifdef E132XS_PCPROF
+		if (s_swv_pend)
+			sw_verify(c);
+#endif
 		if (UNLIKELY(SR & T_MASK) && GET_P && !c->delay_slot) {   // Not in a Delayed Branch instructions
 			c->delay_slot_taken = 0;
 			execute_exception(c, TRAPNO_TRACE_EXCEPTION);
@@ -4877,8 +6459,8 @@ static void e1_pch_dump(void)
 		t += e1_pch[i];
 	for (uint32_t i = 0; i < 0x400000; i++)
 		if (e1_pch[i] * 2000 > t)
-			fprintf(stderr, "e1op %06x %5.2f%% %04x %04x %04x\n", i << 1, 100.0 * (double)e1_pch[i] / (double)t,
-			        (unsigned)(e1_opw[i] & 0xffff), (unsigned)(e1_opw[i] >> 16 & 0xffff), (unsigned)(e1_opw[i] >> 32 & 0xffff));
+			fprintf(stderr, "e1op %06x %5.2f%% %04x %04x %04x %llu\n", i << 1, 100.0 * (double)e1_pch[i] / (double)t,
+			        (unsigned)(e1_opw[i] & 0xffff), (unsigned)(e1_opw[i] >> 16 & 0xffff), (unsigned)(e1_opw[i] >> 32 & 0xffff), (unsigned long long)e1_pch[i]);
 }
 #endif
 
@@ -4968,13 +6550,33 @@ int e132xs_skip_rounds(e132xs_t *c, int round)
 	return n * round;
 }
 
+int64_t e132xs_tr_reach(const e132xs_t *c, uint32_t v)
+{
+	const int64_t t = now(c);
+	const uint64_t ticks = (uint64_t)(t - c->tr_base_cycles) >> c->clck_scale;
+	const uint64_t tn = ticks / c->tr_clocks_per_tick;
+	if (t < c->tr_base_cycles || (uint64_t)c->tr_base_value + tn > 0xffffffffu || v < c->tr_base_value)
+		return -1;
+	return c->tr_base_cycles + (int64_t)(((uint64_t)(v - c->tr_base_value) * c->tr_clocks_per_tick) << c->clck_scale);
+}
+
 // ---------------------------------------------------------------- init / reset / state
 
 int e132xs_init(e132xs_t *c, int type, int bus16)
 {
 	memset(c, 0, sizeof(*c));
 	s_nolib = getenv("E1_NOLIB") != NULL;
-	c->rd = (e132xs_page *)calloc(E132XS_PAGES, sizeof(e132xs_page));
+	s_nof2end = getenv("E1_NOF2END") != NULL;
+	s_nof2add = getenv("E1_NOF2ADD") != NULL;
+	s_noodd = getenv("E1_NOF2ODD") != NULL;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+	s_nof2pld = getenv("E1_NOF2PLD") != NULL;
+#endif
+	s_norect2 = getenv("E1_NORECT2") != NULL;
+	s_nodpk = getenv("E1_NODPK") != NULL;
+	s_nodpkc = getenv("E1_NODPKC") != NULL;
+	s_dpk_at = ~0u;
+	c->rd =(e132xs_page *)calloc(E132XS_PAGES, sizeof(e132xs_page));
 	c->wr = (e132xs_page *)calloc(E132XS_PAGES, sizeof(e132xs_page));
 	if (!c->rd || !c->wr) {
 		e132xs_exit(c);
@@ -5028,12 +6630,41 @@ void e132xs_reset(e132xs_t *c)
 	c->fetch_page = ~0u;
 }
 
+// (E1_JITFRAME=1: the JIT's counts over each frame to stderr, called by the driver at its frame's end)
+void e132xs_frame_stat(void)
+{
+	s_sw_epoch++;
+#ifdef E1_JIT
+	s_ej_framed = 1;   // (the blocks made in a frame counted from here)
+	s_ej_mframe = 0;
+	static int on = -1;
+	static unsigned fr;
+	static uint64_t p[24];
+	if (on < 0)
+		on = getenv("E1_JITFRAME") != NULL;
+	if (!on)
+		return;
+	uint64_t steps = 0;
+	for (int i = 0; i < 256; i++)
+		steps += s_ej_hop[i];
+	const uint64_t v[24] = { s_ej_runs, s_ej_made, s_ej_remade, s_ej_flushes, s_ej_cmps, s_ej_fails, steps,
+		s_ej_why[0] + s_ej_why[1] + s_ej_why[2], s_ej_why0[0], s_ej_why0[1], s_ej_ins, s_ej_nat, s_e1_loopn[8], s_e1_loopn[9],
+		s_e1_loopn[10], s_e1_loopn[11], s_e1_loopn[12], s_e1_loopn[13], s_e1_loopn[14], s_ej_chains, 0, 0, 0, 0 };
+	fprintf(stderr, "e1f %u", ++fr);
+	for (int i = 0; i < 20; i++)
+		fprintf(stderr, " %llu", (unsigned long long)(v[i] - p[i]));
+	fprintf(stderr, "\n");
+	memcpy(p, v, sizeof(p));
+#endif
+}
+
 void e132xs_post_load(e132xs_t *c)
 {
 #ifdef E1_JIT
 	if (s_ej_c == c && s_ej_on > 0)
 		ej_flush();   // (the memory replaced)
 #endif
+	s_dpk_at = ~0u;   // (the depacker's words looked at again)
 	c->fetch_page = ~0u;
 	c->running = 0;
 	c->abort = 0;

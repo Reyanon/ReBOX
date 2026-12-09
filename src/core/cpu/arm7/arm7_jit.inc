@@ -15,7 +15,11 @@
       - the rest: a call of the interpreter for that one instruction (arm_exec), ending the block when it changed the
         pc's flow.
     The cycle count, the condition test, the speedup hook, the interrupt test and the end of the slice are done after
-    every instruction exactly as arm7_run does them, so a run gives the same results with or without translation. */
+    every instruction exactly as arm7_run does them, so a run gives the same results with or without translation.
+    (Later: single loads / stores use the guest registers in place and test interrupts only on their helper's way;
+    an LDM / STM within one page of the page cache moves its words without a lookup each; the cycles of unconditional
+    data processing are taken together; a block that loops to its own start (CPUs without the idle check) goes back
+    inside its code while the slice lasts, its registers kept in the host's.) */
 
 #if defined(__arm__) && !defined(__thumb__) || defined(__arm__)
 #define ARM7_JIT_HOST 1
@@ -41,18 +45,19 @@ static int s_jnone;
 static unsigned s_jused;             // words
 static struct { uint32_t pc; jit_block_fn fn; } s_jtab[1u << JIT_TAB_BITS][4];   // (4 ways a set)
 static uint8_t s_jnext[1u << JIT_TAB_BITS];
-#define JIT_BUF_WORDS (JIT_MAX_INSNS * 64 + 640)
+#define JIT_BUF_WORDS (JIT_MAX_INSNS * 96 + 1024)
 static uint32_t s_jbuf[JIT_BUF_WORDS];   // a block being made (it ends early when nearly full: jit_room)
 static unsigned s_jn;
 // (in a block icount lives in r5, spilled around calls; the exits branch to stubs and two tails at the block's end)
 static unsigned s_stub_at[JIT_MAX_INSNS * 4], s_nstub;
 static uint32_t s_stub_pc[JIT_MAX_INSNS * 4];
-static uint8_t s_stub_nwb[JIT_MAX_INSNS * 4], s_stub_wb[JIT_MAX_INSNS * 4][5];   // (k << 4 | guest register: rc_*)
+static uint8_t s_stub_nwb[JIT_MAX_INSNS * 4], s_stub_wb[JIT_MAX_INSNS * 4][7];   // (k << 4 | guest register: rc_*)
 static unsigned s_tpc_at[JIT_MAX_INSNS * 4], s_ntpc;   // -> tail_pc: R15 = r0, return r0
 static unsigned s_tret_at[JIT_MAX_INSNS * 4], s_ntret; // -> tail_ret: return r0 (R15 set)
-#define JIT_NBL (JIT_MAX_INSNS * 4)
+#define JIT_NBL (JIT_MAX_INSNS * 8)
 static unsigned s_bl_at[JIT_NBL], s_nbl;     // bl to a trampoline, patched at install
 static uint8_t s_bl_k[JIT_NBL];
+static unsigned s_ncold;   // (the unconditional accesses' miss ways still to make: jit_cold)
 static int s_jloop;       // (the CPU has no idle skip: short backward jumps chained too, arm7_run's idle test off)
 static uint32_t s_ipc;   // (the instruction being translated: R15 for the bus handlers of an access off the TLB)
 // block chaining: an exit to a known pc goes straight into that block's code (after its prologue) through a slot,
@@ -98,20 +103,24 @@ static void tlb_fill_r(arm7_t *c, uint32_t a)
 {
 	arm7_count[A7C_SLOW]++;
 	uint8_t *p = (uint8_t *)page_r(c, a);
-	if (p) {
+	if (!p)
+		arm7_count[A7C_NOPAGE]++;
+	else {
 		const unsigned k = (a >> ARM7_PAGE_SHIFT) & (ARM7_TLB_N - 1);
-		c->tlb_r[k].tag = a >> ARM7_PAGE_SHIFT;
-		c->tlb_r[k].mem = p;
+		c->tlb[k].r.tag = a >> ARM7_PAGE_SHIFT;
+		c->tlb[k].r.mem = (uint8_t *)((uintptr_t)p - (a & ~(uint32_t)((1u << ARM7_PAGE_SHIFT) - 1)));
 	}
 }
 static void tlb_fill_w(arm7_t *c, uint32_t a)
 {
 	arm7_count[A7C_SLOW]++;
 	uint8_t *p = page_w(c, a);
-	if (p) {
+	if (!p)
+		arm7_count[A7C_NOPAGE]++;
+	else {
 		const unsigned k = (a >> ARM7_PAGE_SHIFT) & (ARM7_TLB_N - 1);
-		c->tlb_w[k].tag = a >> ARM7_PAGE_SHIFT;
-		c->tlb_w[k].mem = p;
+		c->tlb[k].w.tag = a >> ARM7_PAGE_SHIFT;
+		c->tlb[k].w.mem = (uint8_t *)((uintptr_t)p - (a & ~(uint32_t)((1u << ARM7_PAGE_SHIFT) - 1)));
 	}
 }
 static uint32_t jit_ld32(arm7_t *c, uint32_t a) { tlb_fill_r(c, a); return RD32(c, a); }
@@ -201,34 +210,67 @@ static void e_mov_r0_c(void) { E(0xe1a00004u); }   // mov r0, r4
 // dirty and put back to memory before anything that reads the registers there: a call of the interpreter, a branch
 // or the block's end, and in each slice-end stub (the dirty ones of that point, e_stub). Memory accesses and their
 // helpers do not read them (the bus handlers see R15 and the cycles only). Oldest used goes first when all are taken
-#define RC_N 5
-static int s_rc_g[RC_N];          // the guest register in host r7 + k (-1: none)
+// (an ARM block has a sixth slot, host lr: nothing in a block needs it (the prologue saved it) but the calls, and a
+// call with the slots live (a memory helper's) keeps it in r12, which the trampolines keep; an ARM block of an
+// archRev 5 CPU a seventh, host r6: its translation uses r6 only where the slots are reset, LDM / STM; archRev 4
+// LDRSH and Thumb blocks use r6 with slots live)
+#define RC_N 7
+static int s_rc_n = 5;            // the slots of the block being made
+static int s_rc_g[RC_N];          // the guest register in slot k's host register (rc_h; -1: none)
 static unsigned s_rc_dirty;       // (bit k)
 static unsigned s_rc_age[RC_N], s_rc_now;
+// (an ARM block: the guest registers each instruction reads or writes through the slots (bit 16: the slots reset
+// there), for the choice of the slot to give up: the one used again last, rc_slot)
+static uint32_t s_use[JIT_MAX_INSNS];
+static int s_use_n, s_cur_i;
+static inline uint32_t rc_h(int k) { return k < 5 ? 7u + (uint32_t)k : k == 5 ? 14u : 6u; }
+// (lr holds a guest register now: kept in r12 around a helper's bl)
+static inline int rc_lr_live(void) { return s_rc_n > 5 && s_rc_g[5] >= 0; }
 static void rc_reset(void)
 {
 	for (int k = 0; k < RC_N; k++)
 		s_rc_g[k] = -1;
 	s_rc_dirty = 0;
 }
-static void rc_store(int k) { e_str(7 + k, OFS_R(s_rc_g[k])); }
-// the host slot for guest g (pin: slots that must not be given up), loaded when load
+static void rc_store(int k) { e_str((int)rc_h(k), OFS_R(s_rc_g[k])); }
+// the next instruction after the current one that uses guest g through the slots (JIT_MAX_INSNS: none before the
+// slots are reset or the block ends)
+static int rc_next_use(int g)
+{
+	for (int j = s_cur_i + 1; j < s_use_n; j++) {
+		if (s_use[j] & (1u << g))
+			return j;
+		if (s_use[j] & 0x10000u)
+			break;
+	}
+	return JIT_MAX_INSNS;
+}
+// the host slot for guest g (pin: slots that must not be given up), loaded when load. A slot given up: a free one,
+// else the one whose register is used again last (a clean one first among those not used again), else the oldest
 static int rc_slot(int g, unsigned pin, int load)
 {
-	for (int k = 0; k < RC_N; k++)
+	for (int k = 0; k < s_rc_n; k++)
 		if (s_rc_g[k] == g) {
 			s_rc_age[k] = ++s_rc_now;
 			return k;
 		}
-	int best = -1;
-	for (int k = 0; k < RC_N; k++) {
+	int best = -1, bnext = -1;
+	for (int k = 0; k < s_rc_n; k++) {
 		if (pin & (1u << k))
 			continue;
 		if (s_rc_g[k] < 0) {
 			best = k;
 			break;
 		}
-		if (best < 0 || s_rc_age[k] < s_rc_age[best])
+		if (s_use_n) {
+			int nx = rc_next_use(s_rc_g[k]) * 2;
+			if (nx == 2 * JIT_MAX_INSNS && !(s_rc_dirty & (1u << k)))
+				nx++;
+			if (best < 0 || nx > bnext || (nx == bnext && s_rc_age[k] < s_rc_age[best])) {
+				best = k;
+				bnext = nx;
+			}
+		} else if (best < 0 || s_rc_age[k] < s_rc_age[best])
 			best = k;
 	}
 	if (s_rc_g[best] >= 0 && (s_rc_dirty & (1u << best)))
@@ -237,7 +279,7 @@ static int rc_slot(int g, unsigned pin, int load)
 	s_rc_g[best] = g;
 	s_rc_age[best] = ++s_rc_now;
 	if (load)
-		e_ldr(7 + best, OFS_R(g));
+		e_ldr((int)rc_h(best), OFS_R(g));
 	return best;
 }
 // a guest register to read: its host register; *pin gets its slot
@@ -245,7 +287,7 @@ static uint32_t rc_get(int g, unsigned *pin)
 {
 	const int k = rc_slot(g, *pin, 1);
 	*pin |= 1u << k;
-	return 7u + (uint32_t)k;
+	return rc_h(k);
 }
 // a guest register to write (its old value not needed): its host register, dirty
 static uint32_t rc_def(int g, unsigned *pin)
@@ -253,24 +295,25 @@ static uint32_t rc_def(int g, unsigned *pin)
 	const int k = rc_slot(g, *pin, 0);
 	*pin |= 1u << k;
 	s_rc_dirty |= 1u << k;
-	return 7u + (uint32_t)k;
+	return rc_h(k);
 }
 // a guest register to read and write
 static uint32_t rc_mod(int g, unsigned *pin)
 {
-	const uint32_t h = rc_get(g, pin);
-	s_rc_dirty |= 1u << (h - 7);
-	return h;
+	const int k = rc_slot(g, *pin, 1);
+	*pin |= 1u << k;
+	s_rc_dirty |= 1u << k;
+	return rc_h(k);
 }
 static void rc_store_dirty(void)   // the dirty ones to memory on one way out (they stay dirty for the other)
 {
-	for (int k = 0; k < RC_N; k++)
+	for (int k = 0; k < s_rc_n; k++)
 		if (s_rc_dirty & (1u << k))
 			rc_store(k);
 }
 static void rc_flush(void)   // the dirty ones to memory (they stay cached)
 {
-	for (int k = 0; k < RC_N; k++)
+	for (int k = 0; k < s_rc_n; k++)
 		if (s_rc_dirty & (1u << k))
 			rc_store(k);
 	s_rc_dirty = 0;
@@ -347,7 +390,7 @@ static void e_stub(uint32_t cond, uint32_t pc)
 static void e_sub_icount(uint32_t n) { E(0xe2455000u | n); }   // sub r5, r5, #n
 static void e_begin(void)
 {
-	s_jn = s_nstub = s_ntpc = s_ntret = s_nbl = 0;
+	s_jn = s_nstub = s_ntpc = s_ntret = s_nbl = s_ncold = 0;
 	rc_reset();
 	E(0xe92d4ff8u);   // push {r3-r11, lr} (r7-r11: a Thumb block's registers; r3: the stack's 8-byte alignment)
 	E(0xe1a04000u);   // mov r4, r0
@@ -359,7 +402,7 @@ static void e_finish(void)
 	for (unsigned k = 0; k < s_nstub; k++) {
 		s_jbuf[s_stub_at[k]] |= (s_jn - s_stub_at[k] - 2) & 0x00ffffffu;
 		for (unsigned j = 0; j < s_stub_nwb[k]; j++)
-			e_str(7 + (s_stub_wb[k][j] >> 4), OFS_R(s_stub_wb[k][j] & 15));
+			e_str((int)rc_h(s_stub_wb[k][j] >> 4), OFS_R(s_stub_wb[k][j] & 15));
 		e_imm(0, s_stub_pc[k]);
 		s_tpc_at[s_ntpc++] = s_jn;
 		E(0xea000000u);
@@ -381,43 +424,47 @@ static void e_flags_out(void)   // the host NZCV into the guest cpsr
 {
 	E(0xe10f3000u);   // mrs r3, APSR
 	e_ldr(12, OFS_CPSR);
-	E(0xe3ccc20fu);   // bic r12, r12, #0xf0000000
-	E(0xe203320fu);   // and r3, r3, #0xf0000000
-	E(0xe18cc003u);   // orr r12, r12, r3
+	E(0xe1a03e23u);   // lsr r3, r3, #28
+	E(0xe7dfce13u);   // bfi r12, r3, #28, #4
 	e_str(12, OFS_CPSR);
 }
 
-#define OFS_TLBR ((uint32_t)offsetof(arm7_t, tlb_r))
-#define OFS_TLBW ((uint32_t)offsetof(arm7_t, tlb_w))
-_Static_assert(offsetof(arm7_t, tlb_w) + 8 * ARM7_TLB_N < 4096, "the page caches within an ldr's reach of r4");
+#define OFS_TLBR ((uint32_t)offsetof(arm7_t, tlb))
+#define OFS_TLBW ((uint32_t)(offsetof(arm7_t, tlb) + offsetof(struct arm7_tlb, w)))
+_Static_assert(sizeof(struct arm7_tlb) == 16 && offsetof(arm7_t, tlb) + 16 < 4096,
+               "a page cache entry of 16 bytes, its first within an ldr's reach of r4");
 #define OFS_WRITES ((uint32_t)offsetof(arm7_t, writes))
+// the page cache's entry for the address in host register ar: r12 at the entry, r3 its mem (the host address is
+// r3 + ar), the alignment (bits in align) tested with the tag in one branch to the miss, returned for patching
+static unsigned e_lookup(uint32_t tofs, uint32_t ar, uint32_t align)
+{
+	_Static_assert(ARM7_TLB_N == 512 && ARM7_PAGE_SHIFT == 10, "the lookup's field");
+	E(0xe7e8c550u | ar);                 // ubfx r12, ar, #10, #9
+	E(0xe084c20cu);                      // add r12, r4, r12, lsl #4
+	E(0xe59c0000u | tofs);               // ldr r0, [r12, #tag]
+	E(0xe1500520u | ar);                 // cmp r0, ar, lsr #10
+	if (align)
+		E(0x03100000u | ar << 16 | align);   // tsteq ar, #align
+	const unsigned miss = e_bcond(0x1);  // bne
+	E(0xe59c3000u | (tofs + 4));         // ldr r3, [r12, #mem]
+	return miss;
+}
+
 // an access through the page cache, the helper on a miss (or an unaligned word): load -> r0; store of r2
 static void e_access(int load, int size)   // (size 1, 2 or 4 bytes; an unaligned halfword: the helper)
 {
 	const int byte = size == 1, half = size == 2;
-	E(0xe1a03521u);   // lsr r3, r1, #10
-	E(0xe203c000u | (ARM7_TLB_N - 1));   // and r12, r3, #ARM7_TLB_N - 1
-	E(0xe084c18cu);   // add r12, r4, r12, lsl #3
 	const uint32_t tofs = load ? OFS_TLBR : OFS_TLBW;
-	E(0xe59c0000u | tofs);               // ldr r0, [r12, #tag]
-	E(0xe1500003u);                      // cmp r0, r3
-	const unsigned miss = e_bcond(0x1);  // bne
-	unsigned unal = 0;
-	if (!byte) {
-		E(half ? 0xe3110001u : 0xe3110003u);   // tst r1, #1 / #3
-		unal = e_bcond(0x1);             // bne
-	}
-	E(0xe59c3000u | (tofs + 4));         // ldr r3, [r12, #mem]
-	E(0xe7e9c051u);                      // ubfx r12, r1, #0, #10
-	const uint32_t ld = byte ? 0xe7d3000cu : half ? 0xe19300bcu : 0xe793000cu;   // ldrb / ldrh / ldr r0, [r3, r12]
+	const unsigned miss = e_lookup(tofs, 1, byte ? 0 : half ? 1 : 3);
+	const uint32_t ld = byte ? 0xe7d30001u : half ? 0xe19300b1u : 0xe7930001u;   // ldrb / ldrh / ldr r0, [r3, r1]
 	if (load)
 		E(ld);
 	else if (s_jloop)   // (no idle check: the count of writes unused)
-		E(byte ? 0xe7c3200cu : half ? 0xe18320bcu : 0xe783200cu);   // strb / strh / str r2, [r3, r12]
+		E(byte ? 0xe7c32001u : half ? 0xe18320b1u : 0xe7832001u);   // strb / strh / str r2, [r3, r1]
 	else {
 		// (the idle check's count of writes that change a value)
 		E(ld);                           // (the old value)
-		E(byte ? 0xe7c3200cu : half ? 0xe18320bcu : 0xe783200cu);   // strb / strh / str r2, [r3, r12]
+		E(byte ? 0xe7c32001u : half ? 0xe18320b1u : 0xe7832001u);   // strb / strh / str r2, [r3, r1]
 		if (byte)
 			E(0xe20220ffu);              // and r2, r2, #0xff
 		else if (half)
@@ -429,22 +476,107 @@ static void e_access(int load, int size)   // (size 1, 2 or 4 bytes; an unaligne
 	}
 	const unsigned done = e_bcond(0xe);
 	e_patch(miss);
-	if (unal)
-		e_patch(unal);
 	// (a handler sees R15 as the interpreter's: the instruction's address; MAME speedup handlers compare it)
 	e_imm(3, s_ipc);
 	e_str(3, OFS_R(15));
+	const int lr = rc_lr_live();
+	if (lr)
+		E(0xe1a0c00eu);   // mov r12, lr
 	s_bl_at[s_nbl] = s_jn;   // bl trampoline (c, the address in r1, the value in r2)
 	s_bl_k[s_nbl++] = (uint8_t)(half ? (load ? 4 : 5) : (load ? 0 : 2) + (byte ? 1 : 0));
 	E(0xeb000000u);
+	if (lr)
+		E(0xe1a0e00cu);   // mov lr, r12
 	e_patch(done);
 }
+// the same access with the address in host register ar and a store's value in vr (r2 when the idle check counts the
+// writes), a load's value in dst; the words post (what follows the access on both ways: the load's move, the cycles)
+// after the fast path, which then branches over the miss; the miss calls the helper, puts post too and is left open
+// for the caller's miss-only code (the interrupt and slice tests: nothing else reaches a handler there). Returns the
+// branch to patch at the end of the miss code
+// (e_access2_fast: the fast way, returning the branch to the miss; e_access2_miss: the miss way, there)
+static unsigned e_access2_fast(int load, int size, uint32_t ar, uint32_t vr, uint32_t dst, const uint32_t *post,
+                               int npost)
+{
+	const int byte = size == 1, half = size == 2;
+	const uint32_t tofs = load ? OFS_TLBR : OFS_TLBW;
+	const unsigned miss = e_lookup(tofs, ar, byte ? 0 : half ? 1 : 3);
+	const uint32_t ld = (byte ? 0xe7d30000u : half ? 0xe19300b0u : 0xe7930000u) | ar;   // ldrb / ldrh / ldr rX, [r3, ar]
+	if (load)
+		E(ld | dst << 12);
+	else if (s_jloop)   // (no idle check: the count of writes unused)
+		E((byte ? 0xe7c30000u : half ? 0xe18300b0u : 0xe7830000u) | vr << 12 | ar);   // strb / strh / str vr, [r3, ar]
+	else {
+		// (the idle check's count of writes that change a value)
+		E(ld);                           // (the old value, r0)
+		E((byte ? 0xe7c32000u : half ? 0xe18320b0u : 0xe7832000u) | ar);   // strb / strh / str r2, [r3, ar]
+		if (byte)
+			E(0xe20220ffu);              // and r2, r2, #0xff
+		else if (half)
+			E(0xe6ff2072u);              // uxth r2, r2
+		E(0xe1500002u);                  // cmp r0, r2
+		e_ldr(0, OFS_WRITES);
+		E(0x12800001u);                  // addne r0, r0, #1
+		e_str(0, OFS_WRITES);
+	}
+	for (int k = 0; k < npost; k++)
+		E(post[k]);
+	return miss;
+}
+static void e_access2_miss(int load, int size, uint32_t ar, uint32_t vr, uint32_t dst, const uint32_t *post, int npost,
+                           uint32_t pend)
+{
+	const int byte = size == 1, half = size == 2;
+	if (ar != 1)
+		E(0xe1a01000u | ar);             // mov r1, ar
+	if (!load && vr != 2)
+		E(0xe1a02000u | vr);             // mov r2, vr
+	if (pend)   // (the cycles not yet taken: the handler sees the interpreter's icount)
+		e_sub_icount(pend);
+	e_imm(3, s_ipc);
+	e_str(3, OFS_R(15));
+	const int lr = rc_lr_live();
+	if (lr)
+		E(0xe1a0c00eu);   // mov r12, lr
+	s_bl_at[s_nbl] = s_jn;   // bl trampoline (c, the address in r1, the value in r2)
+	s_bl_k[s_nbl++] = (uint8_t)(half ? (load ? 4 : 5) : (load ? 0 : 2) + (byte ? 1 : 0));
+	E(0xeb000000u);
+	if (lr)
+		E(0xe1a0e00cu);   // mov lr, r12
+	if (load && dst)
+		E(0xe1a00000u | dst << 12);      // mov dst, r0
+	for (int k = 0; k < npost; k++)
+		E(post[k]);
+}
+static unsigned e_access2(int load, int size, uint32_t ar, uint32_t vr, uint32_t dst, const uint32_t *post, int npost,
+                          uint32_t pend)
+{
+	const unsigned miss = e_access2_fast(load, size, ar, vr, dst, post, npost);
+	const unsigned done = e_bcond(0xe);
+	e_patch(miss);
+	e_access2_miss(load, size, ar, vr, dst, post, npost, pend);
+	return done;
+}
+
+// an unconditional single access's miss way, made after the block's instructions (the fast way goes straight on):
+// what it needs of the instruction, the slots as they were there
+struct jit_cold {
+	unsigned miss, back;   // (the fast way's branch to it; where it goes back)
+	uint8_t load, size, ar, vr, dst, npost;
+	uint32_t post[5], pend, cyc, p;
+	int i;
+	int rc_g[RC_N];
+	unsigned rc_dirty;
+};
+static struct jit_cold s_cold[JIT_MAX_INSNS];
+#define JIT_COLD_WORDS 64   // (the most one takes: the room kept for it until it is made)
 
 // room in the block buffer for one more instruction (the largest: a Thumb PUSH of 9 registers) and the block's end
 static int jit_room(void)
 {
-	return s_jn + 512 < JIT_BUF_WORDS && s_nbl + 10 < JIT_NBL && s_nstub + 4 < JIT_MAX_INSNS * 4 &&
-	       s_ntpc + 4 < JIT_MAX_INSNS * 4 && s_ntret + 4 < JIT_MAX_INSNS * 4;
+	return s_jn + s_ncold * JIT_COLD_WORDS + 16 * 36 + 128 < JIT_BUF_WORDS && s_nbl + s_ncold + 20 < JIT_NBL &&
+	       s_nstub + s_ncold + 4 < JIT_MAX_INSNS * 4 && s_ntpc + 4 < JIT_MAX_INSNS * 4 &&
+	       s_ntret + s_ncold + 4 < JIT_MAX_INSNS * 4;
 }
 
 // the instruction's kind for the translator
@@ -496,6 +628,7 @@ static int jit_kind(uint32_t insn)
 		return JK_B;
 	return JK_OTHER;
 }
+
 
 // the block made in s_jbuf into the code memory
 static jit_block_fn jit_install(void)
@@ -558,7 +691,76 @@ static int jit_code_init(void)
 	return 1;
 }
 
+// the guest registers an instruction of these kinds reads or writes through the slots (as jit_build takes them), and
+// those it writes; other kinds: 0x10000 (the slots are reset there)
+static uint32_t jit_uses(uint32_t insn, int kind, uint32_t *defs)
+{
+	const uint32_t rd = (insn >> 12) & 0xf, rn = (insn >> 16) & 0xf, rm = insn & 0xf;
+	uint32_t u = 0, d = 0;
+	switch (kind) {
+	case JK_DP: {
+		const uint32_t op = (insn >> 21) & 0xf;
+		if ((op & 0xd) != 0xd)
+			u |= 1u << rn;
+		if (!(insn & INSN_I))
+			u |= 1u << rm;
+		if ((op & 0xc) != 0x8)
+			d |= 1u << rd;
+		break;
+	}
+	case JK_MUL:
+		u |= 1u << rm | 1u << ((insn >> 8) & 0xf);
+		if (insn & INSN_MUL_A)
+			u |= 1u << rd;
+		d |= 1u << rn;
+		break;
+	case JK_MEM:
+	case JK_HALF: {
+		const int pre = (insn & INSN_SDT_P) != 0;
+		const int wb = pre ? (insn & INSN_SDT_W) != 0 : rd != rn;
+		u |= 1u << rn | 1u << rd;
+		if (kind == JK_MEM && (insn & 0x02000000u))
+			u |= 1u << rm;
+		if (wb)
+			d |= 1u << rn;
+		if (insn & INSN_SDT_L)
+			d |= 1u << rd;
+		break;
+	}
+	default:
+		*defs = 0;
+		return 0x10000u;
+	}
+	*defs = d;
+	return u | d;
+}
+
 // translate the block at pc (ARM state, a read-only page): NULL = not now (no room, not translatable)
+// an ARM data-processing immediate (imm8 ror 2r) of v: 1 and its field in *e, or 0
+static int imm_enc(uint32_t v, uint32_t *e)
+{
+	for (uint32_t r = 0; r < 16; r++) {
+		const uint32_t x = r ? (v << (2 * r) | v >> (32 - 2 * r)) : v;
+		if (x < 256) {
+			*e = r << 8 | x;
+			return 1;
+		}
+	}
+	return 0;
+}
+// the field of the smallest ARM immediate not below v (a slice check's "left": one larger only ends the stretch at
+// its check more often, where the interpreter goes on exactly)
+static uint32_t imm_ceil(uint32_t v)
+{
+	if (v < 256)
+		return v;
+	uint32_t sh = 2;
+	while (((v + (1u << sh) - 1) >> sh) >= 256)
+		sh += 2;
+	const uint32_t m = (v + (1u << sh) - 1) >> sh;
+	return ((32 - sh) / 2) << 8 | m;
+}
+
 static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 {
 	if (!jit_code_init())
@@ -573,25 +775,134 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 	s_jloop = !c->idle_skip;
 	// (the slice's end, as in Thumb blocks: a stretch of the block runs only when icount covers the most cycles all of
 	// it but its last instruction can take (mc), else 1 is returned (at the entry) or the block is left (after an
-	// instruction that calls out: memory, the interpreter, whose handlers may end the slice), and the interpreter goes
-	// on to the exact end; the checks' immediates (the stretch's cycles) patched at the end)
+	// instruction that calls out: the interpreter, a memory access's miss way, whose handlers may end the slice), and
+	// the interpreter goes on to the exact end; the checks' immediates (the stretch's cycles) patched at the end)
 	unsigned chk_at[JIT_MAX_INSNS + 1], chk_s[JIT_MAX_INSNS + 1], nchk = 0, n = 0;
 	unsigned mc[JIT_MAX_INSNS];
 	uint8_t checked[JIT_MAX_INSNS];
 	chk_at[nchk] = s_jn;
 	chk_s[nchk++] = 0;
-	E(0xe300c000u);   // movw r12, #left
-	E(0xe155000cu);   // cmp r5, r12
+	E(0xe3550000u);   // cmp r5, #left
 	const unsigned entry_b = e_bcond(0xd);   // ble: return 1
+	// (the instructions' registers up to the first that resets the slots, for the slots' choice; a loop: the block's
+	// data processing, multiplies and single loads / stores end with a branch (not BL) back to pc, the CPU without an
+	// idle check: its registers' slots loaded here (head) and the branch goes straight back after them while the
+	// slice lasts, the slots put back as they were here)
+	s_rc_n = c->arch5 ? 7 : 6;
+	s_use_n = 0;
+	int loop = 0;   // (the branch's index + 1)
+	uint32_t ldefs = 0;
+	int first = 1;   // (before anything but the loop's kinds)
+	int lblock = 0;   // (the loop has an LDM / STM (not of R15): its slots reset there, none at the head)
+	for (uint32_t j = 0, q = pc; j < JIT_MAX_INSNS && (q >> ARM7_PAGE_SHIFT) == (pc >> ARM7_PAGE_SHIFT); j++, q += 4) {
+		uint32_t w, d;
+		memcpy(&w, page + POFS(q), 4);
+		const int kd = (w >> 28) == 0xf ? JK_OTHER : jit_kind(w);
+		s_use[j] = jit_uses(w, kd, &d);
+		s_use_n = (int)j + 1;
+		if (!first)
+			continue;
+		ldefs |= d;
+		if (kd == JK_B) {
+			uint32_t off = (w & 0x00ffffffu) << 2;
+			off = (off & 0x02000000u) ? (off | 0xfc000000u) : off;
+			if (!(w & INSN_BL) && q + 8 + off == pc && s_jloop && j > 0)
+				loop = (int)j + 1;
+		}
+		if (kd == JK_BLOCK && !(w & 0x8000u))
+			lblock = 1;
+		else if (s_use[j] & 0x10000u)
+			first = 0;
+	}
+	int head_g[RC_N];
+	unsigned loop_at = 0;
+	if (loop) {
+		s_cur_i = -1;
+		for (int j = 0; j < loop - 1 && !lblock; j++)
+			for (int g = 0; g < 15; g++) {
+				if (!(s_use[j] & (1u << g)))
+					continue;
+				int have = 0, nfree = 0;
+				for (int k = 0; k < s_rc_n; k++) {
+					have |= s_rc_g[k] == g;
+					nfree += s_rc_g[k] < 0;
+				}
+				if (!have && nfree)
+					rc_slot(g, 0, 1);
+			}
+		for (int k = 0; k < s_rc_n; k++) {
+			head_g[k] = s_rc_g[k];
+			if (s_rc_g[k] >= 0 && (ldefs & (1u << s_rc_g[k])))
+				s_rc_dirty |= 1u << k;   // (written in the loop: put back at every way out)
+		}
+		loop_at = s_jn;
+	}
 	int hf = 0;   // the host flags hold the guest NZCV (until a call or a compare of the translation)
 	uint32_t p = pc;
 	unsigned skip = 0;
+	unsigned pic = 0;   // (cycles of unconditional data processing not yet taken from r5: taken before anything else)
 	// icount -= k after an instruction that calls out (with the condition's not-passed path, one cycle, first), and
 	// the stretch's check
-#define A_CHK(k) do { 		e_sub_icount(k); 		if (skip) { 			const unsigned over_ = e_bcond(0xe); 			e_patch(skip); 			e_sub_icount(1); 			e_patch(over_); 			skip = 0; 		} 		chk_at[nchk] = s_jn; 		chk_s[nchk++] = (unsigned)i + 1; 		E(0xe300c000u);   /* movw r12, #left */ 		E(0xe155000cu);   /* cmp r5, r12 */ 		e_stub(0xd, p + 4); 		checked[i] = 1; 		hf = 0; 	} while (0)
+#define A_CHK(k) do { 		e_sub_icount(k); 		if (skip) { 			const unsigned over_ = e_bcond(0xe); 			e_patch(skip); 			e_sub_icount(1); 			e_patch(over_); 			skip = 0; 		} 		chk_at[nchk] = s_jn; 		chk_s[nchk++] = (unsigned)i + 1; 		E(0xe3550000u);   /* cmp r5, #left */ 		e_stub(0xd, p + 4); 		checked[i] = 1; 		hf = 0; 	} while (0)
+	// the miss way of an access (e_access2: its cycles taken on both ways): an interrupt line raised by a handler (the
+	// interpreter's test after the instruction; the fast way reaches no handler)
+#define M_CHK() do { \
+		e_ldrb(0, OFS_PEND); \
+		E(0xe3500000u);   /* cmp r0, #0 */ \
+		const unsigned nb_ = e_bcond(0x0);   /* beq: none */ \
+		rc_store_dirty(); \
+		e_mov_r0_c(); \
+		e_imm(1, p + 4); \
+		e_call((const void *)jit_irq); \
+		e_imm(0, p); \
+		e_ret(); \
+		e_patch(nb_); \
+	} while (0)
+	// a single access: an unconditional one's fast way goes on, its cycles joining pic, its miss way made after the
+	// block's instructions (jit_cold: it takes all the cycles, and gives them back after its checks, going back with
+	// the same pic); a conditional one's miss way after its fast way
+#define E_ACC(load_, size_, ar_, vr_, dst_, post_, np_, cyc_) do { \
+		if (cond == 0xe) { \
+			struct jit_cold *k_ = &s_cold[s_ncold++]; \
+			k_->miss = e_access2_fast(load_, size_, ar_, vr_, dst_, post_, np_); \
+			k_->back = s_jn; \
+			k_->load = (uint8_t)(load_); \
+			k_->size = (uint8_t)(size_); \
+			k_->ar = (uint8_t)(ar_); \
+			k_->vr = (uint8_t)(vr_); \
+			k_->dst = (uint8_t)(dst_); \
+			k_->npost = (uint8_t)(np_); \
+			memcpy(k_->post, post_, sizeof(uint32_t) * (size_t)(np_)); \
+			k_->pend = pic; \
+			k_->cyc = (cyc_); \
+			k_->p = p; \
+			k_->i = i; \
+			memcpy(k_->rc_g, s_rc_g, sizeof(s_rc_g)); \
+			k_->rc_dirty = s_rc_dirty; \
+			pic += (cyc_); \
+		} else { \
+			const unsigned done_ = e_access2(load_, size_, ar_, vr_, dst_, post_, np_, 0); \
+			M_CHK(); \
+			S_CHK_MISS(); \
+			e_patch(done_); \
+		} \
+		hf = 0; \
+	} while (0)
+	// then on the miss way (its cycles taken): the slice's check, a handler having perhaps ended the slice. The fast
+	// way, reaching no handler, does not end the stretch: its cycles (mc) are in the stretch's check
+#define S_CHK_MISS() do { \
+		chk_at[nchk] = s_jn; \
+		chk_s[nchk++] = (unsigned)i + 1; \
+		E(0xe3550000u);   /* cmp r5, #left */ \
+		e_stub(0xd, p + 4); \
+	} while (0)
 	for (int i = 0; i < JIT_MAX_INSNS; i++, p += 4) {
 		s_ipc = p;
+		s_cur_i = i;
 		if ((p >> ARM7_PAGE_SHIFT) != (pc >> ARM7_PAGE_SHIFT) || (i && !jit_room())) {   // (the page's end, the buffer)
+			if (pic)
+				e_sub_icount(pic);
+			pic = 0;
 			rc_flush();
 			e_exit(p);
 			break;
@@ -602,6 +913,12 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 		uint32_t insn;
 		memcpy(&insn, page + POFS(p), 4);
 		const uint32_t cond = insn >> 28;
+		// (and an unconditional single access's cycles too: e_acc_end)
+		if (pic && (cond != 0xe || (jit_kind(insn) != JK_DP && jit_kind(insn) != JK_MEM && jit_kind(insn) != JK_HALF) ||
+		            pic > 200)) {
+			e_sub_icount(pic);
+			pic = 0;
+		}
 		if (cond == 0xf && !c->arch5) {   // (never: archRev 4; archRev 5 runs it: jit_interp)
 			e_sub_icount(1);
 			mc[i] = 1;
@@ -652,7 +969,7 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 				ha = rc_get((int)((insn >> 16) & 0xf), &pin);
 			if (!(insn & INSN_I))
 				hb = rc_get((int)(insn & 0xf), &pin);
-		} else {
+		} else if (!(loop && i == loop - 1)) {   // (a loop's branch: its slots kept)
 			rc_flush();
 			rc_reset();
 		}
@@ -692,7 +1009,10 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 				e_flags_out();
 				hf = 1;
 			}
-			e_sub_icount(reg ? 2 : 1);   // (HandleALU: += 2, register operand -= 1; then -= 3)
+			if (cond == 0xe)   // (HandleALU: += 2, register operand -= 1; then -= 3)
+				pic += reg ? 2 : 1;
+			else
+				e_sub_icount(reg ? 2 : 1);
 			mc[i] += reg ? 2 : 1;
 		} else if (kind == JK_DPPC) {
 			// (HandleALU, Rd = R15, S clear: the result to R15 as it is, 2 more cycles; the block ends, going on in the
@@ -764,39 +1084,44 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 			const int regoff = (insn & 0x02000000u) != 0;
 			const uint32_t off = regoff ? 1u : insn & 0xfff;
 			const int pre = (insn & INSN_SDT_P) != 0, wb = pre && (insn & INSN_SDT_W);
+			const int load = (insn & INSN_SDT_L) != 0;
+			uint32_t ienc = 0;   // (an immediate offset as an ARM immediate: no r2)
+			const int imm = !regoff && off && imm_enc(off, &ienc);
+			const uint32_t addop = (insn & INSN_SDT_U) ? 0x00800000u : 0x00400000u;   // (add / sub)
+			uint32_t post[2];
+			int np = 0;
 			if (regoff)
 				E(0xe1a02000u | (insn & 0xff0u) | hb);   // mov r2, hm, <shift> #n
-			else if (off)
+			else if (off && !imm)
 				e_imm(2, off);
-			if (pre && off)
-				E(((insn & INSN_SDT_U) ? 0xe0801002u : 0xe0401002u) | ha << 16);   // add / sub r1, ha, r2
-			else
+			uint32_t ar = ha;   // (the address: Rn's register itself when nothing changes it first)
+			if (pre && off) {
+				if (imm)
+					E(0xe2001000u | addop | ha << 16 | ienc);   // add / sub r1, ha, #off
+				else
+					E(0xe0001002u | addop | ha << 16);   // add / sub r1, ha, r2
+				ar = 1;
+			} else if (!pre && rd != rn && off && !imm) {
 				E(0xe1a01000u | ha);   // mov r1, ha
-			if (wb)
-				E(0xe1a00001u | ha << 12);   // mov ha, r1
-			if (!pre && rd != rn && off)   // post-indexed write-back
-				E(((insn & INSN_SDT_U) ? 0xe0800002u : 0xe0400002u) | ha << 16 | ha << 12);   // add / sub ha, ha, r2
-			e_mov_r0_c();
-			if (insn & INSN_SDT_L) {
-				e_access(1, (insn & INSN_SDT_B) ? 1 : 4);
-				E(0xe1a00000u | hd << 12);   // mov hd, r0
-			} else {
-				E(0xe1a02000u | hd);   // mov r2, hd
-				e_access(0, (insn & INSN_SDT_B) ? 1 : 4);
+				ar = 1;
 			}
-			// (an interrupt line raised by the access: the interpreter's test after the instruction, then the cycles)
-			e_ldrb(0, OFS_PEND);
-			E(0xe3500000u);   // cmp r0, #0
-			const unsigned b = e_bcond(0x0);   // beq: none
-			rc_store_dirty();
-			e_mov_r0_c();
-			e_imm(1, p + 4);
-			e_call((const void *)jit_irq);
-			e_sub_icount((insn & INSN_SDT_L) ? 3 : 2);
-			e_imm(0, p);
-			e_ret();
-			e_patch(b);
-			A_CHK((insn & INSN_SDT_L) ? 3 : 2);
+			if (wb && ar == 1)
+				E(0xe1a00001u | ha << 12);   // mov ha, r1
+			if (!pre && rd != rn && off) {   // post-indexed write-back (an immediate one after the access, both ways)
+				if (imm)
+					post[np++] = 0xe2000000u | addop | ha << 16 | ha << 12 | ienc;   // add / sub ha, ha, #off
+				else
+					E(0xe0000002u | addop | ha << 16 | ha << 12);   // add / sub ha, ha, r2
+			}
+			uint32_t vr = hd;
+			if (!load && !s_jloop) {
+				E(0xe1a02000u | hd);   // mov r2, hd
+				vr = 2;
+			}
+			if (cond != 0xe)
+				post[np++] = 0xe2455000u | (load ? 3u : 2u);   // sub r5, r5, #cycles
+			mc[i] += load ? 3 : 2;
+			E_ACC(load, (insn & INSN_SDT_B) ? 1 : 4, ar, vr, hd, post, np, load ? 3u : 2u);
 		} else if (kind == JK_MUL) {
 			// (HandleMul: icount -= 1 + mul_cycles(|Rs|), MLA one more; through jit_interp's -= 3 after its += 3)
 			const int acc = (insn & INSN_MUL_A) != 0;
@@ -827,50 +1152,48 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 			const uint32_t off = ((insn >> 4) & 0xf0) | (insn & 0xf), rn = (insn >> 16) & 0xf, rd = (insn >> 12) & 0xf;
 			const int pre = (insn & INSN_SDT_P) != 0, wb = pre && (insn & INSN_SDT_W), load = (insn & INSN_SDT_L) != 0;
 			const uint32_t sh = insn & 0x60;
-			if (pre && off)
+			// (the address: Rn's register itself unless an offset is added first or LDRSH clears its bit 0; the
+			// post-indexed write-back after the access on both ways: Rn's register is not Rd's then)
+			uint32_t ar = ha;
+			if (pre && off) {
 				E(((insn & INSN_SDT_U) ? 0xe2801000u : 0xe2401000u) | ha << 16 | off);   // add / sub r1, ha, #off
-			else
+				ar = 1;
+			} else if (load && sh == 0x60) {
 				E(0xe1a01000u | ha);   // mov r1, ha
-			if (wb)
+				ar = 1;
+			}
+			if (wb && ar == 1)
 				E(0xe1a00001u | ha << 12);   // mov ha, r1
-			E(0xe1a06001u);   // mov r6, r1 (the address, kept over the call)
-			e_mov_r0_c();
+			const int odd4 = load && sh == 0x60 && !c->arch5;   // (archRev 4 LDRSH: the address's bit 0 kept in r6)
+			if (odd4)
+				E(0xe1a06001u);   // mov r6, r1
+			if (load && sh == 0x60)
+				E(0xe3c11001u);   // bic r1, r1, #1
+			uint32_t vr = hd;
+			if (!load && !s_jloop) {
+				E(0xe1a02000u | hd);   // mov r2, hd
+				vr = 2;
+			}
+			uint32_t post[5];
+			int np = 0;
 			if (load) {
 				if (sh == 0x60) {
-					E(0xe3c11001u);   // bic r1, r1, #1
-					e_access(1, 2);
-					E(0xe6bf0070u);   // sxth r0, r0
-					if (!c->arch5) {
-						E(0xe3160001u);   // tst r6, #1
-						E(0x11a00440u);   // asrne r0, r0, #8
+					post[np++] = 0xe6bf0070u | hd << 12 | hd;   // sxth hd, hd
+					if (odd4) {
+						post[np++] = 0xe3160001u;   // tst r6, #1
+						post[np++] = 0x11a00440u | hd << 12 | hd;   // asrne hd, hd, #8
 					}
-				} else if (sh == 0x40) {
-					e_access(1, 1);
-					E(0xe6af0070u);   // sxtb r0, r0
-				} else
-					e_access(1, 2);
-				E(0xe1a00000u | hd << 12);   // mov hd, r0
-			} else {
-				E(0xe1a02000u | hd);   // mov r2, hd
-				e_access(0, 2);
+				} else if (sh == 0x40)
+					post[np++] = 0xe6af0070u | hd << 12 | hd;   // sxtb hd, hd
 			}
-			if (!pre && rd != rn)   // post-indexed write-back
-				E(off ? ((insn & INSN_SDT_U) ? 0xe2860000u : 0xe2460000u) | ha << 12 | off   // add / sub ha, r6, #off
-				      : 0xe1a00006u | ha << 12);                                                 // mov ha, r6
-			// (an interrupt line raised by the access: as JK_MEM; LDRH 3 cycles, STRH 2)
-			e_ldrb(0, OFS_PEND);
-			E(0xe3500000u);   // cmp r0, #0
-			const unsigned b = e_bcond(0x0);   // beq: none
-			rc_store_dirty();
-			e_mov_r0_c();
-			e_imm(1, p + 4);
-			e_call((const void *)jit_irq);
-			e_sub_icount(load ? 3 : 2);
-			e_imm(0, p);
-			e_ret();
-			e_patch(b);
-			A_CHK(load ? 3 : 2);
-		} else if (kind == JK_BLOCK && s_nbl + 20 < JIT_NBL && s_jn + 16 * 32 + 64 < JIT_BUF_WORDS) {
+			if (!pre && rd != rn && off)   // post-indexed write-back
+				post[np++] = ((insn & INSN_SDT_U) ? 0xe2800000u : 0xe2400000u) | ha << 16 | ha << 12 | off;   // add / sub ha, ha, #off
+			if (cond != 0xe)
+				post[np++] = 0xe2455000u | (load ? 3u : 2u);   // sub r5, r5, #cycles (LDRH 3, STRH 2)
+			mc[i] += load ? 3 : 2;
+			E_ACC(load, sh == 0x40 ? 1 : 2, ar, vr, hd, post, np, load ? 3u : 2u);
+		} else if (kind == JK_BLOCK && s_nbl + s_ncold + 20 < JIT_NBL &&
+		           s_jn + s_ncold * JIT_COLD_WORDS + 16 * 36 + 128 < JIT_BUF_WORDS) {
 			// (HandleMemBlock: the words in order at consecutive addresses, LDM's address word aligned first; the
 			// registers of the current mode; write-back after, LDM's only when the base is not in the list; LDM
 			// n + 2 cycles, STM n + 1)
@@ -892,6 +1215,81 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 					E(0xe2466f00u | (uint32_t)(-first / 4));   // sub r6, r6, #-first (imm8 / 4, ror 30)
 			}
 			const int down = load && !up;   // (LDM decrementing: the highest register first, from the top)
+			const int wback = (insn & INSN_BDT_W) && !(load && ((pat >> rb) & 1));
+			const uint32_t cyc = load ? (uint32_t)n + 2 : (uint32_t)n + 1;
+			// the fast way: all the words in one page of the page cache (a word-aligned STM's when the idle check does
+			// not count the writes): one lookup, the words straight between the page and the registers
+			unsigned fdone = 0;
+			const int fast = load || s_jloop;
+			if (fast) {
+				unsigned sb[3];
+				int nsb = 0;
+				const uint32_t tofs = load ? OFS_TLBR : OFS_TLBW;
+				E(0xe7e8c556u);   // ubfx r12, r6, #10, #9 (ARM7_TLB_N)
+				E(0xe084c20cu);   // add r12, r4, r12, lsl #4
+				E(0xe59c0000u | tofs);   // ldr r0, [r12, #tag]
+				E(0xe1500526u);   // cmp r0, r6, lsr #10
+				if (!load)
+					E(0x03160003u);   // tsteq r6, #3
+				sb[nsb++] = e_bcond(0x1);   // bne
+				E(0xe7e90056u);   // ubfx r0, r6, #0, #10
+				if (!down) {
+					E(0xe3500f00u | ((0x400u - 4u * (uint32_t)n) >> 2));   // cmp r0, #0x400 - 4n
+					sb[nsb++] = e_bcond(0x8);   // bhi
+				} else {
+					E(0xe3500000u | (4u * (uint32_t)n - 4u));   // cmp r0, #4n - 4
+					sb[nsb++] = e_bcond(0x3);   // blo
+				}
+				E(0xe59c3000u | (tofs + 4));   // ldr r3, [r12, #mem]
+				E(0xe0833006u);   // add r3, r3, r6 (mem: the page's host address less its guest address)
+				if (down) {
+					uint32_t j = 0;
+					for (int k = 0; k < 16; k++) {
+						const int r = 15 - k;
+						if (!((pat >> r) & 1))
+							continue;
+						E(0xe5130000u | 4u * j);   // ldr r0, [r3, #-4j]
+						e_str(0, OFS_R(r));
+						j++;
+					}
+				} else {
+					// (upward, the registers' words in their order: four at a time through r0-r2, r12, r3 moving on)
+					static const uint32_t hr[4] = { 0, 1, 2, 12 };
+					int gr[4], ng = 0, left = n;
+					for (int k = 0; k < 16; k++) {
+						if (!((pat >> k) & 1))
+							continue;
+						gr[ng++] = k;
+						left--;
+						if (ng < 4 && left)
+							continue;
+						uint32_t list = 0;
+						for (int g = 0; g < ng; g++)
+							list |= 1u << hr[g];
+						const uint32_t wb3 = left ? 0x00200000u : 0;   // (r3! while words are left)
+						if (load) {
+							E(0xe8930000u | wb3 | list);   // ldmia r3{!}, {...}
+							for (int g = 0; g < ng; g++)
+								e_str((int)hr[g], OFS_R(gr[g]));
+						} else {
+							for (int g = 0; g < ng; g++)
+								e_ldr((int)hr[g], OFS_R(gr[g]));
+							E(0xe8830000u | wb3 | list);   // stmia r3{!}, {...}
+						}
+						ng = 0;
+					}
+				}
+				if (wback) {
+					e_ldr(0, OFS_R(rb));
+					E((up ? 0xe2800f00u : 0xe2400f00u) | (uint32_t)n);   // add / sub r0, r0, #4n
+					e_str(0, OFS_R(rb));
+				}
+				if (!(pat & 0x8000))
+					e_sub_icount(cyc);
+				fdone = e_bcond(0xe);
+				for (int k = 0; k < nsb; k++)
+					e_patch(sb[k]);
+			}
 			for (int k = 0; k < 16; k++) {
 				const int r = down ? 15 - k : k;
 				if (!((pat >> r) & 1))
@@ -907,12 +1305,21 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 				}
 				E(down ? 0xe2466004u : 0xe2866004u);   // sub / add r6, r6, #4
 			}
-			if ((insn & INSN_BDT_W) && !(load && ((pat >> rb) & 1))) {
+			if (wback) {
 				e_ldr(0, OFS_R(rb));
 				E((up ? 0xe2800f00u : 0xe2400f00u) | (uint32_t)n);   // add / sub r0, r0, #4n
 				e_str(0, OFS_R(rb));
 			}
-			if (pat & 0x8000) {
+			if (fast && !(pat & 0x8000)) {
+				e_sub_icount(cyc);
+				mc[i] += cyc;
+				M_CHK();
+				S_CHK_MISS();
+				e_patch(fdone);
+				hf = 0;
+			} else if (pat & 0x8000) {
+				if (fast)
+					e_patch(fdone);
 				// (R15 loaded, the whole word: archRev 5's bit 0 enters Thumb; 2 more cycles; the interrupt test with
 				// the new pc; the block ends, going on in the new pc's block when there is one: e_ind)
 				if (c->arch5) {
@@ -958,6 +1365,72 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 			}
 			e_sub_icount(3);
 			mc[i] += 3;
+			if (loop && i == loop - 1) {
+				// (the loop's branch: back to the head while the first stretch's cycles are left (the entry's check),
+				// the slots that differ from the head's put back and loaded again; else out as any branch)
+				chk_at[nchk] = s_jn;
+				chk_s[nchk++] = 0;
+				E(0xe3550000u);   // cmp r5, #left
+				const unsigned ex = e_bcond(0xd);   // ble
+				// (a register the head has in another slot moves there: it is dirty there too when written in the
+				// loop; one the head does not have is put back when dirty; the rest loaded. The moves in an order that
+				// reads each slot before it is overwritten, a cycle broken through r0)
+				int src[RC_N];   // (per slot: the slot its head register comes from, -1 memory, -2 nothing to do)
+				for (int k = 0; k < s_rc_n; k++) {
+					src[k] = -2;
+					if (s_rc_g[k] == head_g[k])
+						continue;
+					int inhead = 0;
+					for (int j = 0; j < s_rc_n; j++)
+						inhead |= s_rc_g[k] >= 0 && head_g[j] == s_rc_g[k];
+					if (s_rc_g[k] >= 0 && !inhead && (s_rc_dirty & (1u << k)))
+						e_str((int)rc_h(k), OFS_R(s_rc_g[k]));
+					if (head_g[k] < 0)
+						continue;
+					src[k] = -1;
+					for (int j = 0; j < s_rc_n; j++)
+						if (s_rc_g[j] == head_g[k])
+							src[k] = j;
+				}
+				uint32_t src_h[RC_N];
+				for (int k = 0; k < s_rc_n; k++)
+					src_h[k] = src[k] >= 0 ? rc_h(src[k]) : 0;
+				for (int left_n = s_rc_n; left_n > 0;) {
+					int did = 0;
+					for (int k = 0; k < s_rc_n; k++) {
+						if (src[k] < 0)
+							continue;
+						int read_later = 0;   // (slot k still the source of a move not done)
+						for (int j = 0; j < s_rc_n; j++)
+							read_later |= j != k && src[j] >= 0 && src_h[j] == rc_h(k);
+						if (read_later)
+							continue;
+						E(0xe1a00000u | rc_h(k) << 12 | src_h[k]);   // mov hk, hsrc
+						src[k] = -2;
+						did = 1;
+					}
+					left_n = 0;
+					for (int k = 0; k < s_rc_n; k++)
+						left_n += src[k] >= 0;
+					if (left_n && !did) {   // (a cycle: one source through r0)
+						for (int k = 0; k < s_rc_n; k++)
+							if (src[k] >= 0) {
+								E(0xe1a00000u | src_h[k]);   // mov r0, hsrc
+								const uint32_t old = src_h[k];
+								for (int j = 0; j < s_rc_n; j++)
+									if (src[j] >= 0 && src_h[j] == old)
+										src_h[j] = 0;
+								break;
+							}
+					}
+				}
+				for (int k = 0; k < s_rc_n; k++)
+					if (src[k] == -1)
+						e_ldr((int)rc_h(k), OFS_R(head_g[k]));
+				E(0xea000000u | ((loop_at - s_jn - 2) & 0x00ffffffu));   // b head
+				e_patch(ex);
+				rc_store_dirty();   // (the not-taken way puts them back too: the end below)
+			}
 			e_chain(p + 8 + off, p);   // (returned: the branch's pc, for the idle check)
 			end = 1;   // (a conditional one too, after its not-taken path: one basic block a block)
 		} else if (kind == JK_BX) {
@@ -1004,18 +1477,38 @@ static jit_block_fn jit_build(arm7_t *c, uint32_t pc)
 			break;
 		}
 		if (i == JIT_MAX_INSNS - 1) {
+			if (pic)
+				e_sub_icount(pic);
+			pic = 0;
 			rc_flush();
 			e_exit(p + 4);
 		}
 	}
+	// the unconditional accesses' miss ways (jit_cold)
+	for (unsigned k = 0; k < s_ncold; k++) {
+		const struct jit_cold *o = &s_cold[k];
+		const uint32_t p = o->p;   // (M_CHK, S_CHK_MISS: the instruction's)
+		const int i = o->i;
+		memcpy(s_rc_g, o->rc_g, sizeof(s_rc_g));
+		s_rc_dirty = o->rc_dirty;
+		s_ipc = p;
+		e_patch(o->miss);
+		e_access2_miss(o->load, o->size, o->ar, o->vr, o->dst, o->post, o->npost, o->pend);
+		e_sub_icount(o->cyc);
+		M_CHK();
+		S_CHK_MISS();
+		E(0xe2855000u | (o->pend + o->cyc));   // add r5, r5, #(pic + cycles)
+		E(0xea000000u | ((o->back - s_jn - 2) & 0x00ffffffu));   // b back
+	}
 #undef A_CHK
+#undef M_CHK
+#undef S_CHK_MISS
+#undef E_ACC
 	for (unsigned k = 0; k < nchk; k++) {   // (r5 > left: no instruction of the stretch but its last ends the slice)
 		unsigned left = 0;
 		for (unsigned j = chk_s[k]; j + 1 < n && !checked[j]; j++)
 			left += mc[j];
-		if (left > 0xffff)
-			left = 0xffff;
-		s_jbuf[chk_at[k]] |= (left & 0xf000u) << 4 | (left & 0xfffu);
+		s_jbuf[chk_at[k]] |= imm_ceil(left);
 	}
 	e_patch(entry_b);
 	E(0xe3a00001u);   // mov r0, #1 (not run)
@@ -1045,6 +1538,8 @@ static jit_block_fn jit_build_thumb(arm7_t *c, uint32_t pc)
 	const uint8_t *page = page_r(c, pc);
 	if (!page || page_w(c, pc))
 		return NULL;
+	s_rc_n = 5;
+	s_use_n = 0;
 	e_begin();
 	rc_reset();
 	// (the slice's end: a block runs only when icount covers all of it but its last instruction, else 1 is returned and
@@ -1403,6 +1898,8 @@ static jit_block_fn jit_lookup(arm7_t *c, uint32_t pc, int build)
 	// (made at the second time the flow comes here: code run once, a game's start-up or a round's set-up, is cheaper
 	// interpreted than translated; a burst of a thousand new blocks took a frame of 50 ms on the Vita)
 	uint32_t *seen = &s_jseen[(pc ^ (pc >> 13)) & (JIT_SEEN - 1)];
+	if (*seen == ~pc)   // (no block could be made here: a page of code and data written often, ...)
+		return NULL;
 	if (*seen != pc + 1) {
 		*seen = pc + 1;
 		return NULL;
@@ -1415,7 +1912,8 @@ static jit_block_fn jit_lookup(arm7_t *c, uint32_t pc, int build)
 		const unsigned w = s_jnext[i]++ & 3;
 		s_jtab[i][w].pc = pc;
 		s_jtab[i][w].fn = f;
-	}
+	} else
+		*seen = ~pc;   // (not tried again: hapytour's IRQ code at 0x13c was tried every frame)
 	return f;
 }
 

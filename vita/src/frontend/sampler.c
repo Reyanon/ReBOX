@@ -112,18 +112,48 @@ static void report(const unsigned *n, unsigned total, uint64_t us)
 	RBX_LOG("%s", line);
 }
 
+// (the frame being sampled: its own counts; at its end the emulation thread says how long it took, a slow one is logged)
+static volatile unsigned s_fgen, s_femu, s_fno;
+void rbx_sampler_frame(unsigned emu_us)
+{
+	s_femu = emu_us;
+	s_fgen++;
+}
+static void frame_report(const unsigned *n, unsigned total, unsigned emu_us)
+{
+	char line[480];
+	int len = snprintf(line, sizeof(line), "profslow: f%u emu %.1f ms, n %u:", s_fno, emu_us / 1000.0, total);
+	for (int i = 0; i <= RBX_PROF_IDS && len < (int)sizeof(line) - 24; i++)
+		if (n[i] * 20u >= total && n[i]) {   // (5% or more)
+			const char *nm = i < RBX_PROF_IDS ? rbx_prof_get_name((unsigned)i) : "?";
+			len += snprintf(line + len, sizeof(line) - len, " %s %u", nm[0] ? nm : "?", n[i]);
+		}
+	RBX_LOG("%s", line);
+}
+
 static int sampler_thread(SceSize args, void *argp)
 {
 	(void)args;
 	(void)argp;
 	unsigned n[RBX_PROF_IDS + 1];
-	unsigned total = 0;
+	static unsigned fn[RBX_PROF_IDS + 1];
+	unsigned total = 0, ftotal = 0, gen = s_fgen;
 	memset(n, 0, sizeof(n));
 	uint64_t t0 = rbx_time_us();
 	while (s_run) {
 		sceKernelDelayThread(PERIOD_US);
 		const unsigned a = rbx_prof_cur;
 		n[a < RBX_PROF_IDS ? a : RBX_PROF_IDS]++;
+		if (gen != s_fgen) {   // (a frame ended since the last sample: its counts, logged when it was slow)
+			gen = s_fgen;
+			s_fno++;
+			if (s_femu > 20000 && ftotal)
+				frame_report(fn, ftotal, s_femu);
+			memset(fn, 0, sizeof(fn));
+			ftotal = 0;
+		}
+		fn[a < RBX_PROF_IDS ? a : RBX_PROF_IDS]++;
+		ftotal++;
 		if (rbx_prof_pc_on) {
 			if (s_jit_id == -2) {
 				s_jit_id = -1;
@@ -193,5 +223,6 @@ void rbx_sampler_stop(void)
 void rbx_sampler_start(void) {}
 void rbx_sampler_stop(void) {}
 void rbx_sampler_watch(int uid) { (void)uid; }
+void rbx_sampler_frame(unsigned emu_us) { (void)emu_us; }
 
 #endif

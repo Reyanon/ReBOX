@@ -32,8 +32,9 @@
 #define SCREEN_H 544
 // the render thread's ring: shown n - depth, drawing n - 1 and n, and the GPU may read up to two swaps late. With the
 // frame buffer (ADR-195) the emulation is one more frame ahead of what is drawn: frame n + 1 may be rendering while
-// n - depth - 1 is still read, so 8 (was 4)
-#define NTEX     8
+// n - depth - 1 is still read, so 8 (was 4). ADR-595: the frame buffer's queue up to 3 frames (pdepth), each one more
+// frame posted but not drawn yet: 8 + 2
+#define NTEX     10
 
 #define RENDER_PRIORITY   80
 #define RENDER_STACK_SIZE (256 * 1024)

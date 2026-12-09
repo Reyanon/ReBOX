@@ -256,7 +256,12 @@ void qs1000_set_irq(qs1000_t *q, int state) { mcs51_set_input(&q->cpu, MCS51_INT
 
 int qs1000_state(qs1000_t *q, void *ctx, int load)
 {
-	(void)load;
+	if (load) {   // (the CPU's state replaced: no cycles kept at an orbit, the orbits seen before it no longer hold)
+		q->cpu.orb_park = 0;
+		q->cpu.orb_ev++;
+		q->cpu.orb_dirty = 1;
+	} else
+		mcs51_settle(&q->cpu);
 	if (rbx_state_io(ctx, "qs1000", &q->st, sizeof(q->st)) || rbx_state_io(ctx, "qs1kcpu", &q->cpu.st, sizeof(q->cpu.st)) ||
 	    rbx_state_io(ctx, "qs1kcp2", &q->cpu.st2, sizeof(q->cpu.st2)) ||
 	    rbx_state_io(ctx, "qs1kuar", &q->cpu.uart, sizeof(q->cpu.uart)))

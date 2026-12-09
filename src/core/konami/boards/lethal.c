@@ -221,8 +221,9 @@ static void k54000_w(int r, uint8_t v)
 }
 
 // ---- the light guns (guns_r, gunsaux_r) ----
-static int gun_x(int p) { return (int)rbx_port_read(s_light[2 * p]) * 287 / 0xff + 16; }
-static int gun_y(int p) { return (int)rbx_port_read(s_light[2 * p + 1]) * 223 / 0xff + 10; }
+// (the ports' 8 bits: rbx_port_read gives the undefined bits set)
+static int gun_x(int p) { return (int)(rbx_port_read(s_light[2 * p]) & 0xff) * 287 / 0xff + 16; }
+static int gun_y(int p) { return (int)(rbx_port_read(s_light[2 * p + 1]) & 0xff) * 223 / 0xff + 10; }
 static uint8_t guns_r(int offset)
 {
 	const int p = offset >> 1;

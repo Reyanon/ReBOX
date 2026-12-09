@@ -134,8 +134,8 @@ static void scroll_w(int t, int off, uint16_t d, uint16_t mask)
 static uint16_t ip_select_r(void)
 {
 	switch (b.ip_select & 3) {
-	case 0: return port16(s_port_in[6]);   // the wheel
-	case 3: return s_kind == K_BIGRUN ? port16(s_port_pedal) : 0xffff;
+	case 0: return port16(s_port_in[6]) & 0xff;   // the wheel (its 8 bits, MAME's read)
+	case 3: return s_kind == K_BIGRUN ? port16(s_port_pedal) & 0xff : 0xffff;
 	default: return 0xffff;
 	}
 }

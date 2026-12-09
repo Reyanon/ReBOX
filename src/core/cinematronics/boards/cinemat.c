@@ -625,7 +625,7 @@ static uint8_t joystick_r(void *u)
 	(void)u;
 	const int xval = (int16_t)(s_cpu.X << 4) >> 4;
 	const int port = b.mux_select ? s_port_ax : s_port_ay;
-	const int v = port >= 0 ? (int)rbx_port_read(port) : 0;
+	const int v = port >= 0 ? (int)(rbx_port_read(port) & 0xfff) : 0;   // (the field's 12 bits, MAME's read)
 	return (v - xval) < 0x800;
 }
 

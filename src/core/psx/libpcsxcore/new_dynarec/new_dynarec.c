@@ -768,6 +768,24 @@ void new_dyna_clear_cache(void *start, void *end)
   clear_cache_arm64(start, end);
   #else
   __clear_cache(start, end);
+  { // ReBOX (diagnostics, RBX_S12_SYNCDIAG on the ARM harness): the syncs, and the span the Vita's compiler thread
+    // would leave the emulation thread to sync again (the union of its writes during one compile)
+    extern struct rbx_syncd_t rbx_syncd;
+    if (rbx_syncd.on && (u_char *)start < (u_char *)NDRC_WRITE_OFFSET(&ndrc->tramp)) { // (the Vita: tramp apart)
+      rbx_syncd.calls++;
+      rbx_syncd.bytes += len;
+      if (len > rbx_syncd.smax)
+        rbx_syncd.smax = len;
+      if (len > 16384)
+        rbx_syncd.sbig++;
+      if (!rbx_syncd.u0 || (uintptr_t)start < rbx_syncd.u0)
+        rbx_syncd.u0 = (uintptr_t)start;
+      if ((uintptr_t)end > rbx_syncd.u1)
+        rbx_syncd.u1 = (uintptr_t)end;
+      void rs12_dr_add_diag(void *start, void *end);
+      rs12_dr_add_diag(start, end);
+    }
+  }
   #endif
   (void)len;
 #endif
@@ -777,6 +795,87 @@ static void start_tcache_write(void *start, void *end)
 {
   mprotect_w_x(start, end, 0);
 }
+
+#if defined(NDRC_THREAD) || defined(__arm__)
+// ReBOX (ADR-602): the compiler thread's writes as ranges, for the emulation thread to sync again (clear_local_cache).
+// One min..max range (as before) spanned megabytes once the cache had wrapped: a block's reserve expires the oldest
+// blocks and unlinks the jumps into them from blocks anywhere in the cache, and the emulation thread then synced the
+// whole span (~10 us per KB: 1-5 ms a sync on the device, 100-460 ms frames while a new opponent's code loads)
+#define RS12_DR_MAX 1024
+static uintptr_t rs12_dr[RS12_DR_MAX][2];
+static int rs12_dr_n, rs12_dr_over;
+int rs12_emu_sync_ranges = 1;            // RBX_S12_EMUSYNC (psxdrv.c): 0 = the one min..max range as before
+volatile uint32_t rs12_emu_sync_bytes_kb; // (diagnostics: KB the emulation thread synced, and its largest call)
+volatile uint32_t rs12_emu_sync_max;
+volatile uint32_t rs12_emu_sync_over;     // (the list overflowed: the min..max range)
+static void rs12_dr_add(void *start, void *end)
+{
+  const uintptr_t a = (uintptr_t)start, b = (uintptr_t)end;
+  int i;
+  // (the recent ranges: a block follows the one before, a cluster of unlinks the one before)
+  for (i = rs12_dr_n - 1; i >= 0 && i >= rs12_dr_n - 8; i--)
+    if (a <= rs12_dr[i][1] + 512 && rs12_dr[i][0] <= b + 512) {
+      if (a < rs12_dr[i][0]) rs12_dr[i][0] = a;
+      if (b > rs12_dr[i][1]) rs12_dr[i][1] = b;
+      return;
+    }
+  if (rs12_dr_n == RS12_DR_MAX) {
+    rs12_dr_over = 1;
+    return;
+  }
+  rs12_dr[rs12_dr_n][0] = a;
+  rs12_dr[rs12_dr_n][1] = b;
+  rs12_dr_n++;
+}
+static int rs12_dr_cmp(const void *x, const void *y)
+{
+  const uintptr_t a = *(const uintptr_t *)x, b = *(const uintptr_t *)y;
+  return a < b ? -1 : a > b;
+}
+static int rs12_emu_sync_dry; // (the ARM harness's RBX_S12_SYNCDIAG: counted, not synced)
+static void rs12_emu_sync(void *start, void *end)
+{
+  const uint32_t len = (uint32_t)((char *)end - (char *)start);
+  rs12_emu_sync_bytes_kb += (len + 1023) >> 10;
+  if (len > rs12_emu_sync_max)
+    rs12_emu_sync_max = len;
+  if (!rs12_emu_sync_dry)
+    new_dyna_clear_cache(start, end);
+}
+// emulation thread, the compiler thread done (busy_addr ~0): sync what it wrote (emu_if.c clear_local_cache)
+void ndrc_sync_compiler_writes(void)
+{
+  int i, n = rs12_dr_n;
+  if (!rs12_emu_sync_ranges || rs12_dr_over || !n) {
+    if (rs12_dr_over)
+      rs12_emu_sync_over++;
+    if (ndrc_g.thread.dirty_start)
+      rs12_emu_sync(ndrc_g.thread.dirty_start, ndrc_g.thread.dirty_end);
+  }
+  else {
+    qsort(rs12_dr, n, sizeof(rs12_dr[0]), rs12_dr_cmp);
+    for (i = 0; i < n; ) {
+      uintptr_t s = rs12_dr[i][0], e = rs12_dr[i][1];
+      // (ranges up to 512 bytes apart cost less in one call than in two)
+      for (i++; i < n && rs12_dr[i][0] <= e + 512; i++)
+        if (rs12_dr[i][1] > e)
+          e = rs12_dr[i][1];
+      rs12_emu_sync((void *)s, (void *)e);
+    }
+  }
+  rs12_dr_n = rs12_dr_over = 0;
+}
+#ifndef NDRC_THREAD
+// (the ARM harness, RBX_S12_SYNCDIAG: the ranges a compile wrote, and what the Vita's emulation thread would sync)
+void rs12_dr_add_diag(void *start, void *end) { rs12_dr_add(start, end); }
+void rs12_dr_reset_diag(void) { rs12_dr_n = rs12_dr_over = 0; }
+void rs12_dr_flush_diag(void)
+{
+  rs12_emu_sync_dry = 1;
+  ndrc_sync_compiler_writes();
+}
+#endif
+#endif
 
 static void end_tcache_write(void *start, void *end, int clear_cache)
 {
@@ -795,6 +894,7 @@ static void end_tcache_write(void *start, void *end, int clear_cache)
     ndrc_g.thread.dirty_start = start;
   if ((size_t)ndrc_g.thread.dirty_end < (size_t)end)
     ndrc_g.thread.dirty_end = end;
+  rs12_dr_add(start, end);
   }
 #endif
   if (clear_cache)
@@ -805,12 +905,20 @@ static void end_tcache_write(void *start, void *end, int clear_cache)
 
 static noinline void clear_tcache_space(uintptr_t tc_base, u_int max_space);
 
+#ifndef VITA
+// ReBOX (diagnostics, the ARM harness's RBX_S12_TCLIMIT=<KB>): a smaller cache, to wrap it as a long session does
+unsigned int rbx_tc_limit;
+#define RBX_TC_SIZE (rbx_tc_limit ? rbx_tc_limit : sizeof(ndrc->translation_cache))
+#else
+#define RBX_TC_SIZE sizeof(ndrc->translation_cache)
+#endif
+
 static void *start_tcache_write_reserve(u_int max_space)
 {
   u_char *tc_base = ndrc->translation_cache;
   u_char *end = out + max_space;
   assert(sizeof(ndrc->translation_cache) > max_space);
-  if (end > tc_base + sizeof(ndrc->translation_cache)) {
+  if (end > tc_base + RBX_TC_SIZE) {
     clear_tcache_space(out - tc_base, end - out);
     out = ndrc->translation_cache;
     end = out + max_space;
@@ -818,14 +926,15 @@ static void *start_tcache_write_reserve(u_int max_space)
 #ifdef VITA
     { extern volatile uint32_t rs12_ndrc_wraps; rs12_ndrc_wraps++; }
 #endif
+    rbx_syncd.wraps++;
   }
   // we do a bit more than requested to avoid large jump and lots of
   // expirations the moment we wrap
   assert(TARGET_SIZE_2 >= MAX_OUTPUT_BLOCK_SIZE_SHIFT);
   max_space += (end - tc_base) >> (TARGET_SIZE_2 - MAX_OUTPUT_BLOCK_SIZE_SHIFT);
   clear_tcache_space(out - tc_base, max_space);
-  if (out - tc_base + max_space > sizeof(ndrc->translation_cache)) {
-    u_int wrapped = out - tc_base + max_space - sizeof(ndrc->translation_cache);
+  if (out - tc_base + max_space > RBX_TC_SIZE) {
+    u_int wrapped = out - tc_base + max_space - RBX_TC_SIZE;
     clear_tcache_space(0, wrapped);
   }
   // align
@@ -1347,6 +1456,11 @@ static void noinline *get_addr(struct ht_entry *ht, const u_int vaddr,
   extern uint64_t rbx_ndrc_prof_ns;
   extern uint32_t rbx_ndrc_prof_blocks;
   int r;
+  rbx_syncd.u0 = rbx_syncd.u1 = 0;
+  if (rbx_syncd.on) {
+    void rs12_dr_reset_diag(void);
+    rs12_dr_reset_diag();
+  }
   if (rbx_ndrc_prof || rbx_ndrc_time) {
     struct timespec ts0, ts1;
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts0);
@@ -1357,6 +1471,17 @@ static void noinline *get_addr(struct ht_entry *ht, const u_int vaddr,
     rbx_ndrc_mon.compile_ns += ns;
   } else
     r = new_recompile_block(vaddr);
+  if (rbx_syncd.on && rbx_syncd.u0) {
+    const unsigned span = (unsigned)(rbx_syncd.u1 - rbx_syncd.u0);
+    rbx_syncd.unions++;
+    rbx_syncd.ubytes += span;
+    if (span > rbx_syncd.umax)
+      rbx_syncd.umax = span;
+    if (span > 65536)
+      rbx_syncd.big++;
+    void rs12_dr_flush_diag(void);
+    rs12_dr_flush_diag();
+  }
   rbx_ndrc_prof_blocks++;
   rbx_ndrc_mon.blocks++;
 #endif
@@ -2101,6 +2226,7 @@ uint32_t rbx_ndrc_prof_inv_clear;   // unchanged; inv_clear = of the invalidated
 // clock on the Vita's compiler thread), blocks invalidated, of them by Clear(), dirty blocks restored unchanged,
 // blocks left valid by an unchanged Clear() (Vita) (struct rbx_ndrc_mon_t: new_dynarec.h)
 struct rbx_ndrc_mon_t rbx_ndrc_mon;
+struct rbx_syncd_t rbx_syncd;
 int rbx_ndrc_time; // (psxdrv.c: time each compile on the hosts for the spike line)
 // ReBOX (ADR-563): RAM pages (4 KB, 8 MB with the mirrors) where a store or a Clear() invalidated blocks, and a count
 // of such blocks; read and cleared by the warm list (emu_if.c)

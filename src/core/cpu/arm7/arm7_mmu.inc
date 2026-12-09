@@ -129,7 +129,7 @@ static void mmu_flush(arm7_t *c)
 	for (int k = 0; k < MMU_TC_N; k++)
 		c->mmu->tc[k].tag = 0xffffffffu;
 	for (int k = 0; k < ARM7_TLB_N; k++)   // (the translated code's page cache)
-		c->tlb_r[k].tag = c->tlb_w[k].tag = 0xffffffffu;
+		c->tlb[k].r.tag = c->tlb[k].w.tag = 0xffffffffu;
 }
 
 // MAME get_fault_from_permissions for the given mode class (user = USR mode): 0 or the fault status
@@ -410,7 +410,7 @@ __attribute__((unused)) static int mmu_code_mark(arm7_t *c, uint32_t va)
 				if (c->l2[b].w[pg] == pw)
 					c->l2[b].w[pg] = NULL;
 		for (int k = 0; k < ARM7_TLB_N; k++)
-			c->tlb_w[k].tag = 0xffffffffu;
+			c->tlb[k].w.tag = 0xffffffffu;
 	}
 	return 1;
 }
@@ -492,7 +492,7 @@ static void mmu_sync(arm7_t *c)
 			s_mmu_cpu = NULL;
 		c->mmu_gen++;
 		for (int k = 0; k < ARM7_TLB_N; k++)
-			c->tlb_r[k].tag = c->tlb_w[k].tag = 0xffffffffu;
+			c->tlb[k].r.tag = c->tlb[k].w.tag = 0xffffffffu;
 	}
 	// (inside arm7_run: the slice goes on in the other loop, arm7_run's mmu_switch)
 	if (c->running && !c->mmu_switch) {

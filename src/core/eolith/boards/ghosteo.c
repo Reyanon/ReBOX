@@ -65,14 +65,17 @@ static int s_qq_lines;
 static int32_t s_qq_l[QQ_OUT], s_qq_r_out[QQ_OUT];
 static int s_qq_n;
 
+static uint32_t s_qq_us, s_qq_prev, s_qq_max;   // (the sound worker's time, its most in a frame: stat_line)
 static void qq_job(void)
 {
 	static int32_t l[256], r[256];
+	const uint64_t t0 = rbx_clock_us();
 	unsigned rd = s_qq_r;
 	const unsigned w = __atomic_load_n(&s_qq_w, __ATOMIC_ACQUIRE);
 	for (; rd != w; rd++) {
 		const qq_op *o = &s_qq[rd % QQ_N];
 		if (o->kind == QQ_LATCH) {   // (generic_latch_8: the data, the pending line to the QS1000's IRQ)
+			mcs51_settle(&s_qs.cpu);   // (the cycles kept at an idle orbit run first)
 			s_st.latch = (uint32_t)o->a;
 			s_st.latch_pending = 1;
 			qs1000_set_irq(&s_qs, 1);
@@ -89,6 +92,7 @@ static void qq_job(void)
 		}
 	}
 	__atomic_store_n(&s_qq_r, rd, __ATOMIC_RELEASE);
+	s_qq_us += (uint32_t)(rbx_clock_us() - t0);
 }
 
 static void qq_put(int kind, int a, int b)
@@ -541,6 +545,11 @@ static int gh_init(const rbx_game *g)
 	s_qs.p1_in = qs_p1_in;
 	s_qs.p3_out = qs_p3_out;
 	s_qs.xdata_r = qs_xdata_r;
+	// (the program waits by scanning its 16 channels, a round of ~500 machine cycles, longer than a line's 127: the
+	// rounds taken across the lines (exact); P0 / P2 lead nowhere outside, the scan writes P2 and reads the RAM)
+	s_qs.cpu.orb_slices = 1;
+	s_qs.cpu.port_local = 0x05;
+	s_qs.cpu.xdata_r_pure = 1;   // (its RAM below 0x100, the program ROM's bank above: the bank set through P3)
 	s_port[0] = rbx_port_find("10000000");
 	s_port[1] = rbx_port_find("10100000");
 	s_port[2] = rbx_port_find("10200000");
@@ -554,6 +563,9 @@ static int gh_init(const rbx_game *g)
 	s_qq_w = s_qq_r = 0;
 	s_qq_n = s_qq_lines = 0;
 	rbx_aux_set_job(qq_job);
+	// (a job every 8 lines, ~0.5 ms apart: the worker looks for the next one this long before sleeping, a sleep's
+	// wake-up being ~0.1 ms on the Vita — the device's frames that waited ~7 ms for it with ~4 ms of its work a frame)
+	rbx_aux_set_spin(600);
 	s_spins = 0;
 	gh_reset();
 	return 0;
@@ -601,9 +613,10 @@ static void stat_line(void)
 	uint32_t n[A7C_N];
 	memcpy(n, arm7_count, sizeof(n));
 	memset(arm7_count, 0, sizeof(arm7_count));
-	rbx_log("ghosteo 60f: disp %u noblk %u notrun %u interp %u jinterp %u slow %u walk %u drop %u builds %u (%u us) spins %u flush %u",
-	        n[A7C_DISP], n[A7C_NOBLK], n[A7C_NOTRUN], n[A7C_INTERP], n[A7C_JINTERP], n[A7C_SLOW], n[A7C_WALK],
-	        n[A7C_DROP], builds, us, (unsigned)(s_spins - spins0), (unsigned)(s_arm->mmu_gen - gen0));
+	rbx_log("ghosteo 60f: disp %u noblk %u notrun %u interp %u jinterp %u slow %u (no page %u) walk %u drop %u builds %u (%u us) spins %u flush %u qs %u us (frame max %u)",
+	        n[A7C_DISP], n[A7C_NOBLK], n[A7C_NOTRUN], n[A7C_INTERP], n[A7C_JINTERP], n[A7C_SLOW], n[A7C_NOPAGE], n[A7C_WALK],
+	        n[A7C_DROP], builds, us, (unsigned)(s_spins - spins0), (unsigned)(s_arm->mmu_gen - gen0), s_qq_us, s_qq_max);
+	s_qq_us = s_qq_prev = s_qq_max = 0;
 	spins0 = s_spins;
 	gen0 = s_arm->mmu_gen;
 }
@@ -613,9 +626,19 @@ static void gh_frame(void)
 	// one frame: from this VBLANK start to the next (the LCD's frame period), the sound in LINES steps
 	const int64_t vb0 = s_soc.st.vblank_start_ps;
 	const int64_t fp = s_soc.st.frame_ps;
+	// (line i's end vb0 + fp * (i + 1) / LINES, stepped: fp / LINES and its remainder; a quotient in ps past 2^31 is
+	// a 64-bit division call on the Vita)
+	const int64_t lq = fp / LINES, lr = fp - lq * LINES;
+	int64_t end = vb0, rem = 0;
 	for (int i = 0; i < LINES; i++) {
+		end += lq;
+		rem += lr;
+		if (rem >= LINES) {
+			end++;
+			rem -= LINES;
+		}
 		rbx_prof_set(GH_PA_MAIN);
-		s3c2410_run_to(&s_soc, vb0 + rbx_div64(fp * (i + 1), LINES));
+		s3c2410_run_to(&s_soc, end);
 		rbx_prof_set(GH_PA_SND);
 		snd_line();
 		if (s_soc.st.vblank_start_ps != vb0)
@@ -626,6 +649,9 @@ static void gh_frame(void)
 		s3c2410_run_to(&s_soc, s3c2410_next_vblank(&s_soc));
 	rbx_prof_set(GH_PA_SND);
 	qq_drain();
+	if (s_qq_us - s_qq_prev > s_qq_max)
+		s_qq_max = s_qq_us - s_qq_prev;
+	s_qq_prev = s_qq_us;
 	rbx_prof_set(GH_PA_CAPTURE);
 	vblank_capture();
 	rbx_prof_set(RBX_PA_DRIVER);
@@ -651,13 +677,9 @@ static int gh_state(void *ctx, int load)
 
 static int gh_save(void *ctx) { return gh_state(ctx, 0); }
 static int gh_load(void *ctx) { return gh_state(ctx, 1); }
-// (user 12-07: the board waits for the next release, not fast enough yet on the Vita — its games are not listed;
-// RBX_GHOSTEO=1 shows them while it is worked on)
-static int gh_supported(const char *machine)
-{
-	const char *e = getenv("RBX_GHOSTEO");
-	return e && atoi(e) && !strncmp(machine, "bballoon", 8);
-}
+// (the "bballoon" machine: BnB Arcade and Happy Tour; touryuu's mahjong machine is left out. Hidden 12-07 until it ran
+// at 60 fps on the Vita, listed again for 1.1.0)
+static int gh_supported(const char *machine) { return !strncmp(machine, "bballoon", 8); }
 
 const rbx_driver rbx_drv_ghosteo = { "Eolith Ghost", gh_init, gh_exit, gh_reset, gh_frame, gh_save, gh_load,
                                      gh_supported, gh_render, NULL };

@@ -292,9 +292,9 @@ static uint16_t sysregs_r(int off)
 {
 	switch (off) {
 	case 0x00 / 2:
-		return (uint16_t)(rbx_port_read(s_port_p[0]) | rbx_port_read(s_port_p[2]) << 8);
+		return (uint16_t)((rbx_port_read(s_port_p[0]) & 0xff) | (rbx_port_read(s_port_p[2]) & 0xff) << 8);
 	case 0x02 / 2:
-		return (uint16_t)(rbx_port_read(s_port_p[1]) | rbx_port_read(s_port_p[3]) << 8);
+		return (uint16_t)((rbx_port_read(s_port_p[1]) & 0xff) | (rbx_port_read(s_port_p[3]) & 0xff) << 8);
 	case 0x04 / 2: {
 		const uint32_t field_bit = r.single_screen ? 1 : (~r.frame & 1);
 		return (uint16_t)((rbx_port_read(s_port_sys) & 0xfdff) | field_bit << 9);

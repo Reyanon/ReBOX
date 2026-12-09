@@ -15,7 +15,8 @@
 #include "frontend/storelist.h"
 #include "frontend/threads.h"
 
-#define TS_API      "https://api.github.com/repos/Reyanon/ReBOX/releases?per_page=100"
+// (12-08: the themes' own repository, a release each; ReBOX's "theme" release stays for 1.0.0 and before)
+#define TS_API      "https://api.github.com/repos/Reyanon/ReBOX-themes/releases?per_page=100"
 #define TS_DIR      RBX_DATA_DIR "themes/"
 #define TS_CACHE    TS_DIR ".store/"       // (a name with a dot: not listed as a theme)
 #define TS_PER_PAGE 10

@@ -438,13 +438,13 @@ static uint16_t wheel_r(void)
 	const uint32_t dsw = rbx_port_read(s_port_dsw1);
 	if (s_m == M_GTMR2) {
 		switch (dsw & 0x1800) {
-		case 0x0000: return (uint16_t)rbx_port_read(s_port_wheel[0]);
+		case 0x0000: return (uint16_t)(rbx_port_read(s_port_wheel[0]) & 0xff);   // (the wheel's 8 bits, MAME's read)
 		case 0x1000: return (uint16_t)(rbx_port_read(s_port_wheel[1]) << 8);
 		case 0x0800: return (uint16_t)(rbx_port_read(s_port_wheel[2]) << 8);
 		default: return 0xffff;
 		}
 	}
-	return (uint16_t)rbx_port_read((dsw & 0x1000) ? s_port_wheel[1] : s_port_wheel[0]);
+	return (uint16_t)(rbx_port_read((dsw & 0x1000) ? s_port_wheel[1] : s_port_wheel[0]) & 0xff);
 }
 
 static uint16_t port16(int p) { return p >= 0 ? (uint16_t)rbx_port_read(p) : 0xffff; }

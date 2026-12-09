@@ -485,10 +485,10 @@ static int s_light[4];   // (le2: LIGHT0_X, LIGHT0_Y, LIGHT1_X, LIGHT1_Y)
 static uint16_t le2_gun_r(uint32_t a, int hi)   // (le2_gun_H_r at d44000, le2_gun_V_r at d44004)
 {
 	if (!(a & 4)) {
-		const int p1x = (int)rbx_port_read(s_light[0]) * 290 / 0xff + 20, p2x = (int)rbx_port_read(s_light[2]) * 290 / 0xff + 20;
+		const int p1x = (int)(rbx_port_read(s_light[0]) & 0xff) * 290 / 0xff + 20, p2x = (int)(rbx_port_read(s_light[2]) & 0xff) * 290 / 0xff + 20;
 		return (uint16_t)(hi ? p1x : p2x);
 	}
-	int p1y = (int)rbx_port_read(s_light[1]) * 224 / 0xff, p2y = (int)rbx_port_read(s_light[3]) * 224 / 0xff;
+	int p1y = (int)(rbx_port_read(s_light[1]) & 0xff) * 224 / 0xff, p2y = (int)(rbx_port_read(s_light[3]) & 0xff) * 224 / 0xff;
 	if (p1y >= 0xdf) p1y = 0;   // (off the bottom reloads too)
 	if (p2y >= 0xdf) p2y = 0;
 	return (uint16_t)(hi ? p1y : p2y);

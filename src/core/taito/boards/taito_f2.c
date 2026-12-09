@@ -576,7 +576,7 @@ static uint16_t dev16_read(const range_t *r, int idx, uint32_t a)
 	}
 	case D_DIAL: {
 		int p = r->tag[6] == '2';
-		return (uint16_t)((rbx_port_read(s_range_port[idx]) & 0xff00) | (s_dial[p] & 0xff));
+		return (uint16_t)(s_dial[p] & 0xff);   // (PADDLE1 / 2: 8 bits, the high byte 0 as MAME reads it)
 	}
 	case D_MJDSW:
 		if (off == 0) return (uint16_t)((rbx_port_read(s_port_mjin[0]) & 0xff) << 8 | (rbx_port_read(s_port_mjdsw[0]) & 0xff));

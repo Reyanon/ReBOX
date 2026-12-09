@@ -75,6 +75,7 @@ volatile uint64_t rs12_gpu_split_join_us;   // renderer thread: waiting for / ru
 volatile uint32_t rs12_gpu_split_chunks, rs12_gpu_split_barriers;
 volatile uint32_t rs12_gpu_split_solos, rs12_gpu_split_stolen;
 volatile uint32_t rs12_gpu_split_mismatch;
+volatile uint32_t rs12_gpu_split_jmax_us;   // ReBOX: the longest join of a chunk since the log reset it
 volatile uint32_t rs12_gpu_split_ratio = 128; // top band share of the main scene, for the log
 static u16 split_cut_def[2] = { 128, 256 };   // band boundaries of new draw areas, /256
 
@@ -330,7 +331,12 @@ static int split_do_cmd_list(uint32_t *list, int count, uint32_t *ex_regs,
           all_ran = 0;
         }
       }
-      rs12_gpu_split_join_us += rs12_split_now_us() - t0 - ta;
+      {
+        const uint64_t jw = rs12_split_now_us() - t0 - ta;
+        rs12_gpu_split_join_us += jw;
+        if (jw > rs12_gpu_split_jmax_us) // (ReBOX ADR-598: the longest wait for the helpers, for the log)
+          rs12_gpu_split_jmax_us = (uint32_t)jw;
+      }
       if (all_ran && egpu.split_key && !egpu.split_solo) {
         uint64_t sum = 0;
         for (w = 0; w <= nw; w++)

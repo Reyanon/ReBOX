@@ -233,21 +233,58 @@ static void split_run(int w, uint32_t req, volatile uint64_t *busy)
 		sceKernelSignalSema(sw->fin, 1);
 }
 
+// ReBOX (ADR-598): a helper runs its band above the threads it shares its core with (CPU1: the ZN board worker and
+// the sound job at 80; CPU3: the recompiler at 0x49), and goes back below them SPLIT_BOOST_SPIN_US after its last band.
+// Below them for the whole band, one that started was often stopped for the other thread's whole job (several ms),
+// and the GPU thread waited for it at the chunk's end (join 4-6 ms a frame, bldyror2 fields). The spin after the band
+// (600 us, ADR-420: above the sound job it starved it) stays below them. rs12_split_boost = 0: as before (A/B)
+// ADR-599: the CPU3 helper is not raised any more. Above the recompiler (0x48 > 0x49) it starved it where code is
+// invalidated a lot (techromn scene changes, device: the emulation thread waiting for the compiler 1-4 s a second,
+// 5 fps). Only the CPU1 helper is raised, and only to 0x4F: below the recompiler (0x49, there when CPU3 is closed) and
+// the audio output (64), above the sound / board workers (80), which have a frame of slack (ADR-522)
+int rs12_split_boost = 1;   // (ADR-600: 2 always raised with a short spin, 1 raised while drawing, 0 off)
+#define SPLIT_BOOST_SPIN_US 40
+#define SPLIT_BOOST_PRIO1   0x4F // (CPU1: above the sound threads' 80, below the recompiler's 0x49 and the audio output's 64)
+volatile uint32_t rs12_split_boosts;   // (priority changes, for the log)
+
 static int split_worker_thread(SceSize args, void *argp)
 {
 	const int w = *(int *)argp;
 	split_worker *sw = &s_sw[w];
 	volatile uint64_t *busy = w == 0 ? &rs12_gpu_split_busy_us : &rs12_gpu_split_busy_c_us;
 	uint32_t seen = 0;
+	int boosted = 0;
 	(void)args;
 	for (;;) {
+		// (ADR-600) mode 2, the CPU1 helper: at 0x4F all the time (asleep too, so that a band's wake takes the core at
+		// once), spinning only SPLIT_BOOST_SPIN_US after a band. With mode 1 the helper woken for a band waited below the
+		// busy sound / board worker before it could take it; with the GPU thread behind (whole frames, 2-4 chunks a
+		// frame) the GPU thread took most of CPU1's bands back (device, full lines: st 1.4-2.0 a frame, B 2 ms, C 8-10)
+		const int mode = w == 0 ? rs12_split_boost : 0;
+		if (mode == 2 && !boosted) {
+			boosted = 1;
+			sceKernelChangeThreadPriority(0, SPLIT_BOOST_PRIO1);
+			rs12_split_boosts++;
+		} else if (mode != 2 && boosted && mode == 0) {   // (the next game turned it off)
+			boosted = 0;
+			sceKernelChangeThreadPriority(0, rs12_split_helper1_prio);
+		}
 		uint32_t req = split_load(&sw->req);
 		if (req == seen) {
 			const uint64_t t0 = sceKernelGetProcessTimeWide();
+			const uint64_t spin = mode == 2 ? SPLIT_BOOST_SPIN_US : SPLIT_WORKER_SPIN_US;
 			unsigned n = 0;
 			while ((req = split_load(&sw->req)) == seen) {
-				if ((++n & 63) == 0 && sceKernelGetProcessTimeWide() - t0 > SPLIT_WORKER_SPIN_US)
-					break;
+				if ((++n & 63) == 0) {
+					const uint64_t d = sceKernelGetProcessTimeWide() - t0;
+					if (mode == 1 && boosted && d > SPLIT_BOOST_SPIN_US) {   // (back below the core's other threads)
+						boosted = 0;
+						sceKernelChangeThreadPriority(0, rs12_split_helper1_prio);
+						rs12_split_boosts++;
+					}
+					if (d > spin)
+						break;
+				}
 			}
 			if (req == seen) {
 				sw->worker_sleeping = 1;
@@ -261,8 +298,14 @@ static int split_worker_thread(SceSize args, void *argp)
 			}
 		}
 		seen = req;
-		if (__sync_bool_compare_and_swap(&sw->claim, req - 1, req))
+		if (__sync_bool_compare_and_swap(&sw->claim, req - 1, req)) {
+			if (mode == 1 && !boosted) {
+				boosted = 1;
+				sceKernelChangeThreadPriority(0, SPLIT_BOOST_PRIO1);
+				rs12_split_boosts++;
+			}
 			split_run(w, req, busy);
+		}
 	}
 	return 0;
 }
@@ -294,8 +337,8 @@ int rs12_split_worker_start(int w, void (*job)(int), int cpu)
 	split_worker *sw = &s_sw[w];
 	sw->job = job;
 	if (s_sw_tid[w] > 0) { // (ReBOX: the helpers outlive the game; the next System 12 game uses them again)
-		if (w == 0)
-			sceKernelChangeThreadPriority(s_sw_tid[0], rs12_split_helper1_prio);
+		if (w == 0)   // (ADR-600: mode 2's thread raised itself once and stays so)
+			sceKernelChangeThreadPriority(s_sw_tid[0], rs12_split_boost == 2 ? SPLIT_BOOST_PRIO1 : rs12_split_helper1_prio);
 		return 1;
 	}
 	sw->go = sceKernelCreateSema("rs12_split_go", 0, 0, 1, NULL);

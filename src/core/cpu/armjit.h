@@ -26,6 +26,7 @@ typedef struct {
 	uint32_t *w;
 	unsigned n, cap;
 	int fail;
+	unsigned lbl;   // (the furthest word a branch was patched to: code after it may be entered there)
 } aj_buf;
 
 static inline void aj_put(aj_buf *b, uint32_t x)
@@ -126,6 +127,8 @@ static inline void aj_patch(aj_buf *b, unsigned at, unsigned to)
 {
 	if (at < b->n)
 		b->w[at] = (b->w[at] & 0xff000000u) | ((uint32_t)((int)to - (int)at - 2) & 0x00ffffffu);
+	if (to > b->lbl)
+		b->lbl = to;
 }
 static inline void aj_call(aj_buf *b, const void *f)
 {

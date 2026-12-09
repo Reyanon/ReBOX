@@ -80,10 +80,10 @@ struct arm7_s {
 	int arch5, tcm_use;
 	uint32_t cp15_itcm_reg, cp15_dtcm_reg;   // (archRev 5; saved by the driver)
 	int jit;   // (ReBOX: ARM code in read-only pages translated to host code: arm7_jit.inc; ARM hosts only)
-	// (the translated code's data pages, ARM7_TLB_N for reads and as many for writes, by the page's low bits: tag =
-	// address >> 10, host page; cleared by arm7_map)
-#define ARM7_TLB_N 128
-	struct { uint32_t tag; uint8_t *mem; } tlb_r[ARM7_TLB_N], tlb_w[ARM7_TLB_N];
+	// (the translated code's data pages, ARM7_TLB_N entries of one for reads and one for writes, by the page's low
+	// bits: tag = address >> 10, mem = the host page less the page's address; cleared by arm7_map)
+#define ARM7_TLB_N 512
+	struct arm7_tlb { struct { uint32_t tag; uint8_t *mem; } r, w; } tlb[ARM7_TLB_N];
 	uint32_t writes, idle_hits;
 	struct arm7_idle_head { uint32_t pc, cnt, valid, writes, cpsr, regs[16]; int32_t stamp; } idle[4];
 	int idle_next;
@@ -164,7 +164,7 @@ void arm7_jit_stats(uint32_t *builds, uint32_t *us);
 // block there, blocks not run (the slice's end near), instructions interpreted by arm7_run, by the translated code
 // (jit_interp), accesses off the translated code's page cache (the bus callbacks), MMU walks (the walk cache missed),
 // translated code thrown away
-enum { A7C_DISP, A7C_NOBLK, A7C_NOTRUN, A7C_INTERP, A7C_JINTERP, A7C_SLOW, A7C_WALK, A7C_DROP, A7C_N };
+enum { A7C_DISP, A7C_NOBLK, A7C_NOTRUN, A7C_INTERP, A7C_JINTERP, A7C_SLOW, A7C_WALK, A7C_DROP, A7C_NOPAGE, A7C_N };   // (NOPAGE: slow accesses with no page to cache: I/O, watched code)
 extern uint32_t arm7_count[A7C_N];
 // MAME eat_cycles: remove n clocks from the current slice (they count as used)
 void arm7_eat_cycles(arm7_t *c, int n);

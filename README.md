@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; version 1.0.0 &middot; <!--n:sets-->8097<!--/n--> sets, <!--n:drivers-->580<!--/n--> MAME drivers
+  MAME drivers ported to C &middot; version 1.1.0 &middot; <!--n:sets-->8099<!--/n--> sets, <!--n:drivers-->581<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -88,8 +88,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **<!--n:sets-->8097<!--/n--> sets**, parents and clones (<!--n:parents-->2395<!--/n--> parents), from
-the drivers of <!--n:drivers-->580<!--/n--> MAME source files: about <!--n:pct-->39<!--/n-->% of
+ReBOX runs **<!--n:sets-->8099<!--/n--> sets**, parents and clones (<!--n:parents-->2397<!--/n--> parents), from
+the drivers of <!--n:drivers-->581<!--/n--> MAME source files: about <!--n:pct-->39<!--/n-->% of
 the <!--n:working-->20554<!--/n--> arcade sets that work in MAME 0.289.
 
 Click a maker to open its boards. The columns:
@@ -482,11 +482,11 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Eolith</b> — 22 sets, 2 boards</summary>
+<details><summary><b>Eolith</b> — 24 sets, 3 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| Gradation 2D, 16-bit | 22 | 91% |
+| Gradation 2D, 16-bit | 24 | 92% |
 
 </details>
 
@@ -675,8 +675,8 @@ The app sets 444 MHz by itself, so an overclock plugin is not needed.
 
 ## 4. Download
 
-Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.0.0**, the first
-full release; the next releases are 1.1.0, 1.2.0, ..., with fixes between them numbered 1.1.1, 1.1.2, ...
+Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.1.0**; 1.0.0 was the first
+full release; the next releases are 1.2.0, 1.3.0, ..., with fixes between them numbered 1.1.1, 1.1.2, ...
 
 | File | Platform | Contents |
 |---|---|---|

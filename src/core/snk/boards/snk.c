@@ -145,7 +145,7 @@ static uint8_t in_r(int n)   // n: IN0..IN9, 10 DSW1, 11 DSW2
 			if (s_m == M_COUNTRYC)
 				v = rbx_port_read(s_port_tb[b.tb_sel * 2 + pl]);   // (countryc_trackball_x / y)
 			else if (s_port_rot[pl] >= 0) {
-				if (s_port_joymode >= 0 && rbx_port_read(s_port_joymode) != 1)
+				if (s_port_joymode >= 0 && (rbx_port_read(s_port_joymode) & 1) != 1)
 					v = 0xf0;
 				else
 					v = (uint32_t)gwar_rotary(pl) << 4;

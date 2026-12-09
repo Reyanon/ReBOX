@@ -41,6 +41,14 @@ struct rbx_ndrc_mon_t {
 	unsigned long long compile_ns;
 };
 extern struct rbx_ndrc_mon_t rbx_ndrc_mon;
+// ReBOX (diagnostics, the ARM harness's RBX_S12_SYNCDIAG): cache syncs, and per compile the span of what it wrote
+struct rbx_syncd_t {
+	int on;
+	unsigned int calls, unions, big, wraps, umax, smax, sbig;
+	unsigned long long bytes, ubytes;
+	unsigned long u0, u1;
+};
+extern struct rbx_syncd_t rbx_syncd;
 extern int rbx_ndrc_time;
 
 void new_dynarec_init(void);

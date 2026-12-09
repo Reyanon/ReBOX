@@ -301,6 +301,15 @@ static void sw_play(uint64_t f)
 	rbx_core_set_input(RBX_IN_P1_DOWN, on && f % 300 >= 150 && f % 300 < 170);
 	rbx_core_set_input(RBX_IN_P1_B1, f >= 160 && f % 16 < 6);
 	rbx_core_set_input(RBX_IN_P1_B2, on && f % 90 < 5);
+	if (s_sw.play == 2) {   // (play 2: charged shots, a button held 40-80 frames every 2.5 s: Fortress 2's turns)
+		const uint64_t t = f % 150, hold = 40 + (f / 200) % 3 * 20;
+		rbx_core_set_input(RBX_IN_P1_LEFT, 0);
+		rbx_core_set_input(RBX_IN_P1_RIGHT, 0);
+		rbx_core_set_input(RBX_IN_P1_DOWN, 0);
+		rbx_core_set_input(RBX_IN_P1_UP, t >= 30 && t < 40);
+		rbx_core_set_input(RBX_IN_P1_B1, t >= 50 && t < 50 + hold);
+		rbx_core_set_input(RBX_IN_P1_B2, 0);
+	}
 	if (f == 1300)
 		RBX_LOG("switchtest: playing");
 	// (what the play shows: ux0:data/rebox/perf/<set>_play.ppm, made once: writing it stops a frame for ~0.7 s. Whether
@@ -511,7 +520,7 @@ static void frame_buffer_apply(const fe_config *cfg)
 		rbx_present_start();
 	else if (!want && rbx_present_running())
 		rbx_present_stop();
-	rbx_audio_set_extra_frames(rbx_present_running());
+	rbx_audio_set_extra_frames(rbx_present_running() ? rbx_present_audio_frames() : 0);   // (ADR-595: as many as the queue holds)
 }
 
 static void reset_game(const fe_config *cfg, uint64_t *emu_frames)
@@ -1011,6 +1020,9 @@ static int run_game(const rbx_game_found *game)
 		}
 	show:;
 		const uint64_t tf0 = rbx_time_us();
+#ifdef RBX_ENABLE_LOG
+		rbx_sampler_frame((unsigned)(tf0 - t_pre));   // (a slow frame's own profile, log builds with "prof")
+#endif
 		rbx_prof_set(RBX_PA_DRAW);
 		rbx_touch_overlay_update(0);
 		// show the previous frame the renderer finished (depth 2, ADR-058: the one before, the renderer may still be

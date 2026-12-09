@@ -184,7 +184,7 @@ static uint16_t mux_r(void)
 	uint32_t result = 0xffff;
 	for (int i = 0; i < 5; i++)
 		if ((s_st.mux >> (i + 3)) & 1)
-			result &= (rbx_port_read(s_port_key2[i]) << 8) | rbx_port_read(s_port_key1[i]);
+			result &= ((rbx_port_read(s_port_key2[i]) & 0xff) << 8) | (rbx_port_read(s_port_key1[i]) & 0xff);
 	return (uint16_t)result;
 }
 

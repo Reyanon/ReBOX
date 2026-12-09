@@ -2976,6 +2976,8 @@ static void update_ports(void)
 			v |= fv & f->mask;
 		}
 		// bits no field covers read as 1 (MAME default for unmapped bits is the port default; Taito ports are active low)
+		// (12-08: MAME reads them as 0, but the generated tables miss some MAME fields, e.g. CPS1 bootlegs' coinage
+		// DIPs: as 0 their coins were not taken. A driver using a port wider than its fields masks it itself)
 		s_port_val[p] = v | (~covered & 0xffff);
 	}
 }

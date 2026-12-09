@@ -56,6 +56,7 @@ extern void rs12_gpu_set_allow_interlace(int mode);
 typedef struct {
 	uint8_t *pix;      // rows of SNAP_W * 3 bytes (15-bit pixels use 2 bytes each)
 	int w, h, rgb24;
+	int field;         // (ADR-600) 0: h rows as shown; 1 / 2: a field picture, its even / odd lines drawn this frame
 } snap_t;
 
 static const psxdrv_board *s_b;
@@ -72,6 +73,7 @@ static int s_snap_render = -1;         // the picture render() draws (set at the
 // On by default on the Vita only (the harness is serial: see psxdrv_init). RBX_S12_FIFO=0: the newest picture at
 // each frame end, as before (A/B); =1 the queue in the harness too
 static int s_fifo;
+static int s_bob = 0;                  // (ADR-600) field pictures: 2 median fill, 1 average, 0 the field alone (RBX_S12_BOB)
 static int s_q[SNAP_N];                // the waiting pictures, s_qh (frame end) .. s_qt (flip), free-running
 static uint32_t s_qh, s_qt;
 static int s_qlock;
@@ -102,6 +104,7 @@ static volatile uint32_t s_pf_ren_us, s_pf_conv_us, s_pf_ren_cpu_us, s_pf_ren_n;
 #ifdef VITA
 static int s_il_mode;                  // allow_interlace as ReSys12's frontend: 2 auto, 1 field rendering (overloaded)
 static int s_il_auto;                  // the switch above on (RBX_S12_FIELD unset: auto; 0 = off, 1 = always fields)
+static double s_il_back = 8.0;         // (ADR-600) fields back to frames under this GPU thread time (RBX_S12_FIELDBACK ms)
 static unsigned s_il_n;
 static uint64_t s_il_q_busy, s_il_w_busy;
 // (ADR-446) the render thread's core: CPU0 below the emulation thread (ADR-409) or CPU2 below the GPU thread, moved
@@ -176,6 +179,59 @@ static void take_picture(void)
 	s_snap_render = __atomic_load_n(&s_snap_pub, __ATOMIC_ACQUIRE);
 }
 
+#ifdef VITA
+// (ADR-598) at the frame end with no picture waiting while the GPU thread is still drawing one (a flip queued, not
+// done): wait for it, up to s_fw_budget_us after the frame's start, instead of showing the last picture again (rep).
+// The emulation thread (CPU0, ~8 ms of 16.7 used) meanwhile renders a split helper's pending band (as gpu_async's
+// waits). Shown in order without the rep, the queue does not grow by one either (no skip later, no frame more of
+// latency). RBX_S12_FLIPWAIT = the budget in ms (0: off, as before)
+extern volatile uint32_t rs12_flip_queued, rs12_flip_done_async;
+extern int rs12_split_worker_help(void);
+extern int sceKernelDelayThread(unsigned int usec);
+static uint32_t s_fw_budget_us;
+static uint32_t s_pf_fw_us, s_pf_fw_n, s_pf_fw_miss;   // (the "s12: display" line: wait time, waits, waits that ran out)
+static void flip_wait(uint64_t fa)
+{
+	if (!s_fifo || !s_fw_budget_us)
+		return;
+	const uint32_t pending = rs12_flip_queued - __atomic_load_n(&rs12_flip_done_async, __ATOMIC_ACQUIRE);
+	if (pending - 1 >= 8)   // (none, or the counters out of step)
+		return;
+	fifo_lock();
+	const int empty = s_qt == s_qh;
+	fifo_unlock();
+	if (!empty)
+		return;
+	const uint64_t t0 = s12_now_us(), end = fa + s_fw_budget_us;
+	if (t0 >= end)
+		return;
+	s_pf_fw_n++;
+	uint64_t t = t0;
+	for (;;) {
+		fifo_lock();
+		const int got = s_qt != s_qh;
+		fifo_unlock();
+		if (got)
+			break;
+		if (rs12_flip_queued == __atomic_load_n(&rs12_flip_done_async, __ATOMIC_ACQUIRE)) {
+			fifo_lock();   // (done: a flip with nothing to show queues no picture)
+			t = s12_now_us();
+			fifo_unlock();
+			break;
+		}
+		if ((t = s12_now_us()) >= end) {
+			s_pf_fw_miss++;
+			break;
+		}
+		// (a helper's band only with 3 ms left: it runs to its end)
+		if (end - t < 3000 || !rs12_split_worker_help())
+			sceKernelDelayThread(50);
+		t = s12_now_us();
+	}
+	s_pf_fw_us += (uint32_t)(t - t0);
+}
+#endif
+
 static void vout_flip(const void *vram, int vram_offset, int bgr24, int x, int y, int w, int h, int dims_changed)
 {
 	(void)x; (void)y; (void)dims_changed;
@@ -216,12 +272,21 @@ static void vout_flip(const void *vram, int vram_offset, int bgr24, int x, int y
 	}
 	snap_t *s = &s_snap[k];
 	const int bpp = bgr24 ? 3 : 2;
+	s->field = 0;
 	if (!bgr24 && rs12_vout_field && h > 256) {
-		// field rendering (ReSys12 ADR-029: 480i while the renderer is overloaded): the new field alone
+		// field rendering (ReSys12 ADR-029: 480i while the renderer is overloaded): only the field's lines were drawn
+		// this frame, the others are a frame older. All taken (ADR-600: render shows the field's lines and fills the
+		// others from them and the older ones); RBX_S12_BOB=0: the field alone, as before
 		const int f = rs12_vout_field - 1;
-		h /= 2;
-		for (int j = 0; j < h; j++)
-			memcpy(s->pix + (size_t)j * SNAP_W * 3, base + (size_t)(2 * j + f) * 2048, (size_t)w * 2);
+		if (s_bob)
+			for (int j = 0; j < h; j++)
+				memcpy(s->pix + (size_t)j * SNAP_W * 3, base + (size_t)j * 2048, (size_t)w * 2);
+		else {
+			h /= 2;
+			for (int j = 0; j < h; j++)
+				memcpy(s->pix + (size_t)j * SNAP_W * 3, base + (size_t)(2 * j + f) * 2048, (size_t)w * 2);
+		}
+		s->field = s_bob ? f + 1 : 0;
 	} else
 		for (int j = 0; j < h; j++)
 			memcpy(s->pix + (size_t)j * SNAP_W * 3, base + (size_t)j * 2048, (size_t)w * bpp);
@@ -291,6 +356,76 @@ static void row_xrgb(uint32_t *d, const uint16_t *s, int w)
 	}
 }
 
+// (ADR-600) a field picture (field rendering): the field's lines (drawn this frame) at their own rows, each row
+// between two of them made from those two and the older line at that row (drawn the frame before):
+//   s_bob 2 (default): per 5-bit channel the median of the line above, the line below and the older line. Where the
+//     picture stands still the older line lies between its neighbours and is kept (the full picture); where it moved it
+//     is replaced by the nearer neighbour (no comb)
+//   s_bob 1: the average of the two neighbours (rounded down per channel): no older line, but every still row then
+//     changed between exact and averaged each frame (fine detail shimmered)
+//   s_bob 0: the field's 240 rows alone, as before: every picture moved half a line up or down from the one before
+
+static uint16_t s_fill_row[SNAP_W];
+static void row_avg555(uint16_t *d, const uint16_t *a, const uint16_t *b, int w)
+{
+	int i = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+	const uint16x8_t m = vdupq_n_u16(0x7bde);
+	for (; i + 8 <= w; i += 8) {
+		const uint16x8_t x = vld1q_u16(a + i), y = vld1q_u16(b + i);
+		vst1q_u16(d + i, vaddq_u16(vandq_u16(x, y), vshrq_n_u16(vandq_u16(veorq_u16(x, y), m), 1)));
+	}
+#endif
+	for (; i < w; i++)
+		d[i] = (uint16_t)((a[i] & b[i]) + (((a[i] ^ b[i]) & 0x7bde) >> 1));
+}
+// med(a, b, c) = max(min(a, b), min(max(a, b), c)), per channel (5-bit fields compared in place: masked)
+static void row_med555(uint16_t *d, const uint16_t *a, const uint16_t *b, const uint16_t *c, int w)
+{
+	int i = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+	const uint16x8_t m0 = vdupq_n_u16(0x001f), m1 = vdupq_n_u16(0x03e0), m2 = vdupq_n_u16(0x7c00);
+	for (; i + 8 <= w; i += 8) {
+		const uint16x8_t x = vld1q_u16(a + i), y = vld1q_u16(b + i), z = vld1q_u16(c + i);
+		uint16x8_t o = vdupq_n_u16(0);
+#define MED_CH(m) { \
+			const uint16x8_t xa = vandq_u16(x, m), ya = vandq_u16(y, m), za = vandq_u16(z, m); \
+			o = vorrq_u16(o, vmaxq_u16(vminq_u16(xa, ya), vminq_u16(vmaxq_u16(xa, ya), za))); }
+		MED_CH(m0) MED_CH(m1) MED_CH(m2)
+#undef MED_CH
+		vst1q_u16(d + i, o);
+	}
+#endif
+	for (; i < w; i++) {
+		uint16_t o = 0;
+		for (int k = 0; k < 3; k++) {
+			const unsigned m = 0x1fu << (5 * k), x = a[i] & m, y = b[i] & m, z = c[i] & m;
+			const unsigned lo = x < y ? x : y, hi = x < y ? y : x, t = hi < z ? hi : z;
+			o |= (uint16_t)(lo > t ? lo : t);
+		}
+		d[i] = o;
+	}
+}
+
+// the rows shown and the 15-bit row shown at row r (s_fill_row holds a made one)
+static inline int snap_rows(const snap_t *s) { return s->h; }
+static const uint16_t *snap_row(const snap_t *s, int r)
+{
+	const uint16_t *row = (const uint16_t *)(s->pix + (size_t)r * SNAP_W * 3);
+	if (!s->field || !((r - (s->field - 1)) & 1))   // (not a field, or a line of the field)
+		return row;
+	if (r == 0)
+		return row + SNAP_W * 3 / 2;   // (the line below)
+	if (r == s->h - 1)
+		return row - SNAP_W * 3 / 2;   // (the line above)
+	const uint16_t *up = row - SNAP_W * 3 / 2, *dn = row + SNAP_W * 3 / 2;
+	if (s_bob == 1)
+		row_avg555(s_fill_row, up, dn, s->w);
+	else
+		row_med555(s_fill_row, up, dn, row, s->w);
+	return s_fill_row;
+}
+
 static void render_slow(const snap_t *s);
 extern float rs12_gpu_gun_x(float a, int *start, int *hres, int *w);   // (gpulib gpu.c)
 int psxdrv_gun(int player, float *fx, float *fy)
@@ -319,7 +454,7 @@ void psxdrv_render(void)
 	const snap_t *s = &s_snap[k];
 	rbx_video.blank = 0;
 	rbx_video.width = s->w;
-	rbx_video.height = s->h;
+	rbx_video.height = snap_rows(s);
 	const uint64_t t0 = s12_now_us();
 #ifdef VITA
 	const uint64_t c0 = rs12_thread_run_us();
@@ -327,8 +462,9 @@ void psxdrv_render(void)
 	if (!s->rgb24 && rbx_video.out && out_fast()) {
 		// (15-bit pictures) one pass, the snapshot straight into the frontend's frame: the same pixels as the
 		// bitmap and the core's palette conversion below
-		for (int j = 0; j < s->h; j++) {
-			const uint16_t *p = (const uint16_t *)(s->pix + (size_t)j * SNAP_W * 3);
+		const int rows = snap_rows(s);
+		for (int j = 0; j < rows; j++) {
+			const uint16_t *p = snap_row(s, j);
 			uint8_t *d = (uint8_t *)rbx_video.out + (size_t)j * rbx_video.out_pitch;
 			if (s_fast_bpp == 2)
 				row_565((uint16_t *)d, p, s->w);
@@ -371,9 +507,10 @@ static void render_slow(const snap_t *s)
 		rbx_video.out_done = 1;
 		return;
 	}
-	for (int j = 0; j < s->h; j++) {
+	const int rows = snap_rows(s);   // (rgb24 pictures are never fields)
+	for (int j = 0; j < rows; j++) {
 		uint16_t *d = rbx_video.bitmap + (size_t)j * rbx_video.pitch;
-		const uint8_t *p = s->pix + (size_t)j * SNAP_W * 3;
+		const uint8_t *p = (const uint8_t *)snap_row(s, j);
 		if (s->rgb24)   // (no frontend frame: 15 bits)
 			for (int i = 0; i < s->w; i++, p += 3)
 				d[i] = (uint16_t)((p[0] >> 3) | (p[1] >> 3) << 5 | (p[2] >> 3) << 10);
@@ -799,6 +936,17 @@ int psxdrv_start(const uint8_t *c352, uint32_t c352_size)
 	pl_rearmed_cbs.pl_vout_set_mode = vout_set_mode;
 	pl_rearmed_cbs.pl_vout_flip = vout_flip;
 	pl_rearmed_cbs.gpu_neon.allow_interlace = 2;
+	s_bob = getenv("RBX_S12_BOB") ? atoi(getenv("RBX_S12_BOB")) : 0;   // (ADR-601: the fill costs the render thread 2-3 ms on CPU0, rvschool 24 -> 14/33)
+	{
+		extern int rs12_field_fix;
+		rs12_field_fix = !getenv("RBX_S12_FIELDFIX") || atoi(getenv("RBX_S12_FIELDFIX")) != 0;
+	}
+#ifndef VITA
+	// (ADR-600) the harness: RBX_S12_FIELD=1 draws 480i pictures a field at a time, as the device under load
+	// (=0: never, whole frames: the reference for the field pictures)
+	if (getenv("RBX_S12_FIELD"))
+		pl_rearmed_cbs.gpu_neon.allow_interlace = atoi(getenv("RBX_S12_FIELD")) == 1 ? 1 : atoi(getenv("RBX_S12_FIELD")) == 0 ? 0 : 2;
+#endif
 #ifdef VITA
 	// the GPU commands drawn on their own thread (CPU2), split in bands (helpers on CPU1 and CPU3), as ReSys12
 	pl_rearmed_cbs.thread_rendering = 1;
@@ -820,6 +968,10 @@ int psxdrv_start(const uint8_t *c352, uint32_t c352_size)
 		rs12_drc_prio = e ? (int)strtol(e, NULL, 0) : 0x49;
 		e = getenv("RBX_S12_SPLITPRIO");
 		rs12_split_helper1_prio = e ? (int)strtol(e, NULL, 0) : 0x51;
+		// (ADR-598) the helpers above their cores' other threads while they draw a band; RBX_S12_SPLITBOOST=0 as before
+		extern int rs12_split_boost;
+		e = getenv("RBX_S12_SPLITBOOST");
+		rs12_split_boost = e ? atoi(e) : 1;   // (ADR-601: 2 starved CPU1, bldyror2 12/33)   // (ADR-600: 2 above always with a short spin, 1 while drawing, 0 off)
 		// (ADR-547) a block not compiled yet: on the compiler thread while the emulation thread interprets (the
 		// device, 12-07: compiled on the emulation thread a scene change's 100~300 blocks cost one frame 95~155 ms,
 		// on the thread the same scene spread over frames of 22~53 ms); RBX_S12_NDRCTHREAD=0: on the emulation
@@ -832,9 +984,14 @@ int psxdrv_start(const uint8_t *c352, uint32_t c352_size)
 		extern int rbx_ndrc_lend_us;
 		e = getenv("RBX_S12_LENDUS");
 		rbx_ndrc_lend_us = e ? atoi(e) : 0; // (ADR-569: 0 what the frame leaves, 2~14 ms)
-		rbx_log("s12: compiler thread mask 0x%x priority 0x%x, first split helper priority 0x%x, new blocks compiled on %s, "
-		        "lends %d us", rs12_drc_cpu_mask, rs12_drc_prio, rs12_split_helper1_prio,
-		        rbx_ndrc_here ? "the emulation thread" : "the compiler thread", rbx_ndrc_lend_us);
+		// (ADR-602) the compiler thread's writes synced again by the emulation thread as ranges; 0: one min..max span
+		extern int rs12_emu_sync_ranges;
+		e = getenv("RBX_S12_EMUSYNC");
+		rs12_emu_sync_ranges = e ? atoi(e) : 1;
+		rbx_log("s12: compiler thread mask 0x%x priority 0x%x, first split helper priority 0x%x (boost mode %d), "
+		        "new blocks compiled on %s, lends %d us, emulation thread's sync %s", rs12_drc_cpu_mask, rs12_drc_prio,
+		        rs12_split_helper1_prio, rs12_split_boost, rbx_ndrc_here ? "the emulation thread" : "the compiler thread",
+		        rbx_ndrc_lend_us, rs12_emu_sync_ranges ? "by ranges" : "one span");
 	}
 	// CPU2 for the GPU thread alone, as in ReSys12 (its frame copied to the display on the emulation thread): the
 	// render thread's conversion on the emulation thread's core below it (it had waited for the GPU thread above it on
@@ -857,6 +1014,13 @@ int psxdrv_start(const uint8_t *c352, uint32_t c352_size)
 		s_il_mode = f == 1 ? 1 : 2;
 		pl_rearmed_cbs.gpu_neon.allow_interlace = s_il_mode;
 		s_il_n = 0;
+		const char *fb = getenv("RBX_S12_FIELDBACK");
+		s_il_back = fb ? atof(fb) : 8.0;
+		// (ADR-598) the frame end's wait for a picture still being drawn: until 11 ms after the frame's start
+		const char *fw = getenv("RBX_S12_FLIPWAIT");
+		s_fw_budget_us = fw ? (uint32_t)(atof(fw) * 1000.0) : 11000;
+		s_pf_fw_us = s_pf_fw_n = s_pf_fw_miss = 0;
+		rs12_flip_done_async = rs12_flip_queued;   // (the GPU thread idle: nothing on its way)
 		s_il_q_busy = s_il_w_busy = 0;
 	}
 #endif
@@ -988,12 +1152,18 @@ static void frame_vita(void)
 	}
 	const double gthr = (double)(gb - l_gb) / 60e3;
 	if (s_il_auto) {
+		// (ADR-600) back to whole frames after 3 seconds in a row under s_il_back ms with fields: a whole frame costs
+		// about 1.5 times the field (qemu replay of bldyror2: 7.3 / 4.9 ms) and the flip's copy 1 ms more, so 8 ms of
+		// fields is about 13 ms of frames, under the 14 that turns fields on (7 before: never reached in a fight, 9.6)
+		static int below;
 		if (s_il_mode == 2 && rs12_gpu_interlaced() && gthr > 14.0) {
 			s_il_mode = 1;
+			below = 0;
 			rs12_gpu_set_allow_interlace(1);
 			rbx_log("s12: field rendering on (GPU thread %.1f ms)", gthr);
-		} else if (s_il_mode == 1 && (gthr < 7.0 || !rs12_gpu_interlaced())) {
+		} else if (s_il_mode == 1 && (!rs12_gpu_interlaced() || (gthr < s_il_back ? ++below : (below = 0)) >= 3)) {
 			s_il_mode = 2;
+			below = 0;
 			rs12_gpu_set_allow_interlace(2);
 			rbx_log("s12: field rendering auto (GPU thread %.1f ms)", gthr);
 		}
@@ -1003,19 +1173,28 @@ static void frame_vita(void)
 	// GPU thread; flip: the copy of the shown VRAM (GPU thread); render: the render thread's call (wall clock / its
 	// own run time: the rest is other threads on its core), conv: of it the conversion into the frame
 	const uint32_t fn = s_pf_flip_n ? s_pf_flip_n : 1, rn = s_pf_ren_n ? s_pf_ren_n : 1;
-	rbx_log("s12: gthr %.2f (A %.2f join %.2f B %.2f C %.2f st %.1f) gwait %.2f ms/f, flip %.2f ms x%u, render %.2f "
-	        "(cpu %.2f, conv %.2f) ms x%u, %s",
+	// (ADR-598) ch: chunks a frame (each a kick and a join of the helpers), jmax: the longest single join (ms)
+	extern volatile uint32_t rs12_gpu_split_chunks, rs12_gpu_split_jmax_us;
+	static uint32_t l_ch;
+	rbx_log("s12: gthr %.2f (A %.2f join %.2f B %.2f C %.2f st %.1f ch %.0f jmax %.1f) gwait %.2f ms/f, flip %.2f ms x%u, "
+	        "render %.2f (cpu %.2f, conv %.2f) ms x%u, %s",
 	        gthr, (double)(rs12_gpu_split_a_us - l_a) / 60e3, (double)(rs12_gpu_split_join_us - l_j) / 60e3,
 	        (double)(rs12_gpu_split_busy_us - l_b) / 60e3, (double)(rs12_gpu_split_busy_c_us - l_c) / 60e3,
-	        (double)(rs12_gpu_split_stolen - l_st) / 60.0, (double)(rs12_gpu_wait_us - l_gw) / 60e3,
+	        (double)(rs12_gpu_split_stolen - l_st) / 60.0, (double)(rs12_gpu_split_chunks - l_ch) / 60.0,
+	        rs12_gpu_split_jmax_us / 1000.0, (double)(rs12_gpu_wait_us - l_gw) / 60e3,
 	        s_pf_flip_us / 1000.0 / fn, (unsigned)s_pf_flip_n, s_pf_ren_us / 1000.0 / rn, s_pf_ren_cpu_us / 1000.0 / rn,
 	        s_pf_conv_us / 1000.0 / rn, (unsigned)s_pf_ren_n,
 	        s_il_mode == 1 ? (rs12_vout_field ? "fields" : "fields (progressive now)") : "frames");
+	l_ch = rs12_gpu_split_chunks;
+	rs12_gpu_split_jmax_us = 0;
 	// (ReSys12's perf line, ADR-032) the pictures shown: rep = frame ends with none new (one shown twice), skip =
 	// pictures never shown, late / fmax = flips over 25 ms after the one before / the longest gap, qd = waiting
-	rbx_log("s12: display %s rep %u skip %u late %u fmax %.1f ms qd %.2f", s_fifo ? "fifo" : "newest",
-	        (unsigned)s_pf_rep, (unsigned)s_pf_skip, (unsigned)s_pf_late, s_pf_fmax / 1000.0, s_pf_qd / 60.0);
+	// (ADR-598) fwait: the frame ends that waited for a picture being drawn (count, ms a frame, of them ran out)
+	rbx_log("s12: display %s rep %u skip %u late %u fmax %.1f ms qd %.2f, fwait %u %.2f ms/f out %u",
+	        s_fifo ? "fifo" : "newest", (unsigned)s_pf_rep, (unsigned)s_pf_skip, (unsigned)s_pf_late, s_pf_fmax / 1000.0,
+	        s_pf_qd / 60.0, (unsigned)s_pf_fw_n, s_pf_fw_us / 60e3, (unsigned)s_pf_fw_miss);
 	s_pf_rep = s_pf_skip = s_pf_late = s_pf_fmax = s_pf_qd = 0;
+	s_pf_fw_us = s_pf_fw_n = s_pf_fw_miss = 0;
 	{	// (ADR-446) the render thread's core. emu = the frame on the emulation thread (CPU0) without its wait for the
 		// render thread, wait = that wait (the perf line's "sound" slot), conv = the render thread's own run time a
 		// picture. Moved after 3 seconds in a row of: the emulation thread waiting for it over 1 ms a frame (its core
@@ -1082,12 +1261,14 @@ static void frame_vita(void)
 		extern volatile uint64_t rs12_ndrc_interp_us;
 		extern volatile uint32_t rs12_ndrc_blocks, rs12_ndrc_invalidated, rs12_ndrc_insns, rs12_ndrc_syncs;
 		extern volatile uint32_t rs12_ndrc_interp_n, rbx_ndrc_here_n, rs12_ndrc_scan_found;
-		static uint32_t l_here, l_wp, l_wk, l_wh;
+		static uint32_t l_here, l_wp, l_wk, l_wh, l_esk, l_eso, l_wr;
+		extern volatile uint32_t rs12_emu_sync_bytes_kb, rs12_emu_sync_max, rs12_emu_sync_over, rs12_ndrc_wraps;
 		static uint64_t l_cu, l_cpu, l_sy, l_wu, l_iu;
 		static uint32_t l_bl, l_inv, l_wd, l_sf, l_ins, l_syn, l_in;
 		if (rs12_ndrc_blocks != l_bl || rs12_ndrc_warm_done != l_wd)
 			rbx_log("s12: ndrc %u blocks %.1f ms (cpu %.1f, %u insns, sync %.1f ms x%u), inv %u, warm %u%s (lends %.1f ms, "
-			        "hot %u, pending passes %u, code not there %u), scans found %u, interp %.1f ms x%u, on the emulation thread %u",
+			        "hot %u, pending passes %u, code not there %u), scans found %u, interp %.1f ms x%u, on the emulation thread %u, "
+			        "emu sync %u KB (max %u KB%s), wraps %u",
 			        (unsigned)(rs12_ndrc_blocks - l_bl), (double)(rs12_ndrc_compile_us - l_cu) / 1000.0,
 			        (double)(rs12_ndrc_cpu_us - l_cpu) / 1000.0, (unsigned)(rs12_ndrc_insns - l_ins),
 			        (double)(rs12_ndrc_sync_us - l_sy) / 1000.0, (unsigned)(rs12_ndrc_syncs - l_syn),
@@ -1096,7 +1277,13 @@ static void frame_vita(void)
 			        (unsigned)(rs12_ndrc_warm_hot - l_wh),
 			        (unsigned)(rs12_ndrc_warm_pass - l_wp), (unsigned)(rs12_ndrc_warm_skip - l_wk),
 			        (unsigned)(rs12_ndrc_scan_found - l_sf), (double)(rs12_ndrc_interp_us - l_iu) / 1000.0,
-			        (unsigned)(rs12_ndrc_interp_n - l_in), (unsigned)(rbx_ndrc_here_n - l_here));
+			        (unsigned)(rs12_ndrc_interp_n - l_in), (unsigned)(rbx_ndrc_here_n - l_here),
+			        (unsigned)(rs12_emu_sync_bytes_kb - l_esk), (unsigned)(rs12_emu_sync_max >> 10),
+			        rs12_emu_sync_over != l_eso ? ", overflowed" : "", (unsigned)(rs12_ndrc_wraps - l_wr));
+		rs12_emu_sync_max = 0;
+		l_esk = rs12_emu_sync_bytes_kb;
+		l_eso = rs12_emu_sync_over;
+		l_wr = rs12_ndrc_wraps;
 		l_here = rbx_ndrc_here_n;
 		l_wp = rs12_ndrc_warm_pass;
 		l_wk = rs12_ndrc_warm_skip;
@@ -1177,15 +1364,19 @@ static void gplay_once(void)
 	static int done;
 	const char *e = getenv("RBX_S12_GPLAY");
 	char file[160];
-	int rounds = 3, bands = 0;
-	if (done || !e || sscanf(e, "%159s %d %d", file, &rounds, &bands) < 1)
+	int rounds = 3, bands = 0, il = -1;
+	if (done || !e || sscanf(e, "%159s %d %d %d", file, &rounds, &bands, &il) < 1)
 		return;
-#ifdef VITA
-	if (bands == 1)   // (the bands for the replay: 1 = one renderer, 2 or 3 split)
+	// (the bands for the replay: 1 = one renderer, 2 or 3 split; in the harness the bands run one after the other)
+	if (bands == 1)
 		rs12_gpu_split_enable(0);
-	else if (bands > 1)
+	else if (bands > 1) {
 		rs12_gpu_split_set_count(bands);
-#endif
+		rs12_gpu_split_enable(1);
+	}
+	// (il: allow_interlace for the replay, 1 = field rendering; the vblanks are replayed then, their flips included)
+	if (il >= 0)
+		rs12_gpu_set_allow_interlace(il);
 	done = 1;
 	FILE *f = fopen(file, "rb");
 	if (!f) {
@@ -1208,7 +1399,7 @@ static void gplay_once(void)
 		extern volatile uint32_t rs12_gpu_tex4_updates, rs12_gpu_tex8_updates;
 		const uint32_t u4 = rs12_gpu_tex4_updates, u8 = rs12_gpu_tex8_updates;
 		const uint64_t t0 = s12_now_us();
-		const int fr = rs12_gpu_replay(b, words, 0);
+		const int fr = rs12_gpu_replay(b, words, il >= 0);
 		rbx_log("s12: GPU replay %d: texture cache conversions 4bpp %u, 8bpp %u", r + 1, (unsigned)(rs12_gpu_tex4_updates - u4),
 		        (unsigned)(rs12_gpu_tex8_updates - u8));
 		const uint64_t t1 = s12_now_us();
@@ -1234,6 +1425,14 @@ static void spike_start(void)
 	s_spike_f = s_spike_after_load = 0;
 	grec_start();
 #ifndef DRC_DISABLE
+#ifndef VITA
+	rbx_syncd.on = getenv("RBX_S12_SYNCDIAG") ? 1 : 0;
+	{
+		extern unsigned int rbx_tc_limit;
+		const char *tl = getenv("RBX_S12_TCLIMIT");
+		rbx_tc_limit = tl ? (unsigned)atoi(tl) * 1024u : 0;
+	}
+#endif
 	rbx_ndrc_time = s_spike_ms >= 0;
 	s_spike_l = rbx_ndrc_mon;
 	// (ADR-563, diagnostics) RBX_S12_OVLDIAG=1: "seen" on the spike line (blocks compiled again with the same code),
@@ -1312,6 +1511,24 @@ void psxdrv_frame(void)
 	snd_frame();
 	if (s_spike_ms >= 0)
 		spike_frame(s12_now_us() - fa);
+#if !defined(DRC_DISABLE) && !defined(VITA)
+	if (rbx_syncd.on && ++rbx_syncd.on > 61) {   // (diagnostics: RBX_S12_SYNCDIAG, a line a second)
+		static struct rbx_ndrc_mon_t l;
+		static uint32_t f;
+		f += 60;
+		extern volatile uint32_t rs12_emu_sync_bytes_kb, rs12_emu_sync_max;
+		rbx_log("s12: syncdiag f%u: blocks %u inv %u, syncs %u (%.1f KB, max %u KB, %u over 16 KB), compiles' spans %u (%.1f KB, max %.1f KB, %u over 64 KB), "
+		        "by ranges %u KB (max %.1f KB), wraps %u",
+		        (unsigned)f, rbx_ndrc_mon.blocks - l.blocks, rbx_ndrc_mon.inv - l.inv, rbx_syncd.calls, rbx_syncd.bytes / 1024.0,
+		        rbx_syncd.smax >> 10, rbx_syncd.sbig, rbx_syncd.unions, rbx_syncd.ubytes / 1024.0, rbx_syncd.umax / 1024.0, rbx_syncd.big,
+		        (unsigned)rs12_emu_sync_bytes_kb, rs12_emu_sync_max / 1024.0, rbx_syncd.wraps);
+		rs12_emu_sync_bytes_kb = rs12_emu_sync_max = 0;
+		l = rbx_ndrc_mon;
+		rbx_syncd.calls = rbx_syncd.unions = rbx_syncd.big = rbx_syncd.wraps = rbx_syncd.umax = rbx_syncd.smax = rbx_syncd.sbig = 0;
+		rbx_syncd.bytes = rbx_syncd.ubytes = 0;
+		rbx_syncd.on = 1;
+	}
+#endif
 	if (s_grec_state)
 		grec_frame();
 	gplay_once();
@@ -1333,6 +1550,7 @@ void psxdrv_frame(void)
 		s_rc_wait_us += fe - fw;
 		s_rc_emu_us += fw - fa;
 	}
+	flip_wait(fa);
 #endif
 	take_picture();
 	rbx_video_frame_done();

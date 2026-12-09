@@ -66,8 +66,17 @@ static inline void idata_w(mcs51_t *c, uint8_t a, uint8_t v)
 		c->st2.iram_hi[a - 0x80] = v;
 }
 
-static inline uint8_t port_rd(mcs51_t *c, int n) { c->orb_dirty = 1; return c->port_in ? c->port_in(c->user, n) : 0xff; }
-static inline void port_wr(mcs51_t *c, int n, uint8_t v) { c->orb_dirty = 1; if (c->port_out) c->port_out(c->user, n, v); }
+// (something from outside, or that reaches outside: no idle orbit across it)
+#define ORB_EVENT(c) ((c)->orb_dirty = 1, (c)->orb_ev++)
+
+static inline uint8_t port_rd(mcs51_t *c, int n) { ORB_EVENT(c); return c->port_in ? c->port_in(c->user, n) : 0xff; }
+static inline void port_wr(mcs51_t *c, int n, uint8_t v)
+{
+	if (!(c->port_local >> n & 1))
+		ORB_EVENT(c);
+	if (c->port_out)
+		c->port_out(c->user, n, v);
+}
 
 static void acc_w(mcs51_t *c, uint8_t v)
 {
@@ -127,7 +136,7 @@ static inline uint8_t sfr_r(mcs51_t *c, uint8_t a)
 	if (s_tsfr[a & 0x7f] & 1) {
 		timers_sync(c);
 		if ((a >= 0x8a && a <= 0x8d) || a == 0xcc || a == 0xcd)
-			c->orb_dirty = 1;   // (a timer count read: the program sees time go by)
+			ORB_EVENT(c);   // (a timer count read: the program sees time go by)
 	}
 	return sfr_r_now(c, a);
 }
@@ -202,7 +211,7 @@ static void sfr_w_now(mcs51_t *c, uint8_t a, uint8_t v)
 	case 0x90: s->p1 = v; port_wr(c, 1, v); break;
 	case 0x98: s->scon = v; break;
 	case 0x99:
-		c->orb_dirty = 1;
+		ORB_EVENT(c);
 		s->sbuf = v;
 		if (c->uart_tx) {   // (i8051.cpp sbuf_w)
 			c->uart.data_out = v;
@@ -577,13 +586,15 @@ static void execute_op(mcs51_t *c, uint8_t op)
 		const int st = op >= 0xf0;
 		switch (lo) {
 		case 0x0:   // MOVX A,@DPTR / MOVX @DPTR,A
-			c->orb_dirty = 1;
+			if (st || !c->xdata_r_pure)
+				ORB_EVENT(c);
 			if (st) { if (c->xdata_w) c->xdata_w(c->user, s->dptr, s->acc); }
 			else acc_w(c, c->xdata_r ? c->xdata_r(c->user, s->dptr) : 0);
 			return;
 		case 0x2:
 		case 0x3: {   // MOVX @Ri (P2 gives the high address byte, MAME external_ram_iaddr)
-			c->orb_dirty = 1;
+			if (st || !c->xdata_r_pure)
+				ORB_EVENT(c);
 			uint16_t a = (uint16_t)(r_reg(c, ri) | (c->movx_ri_8bit ? 0 : s->p2 << 8));
 			if (st) { if (c->xdata_w) c->xdata_w(c->user, a, s->acc); }
 			else acc_w(c, c->xdata_r ? c->xdata_r(c->user, a) : 0);
@@ -688,7 +699,8 @@ static void transmit_receive(mcs51_t *c, int source)
 
 void mcs51_uart_rx(mcs51_t *c, int data)
 {
-	c->orb_dirty = 1;
+	mcs51_settle(c);
+	ORB_EVENT(c);
 	mcs51_state *s = &c->st;
 	const int mode = BIT(s->scon, SCON_SM0) << 1 | BIT(s->scon, SCON_SM1);
 	if (!BIT(s->scon, SCON_REN) || mode == 0 || BIT(s->scon, SCON_RI))
@@ -1046,7 +1058,7 @@ static void timers_run(mcs51_t *c, int32_t n)
 			n -= q;
 		}
 		timers_tick(c);
-		c->orb_dirty = 1;
+		ORB_EVENT(c);
 		n--;
 	}
 }
@@ -1093,7 +1105,7 @@ static void check_irqs(mcs51_t *c)
 	s->cur_irq_prio = (int8_t)prio;
 	s->irq_active |= (uint8_t)(1 << prio);
 	timers_sync(c);   // (a flag or IE0 cleared: the timers' events from here on change)
-	c->orb_dirty = 1;
+	ORB_EVENT(c);
 	switch (vec) {
 	case V_IE0: if (BIT(s->tcon, TCON_IT0)) s->tcon &= (uint8_t)~(1 << TCON_IE0); break;
 	case V_TF0: s->tcon &= (uint8_t)~(1 << TCON_TF0); break;
@@ -1105,11 +1117,12 @@ static void check_irqs(mcs51_t *c)
 
 void mcs51_set_input(mcs51_t *c, int line, int state)
 {
+	mcs51_settle(c);
 	mcs51_state *s = &c->st;
 	uint32_t ns = (s->last_line_state & ~(1u << line)) | ((uint32_t)(state != 0) << line);
 	uint32_t tr = ~s->last_line_state & ns;
 	timers_sync(c);   // (IE0 / IE1 gate the timers, the counted inputs)
-	c->orb_dirty = 1;
+	ORB_EVENT(c);
 	switch (line) {
 	case MCS51_INT0_LINE:
 		if (state) {
@@ -1162,6 +1175,105 @@ static int wait_loop(mcs51_t *c)
 	// (the jump taken: loops in the first form, leaves in the second)
 	const int taken = (int)bit_r(c, bit) == (op == 0x20);
 	return taken == (n == 2) ? n : 0;
+}
+
+// (orb_slices) A counting loop at pc: INC Rn + CJNE Rn,#imm back to the INC, or DJNZ Rn,$ (a delay). The rounds
+// that jump back and end before the slice does and before the next timer event are taken at once: Rn counted on, the
+// carry as the last CJNE left it (the same cycles and state as running them)
+static void count_loop(mcs51_t *c)
+{
+	mcs51_state *s = &c->st;
+	const uint16_t pc = s->pc;
+	const uint8_t op = prog_r(c, pc);
+	const int r = op & 7;
+	int32_t room = s->icount - 1;
+	if (c->t_quiet - c->t_pend < room)
+		room = c->t_quiet - c->t_pend;
+	if ((op & 0xf8) == 0x08) {   // INC Rn
+		if (prog_r(c, (uint16_t)(pc + 1)) != (0xb8 | r) || prog_r(c, (uint16_t)(pc + 3)) != 0xfc)
+			return;
+		const uint8_t v = r_reg(c, r), imm = prog_r(c, (uint16_t)(pc + 2));
+		const int32_t n = s_cycles[op] + s_cycles[0xb8 | r];
+		int32_t k = (uint8_t)(imm - v - 1);   // (the rounds that jump back)
+		if (k * n > room)
+			k = room / n;
+		if (k <= 0)
+			return;
+		const uint8_t nv = (uint8_t)(v + k);
+		set_reg(c, r, nv);
+		set_cy(c, nv < imm);
+		s->icount -= k * n;
+		c->t_pend += k * n;
+		c->ccount += (uint32_t)(k * n);
+	} else if ((op & 0xf8) == 0xd8) {   // DJNZ Rn
+		if (prog_r(c, (uint16_t)(pc + 1)) != 0xfe)
+			return;
+		const uint8_t v = r_reg(c, r);
+		const int32_t n = s_cycles[op];
+		int32_t k = (uint8_t)(v - 1);
+		if (k * n > room)
+			k = room / n;
+		if (k <= 0)
+			return;
+		set_reg(c, r, (uint8_t)(v - k));
+		s->icount -= k * n;
+		c->t_pend += k * n;
+		c->ccount += (uint32_t)(k * n);
+	} else if (op == 0x30) {
+		// a countdown of a direct byte d that calls a test of an empty queue each round (the Ghost board's QS1000,
+		// its delay between notes): pc: JNB b,L / pc+3: LCALL S / DEC d / SJMP pc / L: MOV A,d / JNZ pc+3, and
+		// S: MOV R0,q / CJNE @R0,#0FFh,+3 / CLR b / RET. With b clear and @q's byte 0FFh, a round from pc leaves
+		// d - 1, A = d, R0 = (q), C = 0, the return address on the stack above SP; the rounds but the last (d)
+		// taken at once
+		const uint8_t b = prog_r(c, (uint16_t)(pc + 1));
+		const uint16_t l = (uint16_t)(pc + 3 + (int8_t)prog_r(c, (uint16_t)(pc + 2)));
+		const uint8_t d = prog_r(c, (uint16_t)(l + 1));
+		if (b >= 0x80 || prog_r(c, l) != 0xe5 || d >= 0x80 || prog_r(c, (uint16_t)(l + 2)) != 0x70 ||
+		    (uint16_t)(l + 4 + (int8_t)prog_r(c, (uint16_t)(l + 3))) != (uint16_t)(pc + 3) ||
+		    prog_r(c, (uint16_t)(pc + 3)) != 0x12 || prog_r(c, (uint16_t)(pc + 6)) != 0x15 ||
+		    prog_r(c, (uint16_t)(pc + 7)) != d || prog_r(c, (uint16_t)(pc + 8)) != 0x80 ||
+		    prog_r(c, (uint16_t)(pc + 9)) != 0xf6)
+			return;
+		const uint16_t sub = (uint16_t)(prog_r(c, (uint16_t)(pc + 4)) << 8 | prog_r(c, (uint16_t)(pc + 5)));
+		const uint8_t q = prog_r(c, (uint16_t)(sub + 1));
+		if (prog_r(c, sub) != 0xa8 || q >= 0x80 || prog_r(c, (uint16_t)(sub + 2)) != 0xb6 ||
+		    prog_r(c, (uint16_t)(sub + 3)) != 0xff || prog_r(c, (uint16_t)(sub + 4)) != 0x03 ||
+		    prog_r(c, (uint16_t)(sub + 5)) != 0xc2 || prog_r(c, (uint16_t)(sub + 6)) != b ||
+		    prog_r(c, (uint16_t)(sub + 7)) != 0x22)
+			return;
+		if ((s->iram[0x20 + (b >> 3)] >> (b & 7)) & 1)   // (b set: the queue's work)
+			return;
+		const uint8_t r0 = s->iram[q], ra = (uint8_t)(s->psw & 0x18), s1 = (uint8_t)(s->sp + 1),
+		              s2 = (uint8_t)(s->sp + 2), bb = (uint8_t)(0x20 + (b >> 3));
+		if (idata_r(c, r0) != 0xff)
+			return;
+		// (the bytes it touches apart: the counter, the queue's pointer and byte, R0, the stack, the bit's byte)
+		const uint8_t at[] = { d, q, r0, ra, s1, s2, bb };
+		for (int x = 0; x < 7; x++)
+			for (int y = x + 1; y < 7; y++)
+				if (at[x] == at[y])
+					return;
+		const uint8_t v = s->iram[d];
+		const int32_t n = s_cycles[0x30] + s_cycles[0xe5] + s_cycles[0x70] + s_cycles[0x12] + s_cycles[0xa8] +
+		                  s_cycles[0xb6] + s_cycles[0xc2] + s_cycles[0x22] + s_cycles[0x15] + s_cycles[0x80];
+		int32_t k = (int32_t)v - 1;
+		if (k * n > room)
+			k = room / n;
+		if (k <= 0)
+			return;
+		const uint16_t ret = (uint16_t)(pc + 6);
+		idata_w(c, (uint8_t)(s->sp + 1), (uint8_t)ret);
+		idata_w(c, (uint8_t)(s->sp + 2), (uint8_t)(ret >> 8));
+		s->iram[d] = (uint8_t)(v - k);
+		acc_w(c, (uint8_t)(v - k + 1));
+		set_reg(c, 0, r0);
+		set_cy(c, 0);
+		s->last_bit = b;
+		s->last_op = 0x80;
+		s->icount -= k * n;
+		c->t_pend += k * n;
+		c->ccount += (uint32_t)(k * n);
+	}
 }
 
 #define UNLIKELY_51(x) __builtin_expect(!!(x), 0)
@@ -1228,6 +1340,83 @@ static void orbit_check(mcs51_t *c)
 	c->orb_armed = 1;
 }
 
+// orbits over slices (orb_slices): the same test at any jump back, kept by target (a loop inside the round has its
+// own entry and does not disarm the round's). A round longer than what is left of the slice parks the CPU at its
+// start: the rest of the cycles kept, whole rounds taken from them in the next slices, and the part of a round left
+// run when anything comes from outside (mcs51_settle) or the cycles near a timer event — from the round's start, the
+// same instructions as it would have run, so the state is the same when it is looked at (the Ghost board's QS1000
+// scans its channels in a round of ~500 cycles; its slices are ~127)
+#define ORB_TAB ((int)(sizeof(((mcs51_t *)0)->orb_tab) / sizeof(((mcs51_t *)0)->orb_tab[0])))
+static void orbit_check2(mcs51_t *c)
+{
+	mcs51_state *s = &c->st;
+	struct mcs51_orbit *o = NULL;
+	for (int i = 0; i < ORB_TAB; i++)
+		if (c->orb_tab[i].used && c->orb_tab[i].pc == s->pc) {
+			o = &c->orb_tab[i];
+			break;
+		}
+	if (!o) {
+		o = &c->orb_tab[c->orb_next];
+		c->orb_next = (uint8_t)((c->orb_next + 1) % ORB_TAB);
+		memset(o, 0, sizeof(*o));
+		o->used = 1;
+		o->pc = s->pc;
+	}
+	if (o->wait) {   // (after misses: fewer tries)
+		o->wait--;
+		return;
+	}
+	mcs51_state ts;
+	mcs51_state52 ts2;
+	mcs51_uart tu;
+	orb_take(c, &ts, &ts2, &tu);
+	if (o->armed && o->ev == c->orb_ev && !memcmp(&ts, &o->st, sizeof(ts)) && !memcmp(&ts2, &o->st2, sizeof(ts2)) &&
+	    !memcmp(&tu, &o->u, sizeof(tu))) {
+		const uint32_t len = c->ccount - o->at;
+		if (len && len == o->len) {
+			int32_t room = s->icount - 1;
+			if (c->t_quiet - c->t_pend < room)
+				room = c->t_quiet - c->t_pend;
+			if (room >= (int32_t)len) {
+				const int32_t t = room / (int32_t)len * (int32_t)len;
+				s->icount -= t;
+				c->t_pend += t;
+				c->ccount += (uint32_t)t;
+			}
+			if (!c->orb_nopark && s->icount < (int32_t)len && s->icount + 8 <= c->t_quiet - c->t_pend)
+				c->orb_park = (uint8_t)(o - c->orb_tab + 1);
+		}
+		o->len = len;
+		o->at = c->ccount;
+		o->back = 0;
+		return;
+	}
+	if (o->armed) {   // (a miss)
+		o->back = (uint8_t)(o->back < 4 ? o->back * 2 + 1 : 7);
+		o->wait = o->back;
+		o->armed = 0;
+		return;
+	}
+	o->st = ts;
+	o->st2 = ts2;
+	o->u = tu;
+	o->at = c->ccount;
+	o->len = 0;
+	o->ev = c->orb_ev;
+	o->armed = 1;
+}
+
+void mcs51_settle(mcs51_t *c)
+{
+	if (!c->orb_park)
+		return;
+	c->orb_park = 0;
+	c->orb_nopark = 1;
+	mcs51_execute(c, 0);
+	c->orb_nopark = 0;
+}
+
 
 int mcs51_execute(mcs51_t *c, int cycles)
 {
@@ -1236,9 +1425,29 @@ int mcs51_execute(mcs51_t *c, int cycles)
 	s->icount = start;
 	c->t_pend = 0;
 	c->t_quiet = timers_quiet(c);   // (the driver may have changed the state between slices)
+	if (c->orb_park) {   // (parked at an orbit's start: whole rounds of the cycles kept, the rest kept again)
+		struct mcs51_orbit *o = &c->orb_tab[c->orb_park - 1];
+		const int32_t len = (int32_t)o->len;
+		int32_t k = (s->icount - 1) / len;
+		if (k * len > c->t_quiet)
+			k = c->t_quiet / len;
+		if (k > 0) {
+			s->icount -= k * len;
+			c->t_pend += k * len;
+			c->ccount += (uint32_t)(k * len);
+			o->at += (uint32_t)(k * len);
+		}
+		if (s->icount < len && s->icount + 8 <= c->t_quiet - c->t_pend) {
+			timers_sync(c);
+			return cycles;
+		}
+		c->orb_park = 0;   // (near a timer event: run from the round's start)
+	}
 	while (s->icount > 0) {
 		check_irqs(c);
 		if (!s->inst_cycles) {   // (no interrupt taken)
+			if (c->orb_slices)
+				count_loop(c);
 			const int n = wait_loop(c);
 			if (n) {
 				// the rounds that end before the slice does and before the next timer event, at once: nothing else
@@ -1264,8 +1473,16 @@ int mcs51_execute(mcs51_t *c, int cycles)
 		c->ccount += (uint32_t)n;
 		if (c->t_pend > c->t_quiet)
 			timers_sync(c);
-		if (UNLIKELY_51((op == 0x80 || op == 0x02 || (op & 0x1f) == 0x01) && s->pc < s->ppc))
-			orbit_check(c);   // (an unconditional jump back)
+		if (UNLIKELY_51(s->pc < s->ppc)) {
+			if (c->orb_slices) {
+				if (op != 0x22 && op != 0x32 && op != 0x12 && (op & 0x1f) != 0x11) {   // (a jump back, any)
+					orbit_check2(c);
+					if (c->orb_park)
+						break;
+				}
+			} else if (op == 0x80 || op == 0x02 || (op & 0x1f) == 0x01)
+				orbit_check(c);   // (an unconditional jump back)
+		}
 	}
 	timers_sync(c);
 	return start - s->icount;
@@ -1284,6 +1501,8 @@ void mcs51_reset(mcs51_t *c)
 	uint8_t iram[128];
 	c->t_pend = 0;
 	c->orb_armed = 0;
+	c->orb_park = 0;
+	c->orb_ev++;
 	memcpy(iram, s->iram, sizeof(iram));   // (RAM keeps its contents over a reset)
 	memset(s, 0, sizeof(*s));
 	memcpy(s->iram, iram, sizeof(iram));

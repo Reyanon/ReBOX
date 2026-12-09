@@ -1355,7 +1355,7 @@ void arm7_init(arm7_t *c)
 	memset(c, 0, sizeof(*c));
 	build_cond_table();
 	for (int k = 0; k < ARM7_TLB_N; k++)
-		c->tlb_r[k].tag = c->tlb_w[k].tag = 0xffffffffu;
+		c->tlb[k].r.tag = c->tlb[k].w.tag = 0xffffffffu;
 }
 
 void arm7_reset(arm7_t *c)
@@ -1653,7 +1653,7 @@ int arm7_map(arm7_t *c, uint32_t start, uint32_t end, void *mem, int writable)
 	if ((start & 0x3ff) != 0 || (end & 0x3ff) != 0x3ff || end < start)
 		return -1;
 	for (int k = 0; k < ARM7_TLB_N; k++)   // (the translated code's page cache)
-		c->tlb_r[k].tag = c->tlb_w[k].tag = 0xffffffffu;
+		c->tlb[k].r.tag = c->tlb[k].w.tag = 0xffffffffu;
 	// (translation on: the bus map kept aside changes, the virtual pages are dropped)
 	uint8_t *l1 = c->mmu_on ? c->mmu->l1 : c->l1;
 	int *l2_used = c->mmu_on ? &c->mmu->l2_used : &c->l2_used;

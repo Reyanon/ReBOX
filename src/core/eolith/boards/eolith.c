@@ -18,6 +18,9 @@
 
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 
 #define FRAME_MHZ 60000      // set_refresh_hz(60)
 #define LINES 262            // set_size(512, 262)
@@ -27,9 +30,10 @@
 #define QS_CLOCK 24000000    // QS1000 (its 8052 and the wavetable engine)
 #define AUD_RATE (QS_CLOCK / QS1000_RATE_DIV)
 
-enum { EO_PA_MAIN = RBX_PA_DRV, EO_PA_SNDCPU, EO_PA_QSCPU, EO_PA_QSWAVE, EO_PA_CAPTURE, EO_PA_SPIN, EO_PA_SNDOUT, EO_PA_END };
+enum { EO_PA_MAIN = RBX_PA_DRV, EO_PA_SNDCPU, EO_PA_QSCPU, EO_PA_QSWAVE, EO_PA_CAPTURE, EO_PA_SPIN, EO_PA_SNDOUT,
+       EO_PA_CAPWAIT, EO_PA_END };
 static const char *const s_pa_names[] = { "e1-32n", "80c32", "qs1000 8052", "qs1000 voices", "eolith capture",
-                                          "eolith spin", "eolith sound out" };
+                                          "eolith spin", "eolith sound out", "eolith capture wait" };
 
 // MAME eolith_speedup_table (eolith.cpp's sets)
 typedef struct { const char *set; uint32_t addr; } eo_speedup;
@@ -47,6 +51,7 @@ static qs1000_t s_qs;
 static eepser_t s_eeprom;
 static uint8_t *s_ram0, *s_ram4;      // 0x00000000 / 0x40000000, 2 MB each (host-order 32-bit words)
 static uint8_t *s_vram;               // two buffers of 0x40000 bytes (host-order 32-bit words)
+static uint8_t s_sink[0x1000];        // (the writes past VRAM: never read)
 static uint8_t *s_vram_cur;           // the buffer the CPU sees
 static uint8_t s_iram[0x1000];        // the E1-32's 4 KB internal RAM
 static uint8_t *s_maincpu, *s_maindata, *s_sounddata;
@@ -102,6 +107,62 @@ static void vblank_poll_skip(void)
 	s_st.rand = s_st.rand * ra + rc;
 }
 
+/*  Iron Fortress waits on the timer in a loop (about 3800 rounds a frame in its heavy scenes):
+        0x400162d4  CALL L10, 0x40021484    (FRAME L3, 1   ORI SR, 4   MOV L0, TR   RET PC, L1)
+        0x400162da  LDW.D L2, G6 + 0x345c   MOV L4, L9   MOVI L3, 0   DIVU L3, L5   MOV L9, L4
+        0x400162e8  STW.D G6 + 0x3458, L9   CMP L9, L2   BE 0x400162d4
+    A round with the same TR / L5 as the last one does the same (the registers it reads it wrote, the store the same
+    value), so at the TR read the rounds that would read a TR of the same quotient are taken at once, as cycles: the
+    round's length measured as the same between the last three reads, the ones that end before the running segment
+    does (e132xs_skip_rounds' tests). EO_NOTRSKIP=1: run them. */
+static const uint16_t s_tw_loop[] = { 0xeea0, 0x8000, 0xb1aa, 0x9162, 0xb002, 0x345c, 0x2749, 0x6630, 0x0b35, 0x2794,
+	0x9969, 0xb002, 0x3458, 0x2392, 0xf263 };
+static const uint16_t s_tw_call[] = { 0xed31, 0x7914, 0x2607, 0x0501 };
+static uint32_t s_tw_pc;   // (the loop's pc: 0 = none)
+static int64_t s_tw_last;
+static int32_t s_tw_round;
+static int32_t tr_wait_skip(e132xs_t *c)
+{
+	const uint32_t fp = c->g[1] >> 25;
+	const int64_t t = e132xs_total_cycles(c);
+	const int64_t d = t - s_tw_last;
+	s_tw_last = t;
+	// (the callee's L1: the return pc, past the CALL; its frame 9 above the loop's)
+	if ((c->l[(fp + 1) & 63] & ~1u) != s_tw_pc + 6 || c->op != 0x2607) {
+		s_tw_round = 0;
+		return 0;
+	}
+	const int32_t r = s_tw_round;
+	s_tw_round = d > 0 && d < 0x10000 ? (int32_t)d : 0;
+	if (!r || d != r || c->intblock || c->timer_int_pending || (c->g[25] & 0x7f) || c->icount <= 3 * r)
+		return 0;
+	const uint32_t div = c->l[(fp - 4) & 63], target = c->l[(fp - 7) & 63];   // (the loop's L5, L2)
+	if (!div)
+		return 0;
+	const uint32_t q = c->tr_result / div;   // (as the last round read it: the same TR / L5 as now?)
+	for (unsigned i = 0; i < sizeof(s_tw_loop) / 2; i++)
+		if (e132xs_read16(c, s_tw_pc + 2 * i) != s_tw_loop[i])
+			return 0;
+	for (unsigned i = 0; i < sizeof(s_tw_call) / 2; i++)
+		if (e132xs_read16(c, 0x40021484u + 2 * i) != s_tw_call[i])
+			return 0;
+	const uint64_t lim = ((uint64_t)q + 1) * div;
+	if (q != target || lim > 0xffffffffu)
+		return 0;
+	const int64_t te = e132xs_tr_reach(c, (uint32_t)lim);   // (TR reaches the next quotient)
+	const int64_t tq = e132xs_tr_reach(c, q * div);
+	if (te < 0 || tq < 0 || tq > t)
+		return 0;   // (this read's quotient not q)
+	int64_t n = (te - 1 - t) / r;   // (rounds whose read stays before te)
+	const int64_t nmax = (c->icount - 2 * r) / r;
+	if (n > nmax)
+		n = nmax;
+	if (n <= 0)
+		return 0;
+	s_tw_last = t + n * r;
+	return (int32_t)(n * r);
+}
+
 static uint32_t custom_r(void)
 {
 	// eolith_e1_speedup_state_base::speedup_read
@@ -117,8 +178,9 @@ static uint32_t custom_r(void)
 	v |= (uint32_t)vblank << 6;   // (custom read lines are not inverted)
 	s_st.rand = s_st.rand * 1103515245u + 12345u;   // (machine().rand() & 0x300)
 	const uint32_t r = (v & ~0x300u) | ((s_st.rand >> 8) & 0x300);
-	if (vblank && s_st.spd_vblank && s_spd_addr && e132xs_pc(&s_cpu) == s_spd_addr && !s_nopoll)
-		vblank_poll_skip();
+	if (vblank && s_st.spd_vblank && !s_nopoll &&
+	    ((s_spd_addr && e132xs_pc(&s_cpu) == s_spd_addr) || (s_stealsee && e132xs_pc(&s_cpu) == 0x400081ec)))
+		vblank_poll_skip();   // (Steal See's poll: its own pc, MAME's stealsee_speedup_getvblank)
 	return r;
 }
 
@@ -150,29 +212,40 @@ static void latch_apply(uint8_t v)
     frame's end: the same samples, a frame later. Without a worker thread the kick runs the job at once. */
 #define EO_LQN 1024
 #define EO_SMAX 1024
-static struct { uint16_t line; uint8_t v; } s_lq[2][EO_LQN];   // [frame & 1]
+static struct { uint16_t line; uint8_t v, pos; } s_lq[2][EO_LQN];   // [frame & 1] (pos: where in the line, /256)
 static int s_nlq[2];
 static int s_sndjob;
 static unsigned s_hf;            // (the frames the host ended)
 static unsigned s_jf;            // (the frame the job runs: set before its kick)
 static int32_t (*s_sbuf)[EO_SMAX][2];   // [frame & 1]: its samples
 static int s_ns[2];
+static int64_t s_line_c0;        // (the main CPU's cycles at the line's start, and the line's: a latch write's place)
+static int s_line_n = 1;
 static int s_sndpend;            // (a frame to run: the worker may run the job again after a sync with nothing to do)
 
-static void snd_lines(int line, int q)
-{
-	static int qi;
-	if (line == 0)
-		qi = 0;
-	while (q >= 0 && qi < s_nlq[q] && s_lq[q][qi].line == line)
-		latch_apply(s_lq[q][qi++].v);
-}
-// a line of the sound board: its slices and samples (into out from *ns: the job's buffer, or the output at once)
-static void snd_line(int32_t (*out)[2], int *ns)
+// a line of the sound board: its slices and samples (into out from *ns: the job's buffer, or the output at once).
+// The job's latch writes of the line (q >= 0) are given where the main CPU made them in the line: the sound CPU runs
+// to that point first (MAME runs it in a perfect quantum; writes a few microseconds apart, e.g. Fortress 2's 85 00 03,
+// lost all but the last when given together at the line's start)
+static int s_lqi;
+static void snd_line(int32_t (*out)[2], int *ns, int line, int q)
 {
 	if (!out)   // (the marks: the emulation thread's)
 		rbx_prof_set(EO_PA_SNDCPU);
-	mcs51_execute(&s_snd, rbx_line_cycles(&s_st.snd_frac, SND_CLOCK / 12, FRAME_MHZ, LINES));
+	const int sc = rbx_line_cycles(&s_st.snd_frac, SND_CLOCK / 12, FRAME_MHZ, LINES);
+	int done = 0;
+	if (line == 0)
+		s_lqi = 0;
+	while (q >= 0 && s_lqi < s_nlq[q] && s_lq[q][s_lqi].line == line) {
+		const int at = sc * s_lq[q][s_lqi].pos / 256;
+		if (at > done) {
+			mcs51_execute(&s_snd, at - done);
+			done = at;
+		}
+		latch_apply(s_lq[q][s_lqi++].v);
+	}
+	if (sc > done)
+		mcs51_execute(&s_snd, sc - done);
 	if (!out)
 		rbx_prof_set(EO_PA_QSCPU);
 	qs1000_run(&s_qs, rbx_line_cycles(&s_st.qs_frac, QS_CLOCK / 12, FRAME_MHZ, LINES));
@@ -201,10 +274,8 @@ static void snd_job(void)
 		return;
 	const int q = (int)(s_jf & 1);
 	int ns = 0;
-	for (int line = 0; line < LINES; line++) {
-		snd_lines(line, q);
-		snd_line(s_sbuf[q], &ns);
-	}
+	for (int line = 0; line < LINES; line++)
+		snd_line(s_sbuf[q], &ns, line, q);
 	s_ns[q] = ns;
 }
 static void snd_sync(void)
@@ -231,6 +302,8 @@ static void soundlatch_w(uint8_t v)
 	if (s_nlq[q] < EO_LQN) {
 		s_lq[q][s_nlq[q]].line = (uint16_t)s_line;
 		s_lq[q][s_nlq[q]].v = v;
+		const int64_t d = e132xs_total_cycles(&s_cpu) - s_line_c0;
+		s_lq[q][s_nlq[q]].pos = (uint8_t)(d <= 0 ? 0 : d >= s_line_n ? 255 : d * 256 / s_line_n);
 		s_nlq[q]++;
 	}
 }
@@ -329,13 +402,27 @@ static uint8_t qs_p3_in(void *user) { (void)user; return 1; }   // (RxD: the idl
 // quarter of the frame on the Vita)
 static void vblank_capture(void)
 {
+	rbx_prof_set(EO_PA_CAPWAIT);   // (the wait for a free snapshot apart from the copy)
 	rbx_video_wait_slot();
+	rbx_prof_set(EO_PA_CAPTURE);
 	const int sl = (int)(rbx_video_post_seq() & 1);
 	const uint8_t *src = s_vram + ((s_st.buffer & 1) ^ 1) * 0x40000;
 	for (int y = 0; y < VIS_H; y++) {   // (two pixels a host word: the first in its high half)
 		uint32_t *d = (uint32_t *)(s_snap + (size_t)sl * VIS_W * VIS_H + (size_t)y * VIS_W);
 		const uint32_t *w = (const uint32_t *)(src + (uint32_t)y * 336 * 2);
-		for (int x = 0; x < VIS_W / 2; x++)
+		int x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+		// (the screen's next row asked for a line ahead each turn (a row 168 words); the snapshot only written, not fetched)
+		const uint16x8_t m = vdupq_n_u16(0x7fff);
+		for (; x + 8 <= VIS_W / 2; x += 8) {
+			__builtin_prefetch(w + x + 168 + 8);
+			const uint16x8_t a = vandq_u16(vrev32q_u16(vreinterpretq_u16_u32(vld1q_u32(w + x))), m);
+			const uint16x8_t b = vandq_u16(vrev32q_u16(vreinterpretq_u16_u32(vld1q_u32(w + x + 4))), m);
+			vst1q_u32(d + x, vreinterpretq_u32_u16(a));
+			vst1q_u32(d + x + 4, vreinterpretq_u32_u16(b));
+		}
+#endif
+		for (; x < VIS_W / 2; x++)
 			d[x] = ((w[x] >> 16) | (w[x] << 16)) & 0x7fff7fffu;
 	}
 	memcpy(s_pen_snap[sl], s_st.pen, sizeof(s_pen_snap[sl]));
@@ -427,6 +514,10 @@ static int eo_init(const rbx_game *g)
 	}
 	s_hidctch3 = !strncmp(g->machine, "hidctch3", 8);
 	s_stealsee = !strcmp(g->set, "stealsee");
+	s_tw_pc = !strcmp(g->set, "ironfort") && !getenv("EO_NOTRSKIP") ? 0x400162d4u : 0;
+	s_cpu.tr_hook = s_tw_pc ? tr_wait_skip : NULL;
+	s_tw_last = 0;
+	s_tw_round = 0;
 	s_cpu_clock = !strncmp(g->machine, "eolith50", 8) || s_hidctch3 ? 50000000 : !strncmp(g->machine, "ironfort", 8) ? 44900000
 	                                                                                                         : 45000000;
 	s_spd_addr = 0;
@@ -442,6 +533,13 @@ static int eo_init(const rbx_game *g)
 	e132xs_map(c, 0xc0000000, 0xdfffffff, s_iram, sizeof(s_iram), 1, 1);   // (iram_4k_map, mirror 0x1ffff000)
 	e132xs_map(c, 0xfd000000, 0xfeffffff, s_maindata, s_maindata_size, 1, 0);
 	e132xs_map(c, 0xfff80000, 0xffffffff, s_maincpu, s_maincpu_size, 1, 0);
+	// (nothing at either side of VRAM: the writes there dropped, as MAME's unmapped ones. The blits of sprites past the
+	// screen's top or bottom (Fortress 2's missiles) store there a pixel at a time: into a sink page, written only, so
+	// the JIT's stores and the copy loops take them at once instead of a bus call each. EO_NOSINK=1: the bus, as before)
+	if (!getenv("EO_NOSINK")) {
+		e132xs_map(c, 0x80000000, 0x8fffffff, s_sink, sizeof(s_sink), 0, 1);
+		e132xs_map(c, 0x90040000, 0x9fffffff, s_sink, sizeof(s_sink), 0, 1);
+	}
 	c->read8 = bus_r8;
 	c->read16 = bus_r16;
 	c->read32 = bus_r32;
@@ -538,6 +636,8 @@ static void eo_frame(void)
 		}
 		rbx_prof_set(EO_PA_MAIN);
 		const int n = rbx_line_cycles(&s_st.cpu_frac, s_cpu_clock, FRAME_MHZ, LINES);
+		s_line_c0 = e132xs_total_cycles(&s_cpu);
+		s_line_n = n > 0 ? n : 1;
 		if (s_st.spinning) {
 			rbx_prof_set(EO_PA_SPIN);
 			e132xs_eat(&s_cpu, n);
@@ -547,7 +647,7 @@ static void eo_frame(void)
 				e132xs_eat(&s_cpu, 0);   // (the rest of the line spun)
 		}
 		if (!s_sndjob)
-			snd_line(NULL, NULL);
+			snd_line(NULL, NULL, line, -1);
 	}
 	if (s_sndjob) {   // (this frame's lines to the job; the frame before's samples given, once made)
 		rbx_prof_set(EO_PA_SNDOUT);
@@ -563,6 +663,7 @@ static void eo_frame(void)
 		s_hf++;
 		s_nlq[s_hf & 1] = 0;
 	}
+	e132xs_frame_stat();
 	rbx_prof_set(RBX_PA_DRIVER);
 }
 

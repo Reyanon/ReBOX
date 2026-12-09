@@ -101,6 +101,9 @@ struct e132xs_s {
 	e132xs_page *rdj;
 	uint32_t jr_pc[8];
 	int jr_npc;
+	// (a driver's TR wait-loop skip: called at each TR read after its own cycles, before the value is made; returns the
+	// cycles to take at once (e132xs_tr_reach). NULL = none)
+	int32_t (*tr_hook)(e132xs_t *c);
 };
 
 #define E132XS_STATE_SIZE ((uint32_t)offsetof(e132xs_t, running))
@@ -136,6 +139,8 @@ void e132xs_burn(e132xs_t *c, int cycles);
 // segment does are taken at once (cycles only: the driver makes sure they would change nothing else). Returns the
 // cycles taken
 int e132xs_skip_rounds(e132xs_t *c, int round);
+// the clock at which TR first reads v (not before its base, not past its wrap: -1 then)
+int64_t e132xs_tr_reach(const e132xs_t *c, uint32_t v);
 // MAME execute_set_input. state E132XS_CLEAR / ASSERT / HOLD
 void e132xs_set_input(e132xs_t *c, int line, int state);
 // MAME total_cycles (valid inside handlers too)
@@ -144,6 +149,8 @@ int64_t e132xs_total_cycles(const e132xs_t *c);
 static inline uint32_t e132xs_pc(const e132xs_t *c) { return c->g[0]; }
 // after loading E132XS_STATE_SIZE bytes of state
 void e132xs_post_load(e132xs_t *c);
+// (E1_JITFRAME=1: the JIT's counts of the frame to stderr; the driver calls it at its frame's end)
+void e132xs_frame_stat(void);
 // swap a big-endian byte image into host-order 32-bit words in place (size multiple of 4)
 void e132xs_swap32(void *p, uint32_t size);
 

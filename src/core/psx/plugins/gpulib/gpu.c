@@ -1395,6 +1395,7 @@ void rs12_gpu_set_allow_interlace(int mode)
   gpu.state.allow_interlace = mode;
 }
 
+int rs12_field_fix = 1; // ReBOX (ADR-600): 0 = the fields as ReSys12 had them (RBX_S12_FIELDFIX=0, A/B)
 void GPUvBlank(int is_vblank, int lcf)
 {
   int interlace;
@@ -1411,6 +1412,35 @@ void GPUvBlank(int is_vblank, int lcf)
       && *gpu.state.frame_count - gpu.state.last_vram_read_frame > 1)
   {
     interlace = 0;
+  }
+  // ReBOX (ADR-600): field rendering going on. The core calls this twice a frame: at the vblank's start with lcf 0
+  // (the flip) and at its end with the frame's field. Following lcf, the drawing switched field at both calls while
+  // the flip showed the field before the last change: always the even lines, which were drawn every other frame (the
+  // picture changed 30 times a second; the odd frames' pictures never shown). Now the field drawn changes at the flip
+  // only, and the flip shows the field drawn since the one before. The frame-end call still sets the field from lcf as
+  // before (the same lines drawn in the frame's active part; the flip's toggle is in step with it), so only what is
+  // drawn during the vblank goes to the next picture's field instead of the odd one
+  if (interlace && gpu.state.old_interlace && gpu.state.rs12_field_cur && rs12_field_fix) {
+    const int flip_here = (!is_vblank) == gpu.state.use_alternative_flip;
+    const uint8_t f = flip_here ? (gpu.state.rs12_field_cur == 2 ? 1 : 2) : (!lcf ? 2 : 1);
+    if (flip_here) {
+      gpu.state.rs12_field_prev = gpu.state.rs12_field_cur;
+      GPUupdateLace();
+    }
+    if (f != gpu.state.rs12_field_cur) {
+      if (gpu.cmd_len > 0) {
+        flush_cmd_buffer(&gpu);
+        sync_ecmds_status_bits(&gpu);
+      }
+      if (gpu_async_enabled(&gpu))
+        gpu_async_set_interlace(&gpu, 1, f == 2);
+      else {
+        renderer_flush_queues();
+        renderer_set_interlace(1, f == 2);
+      }
+    }
+    gpu.state.rs12_field_cur = gpu.state.rs12_field_prev = f;
+    return;
   }
   if (interlace || interlace != gpu.state.old_interlace) {
     gpu.state.old_interlace = interlace;

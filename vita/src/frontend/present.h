@@ -20,6 +20,11 @@ void rbx_present_drain(void);
 // the frame buffer setting in effect for the running game: Display > Frame buffer (Auto: on for the Cave CV1000), or
 // the data folder's runahead0 / runahead1 (testing)
 int rbx_present_wanted(void);
+// (ADR-595) the frames the queue holds: 1, or the data folder's "pdepth" (testing, up to RBX_PRESENT_MAXQ; video.c's
+// texture ring is sized for the most)
+#define RBX_PRESENT_MAXQ 3
+int rbx_present_depth(void);
+int rbx_present_audio_frames(void);   // the frames of sound held past the DRC target while the buffer runs
 void rbx_present_set_board(const char *board);   // (the running game's board, at its start)
 void rbx_present_check_files(void);              // (the data folder's switches, once at the app's start)
 const char *rbx_present_auto_text(void);         // what Auto means for the running game ("1 frame" / "Off")
