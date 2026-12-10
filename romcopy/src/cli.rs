@@ -2,6 +2,7 @@
 //
 // The command line: the same scan and fix as the window, with progress bars.
 
+use crate::art;
 use crate::config;
 use crate::engine::{self, Options, Progress};
 use crate::romlist;
@@ -33,6 +34,21 @@ struct Args {
     /// Only these sets (comma separated).
     #[arg(long, value_delimiter = ',', value_name = "SETS")]
     sets: Vec<String>,
+    /// Only the sets of these systems (the Vita app's list tabs, comma separated, e.g. snk,psikyo).
+    #[arg(long, value_delimiter = ',', value_name = "SYSTEMS")]
+    tabs: Vec<String>,
+    /// Also get artwork for the sets in the target: snap, boxart, marquee (comma separated).
+    #[arg(long, value_delimiter = ',', value_name = "KINDS")]
+    art: Vec<String>,
+    /// Save snaps in this folder (default: snap next to the roms folder).
+    #[arg(long, value_name = "DIR")]
+    snap_dir: Option<PathBuf>,
+    /// Save box art in this folder (default: boxart next to the roms folder).
+    #[arg(long, value_name = "DIR")]
+    boxart_dir: Option<PathBuf>,
+    /// Save marquees in this folder (default: marquee next to the roms folder).
+    #[arg(long, value_name = "DIR")]
+    marquee_dir: Option<PathBuf>,
     /// Parent sets only (no clones).
     #[arg(long)]
     no_clones: bool,
@@ -140,7 +156,15 @@ pub fn run() -> Result<(), String> {
     if args.sources.is_empty() || args.target.is_none() {
         println!("Using the remembered folders.");
     }
-    let o = Options {
+    let mut kinds = Vec::new();
+    for a in &args.art {
+        match art::Kind::parse(a) {
+            Some(k) if !kinds.contains(&k) => kinds.push(k),
+            Some(_) => {}
+            None => return Err(format!("--art: {a} is not snap, boxart or marquee")),
+        }
+    }
+    let mut o = Options {
         sources,
         target,
         sets: args.sets.clone(),
@@ -161,8 +185,27 @@ pub fn run() -> Result<(), String> {
 
     let l = romlist::load(args.romlist.as_deref(), args.offline)?;
     println!("ROM list: {}, {} sets.", l.note, l.list.games.len());
-    if let Some((tag, url)) = &l.newer {
-        println!("A newer rebox-romcopy is out: {tag} ({url}).");
+    if !args.tabs.is_empty() {
+        let groups = l.list.groups();
+        for t in &args.tabs {
+            let t = t.trim();
+            match groups.iter().find(|(n, _)| n.eq_ignore_ascii_case(t)) {
+                Some((_, v)) => o
+                    .sets
+                    .extend(v.iter().map(|&i| l.list.games[i].name.clone())),
+                None => {
+                    let names: Vec<&str> = groups.iter().map(|(n, _)| n.as_str()).collect();
+                    return Err(format!(
+                        "--tabs: no system {t}; the list has: {}",
+                        names.join(", ")
+                    ));
+                }
+            }
+        }
+        println!("Systems {}: {} sets.", args.tabs.join(", "), o.sets.len());
+    }
+    if let Some(n) = &l.newer {
+        println!("A newer rebox-romcopy is out: {} ({}).", n.tag, n.url);
     }
 
     let bars = Bars {
@@ -197,8 +240,46 @@ pub fn run() -> Result<(), String> {
     if !scan.warnings.is_empty() {
         println!("{} warnings (broken zips skipped).", scan.warnings.len());
     }
+    // The artwork of every set now complete in the target.
+    let mut art_stats = None;
+    if !kinds.is_empty() && !args.dry_run {
+        let sets: Vec<String> = scan
+            .rows
+            .iter()
+            .filter(|r| r.in_target())
+            .map(|r| r.name.clone())
+            .collect();
+        // Folders not given come from the window's settings.
+        let dirs = art::ArtDirs::new(
+            args.snap_dir.clone().or(cfg.snap_dir.clone()),
+            args.boxart_dir.clone().or(cfg.boxart_dir.clone()),
+            args.marquee_dir.clone().or(cfg.marquee_dir.clone()),
+        );
+        match art::fetch(&l.list, &sets, &kinds, &o.target, &dirs, &bars) {
+            Ok(a) => {
+                println!("{}", art::summary(&a));
+                for (k, d) in &a.folders {
+                    println!("{} folder: {}", k.label(), d.display());
+                }
+                for (k, s) in &a.kinds {
+                    if !s.missing.is_empty() {
+                        show(&format!("no {} found", k.label()), &s.missing, has_report);
+                    }
+                    if !s.errors.is_empty() {
+                        show(&format!("{} errors", k.label()), &s.errors, has_report);
+                    }
+                }
+                art_stats = Some(a);
+            }
+            Err(e) => eprintln!("warning: artwork: {e}"),
+        }
+    }
     if let Some(p) = &args.report {
-        match fs::write(p, engine::report(&scan, fixed.as_ref(), &o)) {
+        let mut text = engine::report(&scan, fixed.as_ref(), &o);
+        if let Some(a) = &art_stats {
+            text.push_str(&art::report(a));
+        }
+        match fs::write(p, text) {
             Ok(()) => println!("Report: {}", p.display()),
             Err(e) => eprintln!("warning: cannot write the report {}: {e}", p.display()),
         }

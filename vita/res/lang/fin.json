@@ -566,6 +566,9 @@
   "%s  Options": "%s  Valinnat",
   "Play": "Pelaa",
   "Favorite": "Suosikki",
-  "Options": "Valinnat"
+  "Options": "Valinnat",
+  "Update available: %s": "Päivitys saatavilla: %s",
+  "Cheats are up to date (%s)": "Huijaukset ovat ajan tasalla (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-huijaukset kaikkiin peleihin (cheat.zip, noin 8 MB) kansioon cheats/: Huijaukset pelin valikossa"
  }
 }

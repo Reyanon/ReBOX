@@ -36,7 +36,28 @@ pub struct Game {
     /// The ReBOX board ("Taito B System"; lists before 12-02 have none).
     #[serde(default)]
     pub board: String,
+    /// The Vita app's list tab ("SNK"; lists before 1.1.0 of this tool have none).
+    #[serde(default)]
+    pub tab: String,
     pub roms: Vec<Rom>,
+}
+
+impl Game {
+    /// The system the set is shown under: its tab, else its manufacturer.
+    pub fn group(&self) -> &str {
+        if !self.tab.is_empty() {
+            &self.tab
+        } else if !self.maker.is_empty() {
+            &self.maker
+        } else {
+            "Others"
+        }
+    }
+
+    /// The sum of the ROM sizes.
+    pub fn bytes(&self) -> u64 {
+        self.roms.iter().map(|r| r.size).sum()
+    }
 }
 
 #[derive(Deserialize, Clone)]
@@ -76,7 +97,7 @@ struct Asset {
     updated_at: String,
 }
 
-fn cache_dir() -> PathBuf {
+pub fn cache_dir() -> PathBuf {
     dirs::cache_dir()
         .unwrap_or_else(std::env::temp_dir)
         .join("rebox-romcopy")
@@ -119,8 +140,55 @@ pub struct Loaded {
     pub note: String,
     /// True when GitHub could not be reached and the cached list is used.
     pub offline: bool,
-    /// A newer rebox-romcopy release: (tag, page URL).
-    pub newer: Option<(String, String)>,
+    /// A newer rebox-romcopy release.
+    pub newer: Option<Newer>,
+}
+
+/// A rebox-romcopy release newer than this program.
+#[derive(Clone)]
+pub struct Newer {
+    pub tag: String,
+    /// The release page.
+    pub url: String,
+    /// The files of the release: (name, download URL).
+    pub assets: Vec<(String, String)>,
+}
+
+/// The newest rebox-romcopy release, when it is newer than this program.
+fn newest_tool(releases: &[Release]) -> Option<Newer> {
+    let mine = version_tuple(env!("CARGO_PKG_VERSION"));
+    releases
+        .iter()
+        .filter(|r| !r.draft && !r.prerelease && r.tag_name.starts_with("romcopy-v"))
+        .max_by(|a, b| {
+            version_tuple(&a.tag_name["romcopy-".len()..])
+                .cmp(&version_tuple(&b.tag_name["romcopy-".len()..]))
+        })
+        .filter(|r| version_tuple(&r.tag_name["romcopy-".len()..]) > mine)
+        .map(|r| Newer {
+            tag: r.tag_name.clone(),
+            url: r.html_url.clone(),
+            assets: r
+                .assets
+                .iter()
+                .map(|a| (a.name.clone(), a.browser_download_url.clone()))
+                .collect(),
+        })
+}
+
+fn releases(ag: &ureq::Agent) -> Result<Vec<Release>, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=40");
+    ag.get(&url)
+        .set("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|e| e.to_string())?
+        .into_json()
+        .map_err(|e| e.to_string())
+}
+
+/// Asks GitHub for a newer rebox-romcopy (the "Check for updates" button).
+pub fn check_tool() -> Result<Option<Newer>, String> {
+    Ok(newest_tool(&releases(&agent())?))
 }
 
 /// Loads the ROM list: `local` if given, else the latest release's list (cached).
@@ -143,7 +211,7 @@ pub fn load(local: Option<&Path>, offline: bool) -> Result<Loaded, String> {
         .trim()
         .to_string();
 
-    let fallback = |why: String, newer: Option<(String, String)>| -> Result<Loaded, String> {
+    let fallback = |why: String, newer: Option<Newer>| -> Result<Loaded, String> {
         if cached.exists() {
             let list = parse(&cached)?;
             let note = format!(
@@ -167,30 +235,13 @@ pub fn load(local: Option<&Path>, offline: bool) -> Result<Loaded, String> {
     }
 
     let ag = agent();
-    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=40");
-    let releases: Vec<Release> = match ag
-        .get(&url)
-        .set("Accept", "application/vnd.github+json")
-        .call()
-    {
-        Ok(r) => match r.into_json() {
-            Ok(v) => v,
-            Err(e) => return fallback(e.to_string(), None),
-        },
-        Err(e) => return fallback(e.to_string(), None),
+    let releases = match releases(&ag) {
+        Ok(v) => v,
+        Err(e) => return fallback(e, None),
     };
 
-    // A newer rebox-romcopy release is only a notice.
-    let mine = version_tuple(env!("CARGO_PKG_VERSION"));
-    let newer = releases
-        .iter()
-        .filter(|r| !r.draft && !r.prerelease && r.tag_name.starts_with("romcopy-v"))
-        .max_by(|a, b| {
-            version_tuple(&a.tag_name["romcopy-".len()..])
-                .cmp(&version_tuple(&b.tag_name["romcopy-".len()..]))
-        })
-        .filter(|r| version_tuple(&r.tag_name["romcopy-".len()..]) > mine)
-        .map(|r| (r.tag_name.clone(), r.html_url.clone()));
+    // A newer rebox-romcopy release is a notice; the window offers to update.
+    let newer = newest_tool(&releases);
 
     // The ReBOX releases come newest first; the first one carrying the list wins.
     let rel = releases.iter().find(|r| {
@@ -240,4 +291,18 @@ pub fn load(local: Option<&Path>, offline: bool) -> Result<Loaded, String> {
         offline: false,
         newer,
     })
+}
+
+impl RomList {
+    /// The systems and their sets (indices into `games`), by name with "Others" last.
+    pub fn groups(&self) -> Vec<(String, Vec<usize>)> {
+        let mut m: std::collections::HashMap<&str, Vec<usize>> = Default::default();
+        for (i, g) in self.games.iter().enumerate() {
+            m.entry(g.group()).or_default().push(i);
+        }
+        let mut v: Vec<(String, Vec<usize>)> =
+            m.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        v.sort_by_key(|(k, _)| (k == "Others", k.to_lowercase()));
+        v
+    }
 }

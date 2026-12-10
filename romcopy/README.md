@@ -1,13 +1,14 @@
 # rebox-romcopy
 
 Copies the ROM sets ReBOX runs from your MAME ROM collection to the ReBOX roms folder on
-the Vita's memory card — instead of copying a whole 137 GB MAME set.
+the Vita's memory card, so you do not have to copy a whole 137 GB MAME set. It can also fetch
+snaps, box art and marquees for the games you copy.
 
 - At every start it fetches the ROM list (`rebox_romlist.json`) of the latest ReBOX release
   when it is newer than the cached one. It also tells you when a newer rebox-romcopy is out.
   Offline, the list cached by the last online start is used; on a first start without a
   network, *Open list file...* (or `--romlist`) takes a `rebox_romlist.json` from a release.
-- Sources: any MAME ROM folders — non-merged, split or merged sets (BIOS zips such as
+- Sources: any MAME ROM folders: non-merged, split or merged sets (BIOS zips such as
   `neogeo.zip` and device zips are used too). Subfolders are searched; broken zips are skipped
   with a warning.
 - It scans the target like clrmamepro: every set is complete, incomplete (missing files listed)
@@ -24,10 +25,10 @@ the Vita's memory card — instead of copying a whole 137 GB MAME set.
 
 | System | File |
 |---|---|
-| Windows x64 | [rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip) |
-| macOS (Apple silicon) | [rebox-romcopy-v1.0.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-arm64.tar.gz) |
-| macOS (Intel) | [rebox-romcopy-v1.0.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-x64.tar.gz) |
-| Linux x64 | [rebox-romcopy-v1.0.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-linux-x64.tar.gz) |
+| Windows x64 | [rebox-romcopy-v1.1.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-windows-x64.zip) |
+| macOS (Apple silicon) | [rebox-romcopy-v1.1.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-arm64.tar.gz) |
+| macOS (Intel) | [rebox-romcopy-v1.1.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-x64.tar.gz) |
+| Linux x64 | [rebox-romcopy-v1.1.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-linux-x64.tar.gz) |
 
 - **Windows**: unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time,
   Windows may warn about an unknown publisher: click *More info*, then *Run anyway*.
@@ -39,21 +40,47 @@ the Vita's memory card — instead of copying a whole 137 GB MAME set.
 ## Use
 
 **Window**: start it with no arguments (e.g. a double-click). It checks the latest ReBOX
-release's ROM list, then: add your MAME ROM folders, pick the target folder (both are
-remembered), choose the options and press **Scan**. The table lists every set (title, manufacturer,
-ReBOX board, parent, status: complete / will copy / will build / cannot complete / unknown zip)
-with a status filter and a search box (name, title, manufacturer or board);
-select a set to see its missing files. **Fix** copies and builds what can be completed;
-to write only some sets, tick their boxes (the header box ticks every set shown) and press
-**Copy checked**, or double-click a set to write just that one. Rows can be picked several at
-a time (Ctrl+click, Shift+click, Ctrl+A): **Space** ticks / clears the picked sets, **Enter**
-writes them.
-**Stop** cancels cleanly (the zip being written is removed), **Save report** writes the full
-lists to a text file.
+release's ROM list. The window reads top to bottom:
+
+1. **Sources** and **Target**: add your MAME ROM folders and pick the target folder (both are
+   remembered). The folder button next to each path opens it.
+2. **Scan** checks the target and plans the copies (F5; it turns into **Stop** while working,
+   Esc also stops). **Copy** writes the ticked sets, or every set that can be completed when
+   none is ticked. **Artwork** turns the picture download on or off. The box on the right
+   searches by name, title, manufacturer or board.
+3. The systems on the left (the tabs of the Vita app: SNK, Psikyo, Taito and so on) and the
+   sets on the right. A system's box ticks all its games; a click on its name shows only that
+   system. The set table shows title, manufacturer, board, parent, files and status
+   (complete / will copy / will build / cannot complete / unknown zip), with status filters
+   above it. Click a column header to sort, click again to reverse; the table starts sorted by
+   system, then set name. Both tables remember their order.
+4. The selected set: its missing files and its snap, box art and marquee. Click a picture to
+   see it large (a click, Esc or the close button closes it).
+5. The status bar: what the scan found or the progress, and how many sets are ticked.
+
+Double-click a set to copy it with its artwork; if the set is complete already, only the
+missing pictures are fetched. Rows can be picked several at a time (Ctrl+click, Shift+click,
+Ctrl+A): **Space** ticks / clears them, **Enter** copies them.
+
+Right-click menus:
+
+- a set: Copy this set (ROM + art), Get artwork only, Check / Uncheck, Check all in its
+  system, Open target folder, Copy set name
+- a system: Check all, Uncheck all, Show only this system, Copy this system
+- a picture: View large, Open the image file, Open its folder
+
+**Settings** (top right) holds the rest: No clones, Partial, Verify, Remove unknown, the
+artwork kinds and their folders, the ROM list (*Reload latest*, *Open list file...*),
+*Save report...* and *Check for updates*. The ticks, options and folders are remembered.
+
+When a newer rebox-romcopy is out, a line at the top offers **Update...**: after you confirm,
+it downloads the file for your system from the release, replaces the program and starts it
+again. If the release has no file for your system, the release page opens instead. It never
+updates without your click.
 
 **Command line**: any argument runs it without the window (folders not given come from the
 last run). On Windows the program is a window app: in a console it prints to that console,
-but `cmd`/PowerShell do not wait for it — use `start /wait rebox-romcopy ...` or pipe its output
+but `cmd`/PowerShell do not wait for it. Use `start /wait rebox-romcopy ...` or pipe its output
 (e.g. `| more`) to wait.
 
 ```
@@ -61,6 +88,7 @@ rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --dry-run      # plan only
 rebox-romcopy -s D:\mame\roms -s D:\mame\bios -t F:\data\rebox\roms  # copy what is missing
 rebox-romcopy -s ~/mame/roms -t /Volumes/VITA/data/rebox/roms --no-clones --report report.txt
 rebox-romcopy -s ~/mame/roms -t /media/me/VITA/data/rebox/roms --sets pbobble,bublbobl,rastan
+rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --tabs snk,psikyo --art snap,boxart
 ```
 
 | Option | |
@@ -69,6 +97,9 @@ rebox-romcopy -s ~/mame/roms -t /media/me/VITA/data/rebox/roms --sets pbobble,bu
 | `-t, --target DIR` | the ReBOX roms folder |
 | `-n, --dry-run` | scan and show the plan, write nothing |
 | `--sets a,b,c` | only these sets |
+| `--tabs snk,psikyo` | only the sets of these systems (the Vita app's tabs, any case) |
+| `--art snap,boxart,marquee` | also get this artwork for the sets complete in the target |
+| `--snap-dir DIR`, `--boxart-dir DIR`, `--marquee-dir DIR` | save that artwork in this folder instead of the default one |
 | `--no-clones` | parent sets only |
 | `--report FILE` | the full lists (every set, the missing file names) in a text file |
 | `--remove-unknown` | delete the target's zips that are no ReBOX set |
@@ -76,6 +107,26 @@ rebox-romcopy -s ~/mame/roms -t /media/me/VITA/data/rebox/roms --sets pbobble,bu
 | `--verify` | unpack every written zip and check the CRCs |
 | `--romlist FILE` | use this `rebox_romlist.json` (or work offline with `--offline`) |
 | `-j, --jobs N` | zips read at once while scanning (default 4) |
+
+## Artwork
+
+The pictures come from the [libretro-thumbnails](https://github.com/libretro-thumbnails/MAME)
+MAME collection on GitHub: snaps from `Named_Snaps`, box art from `Named_Boxarts`, and logos from
+`Named_Logos` as marquees (libretro has no MAME marquees). In the window, turn **Artwork** on and
+choose the kinds in Settings; **Copy** then also gets the pictures of the sets it writes and of the
+ticked sets already in the target. *Get artwork only* in a set's right-click menu gets them alone.
+
+- A set uses the picture named after its title, else its parent's title, else one with the same
+  title before the first bracket (a World or US one first). About 80 to 90% of the sets have a snap.
+  The report lists the sets with no picture.
+- Pictures larger than 512 px are scaled down to fit and saved as PNG in `data/rebox/snap`,
+  `data/rebox/boxart` and `data/rebox/marquee` next to the roms folder. If the target folder is
+  not called `roms`, these folders are made inside it. Each kind can go to another folder: set it
+  in Settings, or use `--snap-dir`, `--boxart-dir`, `--marquee-dir` (the command line uses the
+  folders set in the window when these are not given). The previews look there too.
+- Files already in the target are skipped. Downloads go one at a time and are kept in a cache
+  folder on the computer, so no picture is downloaded twice. The list of files is asked from GitHub
+  at most once a day.
 
 ## Reaching the Vita's card
 

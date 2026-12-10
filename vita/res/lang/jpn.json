@@ -565,6 +565,9 @@
   "%s  Options": "%s  オプション",
   "Play": "プレイ",
   "Favorite": "お気に入り",
-  "Options": "オプション"
+  "Options": "オプション",
+  "Update available: %s": "更新あり: %s",
+  "Cheats are up to date (%s)": "チートは最新です (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "全ゲームの MAME チート (cheat.zip、約 8 MB) を cheats/ へ: ゲームメニューのチートで使用"
  }
 }

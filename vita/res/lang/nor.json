@@ -566,6 +566,9 @@
   "%s  Options": "%s  Valg",
   "Play": "Spill",
   "Favorite": "Favoritt",
-  "Options": "Valg"
+  "Options": "Valg",
+  "Update available: %s": "Oppdatering: %s",
+  "Cheats are up to date (%s)": "Juksekodene er oppdatert (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-juksekoder for alle spill (cheat.zip, ca. 8 MB) til cheats/: Juksekoder i spillmenyen"
  }
 }

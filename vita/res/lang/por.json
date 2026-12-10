@@ -566,6 +566,9 @@
   "%s  Options": "%s  Opções",
   "Play": "Jogar",
   "Favorite": "Favorito",
-  "Options": "Opções"
+  "Options": "Opções",
+  "Update available: %s": "Atualização disponível: %s",
+  "Cheats are up to date (%s)": "Batotas atualizadas (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Batotas MAME para todos os jogos (cheat.zip, cerca de 8 MB) em cheats/: Batotas no menu do jogo"
  }
 }

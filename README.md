@@ -14,7 +14,7 @@
   <a href="https://ko-fi.com/reyanon"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </div>
 
-Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/tag/romcopy-v1.0.0">ROM copy tool</a>
+Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/tag/romcopy-v1.1.0">ROM copy tool</a>
   
 ---
 
@@ -984,10 +984,10 @@ rebuilds the sets that are missing or incomplete.
 
 | System | File |
 |---|---|
-| Windows x64 | [rebox-romcopy-v1.0.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-windows-x64.zip) |
-| macOS (Apple silicon) | [rebox-romcopy-v1.0.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-arm64.tar.gz) |
-| macOS (Intel) | [rebox-romcopy-v1.0.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-macos-x64.tar.gz) |
-| Linux x64 | [rebox-romcopy-v1.0.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.0.0/rebox-romcopy-v1.0.0-linux-x64.tar.gz) |
+| Windows x64 | [rebox-romcopy-v1.1.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-windows-x64.zip) |
+| macOS (Apple silicon) | [rebox-romcopy-v1.1.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-arm64.tar.gz) |
+| macOS (Intel) | [rebox-romcopy-v1.1.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-x64.tar.gz) |
+| Linux x64 | [rebox-romcopy-v1.1.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-linux-x64.tar.gz) |
 
 - **Windows**: unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time,
   Windows may warn about an unknown publisher: click *More info*, then *Run anyway*.
@@ -1025,32 +1025,25 @@ rebuilds the sets that are missing or incomplete.
 
 1. **Connect the card.** In VitaShell press SELECT and connect the Vita by USB: the memory card (`ux0:`) appears as a
    drive. Or put the SD2Vita / microSD card in a card reader. FTP is not supported.
-2. **Start** `rebox-romcopy.exe`. The top line shows the ROM list it loaded, for example
-   `ROM list: ReBOX v1.0.0 (latest release), 8097 sets`.
-3. **Source folders.** Press *Add folder...* and pick your MAME ROM folder. Add more folders if your sets are split
-   over several (for example the BIOS zips in another folder). *x* removes a folder.
-4. **Target folder.** Press *Browse...* and pick `data/rebox/roms` on the card, for example `F:\data\rebox\roms`.
-   The folders are remembered for the next start.
-5. **Options** (optional):
-   - *No clones*: parent sets only.
-   - *Partial*: also write sets that stay incomplete, when they gain files of their own.
-   - *Verify*: unpack every written zip and check the CRCs (slower).
-   - *Remove unknown*: on *Fix*, delete the zips on the card that are no ReBOX set.
-6. **Scan.** The table lists every set with its title, manufacturer, ReBOX board (for example *Capcom CPS2*),
-   parent, file count and status. Use the *Show* buttons to filter by status, and *Search* to find sets by name,
-   title, manufacturer or board (for example `neo geo`). Click a set to see its zip, its plan, and the files that are missing.
-7. **Copy.** Choose one of these:
-   - **Everything:** press *Fix (copy / build)* to write every set that can be completed.
-   - **Some sets:** tick the box in front of each set, then press *Copy checked (N)*. The box in the header ticks or
-     clears every set shown, so a filter or a search plus the header box selects a group.
-   - **One set:** double-click it.
-   - **With the keyboard:** pick rows with Ctrl+click, Shift+click (a range) or Ctrl+A (all shown). *Space* ticks or
-     clears the picked sets, and *Enter* copies them.
-
-   Only sets that have something to write (Will copy / Will build) have a box. Sets are unticked when they are done.
-8. **Stop** cancels at any time; the zip being written is removed. The progress bar at the bottom shows the current
-   set and the bytes written.
-9. **Save report...** writes the full lists (every set, its status and missing files) to a text file.
+2. **Start** `rebox-romcopy.exe`. When a newer version is out, a line at the top offers *Update...*.
+3. **Folders.** Add your MAME ROM folders as *Sources* and pick `data/rebox/roms` on the card as the *Target*, for
+   example `F:\data\rebox\roms`. The button next to each path opens that folder. The folders are remembered.
+4. **Scan** (F5). On the left are the systems, the same tabs as in the Vita app (SNK, Psikyo, Taito ...); on the right
+   the sets, with title, manufacturer, board, parent, files and status. Click a column header to sort. Click a system
+   to show only its games; its box ticks all of them. The status buttons and the search box filter the table.
+5. **Pick what to copy.** Tick systems or single sets; the bar at the bottom shows how many are ticked and their size.
+6. **Copy.** *Copy checked (N)* writes the ticked sets; with none ticked the button is *Copy all needed*. A
+   double-click copies one set. Right-click a set or a system for more: copy it, get its artwork only, tick or untick,
+   open the target folder.
+7. **Artwork.** With *Artwork* on, snaps, box art and marquees from
+   [libretro-thumbnails](https://github.com/libretro-thumbnails/MAME) are saved next to the ROM folder
+   (`data/rebox/snap`, `boxart`, `marquee`), shrunk to at most 512 px. A set already on the card gets only the pictures
+   it lacks. Pictures are kept on the PC too, so each one is downloaded once. The selected set's pictures are shown at
+   the bottom; click one to see it large.
+8. **Settings** has the other options: *No clones*, *Partial* (also write sets that stay incomplete), *Verify* (check
+   the CRCs of every written zip), *Remove unknown* (delete zips on the card that are no ReBOX set), the artwork kinds
+   and a folder for each, the ROM list, *Save report...* and *Check for updates*.
+9. **Stop** (Esc) cancels at any time; the zip being written is removed.
 10. When it is done, eject the card (or close the USB connection in VitaShell) and start ReBOX. ReBOX finds the new
     games by itself.
 
@@ -1070,6 +1063,9 @@ rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --sets pbobble,bublbobl,rast
 | `-t, --target DIR` | the ReBOX roms folder |
 | `-n, --dry-run` | scan and show the plan, write nothing |
 | `--sets a,b,c` | only these sets |
+| `--tabs snk,psikyo` | only the sets of these systems (the Vita app's tabs) |
+| `--art snap,boxart,marquee` | also get this artwork for the sets on the card |
+| `--snap-dir DIR`, `--boxart-dir DIR`, `--marquee-dir DIR` | save that artwork in this folder |
 | `--no-clones` | parent sets only |
 | `--partial` | also write sets that stay incomplete, when they gain files of their own |
 | `--verify` | unpack every written zip and check the CRCs |

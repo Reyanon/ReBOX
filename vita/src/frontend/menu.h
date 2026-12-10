@@ -11,6 +11,7 @@
 
 void rbx_menu_init(void);
 void rbx_menu_fini(void);
+void rbx_menu_cheat_test(void);   // (log builds: the cheattest file)
 // the running game (after rbx_core_init): set name, title, game buttons (2..6)
 void rbx_menu_set_game(const char *set, const char *title, int buttons);
 

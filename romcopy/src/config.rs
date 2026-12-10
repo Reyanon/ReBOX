@@ -20,6 +20,37 @@ pub struct Config {
     pub verify: bool,
     #[serde(default)]
     pub remove_unknown: bool,
+    /// The sets ticked in the window.
+    #[serde(default)]
+    pub checked: Vec<String>,
+    /// The artwork to get with the ROMs.
+    #[serde(default)]
+    pub art_snap: bool,
+    #[serde(default)]
+    pub art_boxart: bool,
+    #[serde(default)]
+    pub art_marquee: bool,
+    /// Where each kind of artwork is saved; None keeps the default folder
+    /// next to the roms folder.
+    #[serde(default)]
+    pub snap_dir: Option<PathBuf>,
+    #[serde(default)]
+    pub boxart_dir: Option<PathBuf>,
+    #[serde(default)]
+    pub marquee_dir: Option<PathBuf>,
+    /// Artwork is off (the kinds above stay chosen).
+    #[serde(default)]
+    pub art_off: bool,
+    /// The sets table's sort column ("" or "system": by system, then set).
+    #[serde(default)]
+    pub sort_col: String,
+    #[serde(default)]
+    pub sort_desc: bool,
+    /// The systems table's sort column ("" or "system", "games", "have").
+    #[serde(default)]
+    pub sys_sort_col: String,
+    #[serde(default)]
+    pub sys_sort_desc: bool,
 }
 
 fn path() -> Option<PathBuf> {

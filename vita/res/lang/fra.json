@@ -566,6 +566,9 @@
   "%s  Options": "%s  Options",
   "Play": "Jouer",
   "Favorite": "Favori",
-  "Options": "Options"
+  "Options": "Options",
+  "Update available: %s": "Mise à jour : %s",
+  "Cheats are up to date (%s)": "Triches à jour (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Triches MAME pour tous les jeux (cheat.zip, env. 8 MB) dans cheats/ : Triches dans le menu du jeu"
  }
 }

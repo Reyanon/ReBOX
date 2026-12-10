@@ -566,6 +566,9 @@
   "%s  Options": "%s  Valgmuligheder",
   "Play": "Spil",
   "Favorite": "Favorit",
-  "Options": "Valgmuligheder"
+  "Options": "Valgmuligheder",
+  "Update available: %s": "Opdatering: %s",
+  "Cheats are up to date (%s)": "Snydekoderne er opdaterede (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-snydekoder til alle spil (cheat.zip, ca. 8 MB) i cheats/: Snydekoder i spillets menu"
  }
 }

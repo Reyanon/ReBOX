@@ -549,7 +549,10 @@
   "%s  Options": "%s  옵션",
   "Play": "플레이",
   "Favorite": "즐겨찾기",
-  "Options": "옵션"
+  "Options": "옵션",
+  "Update available: %s": "업데이트 있음: %s",
+  "Cheats are up to date (%s)": "치트가 최신 버전입니다 (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "모든 게임의 MAME 치트 (cheat.zip, 약 8 MB) 를 cheats/ 에 받음: 게임 메뉴의 치트에서 사용"
  },
  "ROM list refresh cancelled": "롬 목록 새로고침을 취소했습니다"
 }

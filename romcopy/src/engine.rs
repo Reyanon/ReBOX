@@ -126,6 +126,8 @@ pub struct SetRow {
     /// The manufacturer (MAME's) and the ReBOX board ("Taito B System").
     pub maker: String,
     pub board: String,
+    /// The system (the Vita app's list tab, or the manufacturer).
+    pub tab: String,
     pub parent: String,
     pub files: usize,
     pub state: TargetState,
@@ -189,6 +191,14 @@ impl SetRow {
                 }
             }
         }
+    }
+
+    /// Complete in the target (before or after the fix).
+    pub fn in_target(&self) -> bool {
+        matches!(
+            self.status(),
+            Status::Complete | Status::Copied | Status::Built
+        )
     }
 
     pub fn plan_bytes(&self) -> u64 {
@@ -422,6 +432,7 @@ pub fn scan(list: &RomList, o: &Options, p: &dyn Progress) -> Result<Scan, Strin
                 title: g.title.clone(),
                 maker: g.maker.clone(),
                 board: g.board.clone(),
+                tab: g.group().to_string(),
                 parent: g.parent.clone(),
                 files: g.roms.len(),
                 state,

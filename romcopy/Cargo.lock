@@ -2226,13 +2226,15 @@ dependencies = [
 
 [[package]]
 name = "rebox-romcopy"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "clap",
  "crc32fast",
  "dirs",
  "eframe",
+ "egui",
  "egui_extras",
+ "image",
  "indicatif",
  "rfd",
  "serde",

@@ -41,6 +41,7 @@
 #include "frontend/touch.h"
 #include "frontend/ui.h"
 #include "frontend/update.h"
+#include "frontend/threads.h"
 #include "frontend/video.h"
 #include "platform/log.h"
 #include "platform/timer.h"
@@ -1279,7 +1280,7 @@ static const char *page_row_help(void)
 			return s_ct_msg;
 		if (s_sel == CT_STORE)
 			return "UI themes made for ReBOX, each with its picture: download one and choose it in Settings > Theme";
-		return s_sel == CT_CHEAT ? "MAME cheats for every game (cheat.zip, about 4 MB) into cheats/: Cheats in the game's menu" : NULL;
+		return s_sel == CT_CHEAT ? "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu" : NULL;
 	case PAGE_STATES:
 		switch (s_sel) {
 		case S_SLOT: return "The slot to save to or load from";
@@ -4130,12 +4131,96 @@ static int gl_scan_progress(const char *const *dirs, int ndirs, int can_cancel)
 	return r;
 }
 
+// Cheat pack version. The content release has cheat.ver next to cheat.zip (the MAME cheat.7z release it was
+// repacked from, e.g. "0.279"). A download writes it next to the zip, so the page can show what is installed and
+// skip a download when that version is already the published one.
+#define CHEAT_VER RBX_DATA_DIR "cheats/cheat.ver"
+static char s_cv_local[16], s_cv_remote[16];
+static volatile int s_cv_state;   // published version: 0 not asked, 1 asking, 2 known, 3 failed
+static int s_cv_seen;             // state the menu last drew
+
+static void cv_clean(char *v, size_t n)   // keep the first line, digits and dots only
+{
+	size_t k = 0;
+	for (size_t i = 0; v[i] && k + 1 < n; i++) {
+		if (v[i] == '\n' || v[i] == '\r')
+			break;
+		if ((v[i] >= '0' && v[i] <= '9') || v[i] == '.')
+			v[k++] = v[i];
+	}
+	v[k] = 0;
+}
+static void cv_read_local(void)
+{
+	s_cv_local[0] = 0;
+	FILE *f = fopen(CHEAT_VER, "rb");
+	if (!f)
+		return;
+	const size_t n = fread(s_cv_local, 1, sizeof(s_cv_local) - 1, f);
+	fclose(f);
+	s_cv_local[n] = 0;
+	cv_clean(s_cv_local, sizeof(s_cv_local));
+}
+static int cv_fetch(void)   // blocking; 1 when the published version is known
+{
+	char *buf = NULL;
+	size_t len = 0;
+	int ok = 0;
+	if (rbx_http_fetch(RBX_CONTENT_URL "cheat.ver", &buf, &len, 15) && buf) {
+		char v[16];
+		snprintf(v, sizeof(v), "%s", buf);
+		cv_clean(v, sizeof(v));
+		if (v[0]) {
+			memcpy(s_cv_remote, v, sizeof(v));
+			ok = 1;
+		}
+	}
+	free(buf);
+	__sync_synchronize();
+	s_cv_state = ok ? 2 : 3;
+	return ok;
+}
+static int cv_thread(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	cv_fetch();
+	RBX_LOG("content: cheat.ver \"%s\" (state %d)", s_cv_remote, s_cv_state);
+	sceKernelExitDeleteThread(0);
+	return 0;
+}
+static void cv_check_start(void)   // once a run, when the Content page is first drawn
+{
+	if (s_cv_state)
+		return;
+	cv_read_local();
+	s_cv_state = 1;
+	const SceUID t = sceKernelCreateThread("rbx_cheatver", cv_thread, 0x10000100 + 30, 0x10000, 0,
+		rbx_cpu3_mask_or(SCE_KERNEL_CPU_MASK_USER_1), NULL);
+	if (t < 0 || sceKernelStartThread(t, 0, NULL) < 0)
+		s_cv_state = 3;
+}
+
 static void content_get(int row)
 {
 	static const struct { const char *name, *file, *dest; } k_ct[] = {
 		{ "Cheats", "cheat.zip", CHEAT_ZIP } };
 	if (row < 0 || row >= (int)(sizeof(k_ct) / sizeof(k_ct[0])))
 		return;
+	const int cheat = !strcmp(k_ct[row].dest, CHEAT_ZIP);
+	if (cheat) {
+		cv_read_local();
+		while (s_cv_state == 1)   // the page's check still running
+			sceKernelDelayThread(20 * 1000);
+		if (s_cv_state != 2)
+			cv_fetch();
+		SceIoStat st;
+		if (s_cv_state == 2 && s_cv_local[0] && !strcmp(s_cv_local, s_cv_remote) && sceIoGetstat(CHEAT_ZIP, &st) >= 0) {
+			snprintf(s_ct_msg, sizeof(s_ct_msg), T("Cheats are up to date (%s)"), s_cv_local);
+			s_dirty = 1;
+			return;
+		}
+	}
 	ensure_canvases();
 	focus_off();
 	s_ct_name = k_ct[row].name;
@@ -4153,7 +4238,18 @@ static void content_get(int row)
 		snprintf(s_ct_msg, sizeof(s_ct_msg), T("%s downloaded: %s"), T(k_ct[row].name), k_ct[row].dest);
 	// cheats are read when a game starts: downloaded from a game's menu, the running game's are read now (only when it
 	// had none, so cheats already switched on stay on)
-	if (!err && !strcmp(k_ct[row].dest, CHEAT_ZIP) && rbx_core_cheat_count() == 0) {
+	if (!err && cheat) {   // the version just installed (none known: the old file removed, shown as before)
+		sceIoRemove(CHEAT_VER);
+		if (s_cv_state == 2) {
+			FILE *f = fopen(CHEAT_VER, "wb");
+			if (f) {
+				fprintf(f, "%s\n", s_cv_remote);
+				fclose(f);
+			}
+		}
+		cv_read_local();
+	}
+	if (!err && cheat && rbx_core_cheat_count() == 0) {
 		const int n = rbx_core_cheats_load(RBX_DATA_DIR "cheats/");   // (not inside RBX_LOG: release drops it)
 		RBX_LOG("core: cheats %d after download", n);
 		(void)n;
@@ -4161,6 +4257,24 @@ static void content_get(int row)
 	s_drawn_h = 0;
 	s_dirty = 1;
 }
+
+#ifdef RBX_ENABLE_LOG
+// test (log builds): RBX_DATA_DIR "cheattest" runs the Cheats download twice at start and logs each result
+void rbx_menu_cheat_test(void)
+{
+	SceIoStat st;
+	if (sceIoGetstat(RBX_DATA_DIR "cheattest", &st) < 0)
+		return;
+	sceIoRemove(RBX_DATA_DIR "cheattest");
+	for (int i = 0; i < 2; i++) {
+		s_ct_msg[0] = 0;
+		content_get(CT_CHEAT);
+		const int have = sceIoGetstat(CHEAT_ZIP, &st) >= 0;
+		RBX_LOG("cheattest %d: local \"%s\" remote \"%s\" state %d zip %lld: %s", i, s_cv_local, s_cv_remote, s_cv_state,
+			have ? (long long)st.st_size : -1LL, s_ct_msg);
+	}
+}
+#endif
 
 // (declared here for the screens below: a full-screen page closed over the game list puts the dimmed list back whole,
 // the menu then draws only round its window; user 12-07: the store left the screen bare round the menu)
@@ -4790,7 +4904,13 @@ static void menu_paint(UiCanvas *c, int overlay)
 			if (i == CT_CHEAT) {   // (installed: its size)
 				SceIoStat st;
 				char v[48];
-				if (sceIoGetstat(CHEAT_ZIP, &st) >= 0)
+				cv_check_start();
+				const int installed = sceIoGetstat(CHEAT_ZIP, &st) >= 0;
+				if (installed && s_cv_state == 2 && strcmp(s_cv_local, s_cv_remote))
+					snprintf(v, sizeof(v), T("Update available: %s"), s_cv_remote);
+				else if (installed && s_cv_local[0])
+					snprintf(v, sizeof(v), "%s (%.1f MB)", s_cv_local, (double)st.st_size / (1024.0 * 1024.0));
+				else if (installed)
 					snprintf(v, sizeof(v), T("Installed (%.1f MB)"), (double)st.st_size / (1024.0 * 1024.0));
 				else
 					snprintf(v, sizeof(v), "%s", T("Not installed"));
@@ -5179,6 +5299,10 @@ void rbx_menu_draw(void)
 		shot_check(s_cv);
 	if (menu_anim())
 		s_dirty = 1;
+	if (s_cv_seen != s_cv_state) {   // the cheat version check finished: the Content page shows it
+		s_cv_seen = s_cv_state;
+		s_dirty = 1;
+	}
 	if (!s_dirty && s_cv && s_help_scroll) {   // only the footer's help moving: its band alone
 		const int off = help_off(s_help_tw, s_help_bw);
 		if (off != s_help_off) {

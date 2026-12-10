@@ -566,6 +566,9 @@
   "%s  Options": "%s  Alternativ",
   "Play": "Spela",
   "Favorite": "Favorit",
-  "Options": "Alternativ"
+  "Options": "Alternativ",
+  "Update available: %s": "Uppdatering finns: %s",
+  "Cheats are up to date (%s)": "Fusken är uppdaterade (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-fusk för alla spel (cheat.zip, cirka 8 MB) till cheats/: Fusk i spelets meny"
  }
 }

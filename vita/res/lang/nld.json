@@ -566,6 +566,9 @@
   "%s  Options": "%s  Opties",
   "Play": "Spelen",
   "Favorite": "Favoriet",
-  "Options": "Opties"
+  "Options": "Opties",
+  "Update available: %s": "Update beschikbaar: %s",
+  "Cheats are up to date (%s)": "Cheats zijn bijgewerkt (%s)",
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-cheats voor elk spel (cheat.zip, ca. 8 MB) naar cheats/: Cheats in het spelmenu"
  }
 }

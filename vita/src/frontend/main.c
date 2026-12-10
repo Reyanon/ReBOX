@@ -1409,6 +1409,7 @@ int main(int argc, char *argv[])
 	rbx_loading_prepare(); // (the loading screen's background, decoded once now rather than when a game is chosen)
 #ifdef RBX_ENABLE_LOG
 	switchtest_load();
+	rbx_menu_cheat_test();
 #endif
 	// GitHub releases, on its own thread (the game list offers a newer one once per run)
 	rbx_update_check_start();

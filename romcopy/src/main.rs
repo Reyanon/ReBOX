@@ -8,12 +8,14 @@
 // it attaches to the console it was started from.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod art;
 mod cli;
 mod config;
 mod engine;
 mod fix;
 mod gui;
 mod romlist;
+mod update;
 mod zipdir;
 
 #[cfg(windows)]
@@ -36,6 +38,8 @@ fn attach_console() {
 }
 
 fn main() {
+    // The program an update replaced.
+    update::cleanup_old();
     if std::env::args_os().len() > 1 {
         #[cfg(windows)]
         attach_console();
