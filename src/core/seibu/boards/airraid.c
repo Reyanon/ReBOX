@@ -10,6 +10,7 @@
     sprite ROMs are not dumped (MAME: not working); only the text layer shows.
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/z80/z80.h"
 #include "../../sound/rbx_ym.h"
 #include "../../video/gfxlayout.h"
@@ -708,6 +709,7 @@ static int ar_init(const rbx_game *g)
 	sc.z80_clock = 3579545;
 	sc.coin_port = rbx_port_find("COIN");
 	sc.ym_async = !getenv("RBX_FG_NOASYNC");   // (the FM samples on the rbx_aux worker: the same sound)
+	rbx_cheat_prefer_cpu(&s_main);   // cheats target the main Z80, not the sound Z80, which is set up first
 	if (seibusnd_init(&sc)) {
 		ar_exit();
 		rbx_fail("%s: out of memory", g->set);

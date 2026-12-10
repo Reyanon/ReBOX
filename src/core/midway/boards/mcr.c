@@ -17,6 +17,7 @@
 #include "../../rbx.h"
 #include "../../rbx_core.h"
 #include "../../rbx_prof.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/z80/z80.h"
 #include "../../machine/z80ctc.h"
 #include "../machine/midway_snd.h"
@@ -1501,6 +1502,7 @@ static void mcr_exit(void);
 static int mcr_init_common(const rbx_game *g, int mcr3)
 {
 	s_mcr3 = mcr3;
+	rbx_cheat_prefer_cpu(&s_main);   // cheats target the main Z80, not the sound CPUs, which are set up first
 	s_c = find_cfg(g->machine, &s_g);
 	if (!s_c) {
 		rbx_fail("%s: machine %s is not emulated", g->set, g->machine);

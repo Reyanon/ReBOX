@@ -6,6 +6,7 @@
 #include "m68k_bus.h"
 #include "m68k/m68k.h"
 #include "../rbx.h"
+#include "../cheat_cpu.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -60,6 +61,7 @@ void m68k_multi_finish(void)
 {
 	s_cur = 0;
 	m68k_bus_select(&s_cpu[0]->bus);
+	rbx_cheat_m68k_bus(&s_cpu[0]->bus);   // (the cheats: CPU 0 is MAME's maincpu; a driver may name another after this)
 }
 
 void m68k_multi_switch(int cpu)

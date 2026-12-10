@@ -17,6 +17,7 @@
     hooked up) is not emulated.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
+#include "../../cheat_cpu.h"
 #include "../../rbx.h"
 #include "../../cpu/z80/z80.h"
 #include "../../cpu/mcs48/mcs48.h"
@@ -956,6 +957,7 @@ static uint8_t hb_intack(void *c)
 static void hb_setup(void)
 {
 	s2650_init(&s_hbcpu);
+	rbx_cheat_prefer_cpu(&s_hbcpu);   // cheats target the 2650 (herbiedk, hunchbkd ...), not the Z80
 	s_hbcpu.read = hb_read;
 	s_hbcpu.write = hb_write;
 	s_hbcpu.data_r = hb_data_r;

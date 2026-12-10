@@ -3,6 +3,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "s2650.h"
+#include "../../cheat_cpu.h"
 
 #include <string.h>
 
@@ -320,8 +321,13 @@ static void no_data_w(void *ctx, int port, uint8_t v) { (void)ctx; (void)port; (
 static uint8_t no_io_r(void *ctx, uint8_t port) { (void)ctx; (void)port; return 0; }
 static void no_io_w(void *ctx, uint8_t port, uint8_t v) { (void)ctx; (void)port; (void)v; }
 
+// (the cheats' access to this CPU's program space: cheat_cpu.h)
+static uint8_t cheat_rd(void *c, uint32_t a) { return RDMEM((s2650_t *)c, (uint16_t)a); }
+static void cheat_wr(void *c, uint32_t a, uint8_t v) { s2650_t *s = (s2650_t *)c; s->write(s->ctx, (uint16_t)(a & AMSK), v); }
+
 void s2650_init(s2650_t *c)
 {
+	rbx_cheat_offer("s2650", cheat_rd, cheat_wr, c, 0, 1);
 	if (!s_ccc_done) {
 		for (int i = 0; i < 256; i++)
 			s_ccc[i] = (uint8_t)(i == 0 ? 0x00 : i < 0x80 ? 0x40 : 0x80);

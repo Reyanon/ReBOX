@@ -9,6 +9,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/z80/z80.h"
 #include "../../cpu/m6800/m6800.h"
 #include "../../sound/ay8910.h"
@@ -369,6 +370,7 @@ static int sc_init(const rbx_game *g)
 	s_dsw[2] = rbx_port_find("DSW3");
 	s_debug = rbx_port_find("DEBUG");
 	s_nvram = !strcmp(g->machine, "nvram") || !strcmp(g->machine, "friskytb");
+	rbx_cheat_prefer_cpu(&s_cpu);   // cheats target the main Z80, not the MCU, which is set up first
 	mcu_setup();
 	s_mcu.nsc8105 = strcmp(g->machine, "friskytb") && strcmp(g->machine, "sectznt");   // (those two: an M6802)
 	sc_reset();

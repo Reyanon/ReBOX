@@ -21,6 +21,8 @@
 #include "s12_state.h"
 #include "s12_sound.h"
 #include "../../sound/c352.h"
+#include "../../cheat_cpu.h"
+#include "psxmem.h"
 #include "rs12_jit.h"
 #ifndef DRC_DISABLE
 #include "new_dynarec/new_dynarec.h"
@@ -598,6 +600,22 @@ static void snd_job(void)
 		snd_render();
 }
 
+// Cheats reach the R3000A through the core's own bus: RAM in any segment (KUSEG, KSEG0, KSEG1), the scratchpad,
+// the I/O ports and the board's area. A write that changes RAM also drops the recompiled code there, so the
+// "program code" cheats (writes to instructions) take effect. Unchanged bytes are not written again, so a cheat
+// that holds a code patch every frame does not make the recompiler rebuild that block each frame.
+static uint8_t cheat_rd(void *ctx, uint32_t a)
+{
+	(void)ctx;
+	return psxMemRead8(&psxRegs, a);
+}
+static void cheat_wr(void *ctx, uint32_t a, uint8_t v)
+{
+	(void)ctx;
+	if (psxMemRead8(&psxRegs, a) != v)
+		psxMemWrite8(&psxRegs, a, v);
+}
+
 static void snd_frame(void)
 {
 	if (s_b->sound_direct) {   // (System 10: the SPU's samples of the frame, at once)
@@ -1038,6 +1056,8 @@ int psxdrv_start(const uint8_t *c352, uint32_t c352_size)
 		return -1;
 	}
 	s_core_up = 1;
+	rbx_cheat_offer("r3000", cheat_rd, cheat_wr, NULL, 0, 1);
+	rbx_cheat_prefer("r3000");   // (the sound CPUs some boards set up first are not "maincpu")
 	rs12_GPUrearmedCallbacks(&pl_rearmed_cbs);
 	GPU_init();
 	// (GPU_init clears the GPU's settings: handed over again)

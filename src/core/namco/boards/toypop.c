@@ -7,6 +7,7 @@
     Not done: the LEDs / coin counters, the watchdog (none in MAME either).
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/m6809/m6809.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
@@ -551,6 +552,7 @@ static int tp_init(const rbx_game *g)
 	// the main CPU: txvram, spriteram, sharedram, the ROM at 0x8000 (its writes go to the halt controls)
 	m6809_t *c = &s_cpu[0];
 	m6809_init(c);
+	rbx_cheat_prefer_cpu(c);   // cheats target this 6809 (MAME maincpu), not the 68000 on the shared bus
 	c->read = main_r;
 	c->write = main_w;
 	map_pages(c, 0x00, 0x08, b.txvram);

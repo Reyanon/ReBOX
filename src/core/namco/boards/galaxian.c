@@ -3679,6 +3679,7 @@ static void cpu_setup(void)
 	}
 	if (s_m->cpu) {
 		s2650_init(&s_s26);
+		rbx_cheat_prefer_cpu(&s_s26);   // cheats target the 2650 (hunchbks ...)
 		s_s26.read = main_read;
 		s_s26.write = main_write;
 		s_s26.data_r = s26_data_r;

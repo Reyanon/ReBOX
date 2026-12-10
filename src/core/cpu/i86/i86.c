@@ -3,6 +3,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "i86.h"
+#include "../../cheat_cpu.h"
 
 #include <string.h>
 #ifdef I186_PCSTAT
@@ -2300,11 +2301,20 @@ void i86_abort(i86_t *c)
 	c->icount = 0;
 }
 
+#ifndef I86_186
+// (the cheats' access to this CPU's program space: cheat_cpu.h; the 80186 build is only a sound CPU here)
+static uint8_t cheat_rd(void *c, uint32_t a) { return rd8((i86_t *)c, a); }
+static void cheat_wr(void *c, uint32_t a, uint8_t v) { wr8((i86_t *)c, a, v); }
+#endif
+
 void i86_init(i86_t *c)
 {
 	if (!s_tables)
 		make_tables();
 	memset(c, 0, sizeof(*c));
+#ifndef I86_186
+	rbx_cheat_offer("i86", cheat_rd, cheat_wr, c, 0, 1);
+#endif
 	c->test_state = 1;
 }
 

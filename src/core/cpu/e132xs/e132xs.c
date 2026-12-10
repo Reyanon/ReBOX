@@ -6,6 +6,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "e132xs.h"
+#include "../../cheat_cpu.h"
 
 #ifdef E132XS_PCPROF
 #include <stdio.h>
@@ -6562,9 +6563,14 @@ int64_t e132xs_tr_reach(const e132xs_t *c, uint32_t v)
 
 // ---------------------------------------------------------------- init / reset / state
 
+// (the cheats' access to this CPU's program space: cheat_cpu.h; big-endian, as MAME's cheat addresses)
+static uint8_t cheat_rd(void *c, uint32_t a) { return rd8((e132xs_t *)c, a); }
+static void cheat_wr(void *c, uint32_t a, uint8_t v) { wr8((e132xs_t *)c, a, v); }
+
 int e132xs_init(e132xs_t *c, int type, int bus16)
 {
 	memset(c, 0, sizeof(*c));
+	rbx_cheat_offer("e132xs", cheat_rd, cheat_wr, c, 1, 1);
 	s_nolib = getenv("E1_NOLIB") != NULL;
 	s_nof2end = getenv("E1_NOF2END") != NULL;
 	s_nof2add = getenv("E1_NOF2ADD") != NULL;

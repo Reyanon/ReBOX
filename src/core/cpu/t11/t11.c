@@ -3,6 +3,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "t11.h"
+#include "../../cheat_cpu.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -189,8 +190,26 @@ static void check_irqs(t11_t *c)
 
 #include "t11ops.inc"
 
+// (the cheats' access to this CPU's program space: cheat_cpu.h; not through the tap, which the board's devices watch)
+static uint8_t cheat_rd(void *v, uint32_t a)
+{
+	t11_t *c = (t11_t *)v;
+	const uint8_t *p = c->rpage[(a >> 8) & 0xff];
+	return p ? p[a & 0xff] : c->read8(c->ctx, (uint16_t)a);
+}
+static void cheat_wr(void *v, uint32_t a, uint8_t d)
+{
+	t11_t *c = (t11_t *)v;
+	uint8_t *p = c->wpage[(a >> 8) & 0xff];
+	if (p)
+		p[a & 0xff] = d;
+	else
+		c->write8(c->ctx, (uint16_t)a, d);
+}
+
 void t11_init(t11_t *c, uint16_t mode)
 {
+	rbx_cheat_offer("t11", cheat_rd, cheat_wr, c, 0, 1);
 	static const uint16_t initial_pc[8] = { 0xc000, 0x8000, 0x4000, 0x2000, 0x1000, 0x0000, 0xf600, 0xf400 };
 	memset(c, 0, T11_STATE_SIZE);
 	c->initial_pc = initial_pc[mode >> 13];
