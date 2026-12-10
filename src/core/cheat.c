@@ -86,6 +86,7 @@ void rbx_cheat_cpu_reset(void)
 }
 
 static int m68k_main(void);
+const char *rbx_cheat_offer_name(int i) { return i >= 0 && i < s_noffer ? s_offer[i].name : NULL; }
 const char *rbx_cheat_cpu_name(void) { return m68k_main() ? "68000" : cpu_pick() ? s_cpu.name : ""; }
 
 static int m68k_main(void)

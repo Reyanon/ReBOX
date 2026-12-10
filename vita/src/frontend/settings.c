@@ -293,7 +293,7 @@ static int key_val(int v, int hi) { return clampi((s_keyver < 2 && v == 8) || (s
 
 static const char *const s_combo_keys[RBX_KEY_COUNT] = { "cross", "circle", "square", "triangle", "l", "r", NULL, NULL,
 	"l2", "r2", "l3", "r3" };
-// a combo value is two different keys of Cross..R
+// a combo value is two or more different keys from Cross..R and L2/R2/L3/R3
 static int combo_ok(int v)
 {
 	int n = 0;
@@ -303,7 +303,7 @@ static int combo_ok(int v)
 				return 0;
 			n++;
 		}
-	return n == 2;
+	return n >= 2;
 }
 
 // Parse one "key=value" line (integer values, only last_game is text). Returns 1 on success

@@ -22,6 +22,7 @@
 #define m68k_end_timeslice snd_m68k_end_timeslice
 #define m68k_execute snd_m68k_execute
 #define m68k_execute_grid snd_m68k_execute_grid
+#define m68k_execute_until snd_m68k_execute_until
 #define m68k_execute_grid_whole snd_m68k_execute_grid_whole
 #define m68k_get_context snd_m68k_get_context
 #define m68k_get_reg snd_m68k_get_reg

@@ -152,7 +152,10 @@ static void start_aux2(void)
 	// (RBX_DATA_DIR "aux2cpu1": a worker asking for CPU3 alone on CPU1 instead, a whole core when nothing else of the
 	// board's is there: testing, the Leland 80186 board (ADR-411))
 	const int cpu3 = !cpu2 && alone && rbx_cpu3_usable() && sceIoGetstat(RBX_DATA_DIR "aux2cpu1", &st_c3) < 0;
-	s_aux2 = sceKernelCreateThread("rbx_aux2", aux2_thread, cpu2 ? SOUND_PRIORITY + 20 : SOUND_PRIORITY, 64 * 1024, 0,
+	// RBX_AUX2_CPU3_LOW: a job that stays busy the whole frame (NB-1's MCU spins between runs) goes below everything
+	// else. CPU3 is shared with the system, and the Vita froze, needing a forced power-off, with the job at 80.
+	const int prio = cpu2 ? SOUND_PRIORITY + 20 : cpu3 && alone == RBX_AUX2_CPU3_LOW ? 191 : SOUND_PRIORITY;
+	s_aux2 = sceKernelCreateThread("rbx_aux2", aux2_thread, prio, 64 * 1024, 0,
 		cpu2 ? SCE_KERNEL_CPU_MASK_USER_2 : cpu3 ? 0x00080000 : SCE_KERNEL_CPU_MASK_USER_1, NULL);
 	if (s_aux2 < 0) {
 		RBX_LOG("threads: second worker create failed 0x%08x", s_aux2);
@@ -161,7 +164,7 @@ static void start_aux2(void)
 	}
 	sceKernelStartThread(s_aux2, 0, NULL);
 	rbx_sampler_watch(s_aux2);
-	RBX_LOG("threads: second worker started on CPU%d", cpu2 ? 2 : cpu3 ? 3 : 1);
+	RBX_LOG("threads: second worker started on CPU%d (priority %d)", cpu2 ? 2 : cpu3 ? 3 : 1, prio);
 }
 
 // The driver's third job (rbx_aux3: the F3 sound board, 68000 and the ES5505 control copy), until rbx_aux3_stop: on

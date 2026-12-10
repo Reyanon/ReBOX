@@ -221,6 +221,9 @@ void rbx_aux_stop(void);
 void rbx_set_aux2_thread(int on);
 int rbx_aux2_has_job(void);
 int rbx_aux2_alone(void);   // (rbx.h rbx_aux2_set_alone: 1 = CPU3, RBX_AUX2_BY_RENDER = CPU2 below the render thread)
+#ifndef RBX_AUX2_CPU3_LOW   // CPU3 at the lowest priority, for a job that spins
+#define RBX_AUX2_CPU3_LOW 3
+#endif
 #ifndef RBX_AUX2_BY_RENDER
 #define RBX_AUX2_BY_RENDER 2
 #endif

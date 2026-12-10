@@ -252,6 +252,72 @@ void c352_render(c352_t *c, int32_t *l, int32_t *r, int n)
 	}
 }
 
+/*  Applies c352_render's effect on voice positions and flags (busy, key-off, loop history, loop direction) without
+    making samples. A copy of the chip that gets the same writes at the same sample times reads back the same flags.
+    namconb1 uses this because its CPU polls the flags while another thread renders. Each carry out of the counter is
+    one fetch. Fetches up to the end of the wave are skipped in one jump; ping-pong loops step one fetch at a time.
+    Volumes, samples and the noise generator are not tracked. */
+static void advance_voice(c352_voice_t *v, uint32_t n)
+{
+	uint32_t c0 = v->counter;
+	const uint32_t freq = v->freq;
+	uint32_t fetches = (uint32_t)(((uint64_t)c0 + (uint64_t)freq * n) >> 16);
+	if (v->flags & FLG_NOISE) {
+		v->counter = (uint32_t)((c0 + (uint64_t)freq * n) & 0xffff);
+		return;
+	}
+	uint32_t flags = v->flags, pos = v->pos, done = 0;   // done: fetches made so far
+	while (done < fetches) {
+		const uint32_t ps = pos & 0xffff;
+		if ((flags & FLG_LOOP) && (flags & FLG_REVERSE)) {   // ping-pong loop: one fetch at a time
+			if ((flags & FLG_LDIR) && ps == v->wave_loop)
+				flags &= ~(uint32_t)FLG_LDIR;
+			else if (!(flags & FLG_LDIR) && ps == v->wave_end)
+				flags |= FLG_LDIR;
+			pos += (flags & FLG_LDIR) ? (uint32_t)-1 : 1u;
+			done++;
+			continue;
+		}
+		const int rev = (flags & FLG_REVERSE) != 0;
+		const uint32_t d = rev ? ((ps - v->wave_end) & 0xffff) : ((v->wave_end - ps) & 0xffff);   // steps to the wave end
+		if (fetches - done <= d) {
+			pos += rev ? (uint32_t)-(fetches - done) : (fetches - done);
+			done = fetches;
+			break;
+		}
+		pos += rev ? (uint32_t)-d : d;
+		done += d + 1;   // plus the fetch at the end
+		if ((flags & FLG_LINK) && (flags & FLG_LOOP)) {
+			pos = ((uint32_t)v->wave_start << 16) | v->wave_loop;
+			flags |= FLG_LOOPHIST;
+		} else if (flags & FLG_LOOP) {
+			pos = (pos & 0xff0000) | v->wave_loop;
+			flags |= FLG_LOOPHIST;
+		} else {   // end of the wave: the voice stops at the step that made this fetch
+			flags |= FLG_KEYOFF;
+			flags &= ~(uint32_t)FLG_BUSY;
+			const uint64_t steps = (((uint64_t)done << 16) - c0 + freq - 1) / freq;   // the step that makes fetch `done`
+			v->pos = pos;
+			v->flags = (uint16_t)flags;
+			v->counter = (uint32_t)((c0 + freq * steps) & 0xffff);
+			v->sample = 0;
+			return;
+		}
+	}
+	v->pos = pos;
+	v->flags = (uint16_t)flags;
+	v->counter = (uint32_t)((c0 + (uint64_t)freq * n) & 0xffff);
+}
+
+void c352_advance(c352_t *c, int n)
+{
+	if (n <= 0)
+		return;
+	for (int j = 0; j < 32; j++)
+		if (c->v[j].flags & FLG_BUSY)
+			advance_voice(&c->v[j], (uint32_t)n);
+}
+
 static uint16_t *reg_ptr(c352_t *c, uint32_t offset)
 {
 	c352_voice_t *v = &c->v[offset / 8];

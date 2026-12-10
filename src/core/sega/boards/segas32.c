@@ -21,6 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../rbx_core.h"
 #include "../../cpu/v60/v60.h"
 #include "../../cpu/z80/z80.h"
@@ -3189,6 +3190,7 @@ static void s32_reset(void)
 	s_zirq = 0;
 	map_main();
 	v60_init();
+	rbx_cheat_prefer("v60");   // cheats target the V60/V70, not the V25 protection CPU or the sound Z80
 	if (s_multi)
 		v60_set_pir(0x00007000);   // (the V70)
 	v60_reset();

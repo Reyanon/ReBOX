@@ -287,6 +287,8 @@ void m68k_pulse_reset(void);
 
 /* execute num_cycles worth of instructions.  returns number of cycles used */
 int m68k_execute(int num_cycles);
+/* ReBOX: like repeated m68k_execute(1) calls but in a single call, asking stop() after each instruction (m68kcpu.c) */
+int m68k_execute_until(int num_cycles, int (*stop)(void *ctx, unsigned pc, int more), void *ctx, int *ran);
 /* ReBOX: num_cycles as m68k_execute called in slices of at most grid cycles, in one call (m68kcpu.c) */
 int m68k_execute_grid(int num_cycles, int grid);
 /* ReBOX (ADR-505): the same, but only its whole slices: it stops before a slice that would be shorter than grid (the

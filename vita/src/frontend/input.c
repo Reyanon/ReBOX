@@ -2,6 +2,7 @@
 #include "frontend/medal.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <psp2/ctrl.h>
 
@@ -97,6 +98,14 @@ static int aim_player(int pl, const SceCtrlData *pad, uint32_t b)
 	// whose touch gun is on (the Vita's screen: no controller needed). Else nothing is given: the game reads its MAME
 	// defaults (as with no input), and a controller connected later works at once (ADR-429)
 	const int touch = gun && c->touch_gun && pl == touch_player();
+#ifdef RBX_ENABLE_LOG
+	extern int rbx_sw_gun[2];   // switchtest play 3: player 1's aim from main.c, 0..65535, or -1 for none
+	if (pl == 0 && rbx_sw_gun[0] >= 0) {
+		rbx_set_gun(0, rbx_sw_gun[0], rbx_sw_gun[1]);
+		rbx_video_crosshair(0, 1, (float)rbx_sw_gun[0] / 65535.0f, (float)rbx_sw_gun[1] / 65535.0f);
+		return 0;
+	}
+#endif
 	if (re_pad_port(pl) < 0 && !touch) {
 		rbx_set_gun(pl, RBX_GUN_OFF, 0);
 		rbx_set_wheel(pl, RBX_WHEEL_OFF);
@@ -217,6 +226,26 @@ static int aim_player(int pl, const SceCtrlData *pad, uint32_t b)
 	return fire;
 }
 
+// The button pressed by the gun's trigger key: the one MAME labels "Trigger", otherwise button 1. g13jnr needs this
+// because its trigger is button 2 and button 1 is Enter.
+static int trigger_act(void)
+{
+	static const int act[6] = { RBX_ACT_ATTACK, RBX_ACT_JUMP, RBX_ACT_B3, RBX_ACT_B4, RBX_ACT_B5, RBX_ACT_B6 };
+	static int last = -2, cached = RBX_ACT_ATTACK;
+	const int g = rbx_running_game();
+	if (g != last) {
+		last = g;
+		cached = RBX_ACT_ATTACK;
+		for (int b = 0; b < 6 && g >= 0; b++) {
+			const char *n = rbx_core_button_label(b);
+			if (n && strstr(n, "Trigger")) {
+				cached = act[b];
+				break;
+			}
+		}
+	}
+	return cached;
+}
 // one player: its controller (re_pad) with its own port settings (keys, stick, turbo, combo keys). raw = the
 // controller's buttons (system combos), b = with the touch buttons (1P)
 // gmask = the keys a General Key Mapping key of two keys holds now (kept from the player's own keys)
@@ -366,7 +395,7 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 			coin_t[pl] = on ? coin_t[pl] + 1 : 0;
 			on = on && coin_t[pl] <= 6;
 		}
-		if (a == RBX_ACT_ATTACK && fire)   // (the gun's trigger)
+		if (a == trigger_act() && fire)   // (the gun's trigger)
 			on = 1;
 		on_act[a] = on;
 	}

@@ -708,6 +708,53 @@ int m68k_execute(int num_cycles)
 	return num_cycles;
 }
 
+/* ReBOX (used by namconb1): runs the same instructions as repeated m68k_execute(1) calls, but in a single call.
+   After each instruction, stop(ctx, pc, cycles_left > 0) returns 0 to continue or 1 to stop. The run also stops
+   after an instruction that took an interrupt (its cycles are added at the end, as a one-instruction call would add
+   them), when the cycles run out, or when the timeslice is ended. *ran gets the number of instructions run.
+   Returns the cycles used. */
+int m68k_execute_until(int num_cycles, int (*stop)(void *ctx, unsigned pc, int more), void *ctx, int *ran)
+{
+	int n = 0;
+	m68ki_cycles_base = rbx_m68k_next_base;
+	rbx_m68k_next_base = 0;
+	if(CPU_STOPPED)   /* stopped CPU: one cycle and one step, like m68k_execute(1) */
+	{
+		SET_CYCLES(0);
+		CPU_INT_CYCLES = 0;
+		*ran = 1;
+		stop(ctx, REG_PC & 0xffffff, num_cycles > 1);
+		return 1;
+	}
+	SET_CYCLES(num_cycles);
+	m68ki_initial_cycles = num_cycles;
+	USE_CYCLES(CPU_INT_CYCLES);
+	CPU_INT_CYCLES = 0;
+	m68ki_set_address_error_trap(); /* auto-disable (see m68kcpu.h) */
+	do
+	{
+		m68ki_trace_t1(); /* auto-disable (see m68kcpu.h) */
+		m68ki_use_data_space(); /* auto-disable (see m68kcpu.h) */
+		m68ki_instr_hook(); /* auto-disable (see m68kcpu.h) */
+		REG_PPC = REG_PC;
+		{
+			const uint ir = m68ki_read_imm_16();
+			REG_IR = ir;
+			m68ki_instruction_jump_table[ir]();
+			USE_CYCLES(CYC_INSTRUCTION[ir]);
+		}
+		m68ki_exception_if_trace(); /* auto-disable (see m68kcpu.h) */
+		n++;
+		if(stop(ctx, REG_PC & 0xffffff, GET_CYCLES() - (int)CPU_INT_CYCLES > 0) || CPU_INT_CYCLES || CPU_STOPPED)
+			break;
+	} while(GET_CYCLES() > 0);
+	REG_PPC = REG_PC;
+	USE_CYCLES(CPU_INT_CYCLES);
+	CPU_INT_CYCLES = 0;
+	*ran = n;
+	return m68ki_initial_cycles - GET_CYCLES();
+}
+
 /* ReBOX (ZN Raizing, ADR-491): one run as m68k_execute called again and again with slices of at most `grid` cycles
    (each ends at the first instruction boundary past its count, the next is min(cycles left, grid)) up to num_cycles,
    with the same results: an interrupt taken inside a slice has its cycles counted at that slice's end (as

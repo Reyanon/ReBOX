@@ -283,6 +283,8 @@ static void core_log(const char *msg)
 static struct { char set[SW_MAX][24]; int n, frames, warmup, total, done, active, play, play_from; } s_sw;
 
 static const char *s_play_set = "";
+int rbx_sw_gun[2] = { -1, -1 };   // play 3: player 1's gun aim, read by input.c
+static int s_sw_shot;             // play 3: screenshot requested; the frame loop takes it
 // the inputs of player 1 at frame f of the play (after the measuring point)
 static uint64_t s_sw_gf;   // (game frames run since the measuring point)
 static void sw_play(uint64_t f)
@@ -309,6 +311,29 @@ static void sw_play(uint64_t f)
 		rbx_core_set_input(RBX_IN_P1_UP, t >= 30 && t < 40);
 		rbx_core_set_input(RBX_IN_P1_B1, t >= 50 && t < 50 + hold);
 		rbx_core_set_input(RBX_IN_P1_B2, 0);
+	}
+	if (s_sw.play == 3) {   // play 3: Lethal Enforcers from power-on. Opens the test menu and its gun check, then
+		// aims at four points, firing once and taking a screenshot at each. Same inputs as the harness's out/le39.
+		static const float pt[4][2] = { { 0.93f, 0.07f }, { 0.07f, 0.93f }, { 0.21f, 0.21f }, { 0.79f, 0.71f } };
+		if (f >= 300 && f < 360)
+			rbx_core_test_pulse();
+		rbx_core_set_input(RBX_IN_P2_START, f >= 450 && f < 453);
+		const uint64_t g = f < 620 ? 0 : f - 620, i = g / 120 % 4, t = g % 120;
+		rbx_core_set_input(RBX_IN_P1_COIN, 0);
+		rbx_core_set_input(RBX_IN_P1_START, 0);
+		rbx_core_set_input(RBX_IN_P1_LEFT, 0);
+		rbx_core_set_input(RBX_IN_P1_RIGHT, 0);
+		rbx_core_set_input(RBX_IN_P1_UP, 0);
+		rbx_core_set_input(RBX_IN_P1_DOWN, 0);
+		rbx_core_set_input(RBX_IN_P1_B2, 0);
+		rbx_sw_gun[0] = f < 620 ? 32768 : (int)(pt[i][0] * 65535.0f);   // the shot in the menu is at the center
+		rbx_sw_gun[1] = f < 620 ? 32768 : (int)(pt[i][1] * 65535.0f);
+		rbx_core_set_input(RBX_IN_P1_B1, f < 620 ? f >= 500 && f < 503 : t >= 30 && t < 36);
+		if (f >= 620 && t == 80 && g < 480) {
+			RBX_LOG("switchtest: gun shot %d at %.2f %.2f", (int)i, pt[i][0], pt[i][1]);
+			s_sw_shot = 1;
+		}
+		return;
 	}
 	if (f == 1300)
 		RBX_LOG("switchtest: playing");
@@ -855,20 +880,35 @@ static int run_game(const rbx_game_found *game)
 				fclose(s_adump);
 				s_adump = NULL;
 			}
-			if (tframes == (uint64_t)s_sw.warmup + 300) {   // (testing: RBX_DATA_DIR "shottest" = Take screenshot here)
-				SceIoStat sst;
-				if (sceIoGetstat(RBX_DATA_DIR "shottest", &sst) >= 0)
-					take_screenshot(&cfg, set, emu_frames);
+			// Testing: if RBX_DATA_DIR "shottest" exists, take a screenshot that many frames after the measuring point.
+			// The count is read from the file and defaults to 300.
+			static int shot_at = -1;
+			if (tframes == (uint64_t)s_sw.warmup + 1) {
+				shot_at = -1;
+				FILE *sf = fopen(RBX_DATA_DIR "shottest", "r");
+				if (sf) {
+					if (fscanf(sf, "%d", &shot_at) != 1 || shot_at <= 0)
+						shot_at = 300;
+					fclose(sf);
+				}
 			}
+			if (shot_at > 0 && tframes == (uint64_t)s_sw.warmup + (uint64_t)shot_at)
+				take_screenshot(&cfg, set, emu_frames);
 			// the play by the game's frames from the measuring point (a display frame without one, ADR-211, keeps the
 			// inputs: the harness's RBX_SWPLAY gives the same inputs to the same frames)
 			if (tframes == (uint64_t)s_sw.warmup + 1)
 				s_sw_gf = 0;
+			if (s_sw_shot) {   // play 3 screenshot, with the crosshair drawn
+				s_sw_shot = 0;
+				take_screenshot(&cfg, set, emu_frames);
+			}
 			if (s_sw.play && tframes >= (uint64_t)s_sw.warmup)
 				sw_play(s_sw_gf + 1 + (uint64_t)s_sw.play_from);   // (a 5th number: the play's frame at
 				// the measuring point, a state made by the harness's RBX_SWPLAY --state at that frame: the same scene)
-			if (tframes >= (uint64_t)(s_sw.warmup + s_sw.frames))
+			if (tframes >= (uint64_t)(s_sw.warmup + s_sw.frames)) {
+				rbx_sw_gun[0] = rbx_sw_gun[1] = -1;
 				break;
+			}
 		} else if (s_sw.active && s_sw.frames > 0) { // (switchtest: a save and a load, then back to the list)
 			tframes++;
 			if (tframes == (uint64_t)s_sw.frames / 2)

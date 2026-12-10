@@ -50,5 +50,7 @@ uint16_t c352_read(c352_t *c, uint32_t offset);
 void c352_write(c352_t *c, uint32_t offset, uint16_t data, uint16_t mem_mask);
 // n samples of outputs 0 (front left) and 1 (front right) added to l / r (16-bit scale)
 void c352_render(c352_t *c, int32_t *l, int32_t *r, int n);
+// advances positions and flags as c352_render would for n samples, without output (see c352.c)
+void c352_advance(c352_t *c, int n);
 
 #endif

@@ -100,6 +100,8 @@ static struct namcos2_state {   // (on the heap while the game runs, ADR-040)
 typedef struct {
 	uint16_t control[0x20], c116_regs[8], rozctrl[8], gfx_ctrl, c169ctl[16];
 	int pal_dirty;
+	int split;                       // C123 registers changed mid-frame; lctl has a copy per line
+	uint16_t lctl[VIS_H][0x20];
 	uint8_t vram[0x10000];
 	uint8_t spr[0x4000];
 	uint8_t rozram[0x20000];
@@ -629,13 +631,13 @@ static const int s_adj[4] = { 4, 2, 1, 0 };
 
 static inline uint16_t vword(const snap_t *sn, uint32_t w) { return rd16(sn->vram, (w & 0x7fff) * 2); }
 
-static void draw_c123(const snap_t *sn, int i, int y, int x0, int x1, uint16_t *d, uint8_t *pri, int p)
+static void draw_c123(const snap_t *sn, const uint16_t *ctl, int i, int y, int x0, int x1, uint16_t *d, uint8_t *pri, int p)
 {
-	const uint16_t cbase = (uint16_t)(0x1000 + (sn->control[0x18 + i] & 7) * 0x100);
-	const int flip = (sn->control[1] & 0x8000) != 0;
+	const uint16_t cbase = (uint16_t)(0x1000 + (ctl[0x18 + i] & 7) * 0x100);
+	const int flip = (ctl[1] & 0x8000) != 0;
 	int ty, sx, cols, base, wmask;
 	if (i < 4) {
-		int scx = sn->control[i * 4 + 1] & 0x1ff, scy = sn->control[i * 4 + 3] & 0x1ff;
+		int scx = ctl[i * 4 + 1] & 0x1ff, scy = ctl[i * 4 + 3] & 0x1ff;
 		if (flip) {
 			scx = -scx;
 			scy = -scy;
@@ -995,12 +997,13 @@ static void run_band(int band)
 	for (int y = cy0; y < cy1; y++) {
 		uint16_t *d = bm + y * pitch;
 		uint8_t *pri = s_pri + y * VIS_W;
+		const uint16_t *ctl = sn->split ? sn->lctl[y] : sn->control;   // C123 registers as they were on this line
 		if (s_sg == 1) {   // screen_update_sgunner: the tilemaps 0-7
 			for (int p = 0; p < 8; p++)
 				for (int i = 0; i < 6; i++) {
-					const uint16_t c = sn->control[0x10 + i];
+					const uint16_t c = ctl[0x10 + i];
 					if ((c & 7) == p && !(c & 8))
-						draw_c123(sn, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+						draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
 				}
 			continue;
 		}
@@ -1010,9 +1013,9 @@ static void run_band(int band)
 			for (int p = 0; p < 16; p++) {
 				if (!(p & 1))
 					for (int i = 0; i < 6; i++) {
-						const uint16_t c = sn->control[0x10 + i];
+						const uint16_t c = ctl[0x10 + i];
 						if ((c & 7) == p / 2 && !(c & 8))
-							draw_c123(sn, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+							draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
 					}
 				c169roz_draw_line_p(&s_c169, lp, (const uint16_t *)sn->rozram, y, s_cx0, s_cx1 + 1, d, pri, p, (uint8_t)p);
 			}
@@ -1022,9 +1025,9 @@ static void run_band(int band)
 			for (int p = 0; p < 16; p++) {
 				if (!(p & 1))
 					for (int i = 0; i < 6; i++) {
-						const uint16_t c = sn->control[0x10 + i];
+						const uint16_t c = ctl[0x10 + i];
 						if ((c & 7) == p / 2 && !(c & 8))
-							draw_c123(sn, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+							draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
 					}
 				draw_road(sn, y, s_cx0, s_cx1 + 1, d, pri, p);
 				if (s_sg == 3)
@@ -1034,9 +1037,9 @@ static void run_band(int band)
 		}
 		for (int p = 0; p < 8; p++) {
 			for (int i = 0; i < 6; i++) {
-				const uint16_t c = sn->control[0x10 + i];
+				const uint16_t c = ctl[0x10 + i];
 				if ((c & 7) == p && !(c & 8))
-					draw_c123(sn, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+					draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
 			}
 			if (rozpri == p)
 				draw_roz(sn, y, s_cx0, s_cx1 + 1, d, pri, p);
@@ -1135,11 +1138,33 @@ static int ns2_render_help(int helper)
 	return did;
 }
 
+// Matches the update_partial in MAME's screen_scanline at the position IRQ. Lines up to `last`, which MAME draws at
+// that point, keep the current C123 registers. burnforc and suzuk8h2 stop one line earlier
+// (m_update_to_line_before_posirq).
+static uint16_t s_lctl[VIS_H][0x20];
+static int s_lctl_done, s_posirq_before;
+static void posirq_partial(int last)
+{
+	if (last > VIS_H - 1)
+		last = VIS_H - 1;
+	for (; s_lctl_done <= last; s_lctl_done++)
+		memcpy(s_lctl[s_lctl_done], b.control, sizeof(b.control));
+}
+
 static void vblank_capture(void)
 {
 	rbx_video_wait_idle();
 	snap_t *sn = s_snap;
 	memcpy(sn->control, b.control, sizeof(b.control));
+	sn->split = 0;
+	for (int y = 0; y < s_lctl_done && !sn->split; y++)
+		sn->split = memcmp(s_lctl[y], b.control, sizeof(b.control)) != 0;
+	if (sn->split) {   // lines before the last position IRQ update keep their registers, the rest use the current ones
+		memcpy(sn->lctl, s_lctl, (size_t)s_lctl_done * sizeof(s_lctl[0]));
+		for (int y = s_lctl_done; y < VIS_H; y++)
+			memcpy(sn->lctl[y], b.control, sizeof(b.control));
+	}
+	s_lctl_done = VIS_H;   // a position IRQ during vblank has no lines left to update, as in MAME
 	memcpy(sn->c116_regs, b.c116_regs, sizeof(b.c116_regs));
 	memcpy(sn->rozctrl, b.rozctrl, sizeof(b.rozctrl));
 	sn->gfx_ctrl = b.gfx_ctrl;
@@ -1430,6 +1455,7 @@ static void ns2_frame(void)
 			}
 			b.gun[i] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 		}
+	s_lctl_done = 0;   // partial updates restart at line 0, as in MAME
 	for (int line = 0; line < LINES; line++) {
 		if (line == VIS_H)
 			vblank_capture();
@@ -1443,10 +1469,12 @@ static void ns2_frame(void)
 			for (int c = 0; c < 2; c++)
 				if (b.intc[c].level[L_VBLANK])
 					m68k_multi_hold_irq(c, b.intc[c].level[L_VBLANK]);
-		if (line == ((b.c116_regs[5] - 32) & 0xff))
+		if (line == ((b.c116_regs[5] - 32) & 0xff)) {
 			for (int c = 0; c < 2; c++)
 				if (b.intc[c].level[L_POS])
 					m68k_multi_set_line(c, b.intc[c].level[L_POS], 1);
+			posirq_partial(s_posirq_before ? line - 1 : line);
+		}
 		// the 68000s (one slice a line, about MAME's 12 kHz quantum)
 		const int mc = rbx_line_cycles(&b.m68k_frac, M68K_CLOCK, FRAME_MHZ, LINES);
 		m68k_multi_switch(0);
@@ -1764,6 +1792,7 @@ static int ns2_init(const rbx_game *g)
 	for (size_t i = 0; i < sizeof(s_types) / sizeof(s_types[0]); i++)
 		if (!strcmp(init, s_types[i].init))
 			s_gametype = s_types[i].type;
+	s_posirq_before = s_gametype == GT_BURNFORC || s_gametype == GT_SUZUK8H2;   // MAME's m_update_to_line_before_posirq
 	// the mixer: base 0.75 / 0.80, base2 / assaultp 1.0 / 0.80, base3 0.45 / 1.0
 	if (!strncmp(g->machine, "base3:", 6)) {
 		s_c140_gain = 115;

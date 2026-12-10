@@ -20,6 +20,7 @@ void rbx_cheat_prefer_cpu(const void *ctx);   // (the same, by the CPU's context
 // a driver whose main 68000 has a bus of its own (m68k_bus_select) names it
 void rbx_cheat_m68k_bus(void *bus);   // (an m68k_bus_t)
 const char *rbx_cheat_cpu_name(void);   // (the main CPU the cheats reach: "68000", "z80" ..., "" none)
+const char *rbx_cheat_offer_name(int i);   // for testing: the CPUs offered, in order; NULL past the last
 uint64_t rbx_cheat_read(uint32_t a, int size);   // (testing: the main CPU's memory as a cheat reads it)
 void rbx_cheat_cpu_reset(void);         // (rbx_init, before the driver sets its CPUs up)
 

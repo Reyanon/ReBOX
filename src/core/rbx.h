@@ -235,6 +235,10 @@ int rbx_analog_dpad(int player, int type, int step);
 // 0 = not aimed (move it by rbx_analog as before). rbx_gun_frac: the aim itself, 0..65535 of the screen (axis 0 x,
 // 1 y), RBX_GUN_FRAC_OUT off the screen, -1 not aimed
 int rbx_gun_abs(int player, int type, int *v);
+// For games whose guns read the raw aim (mirrored for PORT_REVERSE) and whose PORT_CROSSHAIR sign does not match where
+// the game registers the shot. Lethal Enforcers needs it for its gun check to hit the boxes (issue #39). Set it in the
+// driver's init.
+void rbx_gun_plain(int on);
 #define RBX_GUN_FRAC_OUT (-2)
 int rbx_gun_frac(int player, int axis);
 // a wheel / lever held by the frontend (rbx_set_wheel / rbx_set_lever): 1 = *v -32767..32767 (+ right / up), 0 = none
@@ -313,6 +317,9 @@ void rbx_aux2_sync(void);
 // the second job's thread on a core of its own (1: CPU3 on the Vita, a board without a drawing helper;
 // RBX_AUX2_BY_RENDER: CPU2 on the Vita below the render thread, a board whose drawing is light; set before the game
 // starts, cleared with the job)
+#ifndef RBX_AUX2_CPU3_LOW   // CPU3 at the lowest priority, for a job that spins
+#define RBX_AUX2_CPU3_LOW 3
+#endif
 #ifndef RBX_AUX2_BY_RENDER   // (also in rbx_core.h)
 #define RBX_AUX2_BY_RENDER 2
 #endif

@@ -1288,7 +1288,7 @@ static const char *page_row_help(void)
 		}
 		return NULL;
 	case PAGE_COMBO:
-		return s_sel < RBX_COMBO_SRC ? "This key presses the two keys picked here together (None: it is itself). Square: None" : NULL;
+		return s_sel < RBX_COMBO_SRC ? "This key presses the keys picked here together (None: it is itself). Back: done. Square: None" : NULL;
 	case PAGE_DIPS:
 		if (s_sel < rbx_core_dip_count())
 			return "A DIP switch of the board, as on the cabinet. Some settings take effect after Reset game";
@@ -1874,17 +1874,37 @@ static int engine_list(int *e);
 #define MAX_CHOICES 64   // (the choice window scrolls: POP_VIS rows on screen)
 #define POP_VIS 9
 enum { CH_TEXT, CH_KEYS, CH_COMBO }; // how the choice window draws the values: names, button icons, key pairs
-// the combo page's window: -1 = its first step (None or the first key), else the first key picked (the second step)
-static int s_combo_first = -1, s_pop_keep;
-// that window's key at row i: first step None (-1) then the ten keys, second step the keys but the first
+// Combo page window: s_combo_mask holds the keys picked so far (0 on the first step, which offers None or a first
+// key). Each confirm adds a key until all are picked. Back closes the window and keeps the keys if two or more.
+static int s_combo_mask, s_pop_keep;
+static int combo_left(void) // number of keys not picked yet
+{
+	int n = 0;
+	for (int k = 0; k < RBX_COMBO_SRC; k++)
+		n += !(s_combo_mask & (1 << s_combo_order[k]));
+	return n;
+}
+// key at row i of that window: None (-1) and the ten keys on the first step, then only the keys not picked yet
 static int combo_pick(int i)
 {
-	if (s_combo_first < 0)
+	if (!s_combo_mask)
 		return i <= 0 ? -1 : s_combo_order[i - 1];
 	for (int k = 0, n = 0; k < RBX_COMBO_SRC; k++)
-		if (s_combo_order[k] != s_combo_first && n++ == i)
+		if (!(s_combo_mask & (1 << s_combo_order[k])) && n++ == i)
 			return s_combo_order[k];
 	return -1;
+}
+// called when the combo window closes: two or more picked keys become the key's combo
+static void combo_done(void)
+{
+	int n = 0;
+	for (int k = 0; k < RBX_KEY_COUNT; k++)
+		n += (s_combo_mask >> k) & 1;
+	if (n >= 2) {
+		prt()->combo[s_combo_order[s_sel]] = s_combo_mask;
+		s_changed = 1;
+	}
+	s_combo_mask = 0;
 }
 static int s_choice_kind; // the last item_choices() listed (drawn that way)
 // the layout themes' names (the folders read once a run) and the one in use
@@ -2132,14 +2152,14 @@ static int item_choices(const char **out, int *cur, const char **title)
 		*cur = li >= 0 && li < n ? li : 0;
 		*title = "Language";
 	} else if (s_page == PAGE_COMBO && s_sel < RBX_COMBO_SRC) {
-		// two steps (the pairs are too many for one list): None or the first key, then the second key
+		// one key per step, since every combination would not fit in one list: None or a first key, then the others
 		const int v = prt()->combo[s_combo_order[s_sel]];
-		n = s_combo_first < 0 ? 1 + RBX_COMBO_SRC : RBX_COMBO_SRC - 1;
+		n = s_combo_mask ? combo_left() : 1 + RBX_COMBO_SRC;
 		*cur = 0;
 		for (int i = 0, found = 0; i < n; i++) {
 			const int key = combo_pick(i);
 			out[i] = key < 0 ? "None" : rbx_key_name(key);
-			if (key >= 0 && (v & (1 << key)) && !found && (s_combo_first < 0 || (v & (1 << s_combo_first)))) {
+			if (key >= 0 && (v & (1 << key)) && !found && !s_combo_mask) {
 				*cur = i;
 				found = 1;
 			}
@@ -2173,6 +2193,8 @@ static int item_choices(const char **out, int *cur, const char **title)
 			*title = rbx_core_cheat_name(ci);
 		}
 	}
+	if (s_page == PAGE_COMBO && s_sel < RBX_COMBO_SRC && s_combo_mask)
+		return n; // keep listing even when only one or two keys are left
 	return n >= 3 ? n : 0; // two values: the button just flips them
 }
 static void set_choice(int idx)
@@ -2180,15 +2202,19 @@ static void set_choice(int idx)
 	const char *names[MAX_CHOICES], *title;
 	int cur, n = item_choices(names, &cur, &title);
 	int eact;
-	if (s_page == PAGE_COMBO && s_sel < RBX_COMBO_SRC) { // the combo window's two steps
-		const int key = combo_pick(idx), src = s_combo_order[s_sel];
-		if (s_combo_first < 0 && key >= 0) {
-			s_combo_first = key; // on to the second key: the window stays
-			s_pop_keep = 1;
+	if (s_page == PAGE_COMBO && s_sel < RBX_COMBO_SRC) { // combo window: each step picks one key
+		const int key = combo_pick(idx);
+		if (key < 0) { // None
+			prt()->combo[s_combo_order[s_sel]] = 0;
+			s_combo_mask = 0;
 			return;
 		}
-		prt()->combo[src] = key < 0 || s_combo_first < 0 ? 0 : (1 << s_combo_first) | (1 << key);
-		s_combo_first = -1;
+		s_combo_mask |= 1 << key;
+		if (combo_left() > 0) {
+			s_pop_keep = 1; // keep the window open for the next key
+			return;
+		}
+		combo_done(); // all keys picked
 		return;
 	}
 	if (CTRL_PAGE && row_kind(s_sel, &eact) == CK_DEVICE) { // the source picked, set even when it is the one shown
@@ -3545,17 +3571,13 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 				if (s_page != PAGE_CHEATS) // (cheats are not saved)
 					s_changed = 1;
 			} else if (pressed & (back | SCE_CTRL_START)) {
-				if (s_combo_first >= 0) { // the combo window: back to its first key
-					for (int i = 0; i < RBX_COMBO_SRC; i++)
-						if (s_combo_order[i] == s_combo_first)
-							s_pop_sel = i + 1;
-					s_combo_first = -1;
-				} else
-					s_pop = 0;
+				if (s_combo_mask) // combo window: keep the keys picked so far
+					combo_done();
+				s_pop = 0;
 			}
 			if (!s_pop) {
 				s_drawn_h = 0; // the whole panel again (the window covered part of it)
-				s_combo_first = -1;
+				s_combo_mask = 0;
 			}
 			return RBX_MENU_STAY;
 		}
@@ -3632,6 +3654,7 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		}
 		if ((pressed & ok) && nc && !ps_closed) {
 			s_pop = 1;
+			s_combo_mask = 0; // the combo window starts at its first step
 			s_pop_sel = cur;
 			s_pop_top = -1;
 			s_drawn_h = 0;
@@ -3822,7 +3845,7 @@ static int draw_key(UiCanvas *c, int x, int cy, int ty, int key, uint32_t text_c
 	}
 }
 
-// a combo value: "None" or two key glyphs joined by "+". Returns the width
+// a combo value: "None" or the key glyphs joined by "+". Returns the width
 static int draw_combo(UiCanvas *c, int x, int ty, int mask, uint32_t col)
 {
 	if (!mask)
@@ -3848,7 +3871,7 @@ static int combo_width(int mask) // (draw_combo's width without drawing)
 			w += k <= RBX_KEY_TRIANGLE ? 20 : ui_text_width(1.0f, rbx_key_name(k));
 			n++;
 		}
-	return w + (n > 1 ? ui_text_width(1.0f, "+") + 10 : 0);
+	return w + (n > 1 ? (n - 1) * (ui_text_width(1.0f, "+") + 10) : 0);
 }
 
 // a key row's button at its right. Selected row: no box of its own (the focus bar is the box), Triangle and the word in the
@@ -4308,7 +4331,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				m += snprintf(foot_buf + m, sizeof(foot_buf) - m, ", %s (%d)", re_pad_port_name(i), i);
 		{ // with the device whose controls these are
 			static char tb[48];
-			snprintf(tb, sizeof(tb), "%dP CONTROLLER  (%s)", s_kp + 1, port_none() ? "no device" :
+			snprintf(tb, sizeof(tb), T("%dP CONTROLLER  (%s)"), s_kp + 1, port_none() ? T("no device") :
 				re_pad_profile_name(re_pad_player_profile(s_kp)));
 			title = tb;
 		}
@@ -4684,9 +4707,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 					sceRtcGetTick(&s_slot_time[k], &tick);
 					sceRtcConvertUtcToLocalTime(&tick, &tick);
 					sceRtcSetTick(&lt, &tick);
-					snprintf(sbuf, sizeof(sbuf), "%d   used  %02d-%02d %02d:%02d", k, lt.month, lt.day, lt.hour, lt.minute);
+					snprintf(sbuf, sizeof(sbuf), T("%d   used  %02d-%02d %02d:%02d"), k, lt.month, lt.day, lt.hour, lt.minute);
 				} else
-					snprintf(sbuf, sizeof(sbuf), "%d   empty", k);
+					snprintf(sbuf, sizeof(sbuf), T("%d   empty"), k);
 				item(c, px, ty, i, s_sel, "Slot", sbuf);
 			} else {
 				static const char *const names[S_COUNT] = { "", "Save state", "Load state", "Back" };
@@ -4947,9 +4970,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 			{
 				int x = wx + 24 + tw + 8;
 				x += draw_key(c, x, wy + 31, wy + 38, s_combo_order[s_sel], COL_TEXT);
-				if (s_combo_first >= 0) { // (second step: "= first +")
+				if (s_combo_mask) { // later steps show "= <keys picked> +"
 					x += ui_text(c, x + 10, wy + 38, COL_TEXT, 1.0f, "=") + 20;
-					x += draw_key(c, x, wy + 31, wy + 38, s_combo_first, COL_TEXT);
+					x += draw_combo(c, x, wy + 38, s_combo_mask, COL_TEXT);
 					ui_text(c, x + 6, wy + 38, COL_TEXT, 1.0f, "+");
 				}
 			}
@@ -8898,8 +8921,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 #endif
 				else {
 					const char *par = rbx_core_game_parent(s_found[g].game);
-					snprintf(msg, sizeof(msg), "ROM not found: %s.zip%s%s%s\nPut the ROM zip in %s", gl_set(g),
-						par ? "  (clone of " : "", par ? par : "", par ? ")" : "", rom_dir);
+					snprintf(msg, sizeof(msg), T("ROM not found: %s.zip%s%s%s\nPut the ROM zip in %s"), gl_set(g),
+						par ? T("  (clone of ") : "", par ? par : "", par ? ")" : "", rom_dir);
 				}
 				}
 			}

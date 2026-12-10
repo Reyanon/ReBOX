@@ -10,6 +10,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/arm/arm.h"
 #include "../../cpu/h6280/h6280.h"
 #include "../../cpu/z80/z80.h"
@@ -1035,6 +1036,7 @@ static int fh_init(const rbx_game *g)
 	s_port_in0 = rbx_port_find("IN0");
 	s_port_in1 = rbx_port_find("IN1");
 	arm_init(&s_cpu);
+	rbx_cheat_prefer_cpu(&s_cpu);   // cheats target the ARM, not tattass's sound 6809, which is set up first
 	for (uint32_t a = 0; a < 0x100000 && a < s_rom_size; a += 0x1000)
 		s_cpu.rpage[a >> 12] = s_rom + a;
 	for (uint32_t a = 0; a < 0x20000; a += 0x1000)

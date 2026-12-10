@@ -42,6 +42,7 @@
     Fighter's sprite bases per 64 lines kept).
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/z80/z80.h"
 #include "../../cpu/m6502/m6502.h"
 #include "../../cpu/mcs48/mcs48.h"
@@ -3669,6 +3670,7 @@ static void cpu_setup(void)
 	s_main.int_data = 0xff;
 	if (s_m->flags & MF_M6502) {
 		m6502_init(&s_m65, M6502_NMOS);
+		rbx_cheat_prefer_cpu(&s_m65);   // cheats target the 6502 (bmxstunts)
 		s_m65.read = main_read;
 		s_m65.write = main_write;
 		for (int p = 0; p < 256; p++)

@@ -8,6 +8,7 @@
     Pop'n Run (not working in MAME), the flip screen, the trackballs' movement (still), the watchdog.
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/nec/nec.h"
 #include "../../sound/rbx_ym.h"
 #include "../../video/decoband.h"
@@ -453,6 +454,7 @@ static int da_init(const rbx_game *g)
 	}
 	rbx_prof_name(RBX_PA_DRV, s_da_pa_names, DA_PA_END - RBX_PA_DRV);
 	nec_init(&s_cpu[0], NEC_V30, NULL);
+	rbx_cheat_prefer_cpu(&s_cpu[0]);   // cheats target the first V30, not the sound Z80, which is set up first
 	nec_init(&s_cpu[1], NEC_V30, NULL);
 	s_cpu[0].irq_ack = vector0;
 	s_cpu[1].irq_ack = vector1;

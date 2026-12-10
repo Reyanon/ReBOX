@@ -2,10 +2,12 @@
 //   ux0:data/rebox/lang/<code>.json         { "code": "kor", "name": "한국어", "english": "Korean",
 //                                              "strings": { "<English text>": "<its translation>", ... } }
 //   ux0:data/rebox/lang/v<version>-<code>.json   a release's changes: its strings replace or add to the earlier ones
-// The VPK carries them (app0:lang/); the missing ones are copied to the data folder at start, the ones there are kept.
+// The VPK carries them (app0:lang/). At start, missing files and older copies written by the app are copied to the
+// data folder; files edited there are kept (see install_missing).
 #include "frontend/lang.h"
 #include "frontend/ltheme.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +20,7 @@
 #include "frontend/settings.h"
 #include "frontend/ui.h"
 #include "platform/log.h"
+#include "rbx_version.h" // generated at build time (tools/git_version.cmake)
 
 #define LANG_DIR RBX_DATA_DIR "lang/"
 #define APP_LANG_DIR "app0:lang/"
@@ -162,46 +165,115 @@ static int is_json(const char *n)
 }
 static int is_version(const char *n) { return n[0] == 'v' && n[1] >= '0' && n[1] <= '9'; }
 
-// the VPK's files copied to the data folder when not there (one there, maybe edited, is kept)
+// Copies the VPK's language files to the data folder: files that are missing, and files the app wrote earlier that
+// have since changed in the app (new texts from an update). LANG_DIR ".app" records the name and hash of each file
+// the app wrote. A file whose hash differs from the record was edited by hand and is kept. A file with no record
+// (written before 1.1.2) is treated as the app's own, left behind by an update with old texts.
+#define APP_RECORD LANG_DIR ".app"
+#define MAX_RECORD 512
+static uint32_t text_hash(const char *b)
+{
+	uint32_t h = 2166136261u;
+	for (; *b; b++)
+		h = (h ^ (uint8_t)*b) * 16777619u;
+	return h;
+}
+static int write_text(const char *path, const char *b)
+{
+	const SceUID f = sceIoOpen(path, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+	if (f < 0)
+		return 0;
+	const int len = (int)strlen(b);
+	const int ok = sceIoWrite(f, b, (SceSize)len) == len;
+	sceIoClose(f);
+	if (!ok)
+		sceIoRemove(path);
+	return ok;
+}
 static void install_missing(void)
 {
-	const SceUID d = sceIoDopen(APP_LANG_DIR);
-	if (d < 0)
+	static struct { char name[48]; uint32_t hash; } rec[MAX_RECORD];
+	int nrec = 0, n = 0, upd = 0, kept = 0;
+	char *r = read_all(APP_RECORD);
+	if (r && !strncmp(r, "version " RBX_VERSION "\n", strlen("version " RBX_VERSION "\n"))) {
+		free(r);   // this version's files are already installed
 		return;
+	}
+	const SceUID d = sceIoDopen(APP_LANG_DIR);
+	if (d < 0) {
+		free(r);
+		return;
+	}
 	sceIoMkdir(RBX_DATA_DIR, 0777);
 	sceIoMkdir(LANG_DIR, 0777);
+	for (char *line = r; line && *line && nrec < MAX_RECORD;) {
+		char *e = strchr(line, '\n');
+		if (e)
+			*e = 0;
+		unsigned h;
+		char name[48];
+		if (strncmp(line, "version ", 8) && sscanf(line, "%47s %x", name, &h) == 2) {
+			snprintf(rec[nrec].name, sizeof(rec[nrec].name), "%s", name);
+			rec[nrec++].hash = h;
+		}
+		line = e ? e + 1 : NULL;
+	}
+	free(r);
 	SceIoDirent de;
-	int n = 0;
 	for (;;) {
 		memset(&de, 0, sizeof(de));
 		if (sceIoDread(d, &de) <= 0)
 			break;
-		if (!is_json(de.d_name))
+		if (!is_json(de.d_name) || strlen(de.d_name) >= sizeof(rec[0].name))
 			continue;
 		char src[160], dst[160];
 		snprintf(src, sizeof(src), APP_LANG_DIR "%s", de.d_name);
 		snprintf(dst, sizeof(dst), LANG_DIR "%s", de.d_name);
-		SceIoStat st;
-		if (sceIoGetstat(dst, &st) >= 0)
-			continue;
 		char *b = read_all(src);
 		if (!b)
 			continue;
-		const SceUID f = sceIoOpen(dst, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
-		if (f >= 0) {
-			const int len = (int)strlen(b);
-			const int ok = sceIoWrite(f, b, (SceSize)len) == len;
-			sceIoClose(f);
-			if (!ok)
-				sceIoRemove(dst);
-			else
-				n++;
+		const uint32_t hb = text_hash(b);
+		int ri = -1;
+		for (int i = 0; i < nrec; i++)
+			if (!strcmp(rec[i].name, de.d_name))
+				ri = i;
+		char *old = read_all(dst);
+		int write = !old, same = 0;
+		if (old) {
+			const uint32_t ho = text_hash(old);
+			same = ho == hb;
+			if (!same && (ri < 0 || rec[ri].hash == ho))   // older file from the app: replace it
+				write = 2;
+			else if (!same)
+				kept++;   // edited by hand: keep it
+			free(old);
+		}
+		const int ok = write && write_text(dst, b);
+		n += ok && write == 1;
+		upd += ok && write == 2;
+		if ((ok || same) && (ri < 0 || rec[ri].hash != hb)) {   // the data folder now has the app's file: record it
+			if (ri < 0 && nrec < MAX_RECORD) {
+				ri = nrec++;
+				snprintf(rec[ri].name, sizeof(rec[ri].name), "%s", de.d_name);
+			}
+			if (ri >= 0)
+				rec[ri].hash = hb;
 		}
 		free(b);
 	}
 	sceIoDclose(d);
-	if (n)
-		RBX_LOG("lang: %d files installed from the app", n);
+	{   // write the record with this version so the next start can skip the check
+		char *out = (char *)malloc((size_t)nrec * 64 + 64);
+		if (out) {
+			int len = snprintf(out, 64, "version %s\n", RBX_VERSION);
+			for (int i = 0; i < nrec; i++)
+				len += snprintf(out + len, 64, "%s %08x\n", rec[i].name, (unsigned)rec[i].hash);
+			write_text(APP_RECORD, out);
+			free(out);
+		}
+	}
+	if (n || upd || kept)
+		RBX_LOG("lang: %d files installed from the app, %d updated, %d edited ones kept", n, upd, kept);
 }
 
 // "1.2.10" after "1.2.9": the numbers compared as numbers

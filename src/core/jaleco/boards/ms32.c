@@ -14,6 +14,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/v60/v60.h"
 #include "../../cpu/z80/z80.h"
 #include "../../sound/ymf271.h"
@@ -1202,6 +1203,7 @@ static void ms32_reset(void)
 	s_mix_n = 0;
 	s_irq_dirty = 0;
 	v60_init();
+	rbx_cheat_prefer("v60");   // cheats target the V70, not the sound Z80, which is set up first
 	v60_set_pir(0x00007000);   // (the V70)
 	v60_reset();
 }

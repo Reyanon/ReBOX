@@ -11,6 +11,7 @@
 #include "../../rbx.h"
 #include "../../cpu/hd6309/hd6309.h"
 #include "../../cpu/z80/z80.h"
+#include "../../cheat_cpu.h"
 #include "../../machine/eepromser.h"
 #include "../../sound/k054539.h"
 #include "../video/k056832.h"
@@ -467,6 +468,7 @@ static int le_init(const rbx_game *g)
 	s_light[1] = rbx_port_find("LIGHT0_Y");
 	s_light[2] = rbx_port_find("LIGHT1_X");
 	s_light[3] = rbx_port_find("LIGHT1_Y");
+	rbx_gun_plain(1);   // shots land where the player aims, not where MAME's crosshair sign puts them (issue #39)
 	if (rbx_audio_setup_stereo(SND_RATE) || rbx_video_setup(VIS_W, VIS_H, 0x10000) || gx_video_init()) {
 		rbx_fail("%s: out of memory", g->set);
 		le_exit();
@@ -485,6 +487,7 @@ static void le_exit(void)
 {
 	eepser_nv_save(&s_eeprom);
 	gx_video_exit();
+	rbx_gun_plain(0);
 }
 
 static void cpu_setup(void)
@@ -540,6 +543,7 @@ static void le_reset(void)
 	z80_init(&s_z);
 	z_setup();
 	hd6309_init(&s_cpu);
+	rbx_cheat_prefer_cpu(&s_cpu);   // cheats target the HD6309, not the sound Z80, which is set up first
 	cpu_setup();
 	hd6309_reset(&s_cpu);
 }

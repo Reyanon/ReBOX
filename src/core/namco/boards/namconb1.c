@@ -15,6 +15,7 @@
     Not done: Gun Bullet's force feedback, the hardware random generator's seed (MAME: a NOP).
 */
 #include "../../rbx.h"
+#include "../../rbx_prof.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
 #include "../../cpu/m37710/m37710.h"
@@ -25,6 +26,10 @@
 
 #include <stdlib.h>
 #include <string.h>
+
+// sampled profiler marks for the parts of a frame
+enum { NB_PA_68K = RBX_PA_DRV, NB_PA_IDLE, NB_PA_IO, NB_PA_MCU, NB_PA_SND, NB_PA_VBLANK, NB_PA_CAPTURE, NB_PA_END };
+static const char *const s_nb_pa_names[] = { "68020", "68020 idle", "68020 io", "mcu", "c352 queue", "vblank", "capture" };
 
 #define VIS_W 288
 #define VIS_H 224
@@ -55,6 +60,14 @@ static int s_port_p[4], s_port_misc, s_port_gun[4];   // (LIGHT0_X, LIGHT0_Y, LI
 
 static m37710_t s_mcu;
 static c352_t s_c352;
+// When the sound job runs on another thread, this thread keeps a shadow copy of the C352 that tracks only voice
+// positions and flags (c352_advance) and gets the same writes at the same sample times. The MCU's reads of voice
+// flags (its only C352 reads, about 14 a frame in nebulray) are answered from the copy instead of waiting for the
+// job, which cost the emulation thread 2 ms a frame on the Vita. NB1_NOSHADOW=1 turns this off. NB1_SHCHECK=1 also
+// reads the real chip on each access and logs any difference.
+static c352_t s_c352s;
+static int s_shadow, s_shcheck;
+static void shadow_copy(void) { memcpy(&s_c352s, &s_c352, C352_STATE_SIZE); }
 static c355spr_t s_c355, s_c355v;   // (the live one; a view of the drawing's copy of its bitmap)
 static c169roz_t s_c169;
 
@@ -155,15 +168,30 @@ static int s_c352_prof;
     writes queued in their order and done there, the MCU's reads (4 to 25 a frame) waiting for the queue first: the
     same samples. A frame's samples go to one of two buffers, given at the next frame's end (the sound a frame late;
     the C352 took 1.5-3 ms of the emulation thread on the Vita). Without a worker thread the kick runs it at once. */
-enum { SQ_RUN, SQ_WRITE, SQ_MARK };
+/*  MCU job (NB1_NOMCUJOB=1 disables it and gives the behavior above): the MCU also runs on the worker, with the
+    C352 handled there as it is without a worker. Its reads and writes take effect at once, and samples are rendered
+    into the frame's buffer up to the MCU's current time. The emulation thread queues everything it does to the MCU,
+    in order: runs up to 68020 times (line ends, the 60 Hz timers, 68020 interrupt acknowledges), interrupts, the
+    68020's halt/reset writes, and frame start and end. The MCU is at most one run behind the 68020 and gives the
+    same results, because the 68020's shared RAM accesses (its only path to the MCU, 12 a frame in nebulray) and the
+    end of the frame (inputs, cheats, save states) wait for the queue to drain first. This runs the 68020 and the MCU
+    on two cores at once; the MCU took 4-4.5 ms of nebulray's 16.6 ms frame on the Vita. */
+enum { SQ_RUN, SQ_WRITE, SQ_MARK, SQ_MCU, SQ_MCUIRQ, SQ_MCUCTL, SQ_FBEGIN, SQ_FEND };
 #define SQN 2048
-static struct { uint8_t kind; uint16_t off, data, mask; int32_t n; } s_sq[SQN];
+static struct { uint8_t kind; uint16_t off, data, mask; int32_t n; int64_t t; } s_sq[SQN];
 static unsigned s_sqh, s_sqt;       // (the job's / the host's: atomics)
-static int s_sndjob;
+static int s_sndjob, s_mcujob;
+static int s_mcujob_ok;             // MCU job allowed; s_mcujob says whether it is on now
+static int s_mj_off;                // frames left with the MCU job off after too many shared RAM waits
+static int s_mj_offs;               // times it was turned off this game; the second time is permanent
+static int s_mj_flip;               // testing, NB1_MJFLIP=n: toggle it every n frames
 static int32_t (*s_smix)[2][SND_FRAME + 64];   // [frame & 1][left / right]
 static int s_wcur, s_wdone;         // (the job's: the frame's buffer, its samples made)
 static unsigned s_wmarks, s_hmarks; // (the frames' ends done by the job / queued by the host)
 
+static void mcu_run_until(int64_t t68);
+static void mcu_control_do(uint8_t data);
+static void snd_to(int n);
 static void snd_job(void)
 {
 	unsigned h = __atomic_load_n(&s_sqh, __ATOMIC_ACQUIRE);
@@ -182,11 +210,22 @@ static void snd_job(void)
 			s_wdone = 0;
 			__atomic_store_n(&s_wmarks, s_wmarks + 1, __ATOMIC_RELEASE);
 			break;
+		case SQ_MCU: mcu_run_until(s_sq[h].t); break;
+		case SQ_MCUIRQ:
+			m37710_set_input(&s_mcu, M37710_LINE_IRQ0, 1);
+			m37710_set_input(&s_mcu, M37710_LINE_IRQ2, 1);
+			break;
+		case SQ_MCUCTL: mcu_control_do((uint8_t)s_sq[h].data); break;
+		case SQ_FBEGIN:
+			b.mcu_frame0 = s_mcu.cycles;
+			b.snd_done = 0;
+			break;
+		case SQ_FEND: snd_to(SND_FRAME); break;
 		}
 		__atomic_store_n(&s_sqh, (h + 1) % SQN, __ATOMIC_RELEASE);
 	}
 }
-static void sq_put(int kind, uint16_t off, uint16_t data, uint16_t mask, int32_t n)
+static void sq_put_t(int kind, uint16_t off, uint16_t data, uint16_t mask, int32_t n, int64_t tt)
 {
 	const unsigned t = s_sqt, next = (t + 1) % SQN;
 	if (next == __atomic_load_n(&s_sqh, __ATOMIC_ACQUIRE))
@@ -196,9 +235,11 @@ static void sq_put(int kind, uint16_t off, uint16_t data, uint16_t mask, int32_t
 	s_sq[t].data = data;
 	s_sq[t].mask = mask;
 	s_sq[t].n = n;
+	s_sq[t].t = tt;
 	__atomic_store_n(&s_sqt, next, __ATOMIC_RELEASE);
 	rbx_aux2_kick();
 }
+static void sq_put(int kind, uint16_t off, uint16_t data, uint16_t mask, int32_t n) { sq_put_t(kind, off, data, mask, n, 0); }
 static void snd_sync(void)
 {
 	if (s_sndjob)
@@ -219,9 +260,20 @@ static void snd_to(int n)
 {
 	if (n > SND_FRAME)
 		n = SND_FRAME;
+	if (s_mcujob) {   // running on the worker, the chip's own thread
+		if (n > b.snd_done) {
+			c352_render(&s_c352, s_smix[s_wcur][0] + b.snd_done, s_smix[s_wcur][1] + b.snd_done, n - b.snd_done);
+			b.snd_done = n;
+		}
+		return;
+	}
 	if (s_sndjob) {
 		if (n > b.snd_done) {
+			const unsigned pp = rbx_prof_enter(NB_PA_SND);
 			sq_put(SQ_RUN, 0, 0, 0, n);
+			if (s_shadow)
+				c352_advance(&s_c352s, n - b.snd_done);
+			rbx_prof_leave(pp);
 			b.snd_done = n;
 		}
 		return;
@@ -325,23 +377,59 @@ static void set_irq(int level, int state)
 }
 
 // a set_input_line from the 68020: the MCU to its time first (MAME synchronize), the slice ends there
+// runs the MCU up to the 68020's time t68 (queued when the MCU job is on); mcu_timer_irqs raises its 60 Hz interrupts
+static void mcu_to(int64_t t68)
+{
+	if (s_mcujob)
+		sq_put_t(SQ_MCU, 0, 0, 0, 0, t68);
+	else
+		mcu_run_until(t68);
+}
+static void mcu_timer_irqs(void)
+{
+	if (s_mcujob) {
+		sq_put(SQ_MCUIRQ, 0, 0, 0, 0);
+		return;
+	}
+	m37710_set_input(&s_mcu, M37710_LINE_IRQ0, 1);
+	m37710_set_input(&s_mcu, M37710_LINE_IRQ2, 1);
+}
+// before a 68020 shared RAM access, wait for the MCU to finish its queued runs
+static unsigned s_share_waits;   // for NB1_PROF
+static unsigned s_share_fwaits;  // waits in this frame
+static inline void share_wait(void)
+{
+	if (s_mcujob && __atomic_load_n(&s_sqh, __ATOMIC_ACQUIRE) != s_sqt) {   // the job has not drained the queue yet
+		s_share_waits++;
+		s_share_fwaits++;
+		rbx_aux2_sync();
+	}
+}
+
 static void sync68(void)
 {
 	b.t68 += m68k_cycles_run();
-	mcu_run_until(b.t68);
+	mcu_to(b.t68);
 	b.t68 -= m68k_cycles_run();
 	s_sync = 1;
 	m68k_end_timeslice();
 }
 
-static void mcu_control(uint8_t data)
+static void mcu_control_do(uint8_t data)
 {
-	sync68();
 	if (data & 1) {   // (halt cleared, reset pulsed: the MCU starts over)
 		b.mcu_halt = 0;
 		m37710_reset(&s_mcu);
 	} else
 		b.mcu_halt = 1;
+}
+static void mcu_control(uint8_t data)
+{
+	sync68();
+	if (s_mcujob)
+		sq_put(SQ_MCUCTL, 0, data, 0, 0);
+	else
+		mcu_control_do(data);
 }
 
 static void cpureg_w(uint32_t offset, uint8_t data)
@@ -378,6 +466,10 @@ static uint16_t c123ctl_r(uint32_t a) { return b.c123ctl[(a >> 1) & 0x1f]; }
 static uint16_t bus_r16(uint32_t a)
 {
 	a &= 0xffffff;
+	if (a >= 0x200000 && a < 0x208000) {   // unmapped while the MCU job is on
+		share_wait();
+		return rd16(b.share, a - 0x200000);
+	}
 	if (a >= 0x600000 && a < 0x620000)
 		return c355spr_spriteram_r(&s_c355, (a - 0x600000) >> 1);
 	if (a >= 0x620000 && a < 0x620008)
@@ -458,6 +550,11 @@ static uint32_t bus_r32(uint32_t a)
 static void bus_w16m(uint32_t a, uint16_t v, uint16_t mask)
 {
 	a &= 0xffffff;
+	if (a >= 0x200000 && a < 0x208000) {
+		share_wait();
+		wr16(b.share, a - 0x200000, v, mask);
+		return;
+	}
 	if (a >= 0x600000 && a < 0x620000) {
 		c355spr_spriteram_w(&s_c355, (a - 0x600000) >> 1, v, mask);
 		return;
@@ -529,6 +626,13 @@ static void bus_w16m(uint32_t a, uint16_t v, uint16_t mask)
 }
 
 static void bus_w16(uint32_t a, uint16_t v) { bus_w16m(a, v, 0xffff); }
+// bus handlers wrapped with sampled profiler marks
+static void bus_w8(uint32_t a, uint8_t v);
+static uint8_t pbus_r8(uint32_t a) { const unsigned p = rbx_prof_enter(NB_PA_IO); const uint8_t v = bus_r8(a); rbx_prof_leave(p); return v; }
+static uint16_t pbus_r16(uint32_t a) { const unsigned p = rbx_prof_enter(NB_PA_IO); const uint16_t v = bus_r16(a); rbx_prof_leave(p); return v; }
+static uint32_t pbus_r32(uint32_t a) { const unsigned p = rbx_prof_enter(NB_PA_IO); const uint32_t v = bus_r32(a); rbx_prof_leave(p); return v; }
+static void pbus_w8(uint32_t a, uint8_t v) { const unsigned p = rbx_prof_enter(NB_PA_IO); bus_w8(a, v); rbx_prof_leave(p); }
+static void pbus_w16(uint32_t a, uint16_t v) { const unsigned p = rbx_prof_enter(NB_PA_IO); bus_w16(a, v); rbx_prof_leave(p); }
 static void bus_w8(uint32_t a, uint8_t v)
 {
 	if (a & 1)
@@ -543,8 +647,21 @@ static uint16_t mcu_r16(void *ctx, uint32_t a)
 	(void)ctx;
 	if (a >= 0x2000 && a < 0x3000) {
 		snd_catchup();
+		const uint32_t off = ((a - 0x2000) >> 1) & 0x7ff;
+		if (s_mcujob)   // the chip lives on this thread
+			return c352_read(&s_c352, off);
+		if (s_shadow && off < 0x100 && (off & 7) == 3) {   // voice flags come from the shadow copy
+			const uint16_t v = c352_read(&s_c352s, off);
+			if (s_shcheck) {
+				snd_sync();
+				const uint16_t w = c352_read(&s_c352, off);
+				if (v != w)
+					rbx_log("nb1: C352 copy's flags of voice %u %04x, the chip's %04x (frame %lld)", off / 8, v, w, (long long)b.frames);
+			}
+			return v;
+		}
 		snd_sync();   // (the queue done: the chip as it is now)
-		return c352_read(&s_c352, ((a - 0x2000) >> 1) & 0x7ff);
+		return c352_read(&s_c352, off);
 	}
 	return 0;
 }
@@ -572,9 +689,11 @@ static void mcu_w16(void *ctx, uint32_t a, uint16_t v)
 	(void)ctx;
 	if (a >= 0x2000 && a < 0x3000) {
 		snd_catchup();
-		if (s_sndjob)
+		if (s_sndjob && !s_mcujob) {
 			sq_put(SQ_WRITE, (uint16_t)(((a - 0x2000) >> 1) & 0x7ff), v, 0xffff, 0);
-		else
+			if (s_shadow)
+				c352_write(&s_c352s, ((a - 0x2000) >> 1) & 0x7ff, v, 0xffff);
+		} else
 			c352_write(&s_c352, ((a - 0x2000) >> 1) & 0x7ff, v, 0xffff);
 	} else if (a >= 0x4000 && a < 0xc000) {
 		wr16(b.share, a - 0x4000, v, 0xffff);
@@ -587,10 +706,12 @@ static void mcu_w(void *ctx, uint32_t a, uint8_t v)
 	(void)ctx;
 	if (a >= 0x2000 && a < 0x3000) {
 		snd_catchup();
-		if (s_sndjob)
+		if (s_sndjob && !s_mcujob) {
 			sq_put(SQ_WRITE, (uint16_t)(((a - 0x2000) >> 1) & 0x7ff), (a & 1) ? (uint16_t)(v << 8) : v,
 			       (a & 1) ? 0xff00 : 0x00ff, 0);
-		else
+			if (s_shadow)
+				c352_write(&s_c352s, ((a - 0x2000) >> 1) & 0x7ff, (a & 1) ? (uint16_t)(v << 8) : v, (a & 1) ? 0xff00 : 0x00ff);
+		} else
 			c352_write(&s_c352, ((a - 0x2000) >> 1) & 0x7ff, (a & 1) ? (uint16_t)(v << 8) : v, (a & 1) ? 0xff00 : 0x00ff);
 	} else if (a >= 0x4000 && a < 0xc000) {
 		b.share[a - 0x4000] = v;
@@ -1020,8 +1141,15 @@ static void mcu_run_until(int64_t t68)
 		return;
 	}
 	const int64_t n = target - s_mcu.cycles - s_mcu.icount;
-	if (n > 0)
+	if (n > 0) {
+		if (s_mcujob) {   // on the worker: no profiler marks
+			m37710_execute(&s_mcu, (int)n);
+			return;
+		}
+		const unsigned p = rbx_prof_enter(NB_PA_MCU);
 		m37710_execute(&s_mcu, (int)n);
+		rbx_prof_leave(p);
+	}
 }
 
 // ---- the 68020's wait loops (NB1_NOIDLE=1: off) ----
@@ -1288,6 +1416,26 @@ static int turn_steps(uint32_t T, int64_t t)
 	return 0;
 }
 
+// stop callback for m68k_execute_until in idle68. After each instruction it makes the decision the next pass of
+// idle68's loop would make (step count, the loop found, its top reached, the 32 and 48 step limits). The time limit
+// is the run's cycle count.
+typedef struct { uint32_t T; int k; } step_ctx;
+static int step_stop(void *ctx, unsigned pc, int more)
+{
+	step_ctx *c = (step_ctx *)ctx;
+	c->k++;
+	if (!c->T)
+		c->T = known_loop(pc);
+	if (c->k >= 48 || !more)
+		return 1;
+	if (!c->T)
+		for (int i = 0; i < s_nltop && !c->T; i++)
+			c->T = s_ltop[i] == pc ? pc : 0;
+	if (c->T && pc == c->T)
+		return 1;
+	return !c->T && c->k >= 32;
+}
+
 static void idle68(int64_t t)
 {
 	uint32_t pc = pc68();
@@ -1308,21 +1456,25 @@ static void idle68(int64_t t)
 			const int fresh = pc == from;   // (no learned run tried: what it takes from here is learned)
 			// (inside a loop, its body or its subroutine, to its top; else a few instructions to see if it goes back to
 			// one: Nebulas Ray's 194 interrupts a frame end the slices in their handler, which returns to the wait loop)
-			for (int k = 0; s_nltop && k < 48 && b.t68 < t; k++) {
-				if (!T)
-					for (int i = 0; i < s_nltop && !T; i++)
-						T = s_ltop[i] == pc ? pc : 0;
-				if (T && pc == T)
+			// These steps used to be one m68k_execute(1) call each (~1 us a call on the Vita, 6000 a frame in nebulray).
+			// They now run in batches with m68k_execute_until, whose stop callback makes this loop's decision.
+			step_ctx sc = { T, 0 };
+			while (s_nltop && sc.k < 48 && b.t68 < t) {
+				if (!sc.T)
+					for (int i = 0; i < s_nltop && !sc.T; i++)
+						sc.T = s_ltop[i] == pc ? pc : 0;
+				if (sc.T && pc == sc.T)
 					break;
-				if (!T && k >= 32)
+				if (!sc.T && sc.k >= 32)
 					break;
-				const int d = m68k_execute(1);
+				int ran;
+				const int d = (rbx_prof_set(NB_PA_68K), m68k_execute_until((int)(t - b.t68), step_stop, &sc, &ran));
+				rbx_prof_set(NB_PA_IDLE);
 				acc += d;
 				b.t68 += d;
 				pc = pc68();
-				if (!T)
-					T = known_loop(pc);
 			}
+			T = sc.T;
 			if (!T || pc != T)
 				return;
 			if (fresh)
@@ -1376,10 +1528,12 @@ static void run68_until(int64_t t)
 {
 	while (b.t68 < t) {
 		if (!s_noidle) {
+			rbx_prof_set(NB_PA_IDLE);
 			idle68(t);
 			if (b.t68 >= t)
 				break;
 		}
+		rbx_prof_set(NB_PA_68K);
 		s_sync = 0;
 #ifdef RBX_M68K_TRACE
 		rbx_m68k_trace_base = b.t68;
@@ -1392,6 +1546,49 @@ static void run68_until(int64_t t)
 static int s_prof = -1;
 static uint64_t s_pt[6];
 #define PROF_T() (s_prof ? rbx_clock_us() : 0)
+// 68020 shared RAM: mapped directly when the MCU runs here, or routed through bus_r16 / bus_w16m for the MCU job
+static void share_map(int on)
+{
+	if (on)
+		m68k_bus_map(0x200000, 0x207fff, b.share, sizeof(b.share), 1, 1);
+	else
+		for (uint32_t pb = 0x200000; pb < 0x208000; pb += 1u << M68K_PAGE_BITS)
+			m68k_bus_cur->rd[pb >> M68K_PAGE_BITS] = m68k_bus_cur->wr[pb >> M68K_PAGE_BITS] = NULL;
+}
+// Turns the MCU job on or off between frames, when the queue is empty. Results are the same either way. The job is
+// turned off for 10 s after a frame where the 68020 waited for the MCU more than 16 times at the shared RAM, then
+// back on; the second time it stays off. outfxies, ptblank and sws97 wait about 100 times a frame, which made their
+// frames take 25 ms.
+static void mcujob_set(int on)
+{
+	if (on == s_mcujob)
+		return;
+	snd_sync();
+	s_mcujob = on;
+	share_map(!on);
+	rbx_aux2_set_spin(on ? 2000 : 0);
+	s_shadow = !on && s_sndjob && !getenv("NB1_NOSHADOW");
+	if (s_shadow)
+		shadow_copy();
+}
+static void mcujob_frame_end(void)
+{
+	if (!s_mcujob_ok)
+		return;
+	if (s_mj_flip) {
+		if (b.frames % s_mj_flip == 0)
+			mcujob_set(!s_mcujob);
+		return;
+	}
+	if (s_mcujob && s_share_fwaits > 16) {
+		rbx_log("nb1: the MCU's job off%s (%u waits for it in frame %lld)", s_mj_offs ? "" : " for 10 s", s_share_fwaits, (long long)b.frames);
+		mcujob_set(0);
+		s_mj_off = ++s_mj_offs >= 2 ? 0 : 600;
+	} else if (!s_mcujob && s_mj_off > 0 && --s_mj_off == 0)
+		mcujob_set(1);
+	s_share_fwaits = 0;
+}
+
 static void nb_frame(void)
 {
 	if (s_prof < 0)
@@ -1406,8 +1603,12 @@ static void nb_frame(void)
 				v = b.gun[i] + rbx_analog(i / 2 + 1, t);
 			b.gun[i] = v < 0 ? 0 : v > 255 ? 255 : v;
 		}
-	b.mcu_frame0 = s_mcu.cycles;
-	b.snd_done = 0;
+	if (s_mcujob)
+		sq_put(SQ_FBEGIN, 0, 0, 0, 0);
+	else {
+		b.mcu_frame0 = s_mcu.cycles;
+		b.snd_done = 0;
+	}
 	for (int idx = 0; idx < LINES; idx++) {
 		const int line = (idx + 224) % LINES;   // (the frame from the vblank: MAME starts there)
 		// the scanline timer runs from line 0 of the first frame
@@ -1416,15 +1617,14 @@ static void nb_frame(void)
 		b.t68_target += LINE68;
 		while (b.mcuirq_next <= b.t68_target) {   // (the MCU's 60 Hz timers within the line)
 			run68_until(b.mcuirq_next);
-			mcu_run_until(b.mcuirq_next);
-			m37710_set_input(&s_mcu, M37710_LINE_IRQ0, 1);
-			m37710_set_input(&s_mcu, M37710_LINE_IRQ2, 1);
+			mcu_to(b.mcuirq_next);
+			mcu_timer_irqs();
 			b.mcuirq_next += MCUIRQ_PERIOD;
 		}
 		pa = PROF_T();
 		run68_until(b.t68_target);
 		uint64_t pb = PROF_T();
-		mcu_run_until(b.t68_target);
+		mcu_to(b.t68_target);
 		uint64_t pc = PROF_T();
 		// (the C352 is made up to the MCU's time at its accesses and at the frame's end only: its samples the same)
 		uint64_t pd = PROF_T();
@@ -1433,23 +1633,39 @@ static void nb_frame(void)
 		s_pt[2] += pd - pc;
 	}
 	pa = PROF_T();
-	snd_to(SND_FRAME);
+	rbx_prof_set(NB_PA_CAPTURE);
+	if (s_mcujob)
+		sq_put(SQ_FEND, 0, 0, 0, 0);
+	else
+		snd_to(SND_FRAME);
 	frame_capture();
 	uint64_t pb = PROF_T();
+	rbx_prof_set(NB_PA_VBLANK);
 	screen_vblank();
 	uint64_t pc = PROF_T();
 	s_pt[3] += pb - pa;
 	s_pt[4] += pc - pb;
 	s_pt[5] += pc - p0;
 	if (s_prof && b.frames % 300 == 299) {
-		rbx_log("nb prof us/frame: 68k %.0f mcu %.0f (c352 %.0f) snd %.0f capture %.0f vblank %.0f all %.0f", s_pt[0] / 300.0,
-			s_pt[1] / 300.0, s_c352_us / 300.0, s_pt[2] / 300.0, s_pt[3] / 300.0, s_pt[4] / 300.0, s_pt[5] / 300.0);
+		extern uint64_t rbx_aux_sync_us[3];
+		extern uint32_t rbx_aux_sync_ran[3];
+		static uint64_t sync0;
+		static uint32_t ran0;
+		rbx_log("nb prof us/frame: 68k %.0f mcu %.0f (c352 %.0f, sound sync %.0f, %u run here, %.0f shared RAM waits) snd %.0f capture %.0f vblank %.0f all %.0f",
+			s_pt[0] / 300.0, s_pt[1] / 300.0, s_c352_us / 300.0, (rbx_aux_sync_us[1] - sync0) / 300.0,
+			(unsigned)(rbx_aux_sync_ran[1] - ran0), s_share_waits / 300.0, s_pt[2] / 300.0, s_pt[3] / 300.0, s_pt[4] / 300.0, s_pt[5] / 300.0);
+		s_share_waits = 0;
+		sync0 = rbx_aux_sync_us[1];
+		ran0 = rbx_aux_sync_ran[1];
 		memset(s_pt, 0, sizeof(s_pt));
 		s_c352_us = 0;
 	}
 	b.frames++;
 	if (s_sndjob) {   // (this frame's end queued; the frame before's samples given, once the job has made them)
 		sq_put(SQ_MARK, 0, 0, 0, 0);
+		if (s_mcujob)
+			rbx_aux2_sync();   // bring the MCU to the frame end before inputs, cheats and save states
+		mcujob_frame_end();
 		s_hmarks++;
 		if (s_hmarks >= 2) {
 			if ((int)(__atomic_load_n(&s_wmarks, __ATOMIC_ACQUIRE) - (s_hmarks - 1)) < 0)
@@ -1470,6 +1686,7 @@ static void nb_frame(void)
 // ---- init / reset ----
 static void nb_reset(void)
 {
+	snd_sync();   // let the MCU job finish before touching its state
 	b.vbl_irq_level = b.pos_irq_level = b.unk_irq_level = 0;
 	b.mcu_halt = 0;
 	b.port6 = 0;
@@ -1489,6 +1706,7 @@ static void nb_reset(void)
 	s_mcu_t0 = s_mcu.cycles;
 	snd_pipe_clear();
 	c352_reset(&s_c352);
+	shadow_copy();
 	sprite_sync();
 	c355spr_reset(&s_c355);
 	s_frame_nsnap = 0;
@@ -1597,6 +1815,12 @@ static int nb_init(const rbx_game *g)
 	s_c355v = s_c355;
 	s_c355v.bitmap = s_fs[0]->sprbm;
 	s_sndjob = !getenv("NB1_NOSNDJOB");
+	s_mcujob = s_mcujob_ok = s_sndjob && !getenv("NB1_NOMCUJOB");
+	s_mj_off = s_mj_offs = 0;
+	s_share_fwaits = 0;
+	s_mj_flip = getenv("NB1_MJFLIP") ? atoi(getenv("NB1_MJFLIP")) : 0;
+	s_shadow = s_sndjob && !s_mcujob && !getenv("NB1_NOSHADOW");
+	s_shcheck = getenv("NB1_SHCHECK") != NULL;
 	if (s_sndjob) {
 		if (!s_smix && !(s_smix = calloc(2, sizeof(*s_smix)))) {
 			nb_exit();
@@ -1604,7 +1828,10 @@ static int nb_init(const rbx_game *g)
 			return -1;
 		}
 		rbx_aux2_set_job(snd_job);
-		rbx_aux2_set_alone(1);   // (on CPU3: CPU1 has the sprites' job, and NB-2's drawing helper)
+		// CPU3, because CPU1 runs the sprite job and NB-2's drawing helper; with the MCU job, at its lowest priority
+		rbx_aux2_set_alone(s_mcujob ? RBX_AUX2_CPU3_LOW : 1);
+		if (s_mcujob)
+			rbx_aux2_set_spin(2000);   // runs come a line apart; sleeping would make each wait ~100 us
 	}
 	s_sprjob = !getenv("NB1_NOSPRJOB") && s_c355.buffer > 1;
 	if (s_sprjob) {
@@ -1634,7 +1861,8 @@ static int nb_init(const rbx_game *g)
 	m68k_bus_reset_map();
 	m68k_bus_map(0x000000, 0x0fffff, s_prg, s_prg_size, 1, 0);
 	m68k_bus_map(0x1c0000, 0x1cffff, b.ram1c, sizeof(b.ram1c), 1, 1);
-	m68k_bus_map(0x200000, 0x207fff, b.share, sizeof(b.share), 1, 1);
+	if (!s_mcujob)   // with the MCU job, accesses go through bus_r16 / bus_w16m, which wait for it
+		m68k_bus_map(0x200000, 0x207fff, b.share, sizeof(b.share), 1, 1);
 	m68k_bus_map(0x208000, 0x2fffff, b.ram208, sizeof(b.ram208), 1, 1);
 	m68k_bus_map(0x600000, 0x61ffff, s_c355.ram[0], sizeof(s_c355.ram[0]), 1, 0);   // (writes: the page 0 tables)
 	if (!s_nb2) {
@@ -1645,11 +1873,12 @@ static int nb_init(const rbx_game *g)
 		m68k_bus_map(0x680000, 0x68ffff, b.c123vram, sizeof(b.c123vram), 1, 0);
 		m68k_bus_map(0x700000, 0x71ffff, b.c169ram, sizeof(b.c169ram), 1, 0);
 	}
-	m68k_bus.read8 = bus_r8;
-	m68k_bus.read16 = bus_r16;
-	m68k_bus.read32 = bus_r32;
-	m68k_bus.write8 = bus_w8;
-	m68k_bus.write16 = bus_w16;
+	m68k_bus.read8 = pbus_r8;
+	m68k_bus.read16 = pbus_r16;
+	m68k_bus.read32 = pbus_r32;
+	m68k_bus.write8 = pbus_w8;
+	m68k_bus.write16 = pbus_w16;
+	rbx_prof_name(RBX_PA_DRV, s_nb_pa_names, NB_PA_END - RBX_PA_DRV);
 	// the C75 (an M37702M2 with its BIOS)
 	m37710_init(&s_mcu);
 	s_mcu.rom = s_mcurom;
@@ -1672,6 +1901,7 @@ static int nb_init(const rbx_game *g)
 	s_nltop = s_nlr = 0;
 	s_mcu.idle_skip = !s_noidle;   // (the BIOS's wait for its interrupts)
 	c352_init(&s_c352, s_c352rom, s_c352rom ? s_c352_size : 0);
+	c352_init(&s_c352s, s_c352rom, s_c352rom ? s_c352_size : 0);
 	s_pal_gen = 1;   // (the sets' 0: the first frame's palette copied, the drawing's ~0: converted)
 	s_pal_drawn = ~0u;
 	s_rnsnap = 0;
@@ -1734,6 +1964,7 @@ static int nb_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "nb1_c355bm", s_c355.bitmap, (uint32_t)(VIS_W * VIS_H * sizeof(uint16_t)));
 	if (!rc && load) {
 		snd_pipe_clear();   // (the frame before the load not given: a frame of silence)
+		shadow_copy();
 		m68k_set_context(cpu);
 		m37710_post_load(&s_mcu);
 		s_pal_dirty = 1;

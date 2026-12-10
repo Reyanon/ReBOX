@@ -2480,6 +2480,8 @@ void rbx_set_rstick(int player, int x, int y)
 // (zero = off: the frontend sets them each frame; a game without them never gets them)
 static uint8_t s_gun_on[4], s_gun_out[4];
 static int s_gun_xy[4][2];
+static int s_gun_plain;   // set by rbx_gun_plain()
+void rbx_gun_plain(int on) { s_gun_plain = on; }
 static uint8_t s_wheel_on[4], s_lever_on[4], s_dual_stick;
 void rbx_set_dual_stick(int on) { s_dual_stick = on != 0; }
 static int s_wheel_v[4], s_lever_v[4];
@@ -2573,6 +2575,11 @@ static int gun_value(int player, int k)
 	}
 	const float fp = s_gun_out[player - 1] ? -1.0f : (float)s_gun_xy[player - 1][axis] / 65535.0f;
 	float n = sc > 0.0f ? (fp - off) / sc : 1.0f - (fp - off) / -sc;
+	if (s_gun_plain && fp >= 0.0f) {   // rbx_gun_plain: use the raw aim, mirrored for PORT_REVERSE
+		n = fp;
+		if (k < MAX_FIELDS && s_an_idx[k] && (s_game->analog[s_an_idx[k] - 1].flags & RBX_AN_REVERSE))
+			n = 1.0f - n;
+	}
 	n = n < 0.0f ? 0.0f : n > 1.0f ? 1.0f : n;
 	return (int)(mn + (int32_t)((float)(mx - mn) * n + 0.5f));
 }
@@ -3513,6 +3520,74 @@ static uint32_t s_rs_pos;      // 16.16 position into the current frame's input
 static uint32_t s_auto_frames;          // (frames and samples the driver gave since rbx_audio_setup: its frame rate when it
 static uint64_t s_auto_samples;         // sets none, see audio_out)
 static int16_t s_rs_prev, s_rs_prev_r;  // last input samples of the previous frame
+// Resampler for boards whose sample rate differs from the output rate: a 16-tap windowed sinc (Lanczos) with its
+// cutoff at 0.92 of the lower rate's Nyquist frequency. The taps are Q15 integers so the PC and the Vita produce the
+// same samples. Plain linear interpolation left images above the board's Nyquist frequency, which made ddp3's 33 kHz
+// voice sound dull (issue #42).
+#define RS_TAPS 16
+#define RS_HALF (RS_TAPS / 2)
+#define RS_PHASES 512
+static int16_t *s_rs_coef;               // [RS_PHASES + 1][RS_TAPS]
+static int16_t *s_rs_work, *s_rs_work_r; // the last RS_TAPS - 1 samples, then this frame's
+static int s_rs_cap;
+static uint32_t s_rs_coef_rate, s_rs_coef_out;
+static void rs_free(void)
+{
+	free(s_rs_coef);
+	free(s_rs_work);
+	free(s_rs_work_r);
+	s_rs_coef = s_rs_work = s_rs_work_r = NULL;
+	s_rs_cap = 0;
+	s_rs_coef_rate = s_rs_coef_out = 0;
+}
+static double rs_sinc(double x) { return fabs(x) < 1e-9 ? 1.0 : sin(M_PI * x) / (M_PI * x); }
+// Builds the taps for this input and output rate and allocates empty history buffers. Returns 0 when out of memory;
+// the caller then falls back to linear interpolation.
+static int rs_make(uint32_t rate, uint32_t out)
+{
+	if (s_rs_coef && s_rs_coef_rate == rate && s_rs_coef_out == out && s_rs_cap >= rbx_audio.cap)
+		return 1;
+	rs_free();
+	s_rs_coef = (int16_t *)malloc(sizeof(int16_t) * (RS_PHASES + 1) * RS_TAPS);
+	s_rs_cap = rbx_audio.cap;
+	s_rs_work = (int16_t *)calloc((size_t)s_rs_cap + RS_TAPS, 2);
+	s_rs_work_r = (int16_t *)calloc((size_t)s_rs_cap + RS_TAPS, 2);
+	if (!s_rs_coef || !s_rs_work || !s_rs_work_r) {
+		rs_free();
+		return 0;
+	}
+	const double fc = 0.92 * (out < rate ? (double)out / rate : 1.0);
+	for (int p = 0; p <= RS_PHASES; p++) {
+		// output at fraction f between taps HALF - 1 and HALF
+		const double f = (double)p / RS_PHASES;
+		double w[RS_TAPS], sum = 0;
+		for (int j = 0; j < RS_TAPS; j++) {
+			const double u = (double)(j - (RS_HALF - 1)) - f;
+			w[j] = fabs(u) < RS_HALF ? fc * rs_sinc(fc * u) * rs_sinc(u / RS_HALF) : 0.0;
+			sum += w[j];
+		}
+		int tot = 0, big = RS_HALF - 1;
+		for (int j = 0; j < RS_TAPS; j++) {
+			const int c = (int)floor(w[j] / sum * 32768.0 + 0.5);
+			s_rs_coef[p * RS_TAPS + j] = (int16_t)(c > 32767 ? 32767 : c < -32768 ? -32768 : c);
+			tot += s_rs_coef[p * RS_TAPS + j];
+			if (w[j] > w[big])
+				big = j;
+		}
+		s_rs_coef[p * RS_TAPS + big] = (int16_t)(s_rs_coef[p * RS_TAPS + big] + (32768 - tot));   // DC gain of 1
+	}
+	s_rs_coef_rate = rate;
+	s_rs_coef_out = out;
+	return 1;
+}
+static inline int16_t rs_tap(const int16_t *x, const int16_t *c)
+{
+	int32_t sum = 16384;
+	for (int j = 0; j < RS_TAPS; j++)
+		sum += (int32_t)x[j] * c[j];
+	sum >>= 15;
+	return (int16_t)(sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum);
+}
 static uint32_t s_frame_mhz = 60000;    // the board's frame rate as audio_out last used it (rbx_frame_mhz)
 static int s_native_pace;               // (ADR-211) the frontend runs the board's frames at their own rate
 
@@ -3535,6 +3610,7 @@ int rbx_audio_setup(uint32_t rate)
 	rbx_audio.count = 0;
 	s_rs_pos = 0;
 	s_rs_prev = 0;
+	rs_free();   // rebuilt for the new rate on the next frame
 	s_auto_frames = 0;
 	s_auto_samples = 0;
 	return rbx_audio.buf ? 0 : -1;
@@ -3587,6 +3663,39 @@ static int audio_out(int16_t *out, int max)
 	int cnt = rbx_audio.count;
 	if (s_adump && cnt > 0)
 		fwrite(rbx_audio.buf, 2, (size_t)cnt, s_adump);
+	if (rbx_audio.rate != s_cfg.sample_rate && !getenv("RBX_RS_LINEAR") && rs_make(rbx_audio.rate, s_cfg.sample_rate)) {
+		// The work buffer holds the last RS_TAPS - 1 samples of earlier frames, then this frame's samples. Output
+		// position i + f reads work[i .. i + 15], so it lags the linear path below by 7 samples.
+		if (cnt > s_rs_cap)
+			cnt = s_rs_cap;
+		memcpy(s_rs_work + RS_TAPS - 1, rbx_audio.buf, sizeof(int16_t) * (size_t)(cnt > 0 ? cnt : 0));
+		if (rbx_audio.stereo)
+			memcpy(s_rs_work_r + RS_TAPS - 1, rbx_audio.buf_r, sizeof(int16_t) * (size_t)(cnt > 0 ? cnt : 0));
+		while (n < max) {
+			const uint32_t i = s_rs_pos >> 16;
+			if ((int)i >= cnt)
+				break;
+			const int16_t *c = s_rs_coef + (((s_rs_pos & 0xffff) * RS_PHASES + 0x8000) >> 16) * RS_TAPS;
+			out[2 * n] = out[2 * n + 1] = out_gain(rs_tap(s_rs_work + i, c));
+			if (rbx_audio.stereo)
+				out[2 * n + 1] = out_gain(rs_tap(s_rs_work_r + i, c));
+			n++;
+			s_rs_pos += step;
+		}
+		if (cnt > 0) {
+			memmove(s_rs_work, s_rs_work + cnt, sizeof(int16_t) * (RS_TAPS - 1));
+			if (rbx_audio.stereo)
+				memmove(s_rs_work_r, s_rs_work_r + cnt, sizeof(int16_t) * (RS_TAPS - 1));
+			s_rs_prev = rbx_audio.buf[cnt - 1];
+			if (rbx_audio.stereo)
+				s_rs_prev_r = rbx_audio.buf_r[cnt - 1];
+			s_rs_pos -= (uint32_t)cnt << 16;
+			if ((int32_t)s_rs_pos < 0)
+				s_rs_pos = 0;
+		}
+		rbx_audio.count = 0;
+		return n;
+	}
 	while (n < max) {
 		uint32_t i = s_rs_pos >> 16;
 		if ((int)i >= cnt)

@@ -44,20 +44,21 @@ typedef struct {
 	int prot;   // the protection MCU: 1 NMK-110 (TMP91640), 2 NMK-215 (TMP90840) with the NMK214s
 	int video;  // 0 macross; 1 strahl (bg1 in RAM at bg1); 2 bioship (bg0 the ROM map, bg1 in RAM at bg)
 	uint32_t bg1, scroll1;
+	int strange_ram;   // mainram_strange_w: a write sets the whole word (the byte is on both bus halves)
 } layout_t;
 static const layout_t s_layouts[] = {
 	{ "tdragon", 0x0c0000, 0x20000, 0x0c8000, 0x800, 0x0c4000, 0x0cc000, 0x4000, 0x0d0000, 0x800, 0x080000, 0x30000, 0, 0, 0, 8000000, 8000000, 4000000 },
 	{ "hachamf", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 10000000, 8000000, 4000000 },
-	{ "blkheart", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 8000000, 8000000, 4000000 },
+	{ "blkheart", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 8000000, 8000000, 4000000, 0, 0, 0, 0, 1 },
 	{ "acrobatm", 0x0c0000, 0, 0x0c4000, 0x600, 0x0c8000, 0x0cc000, 0x4000, 0x0d4000, 0x800, 0x080000, 0, 0, 0, 0, 10000000, 8000000, 4000000 },
-	{ "mustang", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 1, 1, 0, 8000000, 8000000, 4000000 },
-	{ "vandyke", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09d000, 0x800, 0x0f0000, 0, 2, 0, 1, 10000000, 8000000, 4000000 },
+	{ "mustang", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 1, 1, 0, 8000000, 8000000, 4000000, 0, 0, 0, 0, 1 },
+	{ "vandyke", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09d000, 0x800, 0x0f0000, 0, 2, 0, 1, 10000000, 8000000, 4000000, 0, 0, 0, 0, 1 },
 	{ "tdragon_prot", 0x0c0000, 0x20000, 0x0c8000, 0x800, 0x0c4000, 0x0cc000, 0x4000, 0x0d0000, 0x800, 0x080000, 0x30000, 0, 0, 0, 8000000, 8000000, 4000000, 1 },
 	{ "hachamf_prot", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 10000000, 8000000, 4000000, 1 },
-	{ "macross_prot", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 10000000, 8000000, 4000000, 2 },
+	{ "macross_prot", 0x080000, 0, 0x088000, 0x800, 0x08c000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 10000000, 8000000, 4000000, 2, 0, 0, 0, 1 },
 	{ "strahl", 0x080000, 0, 0x08c000, 0x800, 0x084000, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 0, 0, 0, 12000000, 8000000, 4000000, 0, 1, 0x094000, 0x088000 },
-	{ "bioship", 0x080000, 0, 0x088000, 0x800, 0x08c010, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 3, 0, 0, 10000000, 8000000, 4000000, 0, 2, 0, 0x08c000 },
-	{ NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+	{ "bioship", 0x080000, 0, 0x088000, 0x800, 0x08c010, 0x090000, 0x4000, 0x09c000, 0x800, 0x0f0000, 0, 3, 0, 0, 10000000, 8000000, 4000000, 0, 2, 0, 0x08c000, 1 },
+	{ NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 static const layout_t *s_lay;
 
@@ -139,7 +140,7 @@ static uint32_t ram_index(uint32_t a)
 static void scroll_w(int offset, uint8_t data)   // scroll_w<0>
 {
 	b.scroll[offset & 3] = data;
-	if (!(offset & 2) && (offset & 3) == 0)
+	if (!(offset & 2) && (offset & 3) == 0 && !s_lay)   // only boards with more than 16 KB of tile RAM
 		b.tilerambank = (uint8_t)((b.scroll[0] >> 4) & 3);   // (64 KB of tile RAM: 4 banks)
 }
 static uint16_t lay_r16(uint32_t a);
@@ -240,6 +241,13 @@ static void main_w8(uint32_t a, uint8_t v)
 {
 	main_w16m(a & ~1u, (a & 1) ? v : (uint16_t)(v << 8), (a & 1) ? 0x00ff : 0xff00);
 }
+static void cpu_w8(uint32_t a, uint8_t v)   // 68000 byte writes put the byte on both halves of the data bus
+{
+	if (s_lay && s_lay->strange_ram)
+		main_w16m(a & ~1u, (uint16_t)(v * 0x101), (a & 1) ? 0x00ff : 0xff00);
+	else
+		main_w8(a, v);
+}
 
 // ---- the NMK004 boards' maps ----
 static inline int in_range(uint32_t a, uint32_t base, uint32_t size, uint32_t mirror)
@@ -310,7 +318,10 @@ static void lay_w16m(uint32_t a, uint16_t v, uint16_t mask)
 	}
 	if (in_range(a, l->bg, l->bg_size, 0)) { mem16(&b.bgvram[(a - l->bg) >> 1], v, mask); return; }
 	if (in_range(a, l->tx, l->tx_size, 0)) { mem16(&b.txvram[(a - l->tx) >> 1], v, mask); return; }
-	if (in_range(a, l->ram, 0x10000, l->ram_mirror)) { mem16(&b.mainram[((a & ~l->ram_mirror) - l->ram) >> 1], v, mask); return; }
+	if (in_range(a, l->ram, 0x10000, l->ram_mirror)) {   // mainram_strange_w ignores the mask
+		mem16(&b.mainram[((a & ~l->ram_mirror) - l->ram) >> 1], v, l->strange_ram ? 0xffff : mask);
+		return;
+	}
 }
 
 // ---- the NMK004 (a TMP90C840: its internal ROM, the board's 0x2000-0xefff, the YM2203, the OKIs, the latches) ----
@@ -1100,7 +1111,7 @@ static int nmk_init(const rbx_game *g)
 	m68k_bus_map(0x000000, 0x07ffff, s_rom, s_rom_size, 1, 0);
 	m68k_bus.read8 = main_r8;
 	m68k_bus.read16 = main_r16;
-	m68k_bus.write8 = main_w8;
+	m68k_bus.write8 = cpu_w8;
 	m68k_bus.write16 = main_w16;
 	if (s_kind == K_NMK004)
 		m68k_bus_map(0x000000, s_rom_size > 0x40000 ? 0x07ffff : 0x03ffff, s_rom, s_rom_size, 1, 0);
