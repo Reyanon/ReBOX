@@ -88,11 +88,12 @@ struct ItemsKey {
 }
 
 /// The sets table's sortable columns: (config name, header).
-const SET_COLS: [(&str, &str); 9] = [
+const SET_COLS: [(&str, &str); 10] = [
     ("set", "Set"),
     ("title", "Title"),
     ("maker", "Manufacturer"),
     ("board", "Board"),
+    ("genre", "Genre"),
     ("parent", "Parent"),
     ("files", "Files"),
     ("rating", "Rating"),
@@ -155,7 +156,8 @@ enum Act {
 /// RBX_ROMCOPY_SHOT_TARGET first. RBX_ROMCOPY_SHOT_VIEW=viewer|menu|sysmenu|
 /// settings|update opens that part. RBX_ROMCOPY_SHOT_SYS narrows the table to
 /// a system, RBX_ROMCOPY_SHOT_SELECT selects a set, RBX_ROMCOPY_SHOT_SORT
-/// sorts the table ("status:desc"). The config is not saved.
+/// sorts the table ("status:desc"), RBX_ROMCOPY_SHOT_NOCLONES ticks No clones after the scan. The config is
+/// not saved.
 struct Shot {
     path: PathBuf,
     scanned: bool,
@@ -188,6 +190,8 @@ struct App {
     busy: Option<&'static str>,
     scan: Option<Scan>,
     scan_opts: Option<Options>,
+    /// The options a stale scan was last redone for (see rescan_if_stale).
+    stale_tried: Option<String>,
     fixstats: Option<FixStats>,
     shown: HashSet<Status>,
     /// The genres the set table is filtered to (empty: all).
@@ -607,6 +611,7 @@ impl App {
             busy: None,
             scan: None,
             scan_opts: None,
+            stale_tried: None,
             fixstats: None,
             shown: Status::ALL.into_iter().collect(),
             genres: HashSet::new(),
@@ -1010,9 +1015,11 @@ impl App {
 
     /// The number of ticked sets of the list and the sum of their ROM sizes.
     fn checked_total(&self) -> (usize, u64) {
+        let list = self.list.as_deref();
         self.checked
             .iter()
             .filter_map(|n| self.game_ix.get(n))
+            .filter(|&&i| !self.cfg.no_clones || list.is_some_and(|l| l.games[i].parent.is_empty()))
             .fold((0, 0), |(n, b), &i| (n + 1, b + self.game_bytes[i]))
     }
 
@@ -1202,6 +1209,27 @@ impl App {
         });
     }
 
+    /// Scans again when the table's scan was made with other folders, No clones or Partial (once per change: a
+    /// failed scan is not retried).
+    fn rescan_if_stale(&mut self, ctx: &egui::Context) {
+        if self.busy.is_some() || self.scan.is_none() || self.list.is_none() {
+            return;
+        }
+        let Some(s) = &self.scan_opts else { return };
+        let c = &self.cfg;
+        let saved = c.target.clone().unwrap_or_default();
+        if s.sources == c.sources && s.target == saved && s.no_clones == c.no_clones && s.partial == c.partial {
+            self.stale_tried = None;
+            return;
+        }
+        let key = format!("{:?}|{:?}|{}|{}", c.sources, saved, c.no_clones, c.partial);
+        if self.stale_tried.as_deref() == Some(key.as_str()) || self.options().is_none() {
+            return;
+        }
+        self.stale_tried = Some(key);
+        self.do_scan(ctx);
+    }
+
     fn do_scan(&mut self, ctx: &egui::Context) {
         let (Some(o), Some(list)) = (self.options(), self.list.clone()) else {
             return;
@@ -1307,7 +1335,11 @@ impl App {
             let only: HashSet<String> = self
                 .checked
                 .iter()
-                .filter(|s| self.game_ix.contains_key(*s))
+                .filter(|s| {
+                    self.game_ix.get(*s).is_some_and(|&i| {
+                        !self.cfg.no_clones || self.list.as_ref().is_some_and(|l| l.games[i].parent.is_empty())
+                    })
+                })
                 .cloned()
                 .collect();
             self.do_fix(ctx, Some(only));
@@ -1535,6 +1567,7 @@ impl App {
                 "title" => lower(&a.title).cmp(&lower(&b.title)),
                 "maker" => lower(&a.maker).cmp(&lower(&b.maker)),
                 "board" => lower(&a.board).cmp(&lower(&b.board)),
+                "genre" => a.genre.as_deref().map(lower).cmp(&b.genre.as_deref().map(lower)),
                 "parent" => lower(&a.parent).cmp(&lower(&b.parent)),
                 "files" => a.files.cmp(&b.files),
                 "rating" => self.rating_of(a).cmp(&self.rating_of(b)),
@@ -2503,7 +2536,7 @@ impl App {
                         c.3 += on as usize;
                     }
                     c.2 += on as usize;
-                    c.1 += self.have.contains(&g.name) as usize;
+                    c.1 += (ok && self.have.contains(&g.name)) as usize;
                 }
                 c
             })
@@ -2820,7 +2853,7 @@ impl App {
         // The cells' text is not selectable: a click anywhere picks the row.
         ui.style_mut().interaction.selectable_labels = false;
         let mut tb = TableBuilder::new(ui)
-            .id_salt("sets")
+            .id_salt("sets_g")
             .striped(true)
             .sense(egui::Sense::click())
             .resizable(true)
@@ -2833,6 +2866,7 @@ impl App {
             .column(Column::remainder().at_least(150.0).clip(true))
             .column(Column::initial(110.0).at_least(40.0).clip(true))
             .column(Column::initial(120.0).at_least(40.0).clip(true))
+            .column(Column::initial(110.0).at_least(40.0).clip(true))
             .column(Column::initial(70.0).at_least(40.0).clip(true))
             .column(Column::initial(40.0).at_least(30.0))
             .column(Column::initial(50.0).at_least(40.0))
@@ -2885,6 +2919,11 @@ impl App {
                                 ui.label(&r.board);
                             });
                             row.col(|ui| {
+                                if let Some(g) = &r.genre {
+                                    ui.label(g);
+                                }
+                            });
+                            row.col(|ui| {
                                 ui.label(&r.parent);
                             });
                             row.col(|ui| {
@@ -2912,6 +2951,7 @@ impl App {
                             row.col(|ui| {
                                 ui.weak(p.display().to_string());
                             });
+                            row.col(|_| {});
                             row.col(|_| {});
                             row.col(|_| {});
                             row.col(|_| {});
@@ -3157,6 +3197,11 @@ impl App {
         if !ready {
             return;
         }
+        // (RBX_ROMCOPY_SHOT_NOCLONES=1: tick No clones after the scan, as in the Settings)
+        if self.scan.is_some() && !self.cfg.no_clones && std::env::var_os("RBX_ROMCOPY_SHOT_NOCLONES").is_some() {
+            self.cfg.no_clones = true;
+            return;
+        }
         let frame = self.frame;
         let view = shot.view.clone();
         match shot.ready_frame {
@@ -3273,6 +3318,7 @@ impl eframe::App for App {
         self.frame += 1;
         let ctx = ui.ctx().clone();
         self.poll(&ctx);
+        self.rescan_if_stale(&ctx);
         // (a collection opened: scan once the ROM list is there and nothing runs; no folders: nothing)
         if self.scan_on_list && self.list.is_some() && self.busy.is_none() {
             self.scan_on_list = false;
