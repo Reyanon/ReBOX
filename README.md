@@ -670,6 +670,38 @@ Known slower games:
 
 The app sets 444 MHz by itself, so an overclock plugin is not needed.
 
+### Getting full speed
+
+The speeds above are those of a Vita set up as below. When a game runs far slower than that (for example a Cave
+CV1000 game at 10 fps instead of 60), the cause is almost always the Vita's setup, not the game. Check these in order:
+
+1. **See the speed.** Options > Display > Show FPS puts the frame rate on the game screen. 60 is full speed.
+2. **Clock plugins.** ReBOX raises the CPU to 444 MHz (and the GPU and bus clocks) by itself when it starts. A clock
+   plugin (PSVshell, oclockvita ...) with a profile for ReBOX (title ID `RBOX00001`) sets its own clocks over that,
+   and a lower profile slows every game.
+   - Delete the plugin's profile for ReBOX, or set it to 444 MHz.
+   - Or take the plugin out of `ur0:tai/config.txt` (put `#` before its line) and reboot.
+3. **Unsafe homebrew.** ReBOX is installed as unsafe homebrew: its CPU recompilers (the SH-3 of Cave CV1000, the ARM
+   CPUs of IGS PGM2 and other boards, the ADSP-2100 of Midway sound boards) need memory they can run code from.
+   - Keep *Enable Unsafe Homebrew* on in Settings > HENkaku Settings.
+   - Without it those CPUs fall back to their interpreters, which are several times slower.
+4. **The fourth CPU core.** ReBOX opens the Vita's fourth CPU core to its threads by itself (the method of
+   CoreUnlocker80000H) when the system code matches the one verified on firmware 3.65.
+   - On other firmware the core stays closed, and the heaviest games (CV1000 among them) lose some speed.
+   - CoreUnlocker80000H installed as a plugin does no harm: ReBOX then finds the core already open.
+5. **Plugins that run in every app.** Plugins under `*ALL` in `ur0:tai/config.txt` (overlays, screen recorders,
+   network tools ...) take CPU time from every game.
+   - If a game is slow, put `#` before those lines, reboot and try again.
+6. **Frame skip.** Options > Display > Frame skip is Off by default, and the speeds above are measured with it Off.
+   - Auto skips drawing a frame only when a game falls behind. The game and its sound keep their speed, and the
+     picture moves less smoothly.
+   - 1 and 2 draw only every second or third frame.
+7. **The latest version.** Speed improves from release to release. Use the latest
+   [release](https://github.com/Reyanon/ReBOX/releases/latest).
+
+If a game is still slow after all of these, open an [issue](https://github.com/Reyanon/ReBOX/issues) with the set name,
+the FPS shown, your firmware and the plugins in `ur0:tai/config.txt`.
+
 ### Known issues
 
 - Irem 8-bit boards (M52, M58, M62, M63): sound is the plain mix of the AY and MSM chips, without the board's filter
