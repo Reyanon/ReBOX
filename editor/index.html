@@ -384,7 +384,7 @@ code { font-family: var(--mono); font-size: 11.5px; color: #cfd6e2; }
 <script>
 'use strict';
 // (the ReBOX version it is published with: filled in by the publish script; 'dev' as it is in the source)
-const EDITOR_VERSION = 'v1.1.4'.charAt(0) === '@' ? 'dev' : 'v1.1.4', FORMAT_NAME = 'UI theme format v2';
+const EDITOR_VERSION = 'v1.1.5'.charAt(0) === '@' ? 'dev' : 'v1.1.5', FORMAT_NAME = 'UI theme format v2';
 // ReBOX UI theme editor. This file is part of ReBOX. GPL-2.0-or-later.
 // The theme's keys, ranges and defaults follow vita/src/frontend/ltheme.c (rbx_lt_defaults, rbx_lt_parse, read_obj); the
 // mock of the game list follows menu.c and video.c.
@@ -495,8 +495,8 @@ const PALS = [   // top, bottom, panel, accent, dim, item, edge (menu.c s_theme_
 const PAL_KEYS = ['top', 'bottom', 'panel', 'accent', 'dim', 'item', 'edge'];
 const COLOR_NAMES = ['text', 'item', 'dim', 'accent', 'edge', 'panel', 'hilite', 'none'];
 const MEDIA = ['video', 'snap', 'boxart', 'marquee'];
-const DET_ITEMS = ['publisher', 'year', 'board', 'genre', 'rom', 'set', 'meta', 'title', 'description'], DET_DEF = ['publisher', 'year', 'board'];
-const BINDS = ['title', 'year', 'publisher', 'meta', 'board', 'genre', 'description', 'rom', 'set'];
+const DET_ITEMS = ['publisher', 'year', 'board', 'genre', 'rating', 'rom', 'set', 'meta', 'title', 'description'], DET_DEF = ['publisher', 'year', 'board'];
+const BINDS = ['title', 'year', 'publisher', 'meta', 'board', 'genre', 'rating', 'description', 'rom', 'set'];
 const ANCHORS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
 const BUTTONS = ['play', 'favorite', 'search', 'filter', 'info', 'about', 'options'];
 const NEON = [['speed', 0, 10, 10], ['density', 2, 20, 2], ['hue', -10, 350, -10], ['glow', 0, 30, 10], ['brightness', 1, 20, 5], ['pulses', 0, 60, 60], ['dust', 0, 300, 200]];
@@ -548,7 +548,7 @@ const TEMPLATES = {
 };
 
 const GAME = {
-  title: 'Aliens (World set 1)', year: '1990', publisher: 'Konami', board: 'Konami GX', genre: 'Shooter / Run and gun',
+  title: 'Aliens (World set 1)', year: '1990', publisher: 'Konami', board: 'Konami GX', genre: 'Shooter / Run and gun', rating: '4.5',
   description: 'Ripley returns to LV-426 with a squad of marines to fight the aliens. Run through the colony, the hive and the ' +
     'queen\'s nest, firing a pulse rifle, a flamethrower and more. Two players can play together, and some stages are seen ' +
     'from behind or from above.', rom: 'aliens.zip', set: 'aliens',
@@ -767,7 +767,7 @@ function evalTheme(d) {
   const m = jStr(d, 'music'); if (m && !m.includes('..') && !m.includes(':')) t.music = m;
   t.mvol = jInt(d, 'music_volume', 70, 0, 100);
   t.grp = { mode: null, lock: false };   // (the list's grouping the theme sets: machine, year, genre, publisher, all; null the user's)
-  { const g = d.group, gm = ['machine', 'year', 'genre', 'publisher', 'all', 'hardware'];
+  { const g = d.group, gm = ['machine', 'year', 'genre', 'publisher', 'all', 'hardware', 'rating'];
     if (typeof g === 'string') t.grp.mode = pick(g, gm, null);
     else if (isObj(g)) { t.grp.mode = pick(jStr(g, 'mode'), gm, null); t.grp.lock = !!t.grp.mode && jBool(g, 'lock', false); } }
   {   // the loading screen (ltheme.c "loading"); colours left out ("none"): the built-in ones
@@ -844,12 +844,14 @@ function evalTheme(d) {
   (Array.isArray(d.texts) ? d.texts : []).forEach((e, i) => {
     if (t.texts.length >= MAX.texts || !isObj(e)) return;
     const lit = jStr(e, 'text');
-    const bind = pick(jStr(e, 'bind'), BINDS.concat(['text']), lit !== null ? 'text' : 'title');
+    let bind = pick(jStr(e, 'bind'), BINDS.concat(['text', 'stars']), lit !== null ? 'text' : 'title');
+    if (bind === 'rating' && jStr(e, 'style') !== 'number') bind = 'stars';
     const r = readRect(e, 300, 0); if (r.w < 16) return;
     const x = { src: i, bind, text: lit || '', x: r.x, y: r.y, w: r.w, h: r.h, scale: jFloat(e, 'scale', 1, 0.5, 3),
       color: colorOf(e.color, K(bind === 'title' || bind === 'description' ? 'text' : 'dim'), 'text ' + (i + 1)),
       align: pick(jStr(e, 'align'), ['left', 'center', 'right'], 'left'), lines: jBool(e, 'wrap', true) ? jInt(e, 'lines', bind === 'description' ? 30 : 1, 1, 60) : 1, wrap: jBool(e, 'wrap', true),
-      upper: jBool(e, 'uppercase', false), op: jFloat(e, 'opacity', 1, 0, 1), follow: t.texts.length > 0 && jBool(e, 'follow', false) };
+      upper: jBool(e, 'uppercase', false), op: jFloat(e, 'opacity', 1, 0, 1), follow: t.texts.length > 0 && jBool(e, 'follow', false),
+      colorSet: jStr(e, 'color') !== null };
     if (x.follow) x.y = jInt(e, 'y', 4, 0, 200);
     t.texts.push(x);
   });
@@ -1638,16 +1640,35 @@ function groupNames(gm) { return gm === 'hardware' ? ['Capcom CPS1', 'Capcom CPS
 function detValue(k) { return { publisher: GAME.publisher, year: GAME.year, board: 'GX', genre: GAME.genre, rom: GAME.rom, set: GAME.set, meta: GAME.year + '  \u00B7  ' + GAME.publisher, title: GAME.title, description: GAME.description }[k] || ''; }
 
 // ---- the screen layer (ui_z): bands, boxes, texts, header, tabs, group bar, scroll bar, footer ----
-function textValue(e) { return e.bind === 'text' ? e.text : e.bind === 'meta' ? GAME.year + '  ·  ' + GAME.publisher : GAME[e.bind] || ''; }
+function textValue(e) { return e.bind === 'text' ? e.text : e.bind === 'meta' ? GAME.year + '  ·  ' + GAME.publisher : e.bind === 'stars' ? '*' : GAME[e.bind] || ''; }
 function lineOf(s, w) {
   let take = 0, lastSp = -1;
   while (take < s.length && s[take] !== '\n') { if (s[take] === ' ') lastSp = take; if (tw(s.slice(0, take + 1)) > w) { if (lastSp > 0) take = lastSp; break; } take++; }
   if (take < 1 && s.length && s[0] !== '\n') take = 1;
   return take;
 }
+// a rating's five stars (as the app draws them: half stars, the rest grey), from x, centred on cy
+function drawStars(x, cy, r, half, col, op) {
+  ctx.save(); ctx.globalAlpha = op;
+  for (let k = 0; k < 5; k++) {
+    const cx = x + r + k * r * 2.2, h = half - k * 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i & 1 ? r * 0.42 : r; ctx.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(128,128,128,0.44)'; ctx.fill();
+    if (h >= 1) { ctx.save(); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(cx - r - 1, cy - r - 1, h >= 2 ? 2 * r + 2 : r + 1, 2 * r + 2); ctx.restore(); }
+  }
+  ctx.restore();
+}
 function drawText(e, top) {
   let s = textValue(e);
   if (!s) return top;
+  if (e.bind === 'stars') {
+    const r = 9 * e.scale, w = Math.round(4 * r * 2.2 + 2 * r), lh = Math.round(26 * e.scale);
+    const x = e.align === 'center' ? e.x + (e.w - w) / 2 : e.align === 'right' ? e.x + e.w - w : e.x;
+    drawStars(x, top + lh / 2, r, Math.round(parseFloat(GAME.rating) * 2), e.colorSet ? css(e.color) : '#FFD248', e.op);
+    return top + lh;
+  }
   if (e.upper) s = s.toUpperCase();
   font(e.scale);
   const lh = Math.round(26 * e.scale), asc = Math.round(19 * e.scale), maxl = e.wrap === false ? 1 : e.h > 0 ? Math.max(1, Math.floor(e.h / lh)) : e.lines;
@@ -2491,8 +2512,8 @@ function groupFields(p) {
   head(p, 'group', 'List grouping');
   const g = isObj(doc.group) ? doc.group : {}, mode = typeof doc.group === 'string' ? doc.group : g.mode || '';
   const sel2 = el('select');
-  sel2.innerHTML = '<option value="">User\'s choice</option>' + [['machine', 'By machine (board)'], ['hardware', 'By hardware (every maker, no maker tabs)'], ['year', 'By year'], ['genre', 'By genre'], ['publisher', 'By maker'], ['all', 'All games in one list']].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
-  sel2.value = pick(mode, ['machine', 'year', 'genre', 'publisher', 'all', 'hardware'], '') || '';
+  sel2.innerHTML = '<option value="">User\'s choice</option>' + [['machine', 'By machine (board)'], ['hardware', 'By hardware (every maker, no maker tabs)'], ['year', 'By year'], ['genre', 'By genre'], ['rating', 'By rating'], ['publisher', 'By maker'], ['all', 'All games in one list']].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  sel2.value = pick(mode, ['machine', 'year', 'genre', 'publisher', 'all', 'hardware', 'rating'], '') || '';
   sel2.onchange = () => { const o = isObj(doc.group) ? doc.group : (doc.group = {}); o.mode = sel2.value || null; if (!sel2.value) o.lock = false; commit(); refresh(); };
   row(p, 'grouping', sel2, 'Set when the theme is put in use; the user may change it unless locked');
   const lk = el('input', { type: 'checkbox', checked: !!g.lock, disabled: !sel2.value });
@@ -2854,7 +2875,7 @@ function detCur() { const f = at(['list', 'focus']), dt = isObj(f) ? f.details :
 function detSave(arr) { const f = at(['list', 'focus'], true); f.details = !arr.length ? false : JSON.stringify(arr) === JSON.stringify(DET_DEF) ? true : arr; commit(); props(); draw(); }
 function detailsEditor(p) {
   const cur = detCur(), box = el('div', { className: 'det' });
-  const NM = { publisher: 'Maker', year: 'Year', board: 'Board', genre: 'Genre', rom: 'ROM file', set: 'Set name', meta: 'Year and maker', title: 'Title', description: 'Description' };
+  const NM = { publisher: 'Maker', year: 'Year', board: 'Board', genre: 'Genre', rating: 'Rating', rom: 'ROM file', set: 'Set name', meta: 'Year and maker', title: 'Title', description: 'Description' };
   let dragI = -1;
   cur.concat(DET_ITEMS.filter(k => !cur.includes(k))).forEach((k, i) => {
     const on = cur.includes(k), d = el('div', { className: 'dr' + (on ? ' on' : '') });
@@ -3029,11 +3050,12 @@ function propsText(p, s) {
   const path = ['texts', s.i], o = doc.texts[s.i];
   head(p, 'text', 'Text ' + (s.i + 1));
   const sb = el('select');
-  sb.innerHTML = BINDS.map(b => `<option value="${b}">${{ title: 'Title', year: 'Year', publisher: 'Maker', meta: 'Year and maker', board: 'Board', genre: 'Genre', description: 'Description', rom: 'ROM file', set: 'Set name' }[b]}</option>`).join('') + '<option value="text">Your own words</option>';
-  sb.value = typeof o.text === 'string' && (!o.bind || o.bind === 'text') ? 'text' : pick(o.bind, BINDS, 'title');
+  sb.innerHTML = BINDS.map(b => `<option value="${b}">${{ title: 'Title', year: 'Year', publisher: 'Maker', meta: 'Year and maker', board: 'Board', genre: 'Genre', rating: 'Rating', description: 'Description', rom: 'ROM file', set: 'Set name' }[b]}</option>`).join('') + '<option value="text">Your own words</option>';
+  sb.value = typeof o.text === 'string' && (!o.bind || o.bind === 'text') ? 'text' : o.bind === 'stars' ? 'rating' : pick(o.bind, BINDS, 'title');
   sb.onchange = () => { if (sb.value === 'text') { delete o.bind; if (!o.text) o.text = 'Text'; } else { o.bind = sb.value; delete o.text; } commit(); props(); draw(); layerList(); };
   row(p, 'shows', sb);
   if (sb.value === 'text') field(p, 'words', path, 'text', { t: 'text', ph: 'Your words' });
+  if (sb.value === 'rating') field(p, 'show as', path, 'style', { t: 'select', opts: ['stars', 'number'], def: 'stars', rebuild: true, title: 'stars: five yellow stars (half stars); number: 4.5' });
   const fol = s.i > 0 && !!o.follow;
   if ((doc.texts[s.i + 1] || {}).follow) note(p, 'The next text sits under this one ("under the one before"): it follows when this one moves.');
   field(p, 'under the one before', path, 'follow', { t: 'bool', def: false, rebuild: true, title: 'Placed right under the text before; y is then the gap', after: x => { if (x.follow && num(x.y) && x.y > 200) x.y = 200; } });

@@ -18,6 +18,7 @@
 #include "gen/wc90.inc"
 #include "gen/tecmosys.inc"
 #include "gen/senjyo.inc"
+#include "gen/galspnbl.inc"
 
 extern const rbx_driver rbx_drv_gaiden;
 extern const rbx_driver rbx_drv_tecmo16;
@@ -32,6 +33,7 @@ extern const rbx_driver rbx_drv_wc90b;
 extern const rbx_driver rbx_drv_wc90;
 extern const rbx_driver rbx_drv_tecmosys;
 extern const rbx_driver rbx_drv_senjyo;
+extern const rbx_driver rbx_drv_galspnbl;
 
 static const rbx_board_tab s_boards[] = {
 	{ gaiden_games, GAIDEN_GAME_COUNT, &rbx_drv_gaiden },
@@ -47,6 +49,7 @@ static const rbx_board_tab s_boards[] = {
 	{ wc90b_games, WC90B_GAME_COUNT, &rbx_drv_wc90b },
 	{ senjyo_games, SENJYO_GAME_COUNT, &rbx_drv_senjyo },
 	{ tecmosys_games, TECMOSYS_GAME_COUNT, &rbx_drv_tecmosys },
+	{ galspnbl_games, GALSPNBL_GAME_COUNT, &rbx_drv_galspnbl },
 };
 
 static const char *const s_groups[] = { "Ninja Gaiden", "Tecmo 16", "Super Pinball Action", "Bomb Jack", "Rygar",
@@ -57,7 +60,7 @@ static int group(const rbx_game *g)
 {
 	if (!strcmp(g->board, "Tecmo 16"))
 		return 1;
-	if (!strcmp(g->board, "Tecmo Super Pinball Action"))
+	if (!strcmp(g->board, "Tecmo Super Pinball Action") || !strcmp(g->board, "Comad Gals Pinball"))
 		return 2;
 	if (!strcmp(g->board, "Tecmo Bomb Jack"))
 		return 3;

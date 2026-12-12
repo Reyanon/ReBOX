@@ -1,0 +1,126 @@
+{
+"name":"Misc",
+"order":33,
+"games":[
+{
+"rompath":"/roms/lvgirl94.zip",
+"title":"Las Vegas Girl (Girl '94)",
+"board":"Misc",
+"publisher":"Comad",
+"year":"1994",
+"genre":"Puzzle",
+"marquee":"/marquee/lvgirl94.png",
+"snap":"/snap/lvgirl94.png",
+"video":"/video/lvgirl94.mp4",
+"description":null
+},
+{
+"rompath":"/roms/naname.zip",
+"title":"Naname de Magic! (Japan)",
+"board":"Misc",
+"publisher":"Atlus",
+"year":"1994",
+"genre":"Puzzle",
+"marquee":"/marquee/naname.png",
+"snap":"/snap/naname.png",
+"video":"/video/naname.mp4",
+"description":null
+},
+{
+"rompath":"/roms/ohmygod.zip",
+"title":"Oh My God! (Japan)",
+"board":"Misc",
+"publisher":"Atlus",
+"year":"1993",
+"genre":"Puzzle",
+"marquee":"/marquee/ohmygod.png",
+"snap":"/snap/ohmygod.png",
+"video":"/video/ohmygod.mp4",
+"description":null
+},
+{
+"rompath":"/roms/spidern.zip",
+"title":"Spider (Buena Vision, with nudity)",
+"board":"Misc",
+"publisher":"Buena Vision",
+"year":"1994",
+"genre":"Puzzle",
+"marquee":"/marquee/spidern.png",
+"snap":"/snap/spidern.png",
+"video":"/video/spidern.mp4",
+"description":null
+},
+{
+"rompath":"/roms/spider.zip",
+"title":"Spider (Buena Vision, without nudity)",
+"board":"Misc",
+"publisher":"Buena Vision",
+"year":"1994",
+"genre":"Puzzle",
+"marquee":"/marquee/spider.png",
+"snap":"/snap/spider.png",
+"video":"/video/spider.mp4",
+"description":null
+},
+{
+"rompath":"/roms/twinsed2.zip",
+"title":"Twins (Electronic Devices license, newer)",
+"board":"Misc",
+"publisher":"Ecogames",
+"year":"1994",
+"genre":"Puzzle",
+"marquee":"/marquee/twinsed2.png",
+"snap":"/snap/twinsed2.png",
+"video":"/video/twinsed2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/twinsed1.zip",
+"title":"Twins (Electronic Devices license, older)",
+"board":"Misc",
+"publisher":"Ecogames",
+"year":"1994",
+"genre":"Puzzle",
+"marquee":"/marquee/twinsed1.png",
+"snap":"/snap/twinsed1.png",
+"video":"/video/twinsed1.mp4",
+"description":null
+},
+{
+"rompath":"/roms/twins.zip",
+"title":"Twins (newer)",
+"board":"Misc",
+"publisher":"Ecogames",
+"year":"1993",
+"genre":"Puzzle",
+"marquee":"/marquee/twins.png",
+"snap":"/snap/twins.png",
+"video":"/video/twins.mp4",
+"description":null
+},
+{
+"rompath":"/roms/twinsa.zip",
+"title":"Twins (older)",
+"board":"Misc",
+"publisher":"Ecogames",
+"year":"1993",
+"genre":"Puzzle",
+"marquee":"/marquee/twinsa.png",
+"snap":"/snap/twinsa.png",
+"video":"/video/twinsa.mp4",
+"description":null
+},
+{
+"rompath":"/roms/zerozone.zip",
+"title":"Zero Zone",
+"board":"Misc",
+"publisher":"Comad",
+"year":"1993",
+"genre":"Puzzle",
+"marquee":"/marquee/zerozone.png",
+"snap":"/snap/zerozone.png",
+"video":"/video/zerozone.mp4",
+"description":null
+}
+]
+}

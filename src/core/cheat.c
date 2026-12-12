@@ -180,6 +180,14 @@ static uint64_t mem_read(uint32_t a, int size)
 static void mem_write(uint32_t a, int size, uint64_t v, int direct)
 {
 	if (s_m68k) {
+		if (!direct && !(a & 1) && !(size & 1)) {   // (words as words, as MAME's: NMK's mainram_strange_w takes the
+			m68k_bus_t *const was = m68k_bus_cur;       // byte on both halves of the bus, two bytes would not make the word)
+			m68k_bus_cur = s_mbus ? s_mbus : &m68k_bus;
+			for (int i = size - 2; i >= 0; i -= 2, v >>= 16)
+				m68k_write_memory_16((a + (uint32_t)i) & 0xffffff, (unsigned)(v & 0xffff));
+			m68k_bus_cur = was;
+			return;
+		}
 		for (int i = size - 1; i >= 0; i--, v >>= 8)
 			mem_wr8(a + (uint32_t)i, (uint8_t)v, direct);
 		return;

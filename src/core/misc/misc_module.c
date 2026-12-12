@@ -55,6 +55,9 @@
 #include "gen/oneshot.inc"
 #include "gen/gotcha.inc"
 #include "gen/cedmag.inc"
+#include "gen/ohmygod.inc"
+#include "gen/zerozone.inc"
+#include "gen/twins.inc"
 
 extern const rbx_driver rbx_drv_cvs, rbx_drv_unico, rbx_drv_dreamwld, rbx_drv_tickee, rbx_drv_lethalj, rbx_drv_tugboat, rbx_drv_naughtyb, rbx_drv_lazercmd, rbx_drv_meadows, rbx_drv_realbrk, rbx_drv_fantland, rbx_drv_fitfight,
                          rbx_drv_killcom, rbx_drv_thief;
@@ -69,6 +72,9 @@ extern const rbx_driver rbx_drv_crgolf;
 extern const rbx_driver rbx_drv_kangaroo;
 extern const rbx_driver rbx_drv_funkybee;
 extern const rbx_driver rbx_drv_arabian;
+extern const rbx_driver rbx_drv_ohmygod;
+extern const rbx_driver rbx_drv_zerozone;
+extern const rbx_driver rbx_drv_twins;
 extern const rbx_driver rbx_drv_k3, rbx_drv_crospang, rbx_drv_route16, rbx_drv_freekick;
 extern const rbx_driver rbx_drv_gumbo, rbx_drv_stlforce, rbx_drv_uapce;
 extern const rbx_driver rbx_drv_gcpinbal, rbx_drv_shanghai, rbx_drv_shangha3, rbx_drv_markham;
@@ -125,6 +131,9 @@ static const rbx_board_tab s_boards[] = {
 	{ oneshot_games, ONESHOT_GAME_COUNT, &rbx_drv_oneshot },
 	{ gotcha_games, GOTCHA_GAME_COUNT, &rbx_drv_gotcha },
 	{ cedmag_games, CEDMAG_GAME_COUNT, &rbx_drv_cedmag },
+	{ ohmygod_games, OHMYGOD_GAME_COUNT, &rbx_drv_ohmygod },
+	{ zerozone_games, ZEROZONE_GAME_COUNT, &rbx_drv_zerozone },
+	{ twins_games, TWINS_GAME_COUNT, &rbx_drv_twins },
 };
 
 static const char *const s_groups[] = { "Misc", "Phoenix", "Bagman", "Sun Electronics", "Hyperstone", "Gottlieb",

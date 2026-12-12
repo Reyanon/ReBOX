@@ -27,9 +27,10 @@ enum { RBX_LT_RSNAP_NONE, RBX_LT_RSNAP_LEFT, RBX_LT_RSNAP_RIGHT };   // the snap
 enum { RBX_LT_BG_NEON, RBX_LT_BG_GRADIENT };
 enum { RBX_LT_LEFT, RBX_LT_CENTER, RBX_LT_RIGHT };
 enum { RBX_LT_IND_UNDERLINE, RBX_LT_IND_PILL, RBX_LT_IND_NONE };   // the current maker tab
-// a text's value: the game's (title, year ...), "meta" = year and publisher, or the text given
+// a text's value: the game's (title, year ...), "meta" = year and publisher, "rating" = its rating as five stars
+// ("style": "number": as a number, "4.5"; RBX_LT_B_STARS / RBX_LT_B_RATING), or the text given
 enum { RBX_LT_B_TITLE, RBX_LT_B_YEAR, RBX_LT_B_PUBLISHER, RBX_LT_B_BOARD, RBX_LT_B_GENRE, RBX_LT_B_ROM, RBX_LT_B_SET,
-	RBX_LT_B_DESC, RBX_LT_B_META, RBX_LT_B_TEXT };
+	RBX_LT_B_DESC, RBX_LT_B_META, RBX_LT_B_RATING, RBX_LT_B_STARS, RBX_LT_B_TEXT };
 // a colour: one of the palette's (RBX_LT_C_*), rgba itself (0xAABBGGRR, ui.h UI_RGBA), or none
 enum { RBX_LT_C_RGBA, RBX_LT_C_TEXT, RBX_LT_C_ITEM, RBX_LT_C_DIM, RBX_LT_C_ACCENT, RBX_LT_C_EDGE, RBX_LT_C_PANEL,
 	RBX_LT_C_HILITE, RBX_LT_C_NONE };

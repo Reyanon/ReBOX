@@ -1,9 +1,11 @@
 /*  Toaplan GP9001 boards. Ported from MAME src/mame/toaplan (truxton2.cpp, snowbro2.cpp, enmadaio.cpp, vfive.cpp,
-    kbash.cpp, batsugun.cpp, dogyuun.cpp, fixeight.cpp, raizing.cpp, raizing_batrider.cpp, sunwise.cpp, pipibibi.cpp;
-    BSD-3-Clause, copyright-holders: Quench, Yochizo, David Haywood).
+    kbash.cpp, batsugun.cpp, dogyuun.cpp, fixeight.cpp, raizing.cpp, raizing_batrider.cpp, sunwise.cpp, pipibibi.cpp,
+    ghox.cpp, tekipaki.cpp; BSD-3-Clause, copyright-holders: Quench, Yochizo, David Haywood).
     A 68000, one or two GP9001 VDPs (the IRQ at line 0xe6 until the game acknowledges it), a text tilemap on some, a
     YM2151 and an OKI; on some the sound chips behind an encrypted NEC V25 whose program the 68000 writes into their
-    shared RAM; pipibibs a Z80 with a YM3812 (the bootleg: the VDP's RAM and scroll registers at plain addresses).
+    shared RAM; pipibibs a Z80 with a YM3812 (the bootleg: the VDP's RAM and scroll registers at plain addresses);
+    ghox (YM2151) and tekipaki (YM3812) an HD647180X (Z180 with its program inside) for the sound; bbakraid
+    batrider's board with a YMZ280B and a 93C66 EEPROM.
     432x262 at 6.75 MHz (59.64 Hz), 320x240 shown.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
@@ -12,7 +14,10 @@
 #include "../../cpu/m68k/m68k.h"
 #include "../../cpu/nec/nec.h"
 #include "../../cpu/z80/z80.h"
+#include "../../cpu/z180/z180.h"
 #include "../../machine/eeprom93c46.h"
+#include "../../machine/eepromser.h"
+#include "../../sound/ymz280b.h"
 #include "../../sound/okim6295.h"
 #include "../../sound/rbx_ym.h"
 #include "../video/gp9001.h"
@@ -32,16 +37,22 @@
 #define IRQ_LINE 0xe6
 
 enum { M_TRUXTON2, M_SNOWBRO2, M_ENMADAIO, M_VFIVE, M_KBASH, M_BATSUGUN, M_DOGYUUN, M_FIXEIGHT, M_MAHOUDAI,
-       M_SHIPPUMD, M_BGAREGGA, M_BATRIDER, M_OTHLDRBY, M_PIPIBIBS, M_PIPIBL, M_COUNT };
+       M_SHIPPUMD, M_BGAREGGA, M_BATRIDER, M_OTHLDRBY, M_PIPIBIBS, M_PIPIBL, M_GHOX, M_TEKIPAKI, M_BBAKRAID,
+       M_COUNT };
 static const char *const s_mnames[M_COUNT] = { "truxton2", "snowbro2", "enmadaio", "vfive", "kbash", "batsugun",
-	"dogyuun", "fixeight", "mahoudai", "shippumd", "bgaregga", "batrider", "othldrby", "pipibibs", "pipibibsbl" };
+	"dogyuun", "fixeight", "mahoudai", "shippumd", "bgaregga", "batrider", "othldrby", "pipibibs", "pipibibsbl", "ghox",
+	"tekipaki", "bbakraid" };
 #define IS_PIPI(m) ((m) == M_PIPIBIBS || (m) == M_PIPIBL)
 #define IS_RAIZING(m) ((m) >= M_MAHOUDAI && (m) <= M_BATRIDER)
+#define IS_HD(m) ((m) == M_GHOX || (m) == M_TEKIPAKI)
+#define IS_BR(m) ((m) == M_BATRIDER || (m) == M_BBAKRAID)   // (batrider's board)
+#define IS_RZ80(m) (IS_RAIZING(m) || (m) == M_BBAKRAID)     // (the Raizing sound Z80)
 
 enum { IO_VDP, IO_VDPCOUNT, IO_PORT, IO_OKI, IO_YM, IO_OKIBANK, IO_OKIBANK40K, IO_TXVRAM, IO_TXSEL, IO_TXSCROLL,
        IO_VDP2, IO_SHARED, IO_COINRST, IO_SNDRST, IO_LATCH, IO_COINOKI, IO_VDPX, IO_Z80ROM, IO_BR_LATCH_R, IO_BR_BUSACK,
        IO_BR_LATCH_W, IO_BR_IRQCLR, IO_BR_BUSREQ, IO_BR_DMA_TEXT, IO_BR_DMA_PAL, IO_BR_OBJBANK, IO_NOP, IO_RTC,
-       IO_BL_SPR, IO_BL_VRAM, IO_BL_SCROLL, IO_BL_SHARED };
+       IO_BL_SPR, IO_BL_VRAM, IO_BL_SCROLL, IO_BL_SHARED, IO_PAD, IO_TK_LATCH, IO_TK_JMPR,
+       IO_BK_EEP_R, IO_BK_EEP_W };
 typedef struct { uint32_t start, end; uint8_t kind; const char *port; } io_range;
 #define IO_END { 0, 0, 0xff, NULL }
 
@@ -84,6 +95,13 @@ static const io_range s_io_raizing[] = { { 0x218000, 0x21bfff, IO_SHARED, NULL }
 	{ 0x21c03c, 0x21c03d, IO_VDPCOUNT, NULL }, { 0x300000, 0x30000d, IO_VDP, NULL }, { 0x500000, 0x501fff, IO_TXVRAM, NULL },
 	{ 0x502000, 0x502fff, IO_TXSEL, NULL }, { 0x503000, 0x5031ff, IO_TXSCROLL, NULL }, { 0x600000, 0x600001, IO_LATCH, NULL },
 	IO_END };
+// raizing_batrider.cpp bbakraid_68k_mem
+static const io_range s_io_bbakraid[] = { { 0x300000, 0x33ffff, IO_Z80ROM, NULL }, { 0x400000, 0x40000d, IO_VDPX, NULL },
+	{ 0x500000, 0x500001, IO_PORT, "IN" }, { 0x500002, 0x500003, IO_PORT, "SYS-DSW" }, { 0x500004, 0x500005, IO_PORT, "DSW" },
+	{ 0x500006, 0x500007, IO_VDPCOUNT, NULL }, { 0x500008, 0x500009, IO_NOP, NULL }, { 0x500010, 0x500013, IO_BR_LATCH_R, NULL },
+	{ 0x500014, 0x500017, IO_BR_LATCH_W, NULL }, { 0x500018, 0x500019, IO_BK_EEP_R, NULL }, { 0x50001a, 0x50001b, IO_NOP, NULL },
+	{ 0x50001c, 0x50001d, IO_BR_IRQCLR, NULL }, { 0x50001e, 0x50001f, IO_BK_EEP_W, NULL }, { 0x500080, 0x500081, IO_BR_DMA_TEXT, NULL },
+	{ 0x500082, 0x500083, IO_BR_DMA_PAL, NULL }, { 0x5000c0, 0x5000cf, IO_BR_OBJBANK, NULL }, IO_END };
 // raizing_batrider.cpp batrider_68k_mem
 static const io_range s_io_batrider[] = { { 0x300000, 0x37ffff, IO_Z80ROM, NULL }, { 0x400000, 0x40000d, IO_VDPX, NULL },
 	{ 0x500000, 0x500001, IO_PORT, "IN" }, { 0x500002, 0x500003, IO_PORT, "SYS-DSW" }, { 0x500004, 0x500005, IO_PORT, "DSW" },
@@ -106,10 +124,43 @@ static const io_range s_io_pipibl[] = { { 0x083000, 0x0837ff, IO_BL_SPR, NULL },
 	{ 0x190010, 0x190011, IO_BL_SHARED, NULL }, { 0x19c01c, 0x19c01d, IO_NOP, NULL }, { 0x19c020, 0x19c021, IO_PORT, "DSWA" },
 	{ 0x19c024, 0x19c025, IO_PORT, "DSWB" }, { 0x19c028, 0x19c029, IO_PORT, "JMPR" }, { 0x19c02c, 0x19c02d, IO_PORT, "SYS" },
 	{ 0x19c030, 0x19c031, IO_PORT, "IN1" }, { 0x19c034, 0x19c035, IO_PORT, "IN2" }, IO_END };
+// ghox.cpp ghox_68k_mem (the shared RAM's bytes at the odd addresses; the paddles' moves since the last read)
+static const io_range s_io_ghox[] = { { 0x040000, 0x040001, IO_PAD, "PAD2" }, { 0x100000, 0x100001, IO_PAD, "PAD1" },
+	{ 0x140000, 0x14000d, IO_VDP, NULL }, { 0x180000, 0x180fff, IO_SHARED, NULL }, { 0x181000, 0x181001, IO_NOP, NULL },
+	{ 0x18100c, 0x18100d, IO_PORT, "JMPR" }, IO_END };
+// tekipaki.cpp tekipaki_68k_mem (JMPR bit 4: the sound latch read)
+static const io_range s_io_tekipaki[] = { { 0x140000, 0x14000d, IO_VDP, NULL }, { 0x180000, 0x180001, IO_PORT, "DSWA" },
+	{ 0x180010, 0x180011, IO_PORT, "DSWB" }, { 0x180020, 0x180021, IO_PORT, "SYS" }, { 0x180030, 0x180031, IO_TK_JMPR, "JMPR" },
+	{ 0x180040, 0x180041, IO_NOP, NULL }, { 0x180050, 0x180051, IO_PORT, "IN1" }, { 0x180060, 0x180061, IO_PORT, "IN2" },
+	{ 0x180070, 0x180071, IO_TK_LATCH, NULL }, IO_END };
 // set_bootleg_extra_offsets(0x01f, 0x1ef, 0x01d, 0x1ef, 0x01b, 0x1ef, 0x1d4, 0x1f7)
 static const int s_pipibl_offs[8] = { 0x01f, 0x1ef, 0x01d, 0x1ef, 0x01b, 0x1ef, 0x1d4, 0x1f7 };
 
 static int s_m;
+// the HD647180X boards (ghox, tekipaki): the MCU's time, the sound latch, the paddles' last values; saved apart
+static struct {
+	int64_t z_t;
+	uint64_t z_frac;
+	uint8_t latch, pending;
+	int8_t pad_old[2];
+} s_hd;
+// bbakraid: the sound IRQ timer, the YMZ280B's samples done, the EEPROM lines; saved apart
+static struct {
+	int64_t z_line0;       // the Z80's time at the line's start
+	int64_t z_irq_next;    // the periodic INT (every 12000 Z80 cycles, HOLD_LINE)
+	int64_t ymz_done;      // samples rendered
+	int64_t m68k_t;        // the 68000's time at the line's start (the EEPROM's clock)
+	uint64_t ymz_frac;
+	int32_t z_irq;
+	uint8_t eep_out, pad[3];
+} s_bk;
+static ymz280b_t s_ymz;
+static eepser_t s_eep;
+static int32_t *s_mixr;
+#define BK_Z80_CLOCK (32000000 / 6)
+static int s_hd_port[5];   // ghox: DSWA, DSWB, IN1, IN2, SYS read by the MCU
+static uint8_t s_hd_mask[5];   // (the bits no field covers read 0 as in MAME)
+#define Z180_CLOCK 5000000   // (10 MHz in, divided by 2)
 static uint32_t s_frame_mhz = FRAME_MHZ_STD;
 static int s_ym_irq;                   // pipibibs: the YM3812's IRQ (the Z80's INT)
 static const io_range *s_io;
@@ -226,10 +277,12 @@ static uint16_t main_r16(uint32_t a)
 		return b.br_latch[2 + (off & 1)];
 	case IO_BR_BUSACK:
 		return b.br_busreq;
+	case IO_BK_EEP_R:   // bbakraid_eeprom_r: the EEPROM's DO at bit 4, BUSACK at bit 0
+		return (uint16_t)((eepser_do_read_93cxx(&s_eep, s_bk.m68k_t + m68k_cycles_run()) & 1) << 4 | b.br_busreq);
 	case IO_VDP2:
 		return gp9001_read(&s_vdp2, off, vpos_now());
 	case IO_SHARED:
-		return b.shram[off & ((s_m == M_KBASH || IS_PIPI(s_m)) ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)];
+		return b.shram[off & ((s_m == M_KBASH || IS_PIPI(s_m) || s_m == M_GHOX) ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)];
 	case IO_BL_SHARED:
 		return b.shram[0];
 	case IO_BL_VRAM:   // bootleg_videoram16_r / bootleg_spriteram16_r: the offset set, then a read
@@ -242,6 +295,16 @@ static uint16_t main_r16(uint32_t a)
 		return gp9001_vdpcount(vpos_now(), hpos_now());
 	case IO_PORT:   // (pipibibs: the bits no field covers read 0 as in MAME: JMPR bit 5 waited on, IN1 bit 6 at boot)
 		return (uint16_t)(rbx_port_read(s_ioport[r - s_io]) & s_portmask[r - s_io]);
+	case IO_TK_JMPR:   // (c2map_r: bit 4 set once the MCU has read the latch)
+		rbx_port_custom(s_ioport[r - s_io], 0x10, s_hd.pending ? 0 : 0x10);
+		return (uint16_t)(rbx_port_read(s_ioport[r - s_io]) & s_portmask[r - s_io]);
+	case IO_PAD: {     // ghox_h_analog_r: the move since the last read (signed byte)
+		const int k = r->port[3] == '2';
+		const int8_t v = (int8_t)rbx_port_read(s_ioport[r - s_io]);
+		const int8_t d = (int8_t)(v - s_hd.pad_old[k]);
+		s_hd.pad_old[k] = v;
+		return (uint16_t)(int16_t)d;
+	}
 	case IO_OKI:
 		return s_monkichi ? 0 : oki_read(&s_oki);   // (monkichi: bypass_oki_state_r)
 	case IO_YM:
@@ -297,6 +360,20 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 		if (mask & 0xff)
 			b.br_busreq = v & 1;
 		break;
+	case IO_BK_EEP_W:   // bbakraid_eeprom_w: EEPROMOUT CS (bit 0), DI (2), CLK (3) in field order; bit 4 the Z80's BUSREQ
+		if (mask & 0xff) {
+			const int64_t now = s_bk.m68k_t + m68k_cycles_run();
+			const uint8_t o = s_bk.eep_out, n = (uint8_t)v;
+			if ((o ^ n) & 1)
+				eepser_cs_write(&s_eep, n & 1, now);
+			if ((o ^ n) & 4)
+				eepser_di_write(&s_eep, (n >> 2) & 1);
+			if ((o ^ n) & 8)
+				eepser_clk_write(&s_eep, (n >> 3) & 1, now);
+			s_bk.eep_out = n;
+			b.br_busreq = (v >> 4) & 1;
+		}
+		break;
 	case IO_BR_DMA_TEXT:   // batrider_textdata_dma_w: the main RAM's 0x8000 bytes to the text graphics
 		memcpy(b.txgfx, b.ram, 0x8000);
 		break;
@@ -314,7 +391,13 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 		break;
 	case IO_SHARED:
 		if (mask & 0xff)
-			b.shram[off & ((s_m == M_KBASH || IS_PIPI(s_m)) ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)] = (uint8_t)v;
+			b.shram[off & ((s_m == M_KBASH || IS_PIPI(s_m) || s_m == M_GHOX) ? 0x7ff : IS_RAIZING(s_m) ? 0x1fff : 0x7fff)] = (uint8_t)v;
+		break;
+	case IO_TK_LATCH:  // tekipaki: the sound latch (generic_latch_8)
+		if (mask & 0xff) {
+			s_hd.latch = (uint8_t)v;
+			s_hd.pending = 1;
+		}
 		break;
 	case IO_BL_SHARED:
 		if (mask & 0xff)
@@ -498,6 +581,83 @@ static void v25_line(void)
 		nec_run_until(&s_nec, b.v25_end);
 }
 
+// ---- the HD647180X (ghox_hd647180_mem_map, tekipaki hd647180_io_map) ----
+static uint8_t hd_port8(int i) { return s_hd_port[i] >= 0 ? (uint8_t)(rbx_port_read(s_hd_port[i]) & s_hd_mask[i]) : 0; }
+static uint8_t hd_read(uint32_t a)
+{
+	if (s_m != M_GHOX)
+		return 0;
+	if (a >= 0x40000 && a < 0x40800)
+		return b.shram[a - 0x40000];
+	switch (a) {
+	case 0x80002: return hd_port8(0);
+	case 0x80004: return hd_port8(1);
+	case 0x80008: return hd_port8(2);
+	case 0x8000a: return hd_port8(3);
+	case 0x8000c: case 0x8000d: return hd_port8(4);
+	case 0x8000e: case 0x8000f: return rbx_ym_read(0, a & 1);
+	}
+	return 0;
+}
+static void hd_write(uint32_t a, uint8_t v)
+{
+	if (s_m != M_GHOX)
+		return;
+	if (a >= 0x40000 && a < 0x40800)
+		b.shram[a - 0x40000] = v;
+	else if (a == 0x8000e || a == 0x8000f)
+		rbx_ym_write(0, a & 1, v);
+}
+static uint8_t hd_in(uint16_t port)
+{
+	if (s_m != M_TEKIPAKI)
+		return 0;
+	switch (port & 0xff) {
+	case 0x82: return rbx_ym_read(0, 0);
+	case 0x84:   // (the latch read clears its pending flag)
+		s_hd.pending = 0;
+		return s_hd.latch;
+	}
+	return 0;
+}
+static void hd_out(uint16_t port, uint8_t v)
+{
+	if (s_m != M_TEKIPAKI)
+		return;
+	port &= 0xff;
+	if (port == 0x82)
+		rbx_ym_write(0, 0, v);
+	else if (port == 0x83)
+		rbx_ym_write(0, 1, v);
+}
+static uint8_t hd_port_in(int p)   // tekipaki port A: tekipaki_cmdavailable_r
+{
+	if (s_m == M_TEKIPAKI && p == 0)
+		return s_hd.pending ? 0xff : 0x00;
+	return 0xff;
+}
+static void hd_start(void)
+{
+	z180_init(s_zrom, s_zrom_size < 0x4000 ? s_zrom_size : 0x4000);
+	z180_cb.read = hd_read;
+	z180_cb.write = hd_write;
+	z180_cb.in = hd_in;
+	z180_cb.out = hd_out;
+	z180_cb.port_in = hd_port_in;
+	z180_cb.port_out = NULL;
+	z180_set_cycles(s_hd.z_t);
+}
+static void hd_reset_instr(void)   // (the 68000's RESET line to the MCU: reset_cb)
+{
+	z180_reset();
+}
+static void hd_line(void)
+{
+	s_hd.z_t += rbx_line_cycles(&s_hd.z_frac, Z180_CLOCK, s_frame_mhz, LINES);
+	z180_set_irq(Z180_IRQ0, s_m == M_TEKIPAKI ? s_ym_irq : 0);
+	z180_run(s_hd.z_t);
+}
+
 // ---- raizing.cpp: the sound Z80 ----
 static uint8_t oki_raizing(void *user, uint32_t a)   // the GAL's banks: 0x100 table pages, then 64K pages
 {
@@ -531,6 +691,8 @@ static uint8_t rz_read(void *u, uint16_t a)
 		return p[a & 0xff];
 	if (s_m == M_BATRIDER)
 		return a >= 0xc000 && a < 0xe000 ? b.shram[a - 0xc000] : 0xff;
+	if (s_m == M_BBAKRAID)   // (0x0000-0xbfff the ROM through the map, 0xc000-0xffff RAM)
+		return a >= 0xc000 ? b.shram[a - 0xc000] : 0xff;
 	if (a >= 0xc000 && a < 0xe000)
 		return b.shram[a - 0xc000];
 	if (a == 0xe000 || a == 0xe001)
@@ -553,6 +715,11 @@ static void rz_write(void *u, uint16_t a, uint8_t v)
 			b.shram[a - 0xc000] = v;
 		return;
 	}
+	if (s_m == M_BBAKRAID) {
+		if (a >= 0xc000)
+			b.shram[a - 0xc000] = v;
+		return;
+	}
 	if (a >= 0xc000 && a < 0xe000)
 		b.shram[a - 0xc000] = v;
 	else if (a == 0xe000 || a == 0xe001)
@@ -568,10 +735,34 @@ static void rz_write(void *u, uint16_t a, uint8_t v)
 			b.latch_pending = 0;   // (acknowledge_w)
 	}
 }
-static void br_update_irq(void) { m68k_bus_set_line(4, b.br_irq); }
+static void br_update_irq(void) { m68k_bus_set_line(s_m == M_BBAKRAID ? 2 : 4, b.br_irq); }   // (bbakraid: IRQ 2)
+static void bk_ymz_sync(void)   // bbakraid: the YMZ280B rendered up to the Z80's time
+{
+	const int64_t zt = s_bk.z_line0 + (int64_t)(long)(s_z80.cyc - (unsigned long)s_bk.z_line0);
+	const int64_t due = zt * (int64_t)ymz280b_rate(&s_ymz) / BK_Z80_CLOCK;
+	if (due > s_bk.ymz_done) {
+		int n = (int)(due - s_bk.ymz_done);
+		if (n > s_mix_cap - s_mix_n)
+			n = s_mix_cap - s_mix_n;
+		if (n > 0)
+			ymz280b_render(&s_ymz, s_mix + s_mix_n, s_mixr + s_mix_n, n);
+		s_mix_n += n;
+		s_bk.ymz_done = due;
+	}
+}
 static uint8_t rz_in(z80 *z, uint8_t port)   // batrider_sound_z80_port
 {
 	(void)z;
+	if (s_m == M_BBAKRAID) {   // bbakraid_sound_z80_port
+		switch (port) {
+		case 0x48: return b.br_latch[0];
+		case 0x4a: return b.br_latch[1];
+		case 0x80: case 0x81:
+			bk_ymz_sync();
+			return ymz280b_read(&s_ymz, port & 1);
+		}
+		return 0xff;
+	}
 	if (s_m != M_BATRIDER)
 		return 0xff;
 	switch (port) {
@@ -586,6 +777,19 @@ static uint8_t rz_in(z80 *z, uint8_t port)   // batrider_sound_z80_port
 static void rz_out(z80 *z, uint8_t port, uint8_t v)
 {
 	(void)z;
+	if (s_m == M_BBAKRAID) {
+		switch (port) {
+		case 0x40: b.br_latch[2] = v; break;
+		case 0x42: b.br_latch[3] = v; break;
+		case 0x44: b.br_irq = 1; br_update_irq(); break;   // (the 68000's IRQ 2)
+		case 0x46: b.br_nmi = 0; break;
+		case 0x80: case 0x81:
+			bk_ymz_sync();
+			ymz280b_write(&s_ymz, port & 1, v);
+			break;
+		}
+		return;
+	}
 	if (s_m != M_BATRIDER)
 		return;
 	if (port >= 0xc0 && port <= 0xc6) {
@@ -611,6 +815,27 @@ static void rz_start(void)
 	s_z80.port_in = rz_in;
 	s_z80.port_out = rz_out;
 	s_z80.read_map = s_zmap;
+}
+static void bk_line(void)   // bbakraid: the Z80 with its periodic INT, then the YMZ280B to the line's end
+{
+	s_bk.z_line0 = b.v25_end;
+	b.v25_end += rbx_line_cycles(&b.v25_frac, BK_Z80_CLOCK, s_frame_mhz, LINES);
+	for (;;) {
+		const int64_t zt = s_bk.z_line0 + (int64_t)(long)(s_z80.cyc - (unsigned long)s_bk.z_line0);
+		if (zt >= s_bk.z_irq_next) {
+			s_bk.z_irq = 1;
+			s_bk.z_irq_next += 12000;
+		}
+		if (zt >= b.v25_end)
+			break;
+		const int64_t end = s_bk.z_irq_next < b.v25_end ? s_bk.z_irq_next : b.v25_end;
+		if (b.br_busreq)   // (the bus given to the 68000: the Z80 stands still)
+			s_z80.cyc = (unsigned long)end;
+		else
+			z80_run(&s_z80, (unsigned long)end, &s_bk.z_irq, 1);
+	}
+	s_bk.z_line0 = b.v25_end;
+	bk_ymz_sync();
 }
 static void rz_line(void)
 {
@@ -817,6 +1042,12 @@ static void sound_line(void)
 	}
 	s_mix_n += n;
 }
+static void bk_reset_instr(void)   // (the 68000's RESET line to the Z80: reset_audiocpu)
+{
+	const unsigned long cyc = s_z80.cyc;
+	rz_start();
+	s_z80.cyc = cyc;
+}
 
 static void t2_frame(void)
 {
@@ -838,11 +1069,23 @@ static void t2_frame(void)
 			v25_line();
 		else if (IS_RAIZING(s_m))
 			rz_line();
+		else if (s_m == M_BBAKRAID)
+			bk_line();
 		else if (IS_PIPI(s_m))
 			pp_line();
-		sound_line();
+		else if (IS_HD(s_m))
+			hd_line();
+		if (s_m != M_BBAKRAID)
+			sound_line();
+		else
+			s_bk.m68k_t += s_line_cyc;
 	}
-	if (s_m != M_OTHLDRBY)
+	if (s_m == M_BBAKRAID)   // (the mono speaker: both outputs at 1.0)
+		for (int i = 0; i < s_mix_n; i++) {
+			s_mix[i] += s_mixr[i];
+			s_mixr[i] = 0;
+		}
+	else if (s_m != M_OTHLDRBY)
 		rbx_ym_async_take(0, s_mix, s_mix_n);
 	for (int i = 0; i < s_mix_n; i++)
 		rbx_audio_put(s_mix[i]);
@@ -883,13 +1126,28 @@ static void t2_reset(void)
 		pp_start();
 		s_ym_irq = 0;
 	}
+	if (IS_HD(s_m)) {
+		memset(&s_hd, 0, sizeof(s_hd));
+		s_ym_irq = 0;
+		hd_start();
+	}
+	if (s_m == M_BBAKRAID) {
+		memset(&s_bk, 0, sizeof(s_bk));
+		s_bk.z_irq_next = 12000;
+		memset(s_zmap, 0, sizeof(s_zmap));
+		for (uint32_t pg = 0; pg < 0xc0 && pg * 256 + 256 <= s_zrom_size; pg++)
+			s_zmap[pg] = s_zrom + pg * 256;
+		rz_start();
+		ymz280b_reset(&s_ymz);
+		eepser_cs_write(&s_eep, 0, 0);
+	}
 	if (s_v25) {   // (machine_reset: coin_sound_reset_w(0), the V25 held; kbash's runs)
 		b.v25_held = s_m != M_KBASH;
 		memset(s_nec.iram, 0, sizeof(s_nec.iram));
 		s_nec.total = 0;
 		nec_reset(&s_nec);
 	}
-	if (s_m != M_OTHLDRBY)
+	if (s_m != M_OTHLDRBY && s_m != M_BBAKRAID)
 		rbx_ym_reset(0);
 	oki_reset(&s_oki);
 	s_mix_n = 0;
@@ -903,6 +1161,12 @@ static void t2_exit(void)
 		eeprom_save(&s_eeprom, s_nv_path);
 	s_nv_path[0] = 0;
 	rbx_ym_exit(0);
+	if (IS_HD(s_m))
+		z180_exit();
+	if (s_m == M_BBAKRAID)
+		eepser_nv_save(&s_eep);
+	free(s_mixr);
+	s_mixr = NULL;
 	free(s_mix);
 	s_mix = NULL;
 	free(s_snap);
@@ -927,7 +1191,7 @@ static int t2_init(const rbx_game *g)
 	}
 	s_nvdp = (s_m == M_BATSUGUN || s_m == M_DOGYUUN) ? 2 : 1;
 	s_v25 = s_m >= M_VFIVE && s_m <= M_FIXEIGHT;
-	s_has_oki = s_m != M_VFIVE && !IS_PIPI(s_m);
+	s_has_oki = s_m != M_VFIVE && !IS_PIPI(s_m) && !IS_HD(s_m) && s_m != M_BBAKRAID;
 	s_frame_mhz = s_m == M_PIPIBL ? (uint32_t)(28322000ull * 1000 / 4 / (450 * LINES)) : FRAME_MHZ_STD;
 	uint32_t gsize = 0, gsize2 = 0;
 	uint8_t *gfx = rbx_region(s_nvdp > 1 ? "gp9001_0" : "gp9001", &gsize);
@@ -955,12 +1219,16 @@ static int t2_init(const rbx_game *g)
 	m68k_set_mame_timing(s_m == M_OTHLDRBY);   // (othldrby: MAME's MULU / DIVU times, its demo 8 frames off without)
 	if (IS_PIPI(s_m))
 		m68k_set_reset_instr_callback(pp_reset_instr);
+	if (IS_HD(s_m))
+		m68k_set_reset_instr_callback(hd_reset_instr);
+	if (s_m == M_BBAKRAID)
+		m68k_set_reset_instr_callback(bk_reset_instr);
 	m68k_bus_reset_map();
 	m68k_bus.read8 = main_r8;
 	m68k_bus.read16 = main_r16;
 	m68k_bus.write8 = main_w8;
 	m68k_bus.write16 = main_w16;
-	if (!IS_PIPI(s_m))
+	if (!IS_PIPI(s_m) && !IS_HD(s_m))
 		m68k_bus_map(0, 0x7ffff, s_rom, s_rom_size < 0x80000 ? s_rom_size : 0x80000, 1, 0);
 	switch (s_m) {
 	case M_TRUXTON2:
@@ -1032,18 +1300,59 @@ static int t2_init(const rbx_game *g)
 			return -1;
 		}
 		break;
+	case M_GHOX:
+	case M_TEKIPAKI:
+		s_cpu_clock = 10000000;
+		s_irq_level = 4;
+		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size < 0x40000 ? s_rom_size : 0x40000, 1, 0);
+		if (s_m == M_GHOX)
+			m68k_bus_map(0x080000, 0x083fff, b.ram, 0x4000, 1, 1);
+		else
+			m68k_bus_map(0x080000, 0x082fff, b.ram, 0x3000, 1, 1);
+		m68k_bus_map(0x0c0000, 0x0c0fff, b.pal, 0x1000, 1, 1);
+		s_io = s_m == M_GHOX ? s_io_ghox : s_io_tekipaki;
+		s_zrom = rbx_region("audiocpu", &s_zrom_size);
+		if (!s_zrom) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			return -1;
+		}
+		for (int i = 0; i < 5; i++) {
+			static const char *const tags[5] = { "DSWA", "DSWB", "IN1", "IN2", "SYS" };
+			s_hd_port[i] = rbx_port_find(tags[i]);
+			s_hd_mask[i] = 0;
+			for (const rbx_ipt_port *pt = g->ports; pt && pt->tag; pt++)
+				if (!strcmp(pt->tag, tags[i]))
+					for (int k = 0; k < pt->count; k++)
+						s_hd_mask[i] |= (uint8_t)g->fields[pt->first + k].mask;
+		}
+		break;
 	case M_BATRIDER:
+	case M_BBAKRAID:
 		s_cpu_clock = 16000000;
-		s_irq_level = 2;
+		s_irq_level = s_m == M_BBAKRAID ? 1 : 2;
 		m68k_bus_map(0, 0x1fffff, s_rom, s_rom_size, 1, 0);
 		m68k_bus_map(0x200000, 0x20ffff, b.ram, 0x10000, 1, 1);
-		s_io = s_io_batrider;
+		s_io = s_m == M_BBAKRAID ? s_io_bbakraid : s_io_batrider;
 		s_has_tx = 1;
 		s_tx.dx = 0x1d4;
 		s_tx.dx_flipped = 0x16b;
 		s_vdp.no_sprite_buffer = 1;
 		s_vdp.tile_cb = br_tile_cb;
 		s_zrom = rbx_region("audiocpu", &s_zrom_size);
+		if (s_m == M_BBAKRAID) {   // the YMZ280B, the EEPROM (its region, then the saved file)
+			uint32_t ysz = 0, esz = 0;
+			const uint8_t *yrom = rbx_region("ymz", &ysz);
+			const uint8_t *erom = rbx_region("eeprom", &esz);
+			if (!s_zrom || !yrom) {
+				rbx_fail("%s: ROM regions missing", g->set);
+				return -1;
+			}
+			ymz280b_init(&s_ymz, 16934400, yrom, ysz, NULL, NULL);
+			eepser_init(&s_eep, EEPSER_93CXX, 512, 8, s_cpu_clock);
+			eepser_default(&s_eep, erom, esz);
+			eepser_nv_load(&s_eep, g->set);
+			break;
+		}
 		s_oki2_rom = rbx_region("oki2", &s_oki2_size);
 		if (!s_zrom || !s_oki2_rom) {
 			rbx_fail("%s: ROM regions missing", g->set);
@@ -1129,13 +1438,13 @@ static int t2_init(const rbx_game *g)
 	}
 	s_tx.color_base = 0x400;
 	s_tx.screen_w = 432;
-	s_tx.pix = s_m == M_BATRIDER ? tx_pix_batrider : IS_RAIZING(s_m) ? text_pix : tx_pix_ram;
+	s_tx.pix = IS_BR(s_m) ? tx_pix_batrider : IS_RAIZING(s_m) ? text_pix : tx_pix_ram;
 	s_tx.user = b.txgfx;
 	s_ymclock = (s_m == M_BGAREGGA || s_m == M_BATRIDER) ? 4000000 : s_m == M_PIPIBL ? 28322000 / 8 : 27000000 / 8;
 	for (int i = 0; s_io[i].kind != 0xff && i < 32; i++) {
 		s_ioport[i] = s_io[i].port ? rbx_port_find(s_io[i].port) : -1;
 		s_portmask[i] = 0xffff;
-		for (const rbx_ipt_port *pt = g->ports; IS_PIPI(s_m) && pt && pt->tag && s_io[i].port; pt++)
+		for (const rbx_ipt_port *pt = g->ports; (IS_PIPI(s_m) || IS_HD(s_m)) && pt && pt->tag && s_io[i].port; pt++)
 			if (!strcmp(pt->tag, s_io[i].port)) {
 				s_portmask[i] = 0;
 				for (int k = 0; k < pt->count; k++)
@@ -1146,20 +1455,22 @@ static int t2_init(const rbx_game *g)
 	// sound: YM2151 27 MHz / 8 and an OKI 4 MHz pin 7 low, both 0.5
 	rbx_ym_config yc;
 	memset(&yc, 0, sizeof(yc));
-	yc.type = IS_PIPI(s_m) ? RBX_YM3812 : RBX_YM2151;
+	yc.type = (IS_PIPI(s_m) || s_m == M_TEKIPAKI) ? RBX_YM3812 : RBX_YM2151;
 	yc.clock = s_ymclock;
-	yc.gain[0] = yc.gain[1] = s_m == M_BATRIDER ? 64 : s_m == M_BGAREGGA ? 77 : IS_RAIZING(s_m) ? 90 : IS_PIPI(s_m) ? 256 : 128;   // (0.25 .. 1.0)
-	if (IS_PIPI(s_m))
+	yc.gain[0] = yc.gain[1] = s_m == M_BATRIDER ? 64 : s_m == M_BGAREGGA ? 77 : IS_RAIZING(s_m) ? 90 : (IS_PIPI(s_m) || s_m == M_TEKIPAKI) ? 256 : 128;   // (0.25 .. 1.0)
+	if (IS_PIPI(s_m) || s_m == M_TEKIPAKI)
 		yc.irq = pp_ym_irq;
-	if (!s_snap || (s_m != M_OTHLDRBY && (rbx_ym_init(0, &yc) || rbx_ym_set_async(0, 1)))) {
+	if (!s_snap || (s_m != M_OTHLDRBY && s_m != M_BBAKRAID && (rbx_ym_init(0, &yc) || rbx_ym_set_async(0, 1)))) {
 		rbx_fail("%s: out of memory", g->set);
 		t2_exit();
 		return -1;
 	}
-	const uint32_t rate = s_m == M_OTHLDRBY ? 4000000 / 132 : rbx_ym_rate(0);   // (othldrby: the OKI's, pin 7 low)
+	const uint32_t rate = s_m == M_OTHLDRBY ? 4000000 / 132 : s_m == M_BBAKRAID ? ymz280b_rate(&s_ymz) : rbx_ym_rate(0);   // (othldrby: the OKI's, pin 7 low)
 	s_mix_cap = (int)(rate / 50) + 256;
 	s_mix = (int32_t *)calloc((size_t)s_mix_cap, sizeof(int32_t));
-	if (!s_mix || rbx_audio_setup(rate) || rbx_video_setup(VIS_W, VIS_H, 0x800)) {
+	if (s_m == M_BBAKRAID)
+		s_mixr = (int32_t *)calloc((size_t)s_mix_cap, sizeof(int32_t));
+	if (!s_mix || (s_m == M_BBAKRAID && !s_mixr) || rbx_audio_setup(rate) || rbx_video_setup(VIS_W, VIS_H, 0x800)) {
 		rbx_fail("%s: out of memory", g->set);
 		t2_exit();
 		return -1;
@@ -1206,15 +1517,24 @@ static int t2_state(void *ctx, int load)
 		rc |= rbx_state_io(ctx, "eeprom", &s_eeprom, sizeof(s_eeprom));
 	z80 z = s_z80;
 	int32_t ymirq = s_ym_irq;
-	if (IS_RAIZING(s_m) || IS_PIPI(s_m))
+	if (IS_RZ80(s_m) || IS_PIPI(s_m))
 		rc |= rbx_state_io(ctx, "z80", &z, sizeof(z));
-	if (IS_PIPI(s_m))
+	if (IS_PIPI(s_m) || s_m == M_TEKIPAKI)
 		rc |= rbx_state_io(ctx, "ymirq", &ymirq, sizeof(ymirq));
+	if (s_m == M_BBAKRAID) {
+		rc |= rbx_state_io(ctx, "bk", &s_bk, sizeof(s_bk));
+		rc |= rbx_state_io(ctx, "ymz", &s_ymz, YMZ280B_STATE_SIZE);
+		rc |= eepser_state(&s_eep, ctx, load, "eep");
+	}
+	if (IS_HD(s_m)) {
+		rc |= rbx_state_io(ctx, "hd", &s_hd, sizeof(s_hd));
+		rc |= rbx_state_io(ctx, "z180", z180_state_ptr(), z180_state_size());
+	}
 	rc |= rbx_state_io(ctx, "tx", &s_tx, TXTILEMAP_STATE_SIZE);
 	rc |= rbx_state_io(ctx, "oki", s_oki.v, sizeof(s_oki.v) + sizeof(int));
 	if (s_m == M_BATRIDER)
 		rc |= rbx_state_io(ctx, "oki2", s_oki2.v, sizeof(s_oki2.v) + sizeof(int));
-	if (s_m != M_OTHLDRBY)
+	if (s_m != M_OTHLDRBY && s_m != M_BBAKRAID)
 		rc |= rbx_ym_state(0, ctx, load);
 	if (!rc && load) {
 		m68k_set_context(cpu);
@@ -1223,7 +1543,7 @@ static int t2_state(void *ctx, int load)
 		m68k_bus_update_irq();
 		if (s_v25)
 			nec_after_load(&s_nec);
-		if (IS_RAIZING(s_m)) {
+		if (IS_RZ80(s_m)) {
 			z.read_byte = rz_read;
 			z.write_byte = rz_write;
 			z.port_in = rz_in;
@@ -1244,6 +1564,8 @@ static int t2_state(void *ctx, int load)
 			s_z80 = z;
 			s_ym_irq = ymirq;
 		}
+		if (s_m == M_TEKIPAKI)
+			s_ym_irq = ymirq;
 	}
 	free(cpu);
 	return rc ? -1 : 0;

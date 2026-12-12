@@ -43,5 +43,8 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_ATARI_DIR}/boards/starwars.c
   ${RBX_ATARI_DIR}/boards/mhavoc.c
   ${RBX_ATARI_DIR}/machine/mathbox.c
+  ${RBX_ATARI_DIR}/boards/avalnche.c
+  ${RBX_ATARI_DIR}/boards/sprint2.c
+  ${RBX_ATARI_DIR}/boards/atarifb.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_ATARI)

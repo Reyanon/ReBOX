@@ -78,6 +78,7 @@ add_executable(${PROJECT_NAME}
   src/frontend/touch.c
   src/frontend/ime.c
   src/frontend/gamelist.c
+  src/frontend/ratings.c
   src/frontend/ltheme.c
   src/frontend/bgm.c
   src/frontend/folders.c
@@ -225,9 +226,11 @@ set(RBX_VPK_ADD_ARGS -a "${CMAKE_BINARY_DIR}/rbx_kctrl.skprx=module/rbx_kctrl.sk
   -a "${CMAKE_SOURCE_DIR}/res/cacert.pem=cacert.pem"
   -a "${CMAKE_SOURCE_DIR}/res/loading.png=loading.png"
   -a "${CMAKE_SOURCE_DIR}/res/blank_snap.png=blank_snap.png"
-  -a "${CMAKE_SOURCE_DIR}/res/sfx_move.wav=sfx_move.wav")
+  -a "${CMAKE_SOURCE_DIR}/res/sfx_move.wav=sfx_move.wav"
+  -a "${CMAKE_SOURCE_DIR}/res/ratings.txt=ratings.txt")
 set(RBX_VPK_DEPS "${CMAKE_BINARY_DIR}/rbx_kctrl.skprx" "${CMAKE_BINARY_DIR}/repad.skprx"
-  "${CMAKE_SOURCE_DIR}/res/cacert.pem" "${CMAKE_SOURCE_DIR}/res/loading.png" "${CMAKE_SOURCE_DIR}/res/blank_snap.png" "${CMAKE_SOURCE_DIR}/res/sfx_move.wav")
+  "${CMAKE_SOURCE_DIR}/res/cacert.pem" "${CMAKE_SOURCE_DIR}/res/loading.png" "${CMAKE_SOURCE_DIR}/res/blank_snap.png" "${CMAKE_SOURCE_DIR}/res/sfx_move.wav"
+  "${CMAKE_SOURCE_DIR}/res/ratings.txt")
 # the menus' languages (lang/<code>.json and the releases' v<version>-<code>.json): copied to the data folder when missing
 file(GLOB RBX_LANGS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/res/lang/*.json")
 foreach(f ${RBX_LANGS})

@@ -1,0 +1,11 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Rating": "별점",
+  "Not rated": "별점 없음",
+  "How the game list is grouped: machine, board maker, year, genre, rating, publisher, or all the games": "게임 목록 분류: 기판, 기판 제조사, 연도, 장르, 별점, 배급사, 또는 모든 게임",
+  "The games' order: by name, A to Z or Z to A, or by rating (best first)": "게임 순서: 이름순(A→Z, Z→A) 또는 별점 높은 순"
+ }
+}

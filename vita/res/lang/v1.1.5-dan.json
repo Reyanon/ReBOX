@@ -1,0 +1,11 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Rating": "Bedømmelse",
+  "Not rated": "Ikke bedømt",
+  "How the game list is grouped: machine, board maker, year, genre, rating, publisher, or all the games": "Hvordan spillisten grupperes: system, kortproducent, år, genre, bedømmelse, udgiver eller alle spil",
+  "The games' order: by name, A to Z or Z to A, or by rating (best first)": "Spillenes rækkefølge: efter navn, A til Å eller Å til A eller efter bedømmelse (bedste først)"
+ }
+}

@@ -743,7 +743,7 @@ void rbx_settings_load(void)
 			if (g_settings.list_group_own == RBX_GROUP_GMAKER)
 				g_settings.list_group_own = RBX_GROUP_MAKER;
 		}
-		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, 1);
+		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, RBX_SORT_COUNT - 1);
 		else if (!strcmp(key, "list_clones")) g_settings.list_clones = clampi(val, 0, 1);
 		else if (!strcmp(key, "clone_pick")) g_settings.clone_pick = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
@@ -898,7 +898,7 @@ void rbx_settings_save(void)
 	fprintf(f, "list_filter=%d\nlist_group=%d\nlist_group_own=%d\ntheme=%d\n", g_settings.list_filter, g_settings.list_group,
 	        g_settings.list_group_own, g_settings.theme);
 	if (g_settings.list_sort)
-		fprintf(f, "list_sort=1\n");
+		fprintf(f, "list_sort=%d\n", g_settings.list_sort);
 	if (g_settings.list_clones)
 		fprintf(f, "list_clones=1\n");
 	if (!g_settings.clone_pick)

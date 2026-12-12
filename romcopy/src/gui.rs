@@ -1244,6 +1244,16 @@ impl App {
         let kinds = self.art_kinds();
         let dirs = self.art_dirs();
         let checked = self.checked.clone();
+        // (the ratings set on the Vita, in the app's Info: ROM Copy's own from now on)
+        let my = meta::read_my_ratings(&art::art_root(&o.target));
+        if !my.is_empty() {
+            for (name, h) in my {
+                self.cfg.ratings.insert(name, h);
+            }
+            self.ratings_dirty = true;
+            self.data_gen += 1;
+        }
+        let ratings = self.cfg.ratings.clone();
         self.start("Writing", ctx.clone(), move |sh, tx| {
             let scan = match prev {
                 Some(s) => Ok(s),
@@ -1251,6 +1261,13 @@ impl App {
             };
             let r = scan.map(|mut s| {
                 let f = engine::fix(&mut s, &o, &*sh, only.as_ref());
+                // (the ratings for the Vita app, next to the ROM folder like the artwork)
+                if !f.stopped {
+                    match meta::write_ratings(&art::art_root(&o.target), &list, &ratings) {
+                        Ok(_) => meta::drop_my_ratings(&art::art_root(&o.target)),
+                        Err(e) => sh.warn(format!("ratings: {e}")),
+                    }
+                }
                 let mut a = None;
                 if !kinds.is_empty() && !f.stopped {
                     let sets: Vec<String> = s

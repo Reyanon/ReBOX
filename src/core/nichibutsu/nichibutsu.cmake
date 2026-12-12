@@ -13,5 +13,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_NICHIBUTSU_DIR}/boards/seicross.c
   ${RBX_NICHIBUTSU_DIR}/machine/nb1414m4.c
   ${RBX_NICHIBUTSU_DIR}/machine/nb1412m2.c
+  ${RBX_NICHIBUTSU_DIR}/boards/dacholer.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_NICHIBUTSU)

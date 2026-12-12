@@ -12,10 +12,12 @@
 #include "gen/targeth.inc"
 #include "gen/wrally.inc"
 #include "gen/blmbycar.inc"
+#include "gen/splash.inc"
 
 extern const rbx_driver rbx_drv_gaelco;
 extern const rbx_driver rbx_drv_gaelco2;
 extern const rbx_driver rbx_drv_gaelcods;
+extern const rbx_driver rbx_drv_splash;
 
 static const rbx_board_tab s_boards[] = {
 	{ gaelco_games, GAELCO_GAME_COUNT, &rbx_drv_gaelco },
@@ -25,6 +27,7 @@ static const rbx_board_tab s_boards[] = {
 	{ targeth_games, TARGETH_GAME_COUNT, &rbx_drv_gaelcods },
 	{ wrally_games, WRALLY_GAME_COUNT, &rbx_drv_gaelcods },
 	{ blmbycar_games, BLMBYCAR_GAME_COUNT, &rbx_drv_gaelcods },
+	{ splash_games, SPLASH_GAME_COUNT, &rbx_drv_splash },
 };
 
 static const char *const s_groups[] = { "Gaelco" };

@@ -53,5 +53,8 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_MISC_DIR}/boards/gotcha.c
   ${RBX_MISC_DIR}/boards/cedar_magnet.c
   ${RBX_MISC_DIR}/video/hd63484.c
+  ${RBX_MISC_DIR}/boards/ohmygod.c
+  ${RBX_MISC_DIR}/boards/zerozone.c
+  ${RBX_MISC_DIR}/boards/twins.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_MISC)

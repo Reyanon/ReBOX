@@ -60,7 +60,9 @@ release's ROM list. The window reads top to bottom:
 **Genres and ratings**: each set shows its genre (the Vita app's genres, from catver.ini) and
 its rating, bestgames.ini's band as half stars (0.5 "Worst" to 5 "Best Games"). The **Genre**
 drop-down filters the set table by genre and the **Rating** column sorts it by rating. Click the stars in a set's details to give your own rating (half stars: the left or
-right half of a star); a right click goes back to bestgames.ini's.
+right half of a star); a right click goes back to bestgames.ini's. Each copy also writes the
+ratings, yours over bestgames.ini's, to `data/rebox/ratings.txt` next to the roms folder: the
+Vita app shows them (stars in the details, the *Rating* grouping, the themes' `rating` / `stars`). Ratings changed on the Vita (its Info) come back into ROM Copy at the next copy.
 
 **Art column**: S (snap), B (box art) and M (marquee) of each set: bright when the picture is in
 the art folder, dim when it can be fetched from libretro-thumbnails, blank when there is none.

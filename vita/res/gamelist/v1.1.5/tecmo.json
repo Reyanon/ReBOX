@@ -1,0 +1,30 @@
+{
+"name":"Tecmo",
+"order":20,
+"games":[
+{
+"rompath":"/roms/galspnbl.zip",
+"title":"Gals Pinball",
+"board":"Standalone",
+"publisher":"Comad",
+"year":"1996",
+"genre":"Arcade",
+"marquee":"/marquee/galspnbl.png",
+"snap":"/snap/galspnbl.png",
+"video":"/video/galspnbl.mp4",
+"description":null
+},
+{
+"rompath":"/roms/hotpinbl.zip",
+"title":"Hot Pinball",
+"board":"Standalone",
+"publisher":"Comad & New Japan System",
+"year":"1995",
+"genre":"Arcade",
+"marquee":"/marquee/hotpinbl.png",
+"snap":"/snap/hotpinbl.png",
+"video":"/video/hotpinbl.mp4",
+"description":null
+}
+]
+}

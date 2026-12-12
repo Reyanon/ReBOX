@@ -8,6 +8,7 @@
 #include "frontend/neon.h"
 #include "frontend/ime.h"
 #include "frontend/gamelist.h"
+#include "frontend/ratings.h"
 #include "frontend/ltheme.h"
 #include "frontend/bgm.h"
 
@@ -290,7 +291,10 @@ static void focus_tick(void)
 	rbx_video_layer_alpha(1, 0.12f + 0.88f * p);
 }
 // favourites as a star: five points, edges smoothed (4 x 4 samples a pixel)
-static void star(UiCanvas *c, float cx, float cy, float r, uint32_t rgb)
+static void star_part(UiCanvas *c, float cx, float cy, float r, uint32_t rgb, uint32_t rgb_off, float fill_x);
+static void star(UiCanvas *c, float cx, float cy, float r, uint32_t rgb) { star_part(c, cx, cy, r, rgb, rgb, 1e9f); }
+// a star whose part left of fill_x is rgb, the rest rgb_off (a rating's half star)
+static void star_part(UiCanvas *c, float cx, float cy, float r, uint32_t rgb, uint32_t rgb_off, float fill_x)
 {
 	float vx[10], vy[10];
 	for (int k = 0; k < 10; k++) {
@@ -309,11 +313,25 @@ static void star(UiCanvas *c, float cx, float cy, float r, uint32_t rgb)
 						in = !in;
 				hits += in;
 			}
-			if (hits)
-				ui_rect(c, px, py, 1, 1, (rgb & 0x00FFFFFFu) | ((uint32_t)(hits * 255 / 16) << 24));
+			if (hits) {
+				const uint32_t col = px + 0.5f < fill_x ? rgb : rgb_off;
+				ui_rect(c, px, py, 1, 1, (col & 0x00FFFFFFu) | ((uint32_t)(hits * 255 * (col >> 24) / (16 * 255)) << 24));
+			}
 		}
 }
 #define COL_STAR UI_RGBA(0xFF, 0xD2, 0x48, 0xFF)
+#define COL_STAR_OFF UI_RGBA(0x80, 0x80, 0x80, 0x70)
+// a rating's five stars (half stars 1..10) from x, centred on cy; returns the width drawn
+static int rating_stars(UiCanvas *c, float x, float cy, float r, int half, uint32_t rgb)
+{
+	const float step = r * 2.2f;
+	for (int k = 0; k < 5; k++) {
+		const float cx = x + r + k * step;
+		const int h = half - k * 2;   // (2: full, 1: the left half, else none)
+		star_part(c, cx, cy, r, rgb, COL_STAR_OFF, h >= 2 ? 1e9f : h == 1 ? cx : -1e9f);
+	}
+	return (int)(4 * step + 2 * r + 0.5f);
+}
 // the settings button: a gear of eight teeth with a hole, edges smoothed as the star's
 static void gear(UiCanvas *c, float cx, float cy, float r, uint32_t rgb)
 {
@@ -1197,8 +1215,8 @@ static const char *page_row_help(void)
 		case M_EXIT: return "Close the app";
 		case M_BACK: return "Close the options";
 		case M_REFRESH: return "Read the ROM folders again (ROMs copied while the app runs)";
-		case M_GROUP: return "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games";
-		case M_SORT: return "The games' order: by name, A to Z or Z to A";
+		case M_GROUP: return "How the game list is grouped: machine, board maker, year, genre, rating, publisher, or all the games";
+		case M_SORT: return "The games' order: by name, A to Z or Z to A, or by rating (best first)";
 		case M_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
 		}
 		return NULL;
@@ -1231,8 +1249,8 @@ static const char *page_row_help(void)
 		case SET_BIOS: return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
 		case SET_THEME: return "The game list's theme, its music and sounds, and the Theme Store";
 		case SET_LANG: return "The language of the menus and messages";
-		case SET_GROUP: return "How the game list is grouped: machine, board maker, year, genre, publisher, or all the games";
-		case SET_SORT: return "The games' order: by name, A to Z or Z to A";
+		case SET_GROUP: return "How the game list is grouped: machine, board maker, year, genre, rating, publisher, or all the games";
+		case SET_SORT: return "The games' order: by name, A to Z or Z to A, or by rating (best first)";
 		case SET_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
 		case SET_CLONE_PICK: return "On: playing a game with clones first shows the parent and its clones to choose from";
 		}
@@ -1408,7 +1426,8 @@ static const char *const s_about[] = {
 	"taiHEN - kernel hooks of the helper module (PS button, CPU3)",
 	"  https://github.com/yifanlu/taiHEN",
 	"CoreUnlocker80000H - the fourth CPU core unlock method",
-	"catver.ini - game genres (MAME_SupportFiles, AntoPISA)",
+	"catver.ini, bestgames.ini - game genres and ratings",
+	"  (MAME_SupportFiles, AntoPISA)",
 	"  https://github.com/AntoPISA/MAME_SupportFiles",
 	"RePad - Bluetooth controllers (MIT)",
 	"  https://github.com/Reyanon/RePad",
@@ -1855,12 +1874,13 @@ static void apply_video(void)
 
 static void change(int dir);
 static const char *const s_group_name[RBX_GROUP_COUNT] = { "Machine", "Year", "Genre", "Publisher", "All", "Hardware",
-	"Board Maker", "Game Maker" };
+	"Board Maker", "Game Maker", "Rating" };
 // the groupings offered, in their order (Hardware no longer: user 12-05; Maker after Machine: user 12-06; Board Maker
 // then Game Maker, user 12-06)
 // (Game Maker hidden for now, user 12-07: the Game Maker filter looked wrong, hide it)
+// (Rating after Genre, issue #45)
 static const int s_group_order[RBX_GROUP_SHOWN] = { RBX_GROUP_MACHINE, RBX_GROUP_MAKER, RBX_GROUP_YEAR,
-	RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL };
+	RBX_GROUP_GENRE, RBX_GROUP_RATING, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL };
 static int group_pos(int g)
 {
 	for (int i = 0; i < RBX_GROUP_SHOWN; i++)
@@ -1868,7 +1888,8 @@ static int group_pos(int g)
 			return i;
 	return 0;
 }
-static const char *const s_sort_name[2] = { "Name A-Z", "Name Z-A" };
+// (Rating, issue #45: best first, the same rating by name A-Z; RBX_SORT_RATING)
+static const char *const s_sort_name[RBX_SORT_COUNT] = { "Name A-Z", "Name Z-A", "Rating" };
 static const char *const s_clones_name[2] = { "Show", "Hide" };
 static void engine_pick(int engine);
 static int engine_list(int *e);
@@ -1953,11 +1974,11 @@ static int item_choices(const char **out, int *cur, const char **title)
 		return RBX_GROUP_SHOWN;
 	}
 	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_SORT) {
-		out[0] = s_sort_name[0];
-		out[1] = s_sort_name[1];
+		for (int k = 0; k < RBX_SORT_COUNT; k++)
+			out[k] = s_sort_name[k];
 		*cur = g_settings.list_sort;
 		*title = "Sort games";
-		return 2;
+		return RBX_SORT_COUNT;
 	}
 	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_CLONES) {
 		out[0] = s_clones_name[0];
@@ -2474,7 +2495,7 @@ static void change(int dir)
 			s_changed = 1;
 		}
 		if (set_kind(s_sel) == SET_SORT) {
-			g_settings.list_sort = !g_settings.list_sort;
+			g_settings.list_sort = wrap(g_settings.list_sort + dir, RBX_SORT_COUNT);
 			s_changed = 1;
 		}
 		if (set_kind(s_sel) == SET_CLONES) {
@@ -5839,6 +5860,7 @@ static int gl_search_match(int i);
 // the game's group (the left column) and maker (the tabs: a core module; searching, one tab for the results; grouped by
 // anything but the machine, one tab). Each game's groups are found once after a scan (s_gl_key)
 static const char *s_gl_key[5][RBX_GAMES_MAX];   // machine, genre, publisher, hardware (the machine with its maker), maker
+static unsigned char s_gl_rate[RBX_GAMES_MAX];   // the rating in half stars (ratings.h), 0: none
 #define MAX_PUBS 512
 static char s_pub[MAX_PUBS][28];
 static int s_npub;
@@ -6095,6 +6117,7 @@ static void gl_keys(void)
 		s_gl_key[3][i] = eb ? e->board : rbx_core_game_board(g);
 		s_gl_key[4][i] = e && rbx_gamelist_tabs() ? rbx_gamelist_tab(e->tab) : rbx_module_name(rbx_game_module(g));
 		s_gl_gm[i] = (short)gm_index(e && e->publisher ? e->publisher : g >= 0 ? rbx_game_maker(g) : NULL);
+		s_gl_rate[i] = (unsigned char)rbx_rating(gl_set(i));
 	}
 	bd_build();
 }
@@ -6105,6 +6128,7 @@ static const char *gl_board(int i)
 	switch (gl_group()) {
 	case RBX_GROUP_YEAR: return s_gl_e[i] && s_gl_e[i]->year ? s_gl_e[i]->year : gl_unported(i) ? "" : rbx_game_year(s_found[i].game);
 	case RBX_GROUP_GENRE: return s_gl_key[1][i];
+	case RBX_GROUP_RATING: return s_gl_rate[i] ? rbx_rating_text(s_gl_rate[i]) : "Not rated";
 	case RBX_GROUP_PUBLISHER: return s_gl_key[2][i];
 	case RBX_GROUP_ALL: return "All";
 	case RBX_GROUP_HARDWARE: return s_gl_key[3][i];
@@ -6160,6 +6184,12 @@ static const char *s_gl_tabs[MAX_TABS];
 // known last; the others by name A-Z
 static int gl_tab_cmp(const char *na, const char *nb)
 {
+	if (gl_group() == RBX_GROUP_RATING) {   // (best first, "Not rated" last)
+		const int ra = na[0] >= '0' && na[0] <= '9' ? (int)(atof(na) * 2.0f + 0.5f) : 0;
+		const int rb = nb[0] >= '0' && nb[0] <= '9' ? (int)(atof(nb) * 2.0f + 0.5f) : 0;
+		if (ra != rb)
+			return ra > rb ? -1 : 1;
+	}
 	if (gl_group() == RBX_GROUP_YEAR) {
 		const int ya = atoi(na), yb = atoi(nb);
 		if ((ya > 0) != (yb > 0))
@@ -6241,7 +6271,9 @@ static int gl_last_get(int mk, const char *sys)
 static int cmp_title(const void *a, const void *b)
 {
 	const int x = *(const int *)a, y = *(const int *)b, c = strcasecmp(gl_title(x), gl_title(y));
-	return (g_settings.list_sort ? -1 : 1) * (c ? c : x - y);   // (Settings: Z to A)
+	if (g_settings.list_sort == RBX_SORT_RATING && s_gl_rate[x] != s_gl_rate[y])
+		return s_gl_rate[x] > s_gl_rate[y] ? -1 : 1;   // (best first, then by name A-Z)
+	return (g_settings.list_sort == RBX_SORT_ZA ? -1 : 1) * (c ? c : x - y);   // (Settings: Z to A)
 }
 
 // a system's slot in s_gl_tabs by its name (the build's hash: a maker with the boards not ported yet has hundreds)
@@ -6554,6 +6586,7 @@ static int gl_scan(const char *const *dirs, int ndirs)
 	int nplay = 0;
 	for (int i = 0; i < s_gl_n; i++)
 		nplay += gl_playable(i);
+	rbx_ratings_load();
 	gl_keys();
 	RBX_LOG("games: %d supported, %d with ROM", s_gl_n, nplay);
 	return nplay;
@@ -6979,8 +7012,8 @@ static void idx_update(const int *idx, int n, int sel)
 				s_idx_first[k] = i;
 		}
 		s_idx_m = 0;
-		for (int q = 0; q < IDX_NC; q++) {
-			const int k = g_settings.list_sort ? IDX_NC - 1 - q : q;
+		for (int q = 0; q < IDX_NC && g_settings.list_sort != RBX_SORT_RATING; q++) {   // (by rating: no letters)
+			const int k = g_settings.list_sort == RBX_SORT_ZA ? IDX_NC - 1 - q : q;
 			if (s_idx_first[k] >= 0)
 				s_idx_cls[s_idx_m++] = k;
 		}
@@ -7851,6 +7884,8 @@ static const ReiTex *card_tex(int g, int var, int off, int w, int ext, float shi
 #define INFO_DX 24
 #define INFO_DX1 (INFO_SX - 24)   // the text's right edge
 static UiCanvas *s_info_cv;   // the Info's texture (made with the list: making it as the Info opened cost a frame)
+static int s_info_star_x, s_info_star_y;   // the rating's stars (left, middle) in the Info: a tap sets the rating
+#define INFO_STAR_R 10.0f
 static int s_info_top;   // the description's top (below the title, year, publisher, board and ROM file)
 static int info_desc_top(void) { return s_info_top ? s_info_top : INFO_SY; }
 static void info_draw(UiCanvas *c, int g, int lb, int t, float scroll)
@@ -7894,6 +7929,14 @@ static void info_draw(UiCanvas *c, int g, int lb, int t, float scroll)
 	if (yr[0]) { ui_text_clip(c, x, y, ct, 0.9f, yr, x, x1); y += 26; }
 	if (pb[0]) { ui_text_clip(c, x, y, ct, 0.9f, pb, x, x1); y += 26; }
 	if (bd[0]) { ui_text_clip(c, x, y, ct, 0.9f, bd, x, x1); y += 26; }
+	{	// (the rating: five stars and its number; a tap on a star or L / R changes it)
+		y += 4;
+		s_info_star_x = x;
+		s_info_star_y = y - 8;
+		const int w = rating_stars(c, (float)x, (float)(y - 8), INFO_STAR_R, s_gl_rate[g], COL_STAR);
+		ui_text_clip(c, x + w + 10, y, s_gl_rate[g] ? ct : cd, 0.85f, s_gl_rate[g] ? rbx_rating_text(s_gl_rate[g]) : "Not rated", x, x1);
+		y += 30;
+	}
 	{
 		const rbx_list_entry *e = s_gl_e[g];
 		char rf[160];
@@ -7923,6 +7966,23 @@ static void info_draw(UiCanvas *c, int g, int lb, int t, float scroll)
 	ui_clip_y(c, 0, SCREEN_H);
 }
 // the description's part below its space (px; 0: it fits)
+// the rating a tap at x, y on the Info's stars gives (the left half of a star: half of it), -1 off them
+static int info_star_at(int x, int y)
+{
+	const float step = INFO_STAR_R * 2.2f, dx = (float)(x - s_info_star_x);
+	if (y < s_info_star_y - 20 || y > s_info_star_y + 20 || dx < -6.0f || dx > 4 * step + 2 * INFO_STAR_R + 6.0f)
+		return -1;
+	const int k = dx < 0.0f ? 0 : (int)(dx / step) > 4 ? 4 : (int)(dx / step);   // (the star)
+	const float in = dx - k * step;                                                  // (within it: left or right half)
+	return k * 2 + (in < INFO_STAR_R ? 1 : 2);
+}
+// the user's rating for game g (the Info): kept on the card, the list's rating and its order from it
+static void info_rate(int g, int half)
+{
+	rbx_rating_set(gl_set(g), half);
+	s_gl_rate[g] = (unsigned char)half;
+	RBX_LOG("rating: %s %d", gl_set(g), half);
+}
 static int info_overflow(int lb)
 {
 	const int space = (lb - 8) - info_desc_top(), need = 18 + s_info_n * INFO_LINE_H;
@@ -7958,6 +8018,8 @@ static const char *lt_value(const rbx_lt_text *e, int g, char *buf, int n)
 	case RBX_LT_B_PUBLISHER: return gl_pub(g);
 	case RBX_LT_B_BOARD: return gl_board_name(g);
 	case RBX_LT_B_GENRE: return le && le->genre ? le->genre : "";
+	case RBX_LT_B_RATING: return rbx_rating_text(s_gl_rate[g]);
+	case RBX_LT_B_STARS: return s_gl_rate[g] ? "*" : "";   // (drawn as stars: lt_text_draw)
 	case RBX_LT_B_SET: return gl_set(g);
 	case RBX_LT_B_DESC: return le && le->description ? le->description : "";
 	case RBX_LT_B_ROM: {
@@ -8010,6 +8072,14 @@ static int lt_text_draw(UiCanvas *c, const rbx_lt_text *e, int g, int top)
 	const char *s = lt_value(e, g, buf, sizeof(buf));
 	if (!s || !s[0])
 		return top;
+	if (e->bind == RBX_LT_B_STARS) {   // (five stars as tall as the text's capitals, aligned in its width)
+		const float r = 9.0f * e->scale;
+		const int w = (int)(4 * r * 2.2f + 2 * r + 0.5f), lh = (int)(26.0f * e->scale + 0.5f);
+		const int x = e->align == RBX_LT_CENTER ? e->x + (e->w - w) / 2 : e->align == RBX_LT_RIGHT ? e->x + e->w - w : e->x;
+		const uint32_t col = op_col(lt_col(e->color), e->op);
+		rating_stars(c, (float)x, (float)top + lh * 0.5f, r, s_gl_rate[g], col);
+		return top + lh;
+	}
 	if (e->upper) {
 		snprintf(up, sizeof(up), "%s", s);
 		for (char *q = up; *q; q++)
@@ -8582,7 +8652,12 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					; // (it only stopped the list)
 				else if (!t_moved && msg[0])
 					pressed |= ok;   // (closes it)
-				else if (!t_moved && info_on && (t_y0 >= fb_t || ft_at(t_x0, t_y0) >= 0)) {   // (the Info's footer buttons and the
+				else if (!t_moved && info_on && info_g >= 0 && info_star_at(t_x0, t_y0) >= 0) {   // (a star: that rating; the same
+					const int h = info_star_at(t_x0, t_y0);                                           // again: none)
+					info_rate(info_g, h == s_gl_rate[info_g] ? 0 : h);
+					info_scr = -1.0f;
+					dirty = 1;
+				} else if (!t_moved && info_on && (t_y0 >= fb_t || ft_at(t_x0, t_y0) >= 0)) {   // (the Info's footer buttons and the
 					const int gdx = t_x0 - GEAR_CX, gdy = t_y0 - GEAR_CY;                     // settings button)
 					if (gdx * gdx + gdy * gdy < 30 * 30)
 						pressed |= SCE_CTRL_START;
@@ -8706,6 +8781,11 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				rbx_video_snap_box(0, 0, 0, 0, 0, 0, 0, 0);   // (closed: the snap back to its row at once, user 11-22; a search
 				                                             // dialog opened next drew it where the Info had it)
 					pressed &= ok | SCE_CTRL_TRIANGLE;
+				} else if ((pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER)) && info_g >= 0) {   // the rating: half a star
+					const int h = s_gl_rate[info_g] + ((pressed & SCE_CTRL_LTRIGGER) ? -1 : 1);
+					info_rate(info_g, h < 0 ? 0 : h > 10 ? 10 : h);
+					info_scr = -1.0f;
+					pressed = 0;
 				} else if (pressed & SCE_CTRL_START) {   // (the options: as in the list, the Info closed)
 					info_on = 0;
 					rbx_video_info_overlay(NULL, 0, 0, 0.0f);
@@ -9446,8 +9526,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				else if (!n)
 					ui_text(c, GL_X + 48, la + 40, COL_DIM, 1.0f, "No playable games. SELECT: show all, START: Refresh ROM list");
 				{ // the footer: touch buttons (each also a pad key), the settings button at the right
-					char f[RBX_LT_BUTTONS + 2][48];
-					uint32_t fk[RBX_LT_BUTTONS + 2];
+					char f[RBX_LT_BUTTONS + 3][48];
+					uint32_t fk[RBX_LT_BUTTONS + 3];
 					int fn = 0;
 					for (int b = 0; b < LT->ft_nbtn && fn < RBX_LT_BUTTONS; b++) {   // (the theme's buttons, in its order)
 						const int bt = LT->ft_btn[b];
@@ -9473,6 +9553,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						ft_text(f[fn], sizeof(f[fn]), "%s  Close", "Close", o_ok ? G_CRO : G_CIR);
 						fk[fn++] = back;
 						snprintf(f[fn], sizeof(f[fn]), "D-pad  %s", T("Prev/Next"));
+						fk[fn++] = 0;
+						snprintf(f[fn], sizeof(f[fn]), "L/R  %s", T("Rating"));   // (or a tap on the stars)
 						fk[fn++] = 0;
 					}
 					const int bh = FT_BH, by = FT_BY, bpad = 12;

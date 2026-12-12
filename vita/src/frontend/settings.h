@@ -153,11 +153,13 @@ void rbx_settings_default_aim(rbx_aim_cfg *a);
 // group; numbered after HARDWARE so the saved numbers stay; shown "Board Maker" since GMAKER)
 // (GMAKER, user 12-06: the game's own maker as the tabs (the list entry's publisher, cleaned), its games' boards in the
 // left column: Cave's tab with PGM, CV1000, Cave ...; makers with few games in one "Others" tab)
+// (RATING, issue #45: the games by their rating, ratings.h; best first, the ones without last)
 enum { RBX_GROUP_MACHINE, RBX_GROUP_YEAR, RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, RBX_GROUP_ALL, RBX_GROUP_HARDWARE,
-	RBX_GROUP_MAKER, RBX_GROUP_GMAKER, RBX_GROUP_COUNT };
+	RBX_GROUP_MAKER, RBX_GROUP_GMAKER, RBX_GROUP_RATING, RBX_GROUP_COUNT };
 // (user 12-05: Hardware was the machines without the maker tabs, the same groups as Machine: no longer offered; a saved
 // Hardware, or a theme's, reads as Machine. Its number kept for the settings files)
-#define RBX_GROUP_SHOWN 6   // (the groupings offered, in the options' order: menu.c s_group_order)
+enum { RBX_SORT_AZ, RBX_SORT_ZA, RBX_SORT_RATING, RBX_SORT_COUNT };   // (list_sort; the saved numbers stay)
+#define RBX_GROUP_SHOWN 7   // (the groupings offered, in the options' order: menu.c s_group_order)
 // Game list filter (SELECT cycles in this order)
 enum { RBX_LIST_PLAYABLE, RBX_LIST_ALL, RBX_LIST_FAVORITES, RBX_LIST_FILTER_COUNT };
 
@@ -185,7 +187,7 @@ typedef struct {
 	int list_filter;                    // game list filter: RBX_LIST_*
 	int list_group;                     // game list grouping: RBX_GROUP_*
 	int list_group_own;                 // the user's grouping while a UI theme's is in use (-1: none; menu.c lt_apply_group)
-	int list_sort;                      // the games by name: 0 A to Z, 1 Z to A                     // the groups not shown (Settings > Group tabs: every game in one list)
+	int list_sort;                      // RBX_SORT_*: the games by name A to Z, Z to A, or by rating                     // the groups not shown (Settings > Group tabs: every game in one list)
 	int list_clones;                    // the clone sets (a parent in the list): 0 shown, 1 hidden (the search too)
 	int clone_pick;                     // clones hidden: playing a parent with clones opens the clone picker (1, user 12-03)
 	int show_list;                      // show the list next start even with one game (options screen Select game)

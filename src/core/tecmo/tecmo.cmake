@@ -18,5 +18,6 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_TECMO_DIR}/boards/wc90.c
   ${RBX_TECMO_DIR}/boards/senjyo.c
   ${RBX_TECMO_DIR}/boards/tecmosys.c
+  ${RBX_TECMO_DIR}/boards/galspnbl.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_TECMO)

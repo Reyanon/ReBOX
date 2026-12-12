@@ -1,0 +1,126 @@
+{
+"name":"Toaplan",
+"order":8,
+"games":[
+{
+"rompath":"/roms/bbakraidja.zip",
+"title":"Battle Bakraid (Japan) (Wed Apr 7 1999)",
+"board":"GP9001",
+"publisher":"Eighting",
+"year":"1999",
+"genre":"Shooter",
+"marquee":"/marquee/bbakraidja.png",
+"snap":"/snap/bbakraidja.png",
+"video":"/video/bbakraidja.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bbakraidc.zip",
+"title":"Battle Bakraid - Unlimited Version (China) (Tue Jun 8 1999)",
+"board":"GP9001",
+"publisher":"Eighting",
+"year":"1999",
+"genre":"Shooter",
+"marquee":"/marquee/bbakraidc.png",
+"snap":"/snap/bbakraidc.png",
+"video":"/video/bbakraidc.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bbakraidj.zip",
+"title":"Battle Bakraid - Unlimited Version (Japan) (Tue Jun 8 1999)",
+"board":"GP9001",
+"publisher":"Eighting",
+"year":"1999",
+"genre":"Shooter",
+"marquee":"/marquee/bbakraidj.png",
+"snap":"/snap/bbakraidj.png",
+"video":"/video/bbakraidj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bbakraid.zip",
+"title":"Battle Bakraid - Unlimited Version (USA) (Tue Jun 8 1999)",
+"board":"GP9001",
+"publisher":"Eighting",
+"year":"1999",
+"genre":"Shooter",
+"marquee":"/marquee/bbakraid.png",
+"snap":"/snap/bbakraid.png",
+"video":"/video/bbakraid.mp4",
+"description":null
+},
+{
+"rompath":"/roms/ghoxj.zip",
+"title":"Ghox (joystick)",
+"board":"GP9001",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/ghoxj.png",
+"snap":"/snap/ghoxj.png",
+"video":"/video/ghoxj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/ghoxjo.zip",
+"title":"Ghox (joystick, older)",
+"board":"GP9001",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/ghoxjo.png",
+"snap":"/snap/ghoxjo.png",
+"video":"/video/ghoxjo.mp4",
+"description":null
+},
+{
+"rompath":"/roms/ghox.zip",
+"title":"Ghox (spinner)",
+"board":"GP9001",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Ball & Paddle",
+"marquee":"/marquee/ghox.png",
+"snap":"/snap/ghox.png",
+"video":"/video/ghox.mp4",
+"description":null
+},
+{
+"rompath":"/roms/whoopee.zip",
+"title":"Pipi & Bibis / Whoopee!! (Teki Paki hardware)",
+"board":"GP9001",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Platform",
+"marquee":"/marquee/whoopee.png",
+"snap":"/snap/whoopee.png",
+"video":"/video/whoopee.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tekipaki.zip",
+"title":"Teki Paki",
+"board":"GP9001",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Puzzle",
+"marquee":"/marquee/tekipaki.png",
+"snap":"/snap/tekipaki.png",
+"video":"/video/tekipaki.mp4",
+"description":null
+},
+{
+"rompath":"/roms/tekipakit.zip",
+"title":"Teki Paki (location test)",
+"board":"GP9001",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Puzzle",
+"marquee":"/marquee/tekipakit.png",
+"snap":"/snap/tekipakit.png",
+"video":"/video/tekipakit.mp4",
+"description":null
+}
+]
+}

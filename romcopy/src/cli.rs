@@ -5,6 +5,7 @@
 use crate::art;
 use crate::config;
 use crate::engine::{self, Options, Progress};
+use crate::meta;
 use crate::romlist;
 use clap::Parser;
 use indicatif::{ProgressBar, ProgressStyle};
@@ -221,6 +222,20 @@ pub fn run() -> Result<(), String> {
     } else {
         let f = engine::fix(&mut scan, &o, &bars, None);
         println!();
+        if !f.stopped {
+            let my = meta::read_my_ratings(&art::art_root(&o.target));
+            if !my.is_empty() {
+                cfg.ratings.extend(my);   // (set on the Vita: ROM Copy's own from now on)
+                config::save(&cfg);
+            }
+            match meta::write_ratings(&art::art_root(&o.target), &l.list, &cfg.ratings) {
+                Ok(p) => {
+                    meta::drop_my_ratings(&art::art_root(&o.target));
+                    println!("Ratings: {}", p.display())
+                }
+                Err(e) => eprintln!("ratings: {e}"),
+            }
+        }
         for (t, v) in engine::sections(&scan, false) {
             show(&t, &v, has_report);
         }

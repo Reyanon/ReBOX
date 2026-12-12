@@ -13,6 +13,7 @@
 #include "gen/cop01.inc"
 #include "gen/wiping.inc"
 #include "gen/seicross.inc"
+#include "gen/dacholer.inc"
 
 extern const rbx_driver rbx_drv_armedf;
 extern const rbx_driver rbx_drv_cclimber;
@@ -22,6 +23,7 @@ extern const rbx_driver rbx_drv_magmax;
 extern const rbx_driver rbx_drv_cop01;
 extern const rbx_driver rbx_drv_wiping;
 extern const rbx_driver rbx_drv_seicross;
+extern const rbx_driver rbx_drv_dacholer;
 
 static const rbx_board_tab s_boards[] = {
 	{ armedf_games, ARMEDF_GAME_COUNT, &rbx_drv_armedf },
@@ -32,6 +34,7 @@ static const rbx_board_tab s_boards[] = {
 	{ cop01_games, COP01_GAME_COUNT, &rbx_drv_cop01 },
 	{ wiping_games, WIPING_GAME_COUNT, &rbx_drv_wiping },
 	{ seicross_games, SEICROSS_GAME_COUNT, &rbx_drv_seicross },
+	{ dacholer_games, DACHOLER_GAME_COUNT, &rbx_drv_dacholer },
 };
 
 static const char *const s_groups[] = { "Nichibutsu", "Terra Cresta", "Galivan" };

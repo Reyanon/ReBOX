@@ -18,6 +18,8 @@
 #include "gen/batrider.inc"
 #include "gen/sunwise.inc"
 #include "gen/pipibibi.inc"
+#include "gen/ghox.inc"
+#include "gen/tekipaki.inc"
 #include "gen/toaplan1.inc"
 #include "gen/rallybik.inc"
 #include "gen/fireshrk.inc"
@@ -46,6 +48,8 @@ static const rbx_board_tab s_boards[] = {
 	{ batrider_games, BATRIDER_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ sunwise_games, SUNWISE_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ pipibibi_games, PIPIBIBI_GAME_COUNT, &rbx_drv_toaplan2 },
+	{ ghox_games, GHOX_GAME_COUNT, &rbx_drv_toaplan2 },
+	{ tekipaki_games, TEKIPAKI_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ toaplan1_games, TOAPLAN1_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ rallybik_games, RALLYBIK_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ fireshrk_games, FIRESHRK_GAME_COUNT, &rbx_drv_toaplan1 },

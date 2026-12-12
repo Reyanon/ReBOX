@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; version 1.1.1 &middot; <!--n:sets-->8263<!--/n--> sets, <!--n:drivers-->587<!--/n--> MAME drivers
+  MAME drivers ported to C &middot; version 1.1.1 &middot; <!--n:sets-->8357<!--/n--> sets, <!--n:drivers-->598<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -72,8 +72,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 - Drawing and the heavier sound chips run on other CPU cores, so emulation, drawing and sound of a frame overlap.
 
 **Frontend**
-- Game list with a tab for each maker, grouped by board, genre, publisher or year, and a Playable / All /
-  Favorites filter. Snaps and marquees from your own folders.
+- Game list with a tab for each maker, grouped by board, genre, rating, publisher or year, and a Playable / All /
+  Favorites filter. Each game's rating as stars (bestgames.ini, or your own from ROM Copy or the Info: tap a star or press L / R), sortable best first. Snaps and marquees from your own folders.
 - Save states (10 slots plus quick save / load), DIP switches, test mode, cheats where the driver has them.
 - Button mapping with turbo and combo keys, two players, external controllers. Bluetooth pads the Vita does not
   accept by itself work through the bundled [RePad](https://github.com/Reyanon/RePad) plugin.
@@ -88,8 +88,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **<!--n:sets-->8263<!--/n--> sets**, parents and clones (<!--n:parents-->2406<!--/n--> parents), from
-the drivers of <!--n:drivers-->587<!--/n--> MAME source files: about <!--n:pct-->40<!--/n-->% of
+ReBOX runs **<!--n:sets-->8357<!--/n--> sets**, parents and clones (<!--n:parents-->2441<!--/n--> parents), from
+the drivers of <!--n:drivers-->598<!--/n--> MAME source files: about <!--n:pct-->41<!--/n-->% of
 the <!--n:working-->20554<!--/n--> arcade sets that work in MAME 0.289.
 
 Click a maker to open its boards. The columns:
@@ -311,7 +311,7 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Atari</b> — 279 sets, 33 boards</summary>
+<details><summary><b>Atari</b> — 297 sets, 36 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
@@ -326,8 +326,10 @@ that are not ported yet, greyed out.
 | Missile Command | 9 | 80% |
 | Cloak & Dagger | 8 | 100% |
 | Crystal Castles | 8 | 100% |
+| Football | 8 | 100% |
 | Tetris | 8 | 66% |
 | Vindicators | 8 | 100% |
+| Sprint 2 | 7 | 100% |
 | Battlezone | 6 | 100% |
 | Klax | 6 | 75% |
 | Major Havoc | 6 | 100% |
@@ -342,6 +344,7 @@ that are not ported yet, greyed out.
 | Cyberball | 4 | 40% |
 | Food Fight | 4 | 100% |
 | Rampart | 4 | 100% |
+| Avalanche | 3 | 100% |
 | Relief Pitcher | 3 | 100% |
 | Arcade Classics | 2 | 100% |
 | Off the Wall | 2 | 100% |
@@ -385,11 +388,11 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Toaplan</b> — 173 sets, 6 boards</summary>
+<details><summary><b>Toaplan</b> — 183 sets, 6 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| GP9001 | 65 | 79% |
+| GP9001 | 75 | 85% |
 | Snow Bros | 39 | 100% |
 | Toaplan 1 | 31 | 96% |
 | Slap Fight | 18 | 94% |
@@ -439,11 +442,11 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>NMK</b> — 44 sets, 2 boards</summary>
+<details><summary><b>NMK</b> — 84 sets, 2 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| NMK16 | 44 | 43% |
+| NMK16 | 84 | 81% |
 
 </details>
 
@@ -457,7 +460,7 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Tecmo</b> — 90 sets, 13 boards</summary>
+<details><summary><b>Tecmo</b> — 92 sets, 14 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
@@ -469,9 +472,9 @@ that are not ported yet, greyed out.
 | Bomb Jack | 6 | 100% |
 | Tehkan Pinball Action | 6 | 100% |
 | Tecmo System | 5 | 100% |
+| Super Pinball Action (Comad Gals Pinball) | 4 | 80% |
 | Tecmo Bowl | 4 | 100% |
 | Solomon's Key | 2 | 100% |
-| Super Pinball Action | 2 | 66% |
 
 </details>
 
@@ -491,11 +494,11 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Gaelco</b> — 106 sets, 3 boards</summary>
+<details><summary><b>Gaelco</b> — 117 sets, 4 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| Gaelco (CG-1V/GAE1, World Rally) | 106 | 100% |
+| Gaelco (CG-1V/GAE1, World Rally, Splash) | 117 | 100% |
 
 </details>
 
@@ -513,11 +516,11 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Nichibutsu</b> — 101 sets, 8 boards</summary>
+<details><summary><b>Nichibutsu</b> — 104 sets, 9 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| Nichibutsu (Crazy Climber, Armed F, Seicross, Cop 01, ...) | 76 | 98% |
+| Nichibutsu (Crazy Climber, Armed F, Seicross, Cop 01, ...) | 79 | 98% |
 | Galivan | 14 | 100% |
 | Terra Cresta | 11 | 100% |
 
@@ -615,7 +618,7 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Other makers</b> — 548 sets, 49 boards</summary>
+<details><summary><b>Other makers</b> — 558 sets, 52 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
@@ -634,7 +637,7 @@ that are not ported yet, greyed out.
 | EFO Cedar Magnet System | 10 | 100% |
 | SemiCom 68020 | 7 | 100% |
 | Unico | 5 | 100% |
-| Other boards (25: Centuri Killer Comet, Electronic Devices Fantasy Land, Konami Kamikaze / Astro Invader, Min Corp. Gumbo, ...) | 126 | 100% |
+| Other boards (28: Centuri Killer Comet, Electronic Devices Fantasy Land, Konami Kamikaze / Astro Invader, Min Corp. Gumbo, ...) | 136 | 100% |
 
 </details>
 
@@ -756,6 +759,8 @@ used.
 | What | Path |
 |---|---|
 | Game lists (tabs, titles, boards, genres, paths; editable JSON) | `ux0:data/rebox/gamelist/*.json` and `gamelist/<folder>/*.json` |
+| Ratings (a line `set half-stars`, 1 to 10; ROM Copy writes it) | `ux0:data/rebox/ratings.txt` |
+| Your ratings set in the Info (over ratings.txt; ROM Copy takes them over at its next copy) | `ux0:data/rebox/my_ratings.txt` |
 | Border artwork | `ux0:data/rebox/artwork/<set>.png` (or `.jpg`) |
 | MAME artwork (bezels) | `ux0:data/rebox/artwork/<set>/default.lay` and its pictures (see [Bezels](#bezels-mame-artwork)) |
 | Snaps shown in the game list | `ux0:data/rebox/snap/<set>.png` (or `.jpg`) |
@@ -1035,7 +1040,8 @@ rebuilds the sets that are missing or incomplete.
    the sets, with title, manufacturer, board, parent, files and status. Click a column header to sort. Click a system
    to show only its games; its box ticks all of them. The status buttons, the *Genre* dropdown and the search box
    filter the table. *Rating* shows each game's half stars from bestgames.ini (click the stars in the details to give
-   your own); *Art* shows S, B and M for the snap, box art and marquee: bright on the card, dim to fetch.
+   your own; each copy writes the ratings to `data/rebox/ratings.txt`, where the Vita app reads them); *Art* shows S,
+   B and M for the snap, box art and marquee: bright on the card, dim to fetch.
 5. **Pick what to copy.** Tick systems or single sets; the bar at the bottom shows how many are ticked and their size.
    The *Collection* menu saves the ticked sets with the folders and options (a `.rbxcol` file) and opens them again;
    the collection open when the program closed opens again (and is scanned) at the next start.
@@ -1144,7 +1150,7 @@ The original copyright headers are kept in all imported sources.
   [ymfm](https://github.com/aaronsgiles/ymfm) (Aaron Giles), [minimp3](https://github.com/lieff/minimp3) (lieff).
 - [PCSX-ReARMed](https://github.com/notaz/pcsx_rearmed) (notaz and the PCSX teams): the PS1 core, its dynamic
   recompiler, GPU and SPU.
-- [catver.ini](https://github.com/AntoPISA/MAME_SupportFiles) (AntoPISA): game genres in the game lists.
+- [catver.ini and bestgames.ini](https://github.com/AntoPISA/MAME_SupportFiles) (AntoPISA): game genres and ratings.
 - [VitaSDK](https://vitasdk.org/), [libvita2d](https://github.com/xerpi/libvita2d) (xerpi),
   [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), [libpng](https://github.com/pnggroup/libpng),
   [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo), [zlib](https://zlib.net/).

@@ -244,7 +244,7 @@ How the game list is grouped when the theme is put in use (when ReBOX starts wit
 ```
 
 `mode`: `machine`, `maker` (Board Maker: every board of a board maker together), `gamemaker` (Game Maker: the game makers as the
-tabs, their games' boards at the left; makers with few games in one Others tab), `year`, `genre`, `publisher`, `all`, or
+tabs, their games' boards at the left; makers with few games in one Others tab), `year`, `genre`, `rating` (best first, games without a rating last), `publisher`, `all`, or
 `hardware` (read as `machine`). With `"lock": true` the list stays grouped that way and the
 options' **Group games by** row is hidden; without it, the user may change it afterwards.
 
@@ -340,7 +340,7 @@ there once and every theme can use it by its name. When it is not found, the bui
 | Key | What it does |
 |---|---|
 | `boxes` | Coloured boxes: `x`, `y`, `width`, `height`, `color` (default `"panel"`), `radius`, `border`, `border_width`, `opacity`. |
-| `texts` | Details of the game at the cursor: `bind` (`title`, `year`, `publisher`, `meta` = year and maker, `board`, `genre`, `description`, `rom`, `set`) or `text` (fixed words); `x`, `y`, `width`, `height`, `lines`, `wrap` (default `true`; `false`: always one line, cut with "..."), `scale`, `color`, `align` (`left`, `center`, `right`), `uppercase`, `opacity`, `follow` (`true`: right under the text before it, `y` is then the gap). |
+| `texts` | Details of the game at the cursor: `bind` (`title`, `year`, `publisher`, `meta` = year and maker, `board`, `genre`, `rating` = the game's rating: five yellow stars with half stars (`"style": "number"`: as a number, "4.5"; `color` changes the stars' colour), `description`, `rom`, `set`) or `text` (fixed words); `x`, `y`, `width`, `height`, `lines`, `wrap` (default `true`; `false`: always one line, cut with "..."), `scale`, `color`, `align` (`left`, `center`, `right`), `uppercase`, `opacity`, `follow` (`true`: right under the text before it, `y` is then the gap). |
 | `group_bar` | Where the group bar goes in a theme without the boards column: `x`, `y`, `width`, `height`. Left out: at the top of the list's band. |
 
 ### Layers (z)

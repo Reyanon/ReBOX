@@ -692,7 +692,8 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 			t->focus = pick(j_str(f, "mode"), foc, 3, RBX_LT_FOCUS_GROW);
 			const int dt = j_get(f, "details");   // (true / false, or its items in their order)
 			if (dt >= 0 && s_j[dt].type == J_ARR) {
-				static const char *const dn[] = { "title", "year", "publisher", "board", "genre", "rom", "set", "description", "meta" };
+				static const char *const dn[] = { "title", "year", "publisher", "board", "genre", "rom", "set", "description", "meta",
+					"rating" };
 				t->foc_ndet = 0;
 				for (int c = s_j[dt].first; c >= 0 && t->foc_ndet < 6; c = s_j[c].next)
 					if (s_j[c].type == J_STR) {
@@ -984,13 +985,14 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		t->bgs_z = j_int(o, "z", -50, -100, 100);
 		t->bgs_hide = j_int(o, "hide_ui_after", 0, 0, 600);
 	}
-	{	// "group": the list's grouping (machine, year, genre, publisher, all) set when the theme is put in use; "lock": fixed
-		static const char *const gm[8] = { "machine", "year", "genre", "publisher", "all", "hardware", "maker", "gamemaker" };   // (settings.h RBX_GROUP_*)
+	{	// "group": the list's grouping (machine, year, genre, publisher, rating, all) set when the theme is put in use; "lock": fixed
+		static const char *const gm[9] = { "machine", "year", "genre", "publisher", "all", "hardware", "maker", "gamemaker",
+			"rating" };   // (settings.h RBX_GROUP_*)
 		const int g = j_get(root, "group");
 		if (g >= 0 && s_j[g].type == J_STR)
-			t->grp_mode = pick(s_j[g].str, gm, 8, -1);
+			t->grp_mode = pick(s_j[g].str, gm, 9, -1);
 		else if (g >= 0 && s_j[g].type == J_OBJ) {
-			t->grp_mode = pick(j_str(g, "mode"), gm, 8, -1);
+			t->grp_mode = pick(j_str(g, "mode"), gm, 9, -1);
 			t->grp_lock = t->grp_mode >= 0 && j_bool(g, "lock", 0);
 		}
 	}
@@ -1074,7 +1076,7 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 		if (s_j[c].type != J_OBJ)
 			continue;
 		static const char *const binds[] = { "title", "year", "publisher", "board", "genre", "rom", "set", "description",
-			"meta", "text" };
+			"meta", "rating", "stars", "text" };
 		static const char *const al[3] = { "left", "center", "right" };
 		rbx_lt_text *e = &t->text[t->ntext];
 		const char *lit = j_str(c, "text");
@@ -1086,6 +1088,15 @@ int rbx_lt_parse(rbx_ltheme *t, char *json, int pictures)
 			continue;
 		e->scale = j_float(c, "scale", 1.0f, 0.5f, 3.0f);
 		e->color = color_of(j_str(c, "color"), e->bind == RBX_LT_B_TITLE || e->bind == RBX_LT_B_DESC ? RBX_LT_C_TEXT : RBX_LT_C_DIM);
+		if (e->bind == RBX_LT_B_RATING) {   // ("style": "stars" (default) or "number")
+			const char *st = j_str(c, "style");
+			if (!st || strcmp(st, "number"))
+				e->bind = RBX_LT_B_STARS;
+		}
+		if (e->bind == RBX_LT_B_STARS && !j_str(c, "color")) {   // (the stars yellow unless the theme gives a colour)
+			e->color.kind = RBX_LT_C_RGBA;
+			e->color.rgba = 0xFF48D2FFu;   // (UI_RGBA(0xFF, 0xD2, 0x48, 0xFF), menu.c COL_STAR)
+		}
 		e->align = pick(j_str(c, "align"), al, 3, RBX_LT_LEFT);
 		e->lines = j_int(c, "lines", e->bind == RBX_LT_B_DESC ? 30 : 1, 1, 60);
 		e->wrap = j_bool(c, "wrap", 1);
