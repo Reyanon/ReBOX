@@ -435,6 +435,7 @@ int rbx_core_cheats_load(const char *dir)
 	return c;
 }
 int rbx_core_cheat_count(void) { return rbx_cheat_count(); }
+int rbx_core_cheat_unsupported(void) { return rbx_cheat_unsupported(); }
 const char *rbx_core_cheat_name(int i) { return rbx_cheat_name(i); }
 int rbx_core_cheat_options(int i) { return rbx_cheat_options(i); }
 const char *rbx_core_cheat_option_name(int i, int o) { return rbx_cheat_option_name(i, o); }

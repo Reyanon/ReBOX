@@ -1,18 +1,20 @@
 /*  Toaplan 1 boards. Ported from MAME src/mame/toaplan/toaplan1.cpp, toaplan_bcu.cpp, toaplan_fcu.cpp,
-    toaplan_video_controller.cpp, rallybik.cpp, toaplan_scu.cpp (BSD-3-Clause, copyright-holders: Darren Olafson, Quench,
-    Stephane Humbert).
+    toaplan_video_controller.cpp, rallybik.cpp, toaplan_scu.cpp, fireshrk.cpp (BSD-3-Clause, copyright-holders: Darren
+    Olafson, Quench, Stephane Humbert).
     A 68000 at 10 MHz; the BCU (four 512x512 tilemaps of 8x8 tiles, 16 priorities a tile), the FCU (sprites of 8x8
     pieces, the list buffered at the vblank), the video controller (two palettes, the IRQ enable); a Z80 at 3.5 MHz with
     a YM3812 reads the inputs and shares 2 KB with the 68000. 450x270 at 7 MHz (282 lines: outzone).
     rallybik: the SCU's sprites instead (16x16 from a RAM list buffered at the vblank, 4 priorities against the tiles).
     demonwld: the TMS32010 DSP (toaplan_dsp.cpp) halts the 68000 while it works on the 68000's RAM.
-    (vimana: HD647180 - not here.)
+    fireshrk, vimana: an HD647180X (Z180 with 16 KB ROM and 512 bytes RAM inside, 5 MHz) drives the YM3812 instead of
+    the Z80; fireshrk's 68000 reads the inputs and sends it commands through a latch, vimana's shares 2 KB with it.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
 #include "../../cpu/z80/z80.h"
+#include "../../cpu/z180/z180.h"
 #include "../../cpu/tms320c1x/tms320c1x.h"
 #include "../../sound/rbx_ym.h"
 
@@ -23,13 +25,15 @@
 
 #define CPU_CLOCK 10000000
 #define Z80_CLOCK 3500000
+#define Z180_CLOCK 5000000   // (10 MHz in, divided by 2)
 #define VIS_W 320
 #define VIS_H 240
 
-enum { M_TRUXTON, M_HELLFIRE, M_ZEROWING, M_OUTZONE, M_RALLYBIK, M_DEMONWLD, M_COUNT };
-static const char *const s_mnames[M_COUNT] = { "truxton", "hellfire", "zerowing", "outzone", "rallybik", "demonwld" };
+enum { M_TRUXTON, M_HELLFIRE, M_ZEROWING, M_OUTZONE, M_RALLYBIK, M_DEMONWLD, M_FIRESHRK, M_VIMANA, M_COUNT };
+static const char *const s_mnames[M_COUNT] = { "truxton", "hellfire", "zerowing", "outzone", "rallybik", "demonwld",
+                                               "fireshrk", "vimana" };
 
-enum { IO_FCU, IO_BCU, IO_VCTRL, IO_SHARED, IO_TOFS, IO_SNDRST, IO_DSPCTL, IO_NOP };
+enum { IO_FCU, IO_BCU, IO_VCTRL, IO_SHARED, IO_TOFS, IO_SNDRST, IO_DSPCTL, IO_FSIO, IO_NOP };
 typedef struct { uint32_t start, end; uint8_t kind; } io_range;
 #define IO_END { 0, 0, 0xff }
 static const io_range s_io_truxton[] = { { 0x0c0000, 0x0c0007, IO_FCU }, { 0x100000, 0x10001f, IO_BCU },
@@ -47,6 +51,10 @@ static const io_range s_io_rallybik[] = { { 0x100000, 0x10001f, IO_BCU }, { 0x14
 static const io_range s_io_demonwld[] = { { 0x400000, 0x407fff, IO_VCTRL }, { 0x600000, 0x600fff, IO_SHARED },
 	{ 0x800000, 0x80001f, IO_BCU }, { 0xa00000, 0xa00007, IO_FCU }, { 0xe00000, 0xe00007, IO_TOFS },
 	{ 0xe00008, 0xe00009, IO_SNDRST }, { 0xe0000a, 0xe0000b, IO_DSPCTL }, IO_END };
+static const io_range s_io_fireshrk[] = { { 0x080000, 0x080007, IO_TOFS }, { 0x100000, 0x107fff, IO_VCTRL },
+	{ 0x140000, 0x14000f, IO_FSIO }, { 0x180000, 0x18001f, IO_BCU }, { 0x1c0000, 0x1c0007, IO_FCU }, IO_END };
+static const io_range s_io_vimana[] = { { 0x080000, 0x080007, IO_TOFS }, { 0x0c0000, 0x0c0007, IO_FCU },
+	{ 0x400000, 0x407fff, IO_VCTRL }, { 0x440000, 0x4407ff, IO_SHARED }, { 0x4c0000, 0x4c001f, IO_BCU }, IO_END };
 
 static int s_m;
 static const io_range *s_io;
@@ -91,6 +99,13 @@ static struct {
 	uint64_t dsp_frac;
 } s_dw;
 static uint8_t s_zram_dummy;
+// the HD647180X boards (fireshrk, vimana): the sound latch, the MCU's time; kept apart for the other boards' saves
+static struct {
+	uint8_t latch, pending;
+	int64_t z_t;
+	uint64_t z_frac;
+} s_fs;
+static int s_hd;   // (an HD647180X instead of the Z80)
 static const uint8_t *s_zmap[256];
 static int s_ym_irq;
 static int32_t *s_mix;
@@ -218,6 +233,18 @@ static uint16_t main_r16(uint32_t a)
 		return 0;
 	case IO_SHARED:
 		return b.shram[(o >> 1) & 0x7ff];
+	case IO_FSIO:   // fireshrk: the inputs; 0x14000b the territory jumpers and the MCU's ready bit
+		switch (o) {
+		case 0x0: return (uint16_t)rbx_port_read(s_port_p1);
+		case 0x2: return (uint16_t)rbx_port_read(s_port_p2);
+		case 0x4: return (uint16_t)rbx_port_read(s_port_dswa);
+		case 0x6: return (uint16_t)rbx_port_read(s_port_dswb);
+		case 0x8:   // (bit 7 the vblank)
+			rbx_port_custom(s_port_sys, 0x80, in_vblank() ? 0x80 : 0);
+			return (uint16_t)rbx_port_read(s_port_sys);
+		case 0xa: return (uint16_t)((s_fs.pending ? 0 : 0x80) | (rbx_port_read(s_port_tjump) & 0xff));
+		}
+		return 0;
 	default:
 		return 0;
 	}
@@ -292,6 +319,12 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 	case IO_DSPCTL:   // dsp_ctrl_w (the byte at 0xe0000b): bit 0 low runs the DSP
 		if (mask & 0xff)
 			dsp_int_w(!(v & 1));
+		break;
+	case IO_FSIO:   // fireshrk: 0x14000f the MCU's command latch (0x14000d the coin counters)
+		if (o == 0xe && (mask & 0xff)) {
+			s_fs.latch = (uint8_t)v;
+			s_fs.pending = 1;
+		}
 		break;
 	case IO_SNDRST:   // reset_sound_w(0): the Z80 and the YM reset
 		if ((mask & 0xff) && !(v & 0xff)) {
@@ -465,6 +498,82 @@ static void z_start(void)
 	s_z80.port_in = z_in;
 	s_z80.port_out = z_out;
 	s_z80.read_map = s_zmap;
+}
+
+// ---- the HD647180X (fireshrk_state::sound_io_map, vimana_hd647180_mem_map / io_map) ----
+static uint8_t hd_read(uint32_t a)
+{
+	if (s_m == M_VIMANA && a >= 0x8000 && a < 0x8800)
+		return b.shram[a - 0x8000];
+	return 0;
+}
+static void hd_write(uint32_t a, uint8_t v)
+{
+	if (s_m == M_VIMANA && a >= 0x8000 && a < 0x8800)
+		b.shram[a - 0x8000] = v;
+}
+static uint8_t hd_in(uint16_t port)
+{
+	port &= 0xff;
+	if (s_m == M_FIRESHRK) {
+		switch (port) {
+		case 0x80: case 0x81: return rbx_ym_read(0, port & 1);
+		case 0xa0: return s_fs.latch;
+		}
+		return 0xff;
+	}
+	switch (port) {
+	case 0x80: return port8(s_port_p1);
+	case 0x81: return port8(s_port_p2);
+	case 0x82: return port8(s_port_dswa);
+	case 0x83: return port8(s_port_sys);
+	case 0x87: return rbx_ym_read(0, 0);
+	}
+	return 0;
+}
+static void hd_out(uint16_t port, uint8_t v)
+{
+	port &= 0xff;
+	if (s_m == M_FIRESHRK) {
+		if (port == 0x80 || port == 0x81)
+			rbx_ym_write(0, port & 1, v);
+		else if (port == 0xb0)
+			s_fs.pending = 0;
+		return;
+	}
+	if (port == 0x87)
+		rbx_ym_write(0, 0, v);
+	else if (port == 0x8f)
+		rbx_ym_write(0, 1, v);
+}
+static uint8_t hd_port_in(int p)
+{
+	if (s_m == M_FIRESHRK)
+		return p == 3 ? s_fs.pending : 0xff;   // port D: a command waits
+	if (p == 0)
+		return (uint8_t)(port8(s_port_dswb) ^ 0xff);   // port A: DSWB inverted
+	if (p == 6)
+		return (uint8_t)((port8(s_port_tjump) ^ 0xff) | 0xc0);   // port G: the jumpers inverted
+	return 0xff;
+}
+static void hd_start(void)
+{
+	z180_init(s_zrom, s_zrom_size < 0x4000 ? s_zrom_size : 0x4000);
+	z180_cb.read = hd_read;
+	z180_cb.write = hd_write;
+	z180_cb.in = hd_in;
+	z180_cb.out = hd_out;
+	z180_cb.port_in = hd_port_in;
+	z180_cb.port_out = NULL;
+	z180_set_cycles(s_fs.z_t);
+}
+// the 68000's RESET instruction (reset_callback): the YM and the MCU reset, the latch acknowledged
+static void hd_reset_instr(void)
+{
+	rbx_ym_reset(0);
+	s_ym_irq = 0;
+	z180_reset();
+	s_fs.pending = 0;
 }
 
 // ---- drawing: bands ----
@@ -699,6 +808,8 @@ static void vblank(void)
 		memcpy(s_scu->buf, s_scu->ram, sizeof(s_scu->buf));
 	if (b.intenable)
 		m68k_bus_hold_irq(4);
+	if (s_m == M_FIRESHRK)   // (frame done)
+		m68k_bus_hold_irq(2);
 }
 
 static void t1_frame(void)
@@ -724,8 +835,14 @@ static void t1_frame(void)
 			} else
 				s_dsp.cycles = s_dw.dsp_t;
 		}
-		const int zc = rbx_line_cycles(&b.z80_frac, Z80_CLOCK, s_frame_mhz, s_lines);
-		z80_run(&s_z80, s_z80.cyc + (unsigned long)zc, &s_ym_irq, 0);
+		if (s_hd) {
+			s_fs.z_t += rbx_line_cycles(&s_fs.z_frac, Z180_CLOCK, s_frame_mhz, s_lines);
+			z180_set_irq(Z180_IRQ0, s_ym_irq);
+			z180_run(s_fs.z_t);
+		} else {
+			const int zc = rbx_line_cycles(&b.z80_frac, Z80_CLOCK, s_frame_mhz, s_lines);
+			z80_run(&s_z80, s_z80.cyc + (unsigned long)zc, &s_ym_irq, 0);
+		}
 		const uint32_t clocks = (uint32_t)rbx_line_cycles(&b.ym_frac, Z80_CLOCK, s_frame_mhz, s_lines);
 		s_mix_n += rbx_ym_advance(0, clocks, s_mix + s_mix_n, s_mix_cap - s_mix_n);
 	}
@@ -746,7 +863,11 @@ static void t1_reset(void)
 	memset(&s_dw, 0, sizeof(s_dw));
 	if (s_dsprom)
 		dsp_start();
-	z_start();
+	memset(&s_fs, 0, sizeof(s_fs));
+	if (s_hd)
+		hd_start();
+	else
+		z_start();
 	rbx_ym_reset(0);
 	s_mix_n = 0;
 	m68k_bus_irq_reset();
@@ -756,6 +877,9 @@ static void t1_reset(void)
 static void t1_exit(void)
 {
 	rbx_ym_exit(0);
+	if (s_hd)
+		z180_exit();
+	s_hd = 0;
 	free(s_mix);
 	s_mix = NULL;
 	free(s_snap);
@@ -810,6 +934,7 @@ static int t1_init(const rbx_game *g)
 			s_dsprom[i] = (uint16_t)(drom[2 * i] << 8 | drom[2 * i + 1]);
 	}
 	memset(&b, 0, sizeof(b));
+	s_hd = s_m == M_FIRESHRK || s_m == M_VIMANA;
 	// timing: 7 MHz, 450 a line; 270 lines (outzone 282); hellfire / zerowing show lines 16 .. 255
 	s_lines = s_m == M_OUTZONE || s_m == M_RALLYBIK || s_m == M_DEMONWLD ? 282 : 270;
 	s_bcu_dx = s_m == M_RALLYBIK ? -0x00d : -0x1ef;
@@ -823,6 +948,8 @@ static int t1_init(const rbx_game *g)
 	m68k_bus.read16 = main_r16;
 	m68k_bus.write8 = main_w8;
 	m68k_bus.write16 = main_w16;
+	if (s_hd)
+		m68k_set_reset_instr_callback(hd_reset_instr);
 	switch (s_m) {
 	case M_TRUXTON:
 		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
@@ -853,6 +980,18 @@ static int t1_init(const rbx_game *g)
 		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
 		m68k_bus_map(0xc00000, 0xc03fff, b.ram, 0x4000, 1, 1);
 		s_io = s_io_demonwld;
+		break;
+	case M_FIRESHRK:
+		m68k_bus_map(0, 0xffff, s_rom, 0x10000, 1, 0);
+		if (s_rom_size > 0x40000)
+			m68k_bus_map(0x040000, 0x07ffff, s_rom + 0x40000, s_rom_size - 0x40000 < 0x40000 ? s_rom_size - 0x40000 : 0x40000, 1, 0);
+		m68k_bus_map(0x0c0000, 0x0c3fff, b.ram, 0x4000, 1, 1);
+		s_io = s_io_fireshrk;
+		break;
+	case M_VIMANA:
+		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
+		m68k_bus_map(0x480000, 0x487fff, b.ram, 0x8000, 1, 1);
+		s_io = s_io_vimana;
 		break;
 	default:
 		m68k_bus_map(0, 0x3ffff, s_rom, s_rom_size, 1, 0);
@@ -916,6 +1055,10 @@ static int t1_state(void *ctx, int load)
 	}
 	if (s_scu)
 		rc |= rbx_state_io(ctx, "scu", s_scu->ram, (uint32_t)sizeof(s_scu->ram) * 2);   // (ram and buf)
+	if (s_hd) {
+		rc |= rbx_state_io(ctx, "hd", &s_fs, sizeof(s_fs));
+		rc |= rbx_state_io(ctx, "z180", z180_state_ptr(), z180_state_size());
+	}
 	rc |= rbx_ym_state(0, ctx, load);
 	if (!rc && load) {
 		m68k_set_context(cpu);

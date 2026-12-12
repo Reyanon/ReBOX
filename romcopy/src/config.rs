@@ -3,6 +3,7 @@
 // The remembered folders and options (config.json in the OS config folder).
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -18,11 +19,12 @@ pub struct Config {
     pub partial: bool,
     #[serde(default)]
     pub verify: bool,
-    #[serde(default)]
-    pub remove_unknown: bool,
     /// The sets ticked in the window.
     #[serde(default)]
     pub checked: Vec<String>,
+    /// The user ratings of the sets (set name -> half stars, 1 to 10).
+    #[serde(default)]
+    pub ratings: HashMap<String, u8>,
     /// The artwork to get with the ROMs.
     #[serde(default)]
     pub art_snap: bool,
@@ -46,6 +48,15 @@ pub struct Config {
     pub sort_col: String,
     #[serde(default)]
     pub sort_desc: bool,
+    /// The set lists saved or opened, the latest first.
+    #[serde(default)]
+    pub recent_lists: Vec<PathBuf>,
+    /// The collection open when the tool closed (opened again at start); None after "New collection".
+    #[serde(default)]
+    pub open_collection: Option<PathBuf>,
+    /// Do not open the latest set list at start.
+    #[serde(default)]
+    pub no_open_last_list: bool,
     /// The systems table's sort column ("" or "system", "games", "have").
     #[serde(default)]
     pub sys_sort_col: String,

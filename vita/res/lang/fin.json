@@ -569,6 +569,10 @@
   "Options": "Valinnat",
   "Update available: %s": "Päivitys saatavilla: %s",
   "Cheats are up to date (%s)": "Huijaukset ovat ajan tasalla (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-huijaukset kaikkiin peleihin (cheat.zip, noin 8 MB) kansioon cheats/: Huijaukset pelin valikossa"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-huijaukset kaikkiin peleihin (cheat.zip, noin 8 MB) kansioon cheats/: Huijaukset pelin valikossa",
+  "Cheats (not supported)": "Huijaukset (ei tuettu)",
+  "Cheats are not supported for %s": "Huijauksia ei tueta pelissä %s",
+  "Frame skip": "Ruutujen ohitus",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Ruudut ajetaan mutta niitä ei piirretä. Auto: kun peli jää jälkeen. 1 / 2: vain joka 2. / 3. ruutu piirretään"
  }
 }

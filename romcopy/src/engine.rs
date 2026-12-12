@@ -6,6 +6,7 @@
 // build it from files found by CRC anywhere), and the fix carries the plans out.
 
 use crate::fix;
+use crate::meta;
 use crate::romlist::RomList;
 use crate::zipdir;
 use std::collections::{HashMap, HashSet};
@@ -41,7 +42,6 @@ pub struct Options {
     pub no_clones: bool,
     pub partial: bool,
     pub verify: bool,
-    pub remove_unknown: bool,
     pub jobs: usize,
 }
 
@@ -129,6 +129,10 @@ pub struct SetRow {
     /// The system (the Vita app's list tab, or the manufacturer).
     pub tab: String,
     pub parent: String,
+    /// The genre of the game (the ROM list's, meta::game_genre), if any.
+    pub genre: Option<String>,
+    /// The rating of the game in half stars (meta::game_rating), 0 when unrated.
+    pub rating: u8,
     pub files: usize,
     pub state: TargetState,
     /// The files the target's zip lacks.
@@ -233,7 +237,6 @@ pub struct Scan {
 #[derive(Default)]
 pub struct FixStats {
     pub written: u64,
-    pub removed: Vec<String>,
     pub errors: Vec<String>,
     pub stopped: bool,
     pub secs: f64,
@@ -434,6 +437,8 @@ pub fn scan(list: &RomList, o: &Options, p: &dyn Progress) -> Result<Scan, Strin
                 board: g.board.clone(),
                 tab: g.group().to_string(),
                 parent: g.parent.clone(),
+                genre: meta::game_genre(g),
+                rating: meta::game_rating(g),
                 files: g.roms.len(),
                 state,
                 target_missing,
@@ -591,8 +596,8 @@ pub fn scan(list: &RomList, o: &Options, p: &dyn Progress) -> Result<Scan, Strin
     })
 }
 
-/// Carries out the plans of `scan` (and deletes the unknown zips when asked).
-/// `only`: just these sets (by name; the unknown zips are then left alone).
+/// Carries out the plans of `scan` (unknown zips in the target are only reported, never deleted).
+/// `only`: just these sets (by name).
 pub fn fix(
     scan: &mut Scan,
     o: &Options,
@@ -690,20 +695,6 @@ pub fn fix(
         }
     }
     p.end();
-    if o.remove_unknown && !st.stopped && only.is_none() {
-        let mut kept = Vec::new();
-        for z in scan.unknown.drain(..) {
-            match fs::remove_file(&z) {
-                Ok(()) => st.removed.push(z.display().to_string()),
-                Err(e) => {
-                    st.errors
-                        .push(format!("{}: cannot delete: {e}", z.display()));
-                    kept.push(z);
-                }
-            }
-        }
-        scan.unknown = kept;
-    }
     st.secs = t0.elapsed().as_secs_f64();
     st
 }
@@ -834,12 +825,6 @@ pub fn report(scan: &Scan, fix: Option<&FixStats>, o: &Options) -> String {
         }
     }
     if let Some(f) = fix {
-        if !f.removed.is_empty() {
-            let _ = writeln!(r, "[deleted unknown zips] {}", f.removed.len());
-            for l in &f.removed {
-                let _ = writeln!(r, "  {l}");
-            }
-        }
         if !f.errors.is_empty() {
             let _ = writeln!(r, "[errors] {}", f.errors.len());
             for l in &f.errors {

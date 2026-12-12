@@ -77,8 +77,10 @@ void m68k_multi_switch(int cpu)
 		m68k_set_context(s_cpu[cpu]->ctx);
 		s_cpu[s_cur]->typed = s_cpu[cpu]->typed = 1;
 	}
-	m68k_bus_select(&s_cpu[cpu]->bus);
-	m68k_bus_update_irq();
+	m68k_bus_cur = &s_cpu[cpu]->bus;   // (m68k_bus_select)
+	// the lines as this CPU's bus has them: m68k_set_irq only when the level differs from the one the context last
+	// had (with the same level it finds nothing to take: a level above the mask was taken when set or unmasked)
+	m68k_bus_update_irq_changed();
 	s_cur = cpu;
 }
 

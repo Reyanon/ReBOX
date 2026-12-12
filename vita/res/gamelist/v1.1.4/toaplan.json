@@ -1,0 +1,138 @@
+{
+"name":"Toaplan",
+"order":8,
+"games":[
+{
+"rompath":"/roms/fireshrk.zip",
+"title":"Fire Shark",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1990",
+"genre":"Shooter",
+"marquee":"/marquee/fireshrk.png",
+"snap":"/snap/fireshrk.png",
+"video":"/video/fireshrk.mp4",
+"description":null
+},
+{
+"rompath":"/roms/fireshrka.zip",
+"title":"Fire Shark (earlier)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1989",
+"genre":"Shooter",
+"marquee":"/marquee/fireshrka.png",
+"snap":"/snap/fireshrka.png",
+"video":"/video/fireshrka.mp4",
+"description":null
+},
+{
+"rompath":"/roms/fireshrkd.zip",
+"title":"Fire Shark (Korea, set 1, easier)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1990",
+"genre":"Shooter",
+"marquee":"/marquee/fireshrkd.png",
+"snap":"/snap/fireshrkd.png",
+"video":"/video/fireshrkd.mp4",
+"description":null
+},
+{
+"rompath":"/roms/fireshrkdh.zip",
+"title":"Fire Shark (Korea, set 2, harder)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1990",
+"genre":"Shooter",
+"marquee":"/marquee/fireshrkdh.png",
+"snap":"/snap/fireshrkdh.png",
+"video":"/video/fireshrkdh.mp4",
+"description":null
+},
+{
+"rompath":"/roms/samesamecn.zip",
+"title":"Jiao! Jiao! Jiao! (China)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1990",
+"genre":"Shooter",
+"marquee":"/marquee/samesamecn.png",
+"snap":"/snap/samesamecn.png",
+"video":"/video/samesamecn.mp4",
+"description":null
+},
+{
+"rompath":"/roms/samesame.zip",
+"title":"Same! Same! Same! (Japan, 1P set)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1989",
+"genre":"Shooter",
+"marquee":"/marquee/samesame.png",
+"snap":"/snap/samesame.png",
+"video":"/video/samesame.mp4",
+"description":null
+},
+{
+"rompath":"/roms/samesamenh.zip",
+"title":"Same! Same! Same! (Japan, 1P set, NEW VER! hack)",
+"board":"Toaplan 1",
+"publisher":"Hack",
+"year":"2015",
+"genre":"Shooter",
+"marquee":"/marquee/samesamenh.png",
+"snap":"/snap/samesamenh.png",
+"video":"/video/samesamenh.mp4",
+"description":null
+},
+{
+"rompath":"/roms/samesame2.zip",
+"title":"Same! Same! Same! (Japan, 2P set)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1989",
+"genre":"Shooter",
+"marquee":"/marquee/samesame2.png",
+"snap":"/snap/samesame2.png",
+"video":"/video/samesame2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/vimanaj.zip",
+"title":"Vimana (Japan)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Shooter",
+"marquee":"/marquee/vimanaj.png",
+"snap":"/snap/vimanaj.png",
+"video":"/video/vimanaj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/vimanan.zip",
+"title":"Vimana (World)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Shooter",
+"marquee":"/marquee/vimanan.png",
+"snap":"/snap/vimanan.png",
+"video":"/video/vimanan.mp4",
+"description":null
+},
+{
+"rompath":"/roms/vimana.zip",
+"title":"Vimana (World, rev A)",
+"board":"Toaplan 1",
+"publisher":"Toaplan",
+"year":"1991",
+"genre":"Shooter",
+"marquee":"/marquee/vimana.png",
+"snap":"/snap/vimana.png",
+"video":"/video/vimana.mp4",
+"description":null
+}
+]
+}

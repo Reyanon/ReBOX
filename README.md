@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; version 1.1.1 &middot; <!--n:sets-->8099<!--/n--> sets, <!--n:drivers-->581<!--/n--> MAME drivers
+  MAME drivers ported to C &middot; version 1.1.1 &middot; <!--n:sets-->8263<!--/n--> sets, <!--n:drivers-->587<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -88,8 +88,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **<!--n:sets-->8099<!--/n--> sets**, parents and clones (<!--n:parents-->2397<!--/n--> parents), from
-the drivers of <!--n:drivers-->581<!--/n--> MAME source files: about <!--n:pct-->39<!--/n-->% of
+ReBOX runs **<!--n:sets-->8263<!--/n--> sets**, parents and clones (<!--n:parents-->2406<!--/n--> parents), from
+the drivers of <!--n:drivers-->587<!--/n--> MAME source files: about <!--n:pct-->40<!--/n-->% of
 the <!--n:working-->20554<!--/n--> arcade sets that work in MAME 0.289.
 
 Click a maker to open its boards. The columns:
@@ -191,12 +191,13 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Sega</b> — 690 sets, 24 boards</summary>
+<details><summary><b>Sega</b> — 761 sets, 27 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
 | System 16 (System 16B, System 18, System 16A, Gremlin Blockade) | 215 | 88% |
 | System 1 | 91 | 98% |
+| Mega Drive (Mega-Tech, Bootleg, Mega Play) | 81 | 100% |
 | VIC Dual | 60 | 100% |
 | System 32 | 54 | 87% |
 | System C2 | 51 | 100% |
@@ -204,8 +205,8 @@ that are not ported yet, greyed out.
 | X-Board | 39 | 92% |
 | G80 (Raster, Vector) | 28 | 100% |
 | System 24 | 25 | 71% |
-| Mega Drive Bootleg | 22 | 100% |
 | Y-Board | 20 | 95% |
+| Z80-3D | 12 | 100% |
 | Zaxxon | 12 | 100% |
 | System E | 10 | 100% |
 | Other boards (6: Deniam 16, Dottori Kun, Sanritsu Appoooh, Sanritsu Bank Panic, ...) | 18 | 100% |
@@ -242,13 +243,13 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Namco</b> — 928 sets, 21 boards</summary>
+<details><summary><b>Namco</b> — 939 sets, 22 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
 | Galaxian | 390 | 97% |
 | Pac-Man (Sega Pengo) | 160 | 98% |
-| Namco 8-bit (Galaga, Rally-X, Mappy, Warp & Warp, ...) | 107 | 95% |
+| Namco 8-bit (Galaga, Rally-X, Mappy, Warp & Warp, ...) | 118 | 92% |
 | System 2 | 61 | 100% |
 | System 12 | 57 | 98% |
 | System 1 | 40 | 100% |
@@ -384,13 +385,13 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Toaplan</b> — 162 sets, 6 boards</summary>
+<details><summary><b>Toaplan</b> — 173 sets, 6 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
 | GP9001 | 65 | 79% |
 | Snow Bros | 39 | 100% |
-| Toaplan 1 | 20 | 83% |
+| Toaplan 1 | 31 | 96% |
 | Slap Fight | 18 | 94% |
 | Twin Cobra | 15 | 100% |
 | Wardner | 5 | 100% |
@@ -498,10 +499,11 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Nintendo</b> — 145 sets, 6 boards</summary>
+<details><summary><b>Nintendo</b> — 201 sets, 7 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
+| PlayChoice-10 | 56 | 100% |
 | VS. System | 56 | 100% |
 | Donkey Kong | 48 | 100% |
 | Nintendo 8080 | 12 | 100% |
@@ -605,15 +607,15 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Fuuki</b> — 4 sets, 1 board</summary>
+<details><summary><b>Fuuki</b> — 9 sets, 2 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| FG-2 | 4 | 100% |
+| Fuuki (FG-3, FG-2) | 9 | 100% |
 
 </details>
 
-<details><summary><b>Other makers</b> — 538 sets, 48 boards</summary>
+<details><summary><b>Other makers</b> — 548 sets, 49 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
@@ -629,6 +631,7 @@ that are not ported yet, greyed out.
 | Jaleco Naughty Boy | 14 | 100% |
 | The Game Room Lethal Justice | 13 | 100% |
 | Epos Tristar | 12 | 100% |
+| EFO Cedar Magnet System | 10 | 100% |
 | SemiCom 68020 | 7 | 100% |
 | Unico | 5 | 100% |
 | Other boards (25: Centuri Killer Comet, Electronic Devices Fantasy Land, Konami Kamikaze / Astro Invader, Min Corp. Gumbo, ...) | 126 | 100% |
@@ -1030,8 +1033,12 @@ rebuilds the sets that are missing or incomplete.
    example `F:\data\rebox\roms`. The button next to each path opens that folder. The folders are remembered.
 4. **Scan** (F5). On the left are the systems, the same tabs as in the Vita app (SNK, Psikyo, Taito ...); on the right
    the sets, with title, manufacturer, board, parent, files and status. Click a column header to sort. Click a system
-   to show only its games; its box ticks all of them. The status buttons and the search box filter the table.
+   to show only its games; its box ticks all of them. The status buttons, the *Genre* dropdown and the search box
+   filter the table. *Rating* shows each game's half stars from bestgames.ini (click the stars in the details to give
+   your own); *Art* shows S, B and M for the snap, box art and marquee: bright on the card, dim to fetch.
 5. **Pick what to copy.** Tick systems or single sets; the bar at the bottom shows how many are ticked and their size.
+   The *Collection* menu saves the ticked sets with the folders and options (a `.rbxcol` file) and opens them again;
+   the collection open when the program closed opens again (and is scanned) at the next start.
 6. **Copy.** *Copy checked (N)* writes the ticked sets; with none ticked the button is *Copy all needed*. A
    double-click copies one set. Right-click a set or a system for more: copy it, get its artwork only, tick or untick,
    open the target folder.
@@ -1041,7 +1048,7 @@ rebuilds the sets that are missing or incomplete.
    it lacks. Pictures are kept on the PC too, so each one is downloaded once. The selected set's pictures are shown at
    the bottom; click one to see it large.
 8. **Settings** has the other options: *No clones*, *Partial* (also write sets that stay incomplete), *Verify* (check
-   the CRCs of every written zip), *Remove unknown* (delete zips on the card that are no ReBOX set), the artwork kinds
+   the CRCs of every written zip), the artwork kinds
    and a folder for each, the ROM list, *Save report...* and *Check for updates*.
 9. **Stop** (Esc) cancels at any time; the zip being written is removed.
 10. When it is done, eject the card (or close the USB connection in VitaShell) and start ReBOX. ReBOX finds the new
@@ -1069,7 +1076,6 @@ rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --sets pbobble,bublbobl,rast
 | `--no-clones` | parent sets only |
 | `--partial` | also write sets that stay incomplete, when they gain files of their own |
 | `--verify` | unpack every written zip and check the CRCs |
-| `--remove-unknown` | delete the zips on the card that are no ReBOX set |
 | `--report FILE` | write the full lists to a text file |
 | `--romlist FILE` | use this `rebox_romlist.json`; `--offline` uses the cached list |
 | `-j, --jobs N` | zips read at the same time while scanning (default 4) |

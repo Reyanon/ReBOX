@@ -42,6 +42,9 @@ enum { RBX_ROT_AUTO, RBX_ROT_OFF, RBX_ROT_VL, RBX_ROT_VR, RBX_ROT_COUNT };
 // Display > Frame buffer (ADR-195): the emulation may run one frame ahead of the display (input about 17 ms later).
 // Auto = on for the Cave CV1000 games, off for the others (present.c rbx_present_wanted)
 enum { RBX_FRAMEBUF_AUTO, RBX_FRAMEBUF_OFF, RBX_FRAMEBUF_ONE, RBX_FRAMEBUF_COUNT };
+// Display > Frame skip: frames run but not drawn. Auto = only when the loop fell behind the display; 1 / 2 = every
+// 2nd / 3rd frame drawn (and the catch-up of Auto)
+enum { RBX_FSKIP_OFF, RBX_FSKIP_AUTO, RBX_FSKIP_1, RBX_FSKIP_2, RBX_FSKIP_COUNT };
 // Menu colour theme (global; Graphite is the ReBOX default, Red ReSys12's, Blue ReST-V's)
 enum { RBX_THEME_RED, RBX_THEME_BLUE, RBX_THEME_GREEN, RBX_THEME_PURPLE, RBX_THEME_ORANGE, RBX_THEME_GRAPHITE, RBX_THEME_PINK, RBX_THEME_COUNT };
 // A stick direction, and what it presses: nothing, a lever direction (order of RBX_SDIR_*), game buttons 1-6, coin, start
@@ -197,6 +200,7 @@ typedef struct {
 	int neon_list[7];                   // the game list's corridor (user 11-22: set apart from the games' one)
 	int neon_list_gap;                  // its walls' distance (px, the middle of the screen between them)
 	int frame_buffer;                   // RBX_FRAMEBUF_* (per game or global)
+	int frame_skip;                     // RBX_FSKIP_* (per game or global)
 	int snd_normalize;                  // Sound > Normalize: the output follows the game's level (global only)
 	int snd_volume;                     // Sound > Volume, percent: 0..RBX_VOLUME_MAX step RBX_VOLUME_STEP (global only)
 	rbx_gen_key gen[RBX_GEN_MAX][RBX_GEN_KEYS]; // General Key Mapping, by RBX_GEN_* and key (global only)

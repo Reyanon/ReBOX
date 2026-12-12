@@ -43,6 +43,8 @@ static uint32_t s_spd_pc1, s_spd_pc2;
 static int s_port[3];
 static uint16_t *s_snap;     // two frames (VIS_W x VIS_H), rbx_video_set_depth(2)
 static int s_snap_565[2];
+static const uint16_t *s_snap_src[2];   // each frame's picture: its slot in s_snap, or the SoC's shown buffer in place
+static int s_snap_pitch[2];
 static uint64_t s_spins;
 static int s_spin20;   // (GH_SPIN20=1: MAME's 20 us spin at each poll, for comparing)
 
@@ -255,6 +257,282 @@ static uint8_t nand_data_r(void *user)
 	return data;
 }
 
+// ---- BnB Arcade's screen fade, run here (the CPU's fast_fn) ----
+/*  The game's fade of its 320x240 5551 frame toward a color (0x3001e118; in some scenes every second frame, two
+    thirds of the game's instructions there):
+        3001e158  mov r5, #320
+        3001e15c  ldrh r9, [ip]   lsr r2, r9, #11   lsr r3, r9, #6   and r3, r3, #31   and r4, r9, #31
+                  (r, g, b): sub r9, r2, r6   lsl r2, r6, #5   mla r9, r1, r9, r2   lsr r2, r9, #5   (r3 / r7, r4 / r8)
+                  lsl r9, r2, #5   orr r9, r9, r3   lsl r9, r9, #6   orr r9, r9, r4   strh r9, [ip], #2
+                  subs r5, r5, #1   bne 3001e15c
+        3001e1bc  add ip, ip, #0x3c0   subs r0, r0, #1   bne 3001e158
+    From the pixel loop's head: as many pixels (and rows) as the slice's cycles cover, a page of the frame at a time,
+    with the interpreter's counts (1 an immediate operand, 2 a register one, 3 LDRH, 2 STRH, 3 MLA with r6 / r7 / r8
+    under 225 so each multiplier fits in 8 bits signed, 3 a branch taken, 1 not), each page mapped for reads and
+    writes to the same memory, no interrupt waiting; then the code goes on from where it stopped. GH_NOFADE=1: never */
+static const uint32_t s_fade_code[] = {
+	0xe3a05f50, 0xe1dc90b0, 0xe1a025a9, 0xe1a03329, 0xe203301f, 0xe209401f, 0xe0429006, 0xe1a02286, 0xe0292991,
+	0xe1a022a9, 0xe0439007, 0xe1a03287, 0xe0293991, 0xe1a032a9, 0xe0449008, 0xe1a04288, 0xe0294991, 0xe1a042a9,
+	0xe1a09282, 0xe1899003, 0xe1a09309, 0xe1899004, 0xe0cc90b2, 0xe2555001, 0x1affffe7, 0xe28ccff0, 0xe2500001,
+	0x1affffe3 };
+#define FADE_AT 0x3001e158u   // (the code's first word)
+#define FADE_PC 0x3001e15cu   // (the pixel loop)
+
+// (subs rd, rn, #1: the flags)
+static inline uint32_t fade_subs_flags(uint32_t cpsr, uint32_t n0)
+{
+	const uint32_t n1 = n0 - 1;
+	return (cpsr & 0x0fffffffu) | (n1 & 0x80000000u) | (n1 ? 0 : 0x40000000u) | (n0 ? 0x20000000u : 0) |
+	       (((n0 ^ 1u) & (n0 ^ n1)) >> 31 << 28);
+}
+
+// (n pixels in place; the multiplier's operands all under 256: the components 0-31 less r6 / r7 / r8 under 225)
+static void fade_px(uint16_t *p, int n, uint32_t r1, uint32_t r6, uint32_t r7, uint32_t r8)
+{
+	const uint32_t r6s = r6 << 5, r7s = r7 << 5, r8s = r8 << 5;
+	for (int i = 0; i < n; i++) {
+		const uint32_t pix = p[i];
+		const uint32_t r2 = (r1 * ((pix >> 11) - r6) + r6s) >> 5;
+		const uint32_t r3 = (r1 * (((pix >> 6) & 31) - r7) + r7s) >> 5;
+		const uint32_t r4 = (r1 * ((pix & 31) - r8) + r8s) >> 5;
+		p[i] = (uint16_t)((((r2 << 5) | r3) << 6) | r4);
+	}
+}
+
+static uint32_t s_fade_px, s_fade_calls;
+static int fade_run(arm7_t *c)
+{
+	s_fade_calls++;
+	uint32_t *r = c->r;
+	const uint32_t r1 = r[1], r6 = r[6], r7 = r[7], r8 = r[8];
+	// (c->writes, the idle check's, not kept: the idle check is off)
+	if (c->pending_interrupt || c->idle_skip || !r[5] || r[5] > 320 || !r[0] || (r[12] & 1) || r6 >= 225 || r7 >= 225 ||
+	    r8 >= 225 || (c->hook_eat && c->hook_pc - FADE_AT < sizeof(s_fade_code)))
+		return 0;
+	for (unsigned i = 0; i < sizeof(s_fade_code) / 4; i++) {
+		const uint8_t *p = arm7_host_rd(c, FADE_AT + 4 * i);
+		uint32_t w;
+		if (!p)
+			return 0;
+		memcpy(&w, p, 4);
+		if (w != s_fade_code[i])
+			return 0;
+	}
+	uint32_t r0 = r[0], r5 = r[5], ip = r[12], cpsr = c->cpsr, pc = FADE_PC, last = 0;
+	int32_t ic = c->icount;
+	uint32_t n = 0;
+	for (;;) {
+		uint8_t *hp = arm7_host_rw(c, ip & ~0x3ffu);
+		if (!hp)
+			break;
+		uint16_t *q = (uint16_t *)(void *)(hp + (ip & 0x3ff));
+		const uint32_t room = (0x400 - (ip & 0x3ff)) / 2;
+		const uint32_t k = r5 < room ? r5 : room;
+		// the pixels before the row's last: 50 cycles each (44, 3 multiplies of one, the bne taken)
+		const int row_end = k == r5;
+		const uint32_t kr = row_end ? k - 1 : k;
+		const uint32_t fit = ic > 1 ? (uint32_t)(ic - 1) / 50 : 0;
+		const uint32_t m = kr < fit ? kr : fit;
+		if (m) {
+			last = q[m - 1];
+			fade_px(q, (int)m, r1, r6, r7, r8);
+			ic -= (int32_t)(50 * m);
+			cpsr = fade_subs_flags(cpsr, r5 - m + 1);
+			r5 -= m;
+			ip += 2 * m;
+			q += m;
+			n += m;
+		}
+		if (m < kr)
+			break;
+		if (!row_end)   // (the page's end: on in the next one)
+			continue;
+		// the row's last pixel: the bne not taken, add, subs r0, the bne back and mov r5 (or not taken: the end)
+		const int32_t cyc = 44 + 3 + 1 + 1 + 1 + (r0 != 1 ? 3 + 1 : 1);
+		if (ic - cyc <= 0)
+			break;
+		last = q[0];
+		fade_px(q, 1, r1, r6, r7, r8);
+		ic -= cyc;
+		n++;
+		cpsr = fade_subs_flags(cpsr, r5);
+		ip += 2 + 0x3c0;
+		cpsr = fade_subs_flags(cpsr, r0);
+		r0--;
+		if (!r0) {
+			r5 = 0;
+			pc = FADE_AT + 0x70;   // (the routine's end)
+			break;
+		}
+		r5 = 320;
+	}
+	if (!n)
+		return 0;
+	// the registers the last pixel left
+	const uint32_t r2 = (r1 * ((last >> 11) - r6) + (r6 << 5)) >> 5;
+	const uint32_t r3 = (r1 * (((last >> 6) & 31) - r7) + (r7 << 5)) >> 5;
+	const uint32_t r4 = (r1 * ((last & 31) - r8) + (r8 << 5)) >> 5;
+	r[0] = r0;
+	r[2] = r2;
+	r[3] = r3;
+	r[4] = r4;
+	r[5] = r5;
+	r[9] = (((r2 << 5) | r3) << 6) | r4;
+	r[12] = ip;
+	r[15] = pc;
+	c->cpsr = cpsr;
+	c->icount = ic;
+	s_fade_px += n;
+	return 1;
+}
+
+// ---- Happy Tour's memcpy main loop, run here (the CPU's fast_fn) ----
+/*  3002ce68  ldmcs r1!, {r3, r4, ip, lr}   stmcs r0!, {...}   ldmcs r1!, {...}   stmcs r0!, {...}
+              subscs r2, r2, #32   bcs 3002ce68
+    Entered with C set (the subs before it). Whole rounds (LDM 6 cycles, STM 5, SUBS 1, the bcs taken 3 or not 1) while
+    the slice's cycles cover them, both pointers word aligned and their 32 bytes in one page each, mapped (the
+    destination for reads and writes to the same memory), no interrupt waiting. GH_NOCOPY=1: never */
+static const uint32_t s_copy_code[] = { 0x28b15018, 0x28a05018, 0x28b15018, 0x28a05018, 0x22522020, 0x2afffff9 };
+#define COPY_PC 0x3002ce68u
+
+static uint32_t s_copy_rounds;
+static int copy_run(arm7_t *c)
+{
+	uint32_t *r = c->r;
+	if (c->pending_interrupt || c->idle_skip || !(c->cpsr & 0x20000000u) || ((r[0] | r[1]) & 3) ||
+	    (c->hook_eat && c->hook_pc - COPY_PC < sizeof(s_copy_code)))
+		return 0;
+	for (unsigned i = 0; i < sizeof(s_copy_code) / 4; i++) {
+		const uint8_t *p = arm7_host_rd(c, COPY_PC + 4 * i);
+		uint32_t w;
+		if (!p)
+			return 0;
+		memcpy(&w, p, 4);
+		if (w != s_copy_code[i])
+			return 0;
+	}
+	uint32_t r0 = r[0], r1 = r[1], r2 = r[2], cpsr = c->cpsr, pc = COPY_PC, n = 0, v[4];
+	int32_t ic = c->icount;
+	for (;;) {
+		if ((r0 & 0x3ff) > 0x400 - 32 || (r1 & 0x3ff) > 0x400 - 32)
+			break;
+		const uint8_t *s = arm7_host_rd(c, r1);
+		uint8_t *d = arm7_host_rw(c, r0);
+		if (!s || !d)
+			break;
+		// rounds in these pages: up to the loop's end (r2 / 32 + 1) and the cycles (each round's bcs starts at ic - 23)
+		uint32_t k = (0x400 - (r0 & 0x3ff)) / 32;
+		const uint32_t ks = (0x400 - (r1 & 0x3ff)) / 32, kl = r2 / 32 + 1;
+		k = ks < k ? ks : k;
+		k = kl < k ? kl : k;
+		const uint32_t kc = ic > 23 ? (uint32_t)(ic - 24) / 26 + 1 : 0;
+		k = kc < k ? kc : k;
+		if (!k)
+			break;
+		for (uint32_t i = 0; i < 2 * k; i++) {   // (16 bytes loaded, then stored: as the LDM / STM pairs)
+			memcpy(v, s + 16 * i, 16);
+			memcpy(d + 16 * i, v, 16);
+		}
+		r0 += 32 * k;
+		r1 += 32 * k;
+		const uint32_t o = r2 - 32 * (k - 1), res = o - 32;   // (the last round's subs)
+		r2 = res;
+		cpsr = (cpsr & 0x0fffffffu) | (res & 0x80000000u) | (res ? 0 : 0x40000000u) | (o >= 32 ? 0x20000000u : 0) |
+		       (((o ^ 32u) & (o ^ res)) >> 31 << 28);
+		n += k;
+		if (o < 32) {   // (the loop's end: the bcs not taken)
+			ic -= (int32_t)(26 * k - 2);
+			pc = COPY_PC + 24;
+			break;
+		}
+		ic -= (int32_t)(26 * k);
+	}
+	if (!n)
+		return 0;
+	memcpy(&r[3], v, 8);   // (r3, r4: the last words loaded)
+	r[12] = v[2];
+	r[14] = v[3];
+	r[0] = r0;
+	r[1] = r1;
+	r[2] = r2;
+	r[15] = pc;
+	c->cpsr = cpsr;
+	c->icount = ic;
+	s_copy_rounds += n;
+	return 1;
+}
+
+// ---- BnB Arcade's memset main loop, run here (the CPU's fast_fn with the fade) ----
+/*  3001d24c  stmcs r0!, {r2, r3, ip, lr}   stmcs r0!, {...}   subscs r1, r1, #32   bcs 3001d24c
+    Entered with C set (the subs before it). Whole rounds (STM 5 cycles, SUBS 1, the bcs taken 3 or not 1) as copy_run
+    does. GH_NOSET=1: never */
+static const uint32_t s_set_code[] = { 0x28a0500c, 0x28a0500c, 0x22511020, 0x2afffffb };
+#define SET_PC 0x3001d24cu
+
+static uint32_t s_set_rounds;
+static int set_run(arm7_t *c)
+{
+	uint32_t *r = c->r;
+	if (c->pending_interrupt || c->idle_skip || !(c->cpsr & 0x20000000u) || (r[0] & 3) ||
+	    (c->hook_eat && c->hook_pc - SET_PC < sizeof(s_set_code)))
+		return 0;
+	for (unsigned i = 0; i < sizeof(s_set_code) / 4; i++) {
+		const uint8_t *p = arm7_host_rd(c, SET_PC + 4 * i);
+		uint32_t w;
+		if (!p)
+			return 0;
+		memcpy(&w, p, 4);
+		if (w != s_set_code[i])
+			return 0;
+	}
+	const uint32_t v[4] = { r[2], r[3], r[12], r[14] };
+	uint32_t r0 = r[0], r1 = r[1], cpsr = c->cpsr, pc = SET_PC, n = 0;
+	int32_t ic = c->icount;
+	for (;;) {
+		if ((r0 & 0x3ff) > 0x400 - 32)
+			break;
+		uint8_t *d = arm7_host_rw(c, r0);
+		if (!d)
+			break;
+		// rounds in this page: up to the loop's end (r1 / 32 + 1) and the cycles (each round's bcs starts at ic - 11)
+		uint32_t k = (0x400 - (r0 & 0x3ff)) / 32;
+		const uint32_t kl = r1 / 32 + 1;
+		k = kl < k ? kl : k;
+		const uint32_t kc = ic > 11 ? (uint32_t)(ic - 12) / 14 + 1 : 0;
+		k = kc < k ? kc : k;
+		if (!k)
+			break;
+		for (uint32_t i = 0; i < 2 * k; i++)
+			memcpy(d + 16 * i, v, 16);
+		r0 += 32 * k;
+		const uint32_t o = r1 - 32 * (k - 1), res = o - 32;   // (the last round's subs)
+		r1 = res;
+		cpsr = (cpsr & 0x0fffffffu) | (res & 0x80000000u) | (res ? 0 : 0x40000000u) | (o >= 32 ? 0x20000000u : 0) |
+		       (((o ^ 32u) & (o ^ res)) >> 31 << 28);
+		n += k;
+		if (o < 32) {   // (the loop's end: the bcs not taken)
+			ic -= (int32_t)(14 * k - 2);
+			pc = SET_PC + 16;
+			break;
+		}
+		ic -= (int32_t)(14 * k);
+	}
+	if (!n)
+		return 0;
+	r[0] = r0;
+	r[1] = r1;
+	r[15] = pc;
+	c->cpsr = cpsr;
+	c->icount = ic;
+	s_set_rounds += n;
+	return 1;
+}
+
+static int bb_fast(arm7_t *c)
+{
+	return c->r[15] == SET_PC ? set_run(c) : fade_run(c);
+}
+
 // ---- the main CPU's bus (physical addresses) ----
 static uint32_t speedup_r(void)
 {
@@ -360,7 +638,14 @@ static void vblank_capture(void)
 	rbx_video_wait_slot();
 	const unsigned slot = rbx_video_post_seq() & 1;
 	uint16_t *d = s_snap + (size_t)slot * VIS_W * VIS_H;
-	if (!s_soc.show_valid) {
+	s_snap_src[slot] = d;
+	s_snap_pitch[slot] = VIS_W;
+	if (s_soc.show_valid && s_soc.show_w >= VIS_W && s_soc.show_h >= VIS_H) {
+		// (the shown buffer is not written for three VBLANKs: read in place)
+		s_snap_src[slot] = s_soc.fb_show;
+		s_snap_pitch[slot] = S3C2410_FB_W;
+		s_snap_565[slot] = s_soc.show_565;
+	} else if (!s_soc.show_valid) {
 		memset(d, 0, (size_t)VIS_W * VIS_H * 2);
 		s_snap_565[slot] = 1;
 	} else {
@@ -389,15 +674,16 @@ static uint32_t (*s_lut_fn)(int r, int g, int b);
 static void gh_render(void)
 {
 	const unsigned slot = rbx_video_render_seq() & 1;
-	const uint16_t *snap = s_snap + (size_t)slot * VIS_W * VIS_H;
+	const uint16_t *snap = s_snap_src[slot];
+	const int pitch = s_snap_pitch[slot];
 	const int frm565 = s_snap_565[slot];
-	if (!rbx_video.out)
+	if (!rbx_video.out || !snap)
 		return;
 	const int native = rbx_video.out_bpp == 2 && rbx_video.out_color(0xff, 0, 0) == 0xf800 &&
 	                   rbx_video.out_color(0, 0xff, 0) == 0x07e0 && rbx_video.out_color(0, 0, 0xff) == 0x001f &&
 	                   rbx_video.out_color(0x84, 0x82, 0x21) == 0x8404;
 	for (int y = 0; y < VIS_H; y++) {
-		const uint16_t *s = snap + y * VIS_W;
+		const uint16_t *s = snap + y * pitch;
 		uint8_t *o = (uint8_t *)rbx_video.out + (size_t)y * rbx_video.out_pitch;
 		if (frm565 && native) {
 			memcpy(o, s, VIS_W * 2);
@@ -493,6 +779,10 @@ static int gh_init(const rbx_game *g)
 	s_arm = (arm7_t *)calloc(1, sizeof(arm7_t));
 	s_sdram = (uint8_t *)calloc(1, SDRAM_SIZE);
 	s_snap = (uint16_t *)calloc(2 * VIS_W * VIS_H, 2);
+	for (int k = 0; k < 2; k++) {
+		s_snap_src[k] = s_snap ? s_snap + (size_t)k * VIS_W * VIS_H : NULL;
+		s_snap_pitch[k] = VIS_W;
+	}
 	if (!s_arm || !s_sdram || !s_snap || s3c2410_init(&s_soc, NULL, SOC_CLOCK)) {
 		rbx_fail("%s: out of memory", g->set);
 		gh_exit();
@@ -507,6 +797,14 @@ static int gh_init(const rbx_game *g)
 	s_arm->jit = 1;       // (ReBOX: the SDRAM's code translated on ARM hosts, its pages' writes watched: arm7_mmu.inc)
 	s_arm->copro_id = 0x41059000u;   // (ARM_COPRO_ID_MFR_ARM | ARM_COPRO_ID_ARCH_V5TE | ARM_COPRO_ID_PART_GENERICARM9)
 	s_arm->idle_skip = getenv("GH_IDLE") != NULL;
+	if (!strcmp(init, "bballoon") && (!getenv("GH_NOFADE") || !getenv("GH_NOSET"))) {
+		s_arm->fast_pc = getenv("GH_NOFADE") ? SET_PC : FADE_PC;
+		s_arm->fast_pc2 = getenv("GH_NOSET") ? FADE_PC : SET_PC;
+		s_arm->fast_fn = bb_fast;
+	} else if (!strcmp(init, "hapytour") && !getenv("GH_NOCOPY")) {
+		s_arm->fast_pc = s_arm->fast_pc2 = COPY_PC;
+		s_arm->fast_fn = copy_run;
+	}
 	s_arm->read32 = bus_r32;
 	s_arm->read16 = bus_r16;
 	s_arm->read8 = bus_r8;
@@ -562,6 +860,7 @@ static int gh_init(const rbx_game *g)
 	rbx_prof_name(RBX_PA_DRV, s_pa_names, GH_PA_END - RBX_PA_DRV);
 	s_qq_w = s_qq_r = 0;
 	s_qq_n = s_qq_lines = 0;
+	rbx_aux_set_by_render(1);   // (CPU2 on the Vita, beside the light render thread: CPU1 has the sound output)
 	rbx_aux_set_job(qq_job);
 	// (a job every 8 lines, ~0.5 ms apart: the worker looks for the next one this long before sleeping, a sleep's
 	// wake-up being ~0.1 ms on the Vita — the device's frames that waited ~7 ms for it with ~4 ms of its work a frame)
@@ -576,7 +875,7 @@ static void gh_exit(void)
 	rbx_aux_set_job(NULL);
 	i2cmem_nv_save(&s_eeprom);
 	if (getenv("GH_STAT"))
-		rbx_log("ghosteo: %llu speedup spins, %u MMU flushes, %u idle skips, %lld cycles", (unsigned long long)s_spins, s_arm ? (unsigned)s_arm->mmu_gen : 0u, s_arm ? (unsigned)s_arm->idle_hits : 0u, s_arm ? (long long)s_arm->total_cycles : 0LL);
+		rbx_log("ghosteo: %u fade pixels (%u calls), %u copy rounds, %u set rounds, %llu speedup spins, %u MMU flushes, %u idle skips, %lld cycles", s_fade_px, s_fade_calls, s_copy_rounds, s_set_rounds, (unsigned long long)s_spins, s_arm ? (unsigned)s_arm->mmu_gen : 0u, s_arm ? (unsigned)s_arm->idle_hits : 0u, s_arm ? (long long)s_arm->total_cycles : 0LL);
 	if (s_arm)
 		arm7_exit(s_arm);
 	s3c2410_exit(&s_soc);
@@ -589,15 +888,17 @@ static void gh_exit(void)
 	s_arm = NULL;
 	s_sdram = NULL;
 	s_snap = NULL;
+	s_snap_src[0] = s_snap_src[1] = NULL;
 }
 
-// once a second (on the Vita; GH_STAT elsewhere): the CPU's ways out of the translated code, for the device's log
+// every 300 frames (on the Vita; GH_STAT elsewhere): the CPU's ways out of the translated code, for the device's log
 static void stat_line(void)
 {
 	static int on = -1;
 	static unsigned frames;
 	static uint64_t spins0;
 	static uint32_t gen0;
+	static int64_t cyc0;
 	if (on < 0) {
 #ifdef __vita__
 		on = 1;
@@ -605,7 +906,7 @@ static void stat_line(void)
 		on = getenv("GH_STAT") != NULL;
 #endif
 	}
-	if (!on || ++frames < 60)
+	if (!on || ++frames < 300)
 		return;
 	frames = 0;
 	uint32_t builds, us;
@@ -613,9 +914,11 @@ static void stat_line(void)
 	uint32_t n[A7C_N];
 	memcpy(n, arm7_count, sizeof(n));
 	memset(arm7_count, 0, sizeof(arm7_count));
-	rbx_log("ghosteo 60f: disp %u noblk %u notrun %u interp %u jinterp %u slow %u (no page %u) walk %u drop %u builds %u (%u us) spins %u flush %u qs %u us (frame max %u)",
-	        n[A7C_DISP], n[A7C_NOBLK], n[A7C_NOTRUN], n[A7C_INTERP], n[A7C_JINTERP], n[A7C_SLOW], n[A7C_NOPAGE], n[A7C_WALK],
-	        n[A7C_DROP], builds, us, (unsigned)(s_spins - spins0), (unsigned)(s_arm->mmu_gen - gen0), s_qq_us, s_qq_max);
+	rbx_log("ghosteo 300f: cycles %lld disp %u noblk %u notrun %u interp %u jinterp %u ind %u (none %u) slow %u (no page %u) walk %u drop %u builds %u (%u us) spins %u flush %u qs %u us (frame max %u)",
+	        (long long)(s_arm->total_cycles - cyc0), n[A7C_DISP], n[A7C_NOBLK], n[A7C_NOTRUN], n[A7C_INTERP], n[A7C_JINTERP],
+	        n[A7C_IND], n[A7C_INDNO], n[A7C_SLOW], n[A7C_NOPAGE], n[A7C_WALK], n[A7C_DROP], builds, us,
+	        (unsigned)(s_spins - spins0), (unsigned)(s_arm->mmu_gen - gen0), s_qq_us, s_qq_max);
+	cyc0 = s_arm->total_cycles;
 	s_qq_us = s_qq_prev = s_qq_max = 0;
 	spins0 = s_spins;
 	gen0 = s_arm->mmu_gen;

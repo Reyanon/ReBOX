@@ -1,0 +1,66 @@
+{
+"name":"Fuuki",
+"order":100,
+"games":[
+{
+"rompath":"/roms/asurabld.zip",
+"title":"Asura Blade - Sword of Dynasty (Japan)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"1998",
+"genre":"Fighter",
+"marquee":"/marquee/asurabld.png",
+"snap":"/snap/asurabld.png",
+"video":"/video/asurabld.mp4",
+"description":null
+},
+{
+"rompath":"/roms/asurabusjr.zip",
+"title":"Asura Buster - Eternal Warriors (Japan) (ARCADIA review build)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"2000",
+"genre":"Fighter",
+"marquee":"/marquee/asurabusjr.png",
+"snap":"/snap/asurabusjr.png",
+"video":"/video/asurabusjr.mp4",
+"description":null
+},
+{
+"rompath":"/roms/asurabusj.zip",
+"title":"Asura Buster - Eternal Warriors (Japan, set 1)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"2000",
+"genre":"Fighter",
+"marquee":"/marquee/asurabusj.png",
+"snap":"/snap/asurabusj.png",
+"video":"/video/asurabusj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/asurabusja.zip",
+"title":"Asura Buster - Eternal Warriors (Japan, set 2)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"2000",
+"genre":"Fighter",
+"marquee":"/marquee/asurabusja.png",
+"snap":"/snap/asurabusja.png",
+"video":"/video/asurabusja.mp4",
+"description":null
+},
+{
+"rompath":"/roms/asurabus.zip",
+"title":"Asura Buster - Eternal Warriors (USA)",
+"board":"Fuuki",
+"publisher":"Fuuki",
+"year":"2001",
+"genre":"Fighter",
+"marquee":"/marquee/asurabus.png",
+"snap":"/snap/asurabus.png",
+"video":"/video/asurabus.mp4",
+"description":null
+}
+]
+}

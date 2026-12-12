@@ -7,9 +7,11 @@
 // right-click menus.
 
 use crate::art::{self, ArtDirs, ArtStats, Kind};
+use crate::collection;
 use crate::config::{self, Config};
 use crate::engine::{self, FixStats, Options, Progress, Scan, Status};
 use crate::romlist::{self, Loaded, Newer, RomList};
+use crate::meta;
 use crate::update;
 use eframe::egui;
 use egui_extras::{Column, TableBuilder};
@@ -76,20 +78,25 @@ const OPEN_ICON: &str = "\u{1f5c1}";
 #[derive(Clone, PartialEq)]
 struct ItemsKey {
     gen: u64,
+    /// The Art column's version (its sort).
+    art: u64,
     search: String,
     shown: Vec<Status>,
     sys: Option<String>,
+    genres: Vec<String>,
     sort: (String, bool),
 }
 
 /// The sets table's sortable columns: (config name, header).
-const SET_COLS: [(&str, &str); 7] = [
+const SET_COLS: [(&str, &str); 9] = [
     ("set", "Set"),
     ("title", "Title"),
     ("maker", "Manufacturer"),
     ("board", "Board"),
     ("parent", "Parent"),
     ("files", "Files"),
+    ("rating", "Rating"),
+    ("art", "Art"),
     ("status", "Status"),
 ];
 
@@ -183,15 +190,30 @@ struct App {
     scan_opts: Option<Options>,
     fixstats: Option<FixStats>,
     shown: HashSet<Status>,
+    /// The genres the set table is filtered to (empty: all).
+    genres: HashSet<String>,
     search: String,
     selected: Option<Item>,
     /// The rows picked in the table (click, Ctrl+click, Shift+click, Ctrl+A):
     /// Space ticks / clears them, Enter writes them.
     picked: HashSet<Item>,
+    /// The selected and picked sets by name while a copy runs (its scan replaces the rows), selected again when
+    /// it ends.
+    keep_sel: Option<(Option<String>, Vec<String>)>,
+    /// The folders and options of the open collection as saved (the title's "*" when they differ).
+    col_saved_setup: Option<collection::Setup>,
+    /// Scan once the ROM list is loaded and nothing runs (a collection opened).
+    scan_on_list: bool,
     /// Sets ticked in the table or by system: "Copy" writes only these.
     checked: HashSet<String>,
+    /// The collection file open (the ticked sets saved under a name), and its ticks as saved: the title shows
+    /// a "*" while they differ.
+    col_file: Option<PathBuf>,
+    col_saved: HashSet<String>,
     /// The ticks changed since they were saved.
     checked_dirty: bool,
+    /// A rating changed since it was saved.
+    ratings_dirty: bool,
     /// The systems of the list: (name, indices into the list's games).
     groups: Vec<(String, Vec<usize>)>,
     /// A set's index in the list's games.
@@ -234,6 +256,13 @@ struct App {
     frame: u64,
     /// Bumped when the scan changes (the sorted rows are rebuilt).
     data_gen: u64,
+    /// Bumped when pictures may have come or gone (a fetch, a new list): the Art column is made again.
+    art_gen: u64,
+    /// The Art column of each set (key: data_gen, art_gen, target and art folders): per kind (snap, box art,
+    /// marquee) 2 in the art folder, 1 to fetch (libretro-thumbnails has it), 0 none.
+    art_marks: Option<((u64, u64, String), HashMap<String, [u8; 3]>)>,
+    /// Bumped each time the Art column is made again.
+    art_ver: u64,
     /// The filtered, sorted rows and what they were made from.
     items_cache: Option<(ItemsKey, Arc<Vec<Item>>)>,
     /// Do not write config.json (test hooks).
@@ -315,6 +344,97 @@ fn brand(ui: &mut egui::Ui, rest: &str, size: f32) {
 }
 
 /// A section title in the boxes.
+/// The star color of the ratings.
+const STAR: egui::Color32 = egui::Color32::from_rgb(0xf5, 0xc5, 0x18);
+
+/// One star in `r`, filled from the left to `frac` (0 to 1) in `fill`, the rest in `empty`.
+fn paint_star(p: &egui::Painter, r: egui::Rect, frac: f32, fill: egui::Color32, empty: egui::Color32) {
+    let c = r.center();
+    let ro = r.width().min(r.height()) * 0.5;
+    let ri = ro * 0.45;
+    let pts: Vec<egui::Pos2> = (0..10)
+        .map(|k| {
+            let a = -std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 5.0;
+            let rad = if k % 2 == 0 { ro } else { ri };
+            c + egui::vec2(a.cos(), a.sin()) * rad
+        })
+        .collect();
+    // (a fan from the center: the star is concave, the fan's triangles are not)
+    let mesh = |col: egui::Color32| {
+        let mut m = egui::Mesh::default();
+        m.colored_vertex(c, col);
+        for q in &pts {
+            m.colored_vertex(*q, col);
+        }
+        for k in 0..10u32 {
+            m.add_triangle(0, 1 + k, 1 + (k + 1) % 10);
+        }
+        egui::Shape::mesh(m)
+    };
+    p.add(mesh(empty));
+    if frac > 0.0 {
+        let mut clip = r;
+        clip.max.x = r.left() + r.width() * frac.min(1.0);
+        p.with_clip_rect(clip.intersect(p.clip_rect())).add(mesh(fill));
+    }
+}
+
+/// Five stars showing `half` (half stars, 0 to 10). Pointing at them previews a rating in half stars (the left
+/// or right half of a star); a click returns it, a right click returns 0 (no rating of the user's).
+fn stars(ui: &mut egui::Ui, half: u8, size: f32) -> Option<u8> {
+    let gap = size * 0.15;
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(size * 5.0 + gap * 4.0, size), egui::Sense::click());
+    let point = resp.hover_pos().map(|p| {
+        let x = (p.x - rect.left()).max(0.0);
+        let i = (x / (size + gap)).floor().min(4.0);
+        let fx = (x - i * (size + gap)) / size;
+        i as u8 * 2 + if fx <= 0.5 { 1 } else { 2 }
+    });
+    let shown = point.unwrap_or(half);
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        let fill = if point.is_some() { egui::Color32::from_rgb(0xff, 0xdc, 0x5a) } else { STAR };
+        let empty = egui::Color32::from_gray(70);
+        for i in 0..5u8 {
+            let r = egui::Rect::from_min_size(
+                rect.min + egui::vec2(i as f32 * (size + gap), 0.0),
+                egui::vec2(size, size),
+            );
+            let frac = (shown as f32 - i as f32 * 2.0).clamp(0.0, 2.0) / 2.0;
+            paint_star(p, r, frac, fill, empty);
+        }
+    }
+    if resp.secondary_clicked() {
+        return Some(0);
+    }
+    if resp.clicked() { point } else { None }
+}
+
+/// The Art column's cell: S (snap), B (box art), M (marquee), bright when in the art folder, dim when it can be
+/// fetched, blank when there is none.
+fn art_marks_cell(ui: &mut egui::Ui, m: [u8; 3]) {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(42.0, ui.available_height()), egui::Sense::hover());
+    let p = ui.painter();
+    let font = egui::FontId::monospace(12.0);
+    for (i, ch) in ["S", "B", "M"].iter().enumerate() {
+        let col = match m[i] {
+            2 => FG,
+            1 => egui::Color32::from_gray(95),
+            _ => continue,
+        };
+        p.text(rect.left_center() + egui::vec2(i as f32 * 14.0 + 1.0, 0.0), egui::Align2::LEFT_CENTER, ch, font.clone(), col);
+    }
+    resp.on_hover_text({
+        let w = |x: u8| match x {
+            2 => "in the art folder",
+            1 => "to fetch",
+            _ => "none",
+        };
+        format!("snap: {}\nbox art: {}\nmarquee: {}", w(m[0]), w(m[1]), w(m[2]))
+    });
+}
+
 fn section(ui: &mut egui::Ui, t: &str) {
     ui.add_space(10.0);
     ui.label(egui::RichText::new(t).strong().size(14.0));
@@ -489,11 +609,18 @@ impl App {
             scan_opts: None,
             fixstats: None,
             shown: Status::ALL.into_iter().collect(),
+            genres: HashSet::new(),
             search: String::new(),
             selected: None,
             picked: HashSet::new(),
+            keep_sel: None,
+            scan_on_list: false,
+            col_saved_setup: None,
             checked,
+            col_file: None,
+            col_saved: HashSet::new(),
             checked_dirty: false,
+            ratings_dirty: false,
             groups: Vec::new(),
             game_ix: HashMap::new(),
             game_bytes: Vec::new(),
@@ -520,6 +647,9 @@ impl App {
             shot,
             frame: 0,
             data_gen: 0,
+            art_gen: 0,
+            art_marks: None,
+            art_ver: 0,
             items_cache: None,
         };
         theme(&cc.egui_ctx);
@@ -540,8 +670,192 @@ impl App {
             app.start("Loading the ROM list", ctx, |_, tx| {
                 let _ = tx.send(Job::List(romlist::load(None, false)));
             });
+            // The collection open when the tool closed, again (none on the first run or after "New collection":
+            // the window as on the first run).
+            if app.autotest.is_none() && !app.cfg.no_open_last_list {
+                if let Some(p) = app.cfg.open_collection.clone().filter(|p| p.is_file()) {
+                    app.col_open(p);
+                }
+            }
         }
         app
+    }
+
+    /// Opens a collection: its sets become the ticked ones.
+    fn col_open(&mut self, p: PathBuf) {
+        match collection::read(&p) {
+            Ok(c) => {
+                if let Some(su) = c.setup {
+                    self.apply_setup(su);
+                }
+                self.checked = c.sets.into_iter().collect();
+                self.col_saved = self.checked.clone();
+                self.col_saved_setup = Some(self.current_setup());
+                self.scan_on_list = true;
+                self.checked_dirty = true;
+                self.message = format!("Collection {}: {} sets ticked.", collection::name(&p), self.checked.len());
+                self.col_recent(p.clone());
+                self.cfg.open_collection = Some(p.clone());
+                self.col_file = Some(p);
+            }
+            Err(e) => {
+                self.message = e;
+                self.cfg.recent_lists.retain(|q| q != &p);
+                self.checked_dirty = true;
+            }
+        }
+    }
+
+    /// Saves the ticked sets as a collection: to its file, or (`ask`, or none open) to a file picked.
+    fn col_save(&mut self, ask: bool) {
+        let p = match (&self.col_file, ask) {
+            (Some(p), false) => p.clone(),
+            _ => {
+                let mut d = rfd::FileDialog::new()
+                    .set_title("Save the ticked sets as a collection")
+                    .add_filter("ReBOX collection", &[collection::EXT]);
+                d = match &self.col_file {
+                    Some(f) => d
+                        .set_directory(f.parent().unwrap_or(Path::new(".")))
+                        .set_file_name(f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+                    None => d.set_file_name(format!("my sets.{}", collection::EXT)),
+                };
+                let Some(p) = d.save_file() else { return };
+                p
+            }
+        };
+        let mut sets: Vec<String> = self.checked.iter().cloned().collect();
+        sets.sort();
+        let su = self.current_setup();
+        match collection::write(&p, &sets, &su) {
+            Ok(()) => {
+                self.col_saved = self.checked.clone();
+                self.col_saved_setup = Some(su);
+                self.message = format!("Collection {} saved: {} sets.", collection::name(&p), sets.len());
+                self.col_recent(p.clone());
+                self.cfg.open_collection = Some(p.clone());
+                self.col_file = Some(p);
+            }
+            Err(e) => self.message = e,
+        }
+    }
+
+    /// The folders and options as a collection saves them.
+    fn current_setup(&self) -> collection::Setup {
+        let c = &self.cfg;
+        let dirs = self.art_dirs();
+        collection::Setup {
+            sources: c.sources.clone(),
+            target: self.target(),
+            snap_dir: dirs.custom(Kind::Snap).map(Path::to_path_buf),
+            boxart_dir: dirs.custom(Kind::Boxart).map(Path::to_path_buf),
+            marquee_dir: dirs.custom(Kind::Marquee).map(Path::to_path_buf),
+            art_snap: c.art_snap,
+            art_boxart: c.art_boxart,
+            art_marquee: c.art_marquee,
+            art_off: c.art_off,
+            no_clones: c.no_clones,
+            partial: c.partial,
+            verify: c.verify,
+        }
+    }
+
+    /// Takes a collection's folders and options.
+    fn apply_setup(&mut self, su: collection::Setup) {
+        let text = |p: &Option<PathBuf>| p.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+        self.target_text = text(&su.target);
+        self.art_text = [text(&su.snap_dir), text(&su.boxart_dir), text(&su.marquee_dir)];
+        let c = &mut self.cfg;
+        c.sources = su.sources;
+        c.art_snap = su.art_snap;
+        c.art_boxart = su.art_boxart;
+        c.art_marquee = su.art_marquee;
+        c.art_off = su.art_off;
+        c.no_clones = su.no_clones;
+        c.partial = su.partial;
+        c.verify = su.verify;
+        self.scan = None;
+        self.scan_opts = None;
+        self.selected = None;
+        self.picked.clear();
+        self.data_gen += 1;
+        self.art_gen += 1;
+        self.save_config();
+    }
+
+    /// A new collection: no collection open and nothing ticked, as on the first run.
+    fn col_new(&mut self) {
+        self.col_saved_setup = None;
+        self.col_file = None;
+        self.cfg.open_collection = None;
+        self.checked.clear();
+        self.col_saved.clear();
+        self.checked_dirty = true;
+        self.message = "New collection: nothing ticked.".into();
+    }
+
+    /// Puts a collection first in the recent ones.
+    fn col_recent(&mut self, p: PathBuf) {
+        self.cfg.recent_lists.retain(|q| q != &p);
+        self.cfg.recent_lists.insert(0, p);
+        self.cfg.recent_lists.truncate(collection::RECENT);
+        self.checked_dirty = true;
+    }
+
+    /// The Collection menu: open, save, save as, the recent ones, open the latest at start.
+    fn col_menu(&mut self, ui: &mut egui::Ui) {
+        let idle = self.busy.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new("New collection"))
+            .on_hover_text("Clear the ticks and close the collection, as on the first run")
+            .clicked()
+        {
+            self.col_new();
+            ui.close();
+        }
+        if ui.add_enabled(idle, egui::Button::new("Open collection...")).clicked() {
+            if let Some(p) = rfd::FileDialog::new()
+                .set_title("Open a collection (ticks its sets)")
+                .add_filter("ReBOX collection", &[collection::EXT])
+                .pick_file()
+            {
+                self.col_open(p);
+            }
+            ui.close();
+        }
+        if ui.add_enabled(idle, egui::Button::new("Save collection")).on_hover_text("The ticked sets").clicked() {
+            self.col_save(false);
+            ui.close();
+        }
+        if ui.add_enabled(idle, egui::Button::new("Save collection as...")).clicked() {
+            self.col_save(true);
+            ui.close();
+        }
+        ui.separator();
+        ui.label(egui::RichText::new("Recent").color(DIM));
+        if self.cfg.recent_lists.is_empty() {
+            ui.label(egui::RichText::new("none yet").color(DIM));
+        }
+        let mut open = None;
+        for p in &self.cfg.recent_lists {
+            if ui
+                .add_enabled(idle, egui::Button::new(collection::name(p)))
+                .on_hover_text(p.display().to_string())
+                .clicked()
+            {
+                open = Some(p.clone());
+            }
+        }
+        if let Some(p) = open {
+            self.col_open(p);
+            ui.close();
+        }
+        ui.separator();
+        let mut at_start = !self.cfg.no_open_last_list;
+        if ui.checkbox(&mut at_start, "Open it again at start").changed() {
+            self.cfg.no_open_last_list = !at_start;
+            self.checked_dirty = true;
+        }
     }
 
     /// Runs `work` on a worker thread.
@@ -574,7 +888,6 @@ impl App {
             no_clones: self.cfg.no_clones,
             partial: self.cfg.partial,
             verify: self.cfg.verify,
-            remove_unknown: self.cfg.remove_unknown,
             jobs: 4,
         })
     }
@@ -582,6 +895,67 @@ impl App {
     /// The scan and the writing can start.
     fn ready(&self) -> bool {
         self.busy.is_none() && self.list.is_some() && self.options().is_some()
+    }
+
+    /// Makes the Art column's marks again when the scan, the pictures or the folders changed: one listing of
+    /// each art folder and lookups in the cached libretro-thumbnails index (no network).
+    fn refresh_art_marks(&mut self) {
+        let target = self.target();
+        let dirs = self.art_dirs();
+        let folders: Vec<Option<PathBuf>> = Kind::ALL.iter().map(|&k| dirs.dir(target.as_deref(), k)).collect();
+        let key = (self.data_gen, self.art_gen, format!("{folders:?}"));
+        if self.art_marks.as_ref().is_some_and(|(k, _)| *k == key) {
+            return;
+        }
+        let (Some(s), Some(list)) = (&self.scan, self.list.clone()) else {
+            self.art_marks = Some((key, HashMap::new()));
+            self.art_ver += 1;
+            return;
+        };
+        if self.art_index.is_none() {
+            self.art_index = Some(art::cached_index());
+        }
+        let idx = self.art_index.as_ref().and_then(|i| i.as_ref());
+        let have: Vec<HashSet<String>> = folders
+            .iter()
+            .map(|d| {
+                d.as_ref()
+                    .and_then(|d| std::fs::read_dir(d).ok())
+                    .map(|rd| {
+                        rd.filter_map(|e| e.ok())
+                            .filter_map(|e| {
+                                let n = e.file_name().to_string_lossy().to_lowercase();
+                                n.strip_suffix(".png").map(str::to_string)
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            })
+            .collect();
+        let mut m = HashMap::with_capacity(s.rows.len());
+        for r in &s.rows {
+            let g = self.game_ix.get(&r.name).map(|&i| &list.games[i]);
+            let parent = g.and_then(|g| self.game_ix.get(&g.parent)).map(|&i| &list.games[i]);
+            let mut v = [0u8; 3];
+            for k in Kind::ALL {
+                let i = k.index();
+                v[i] = if have[i].contains(&r.name.to_lowercase()) {
+                    2
+                } else if g.is_some_and(|g| idx.and_then(|x| x.matchers.get(&k)).is_some_and(|mt| mt.find(g, parent).is_some())) {
+                    1
+                } else {
+                    0
+                };
+            }
+            m.insert(r.name.clone(), v);
+        }
+        self.art_marks = Some((key, m));
+        self.art_ver += 1;
+    }
+
+    /// The Art column's marks of a set.
+    fn art_mark(&self, name: &str) -> [u8; 3] {
+        self.art_marks.as_ref().and_then(|(_, m)| m.get(name).copied()).unwrap_or([0; 3])
     }
 
     fn target(&self) -> Option<PathBuf> {
@@ -607,6 +981,7 @@ impl App {
         v.sort();
         self.cfg.checked = v;
         self.checked_dirty = false;
+        self.ratings_dirty = false;
         if !self.no_save {
             config::save(&self.cfg);
         }
@@ -639,6 +1014,35 @@ impl App {
             .iter()
             .filter_map(|n| self.game_ix.get(n))
             .fold((0, 0), |(n, b), &i| (n + 1, b + self.game_bytes[i]))
+    }
+
+    /// Whether a row passes the genre filter: with no genre chosen every
+    /// row passes; otherwise the row has to be in a chosen genre.
+    fn genre_ok(&self, r: &engine::SetRow) -> bool {
+        if self.genres.is_empty() {
+            return true;
+        }
+        r.genre.as_ref().is_some_and(|g| self.genres.contains(g))
+    }
+
+    /// The rating of a row in half stars: the user's rating if set, else the list's (bestgames.ini).
+    fn rating_of(&self, r: &engine::SetRow) -> u8 {
+        if let Some(s) = self.cfg.ratings.get(&r.name) {
+            return *s;
+        }
+        r.rating
+    }
+
+    /// Sets the user's rating of a set in half stars (clicking the stars in the details); 0 drops it (the
+    /// list's rating shows again).
+    fn set_rating(&mut self, name: String, half: u8) {
+        if half == 0 {
+            self.cfg.ratings.remove(&name);
+        } else {
+            self.cfg.ratings.insert(name, half.min(10));
+        }
+        self.ratings_dirty = true;
+        self.data_gen += 1; // (the Rating sort reads the ratings)
     }
 
     /// The sets of a system (only parents with No clones).
@@ -711,6 +1115,7 @@ impl App {
         self.list = Some(Arc::new(list));
         self.data_gen += 1;
         self.art_index = None;
+        self.art_gen += 1;
         self.clear_thumbs();
     }
 
@@ -828,6 +1233,11 @@ impl App {
                 && s.partial == o.partial
         });
         let prev = if fresh { self.scan.take() } else { None };
+        let name_of = |it: &Item| match (it, &self.scan.as_ref().or(prev.as_ref())) {
+            (Item::Set(i), Some(s)) => s.rows.get(*i).map(|r| r.name.clone()),
+            _ => None,
+        };
+        self.keep_sel = Some((self.selected.as_ref().and_then(name_of), self.picked.iter().filter_map(name_of).collect()));
         self.selected = None;
         self.picked.clear();
         self.message.clear();
@@ -978,6 +1388,7 @@ impl App {
                 self.message = format!("Scan took {:.1} s.", s.secs);
                 self.update_have(&s);
                 self.data_gen += 1;
+                self.art_gen += 1;
                 self.scan = Some(s);
                 self.scan_opts = Some(o);
             }
@@ -991,9 +1402,16 @@ impl App {
                 if let Some(a) = &a {
                     self.message = format!("{}  {}", self.message, art::summary(a));
                     self.art_index = None;
+                    self.art_gen += 1;
                 }
                 self.update_have(&s);
                 self.data_gen += 1;
+                // (the rows selected before the copy, again)
+                if let Some((sel, picked)) = self.keep_sel.take() {
+                    let ix = |n: &String| s.rows.iter().position(|r| &r.name == n).map(Item::Set);
+                    self.selected = sel.as_ref().and_then(ix);
+                    self.picked = picked.iter().filter_map(ix).collect();
+                }
                 self.scan = Some(s);
                 self.scan_opts = Some(o);
                 self.fixstats = Some(f);
@@ -1003,6 +1421,7 @@ impl App {
             Job::Art(Ok(a)) => {
                 self.message = art::summary(&a);
                 self.art_index = None;
+                self.art_gen += 1;
                 self.art_stats = Some(a);
             }
             Job::Art(Err(e)) => self.message = format!("Artwork: {e}"),
@@ -1040,11 +1459,18 @@ impl App {
     /// The table's rows, filtered and sorted (rebuilt only when the scan, the
     /// filter or the sort changes).
     fn items(&mut self) -> Arc<Vec<Item>> {
+        self.refresh_art_marks();
         let key = ItemsKey {
             gen: self.data_gen,
+            art: self.art_ver,
             search: self.search.clone(),
             shown: Status::ALL.into_iter().filter(|s| self.shown.contains(s)).collect(),
             sys: self.sys.clone(),
+            genres: {
+                let mut g: Vec<String> = self.genres.iter().cloned().collect();
+                g.sort();
+                g
+            },
             sort: (self.cfg.sort_col.clone(), self.cfg.sort_desc),
         };
         if let Some((k, v)) = &self.items_cache {
@@ -1073,6 +1499,7 @@ impl App {
                 self.shown.contains(&r.status())
                     && self.sys.as_ref().is_none_or(|t| &r.tab == t)
                     && (hit(&r.name, &r.title) || hit(&r.maker, &r.board))
+                    && self.genre_ok(r)
             })
             .map(|(i, _)| Item::Set(i))
             .collect();
@@ -1093,6 +1520,12 @@ impl App {
                 "board" => lower(&a.board).cmp(&lower(&b.board)),
                 "parent" => lower(&a.parent).cmp(&lower(&b.parent)),
                 "files" => a.files.cmp(&b.files),
+                "rating" => self.rating_of(a).cmp(&self.rating_of(b)),
+                "art" => {
+                    // (the pictures in the art folder count most, then the ones to fetch)
+                    let w = |m: [u8; 3]| m.iter().map(|&x| if x == 2 { 4 } else { x as u32 }).sum::<u32>();
+                    w(self.art_mark(&a.name)).cmp(&w(self.art_mark(&b.name)))
+                }
                 "status" => rank(a.status()).cmp(&rank(b.status())),
                 _ => lower(&a.tab).cmp(&lower(&b.tab)),
             };
@@ -1120,6 +1553,13 @@ impl App {
             }
             brand(ui, " ROM Copy", 15.0);
             ui.label(egui::RichText::new(env!("CARGO_PKG_VERSION")).color(DIM).size(12.0));
+            if let Some(f) = &self.col_file {
+                let changed = self.checked != self.col_saved
+                    || self.col_saved_setup.as_ref().is_some_and(|s| *s != self.current_setup());
+                let star = if changed { "*" } else { "" };
+                ui.label(egui::RichText::new(format!("\u{b7}  {}{star}", collection::name(f))).size(13.0))
+                    .on_hover_text(f.display().to_string());
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .add(egui::Button::new("About").frame(false))
@@ -1135,6 +1575,9 @@ impl App {
                 {
                     self.settings = true;
                 }
+                ui.menu_button("Collection", |ui| self.col_menu(ui))
+                    .response
+                    .on_hover_text("Save the ticked sets under a name, open them again");
             });
         });
     }
@@ -1407,7 +1850,6 @@ impl App {
                         row(ui, &mut self.cfg.no_clones, "No clones", "Parent sets only");
                         row(ui, &mut self.cfg.partial, "Partial", "Also write sets that stay incomplete, when they gain files");
                         row(ui, &mut self.cfg.verify, "Verify", "Unpack every written zip and check the CRCs");
-                        row(ui, &mut self.cfg.remove_unknown, "Remove unknown", "Delete the target's zips that are no ReBOX set (Copy all needed)");
                     });
                 });
 
@@ -1642,6 +2084,12 @@ impl App {
                     ui.label("This tool is part of ReBOX, under the ");
                     ui.hyperlink_to("GPL-3.0", "https://github.com/Reyanon/ReBOX/blob/main/LICENSE");
                     ui.label(". No ROMs are included or downloaded.");
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.label("Genres (catver.ini) and ratings (bestgames.ini): ");
+                    ui.hyperlink_to("progettoSNAPS", "https://www.progettosnaps.net/support/");
+                    ui.label(" by AntoPISA.");
                 });
                 ui.add_space(10.0);
                 ui.label(
@@ -1908,6 +2356,9 @@ impl App {
             ui.weak("The selected set's files and pictures show here after a scan.");
             return;
         };
+        // A rating set by clicking a star in the details, applied after the
+        // panel is drawn.
+        let mut pending_rating: Option<(String, u8)> = None;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -1924,6 +2375,7 @@ impl App {
                     Some(Item::Set(i)) => {
                         let Some(r) = s.rows.get(i) else { return };
                         let st = r.status();
+                        let rating = self.rating_of(r);
                         ui.horizontal_wrapped(|ui| {
                             ui.label(egui::RichText::new(&r.name).strong().size(15.0));
                             ui.label(&r.title);
@@ -1941,6 +2393,27 @@ impl App {
                             if !r.parent.is_empty() {
                                 row(ui, "Clone of", r.parent.clone());
                             }
+                            if let Some(g) = &r.genre {
+                                row(ui, "Genre", g.clone());
+                            }
+                            ui.label(egui::RichText::new("Rating").color(DIM));
+                            ui.horizontal(|ui| {
+                                if let Some(h) = stars(ui, rating, 16.0) {
+                                    pending_rating = Some((r.name.clone(), h));
+                                }
+                                let mine = self.cfg.ratings.contains_key(&r.name);
+                                let t = if rating == 0 {
+                                    "not rated".to_string()
+                                } else {
+                                    format!("{}  {}", meta::stars_text(rating), meta::band(rating))
+                                };
+                                ui.label(egui::RichText::new(t).color(DIM)).on_hover_text(if mine {
+                                    "Your rating (right click the stars: back to bestgames.ini's)"
+                                } else {
+                                    "bestgames.ini (progettoSNAPS); click the stars for your own"
+                                });
+                            });
+                            ui.end_row();
                             ui.label(egui::RichText::new("Zip").color(DIM));
                             let zip = r.dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                             ui.label(format!("{zip}  ({} files)", r.files))
@@ -1971,6 +2444,9 @@ impl App {
                     }
                 }
             });
+        if let Some((name, stars)) = pending_rating {
+            self.set_rating(name, stars);
+        }
     }
 
     /// The systems, drawn like the sets table: a tri-state box, the name
@@ -2197,6 +2673,53 @@ impl App {
                 self.shown = Status::ALL.into_iter().collect();
             }
         });
+        // The genre drop-down.
+        // (the genres of the list's sets, the most common first)
+        let mut gcounts: HashMap<&str, usize> = HashMap::new();
+        if let Some(s) = &self.scan {
+            for r in &s.rows {
+                if let Some(g) = &r.genre {
+                    *gcounts.entry(g.as_str()).or_insert(0) += 1;
+                }
+            }
+        }
+        let mut glist: Vec<(String, usize)> = gcounts.into_iter().map(|(g, n)| (g.to_string(), n)).collect();
+        glist.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        if glist.is_empty() {
+            return;
+        }
+        ui.horizontal(|ui| {
+            {
+                ui.label(egui::RichText::new("Genre").color(DIM));
+                let text = match self.genres.len() {
+                    0 => "All genres".to_string(),
+                    1 => self.genres.iter().next().cloned().unwrap_or_default(),
+                    n => format!("{n} genres"),
+                };
+                egui::ComboBox::from_id_salt("genre_pick")
+                    .selected_text(text)
+                    .width(160.0)
+                    .height(420.0)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show_ui(ui, |ui| {
+                        if ui.selectable_label(self.genres.is_empty(), "All genres").clicked() {
+                            self.genres.clear();
+                        }
+                        ui.separator();
+                        for (g, n) in &glist {
+                            let mut on = self.genres.contains(g);
+                            if ui.checkbox(&mut on, format!("{g}  ({n})")).changed() {
+                                if on {
+                                    self.genres.insert(g.clone());
+                                } else {
+                                    self.genres.remove(g);
+                                }
+                            }
+                        }
+                    });
+                ui.add_space(8.0);
+            }
+        });
     }
 
     /// Before the first scan: what to do.
@@ -2295,6 +2818,8 @@ impl App {
             .column(Column::initial(120.0).at_least(40.0).clip(true))
             .column(Column::initial(70.0).at_least(40.0).clip(true))
             .column(Column::initial(40.0).at_least(30.0))
+            .column(Column::initial(50.0).at_least(40.0))
+            .column(Column::initial(56.0).at_least(50.0))
             .column(Column::initial(170.0).at_least(80.0).clip(true))
             .header(HEAD_H, |mut h| {
                 h.col(|ui| {
@@ -2349,6 +2874,15 @@ impl App {
                                 ui.label(r.files.to_string());
                             });
                             row.col(|ui| {
+                                let h = self.rating_of(r);
+                                if h > 0 {
+                                    ui.label(meta::stars_text(h)).on_hover_text(meta::band(h));
+                                }
+                            });
+                            row.col(|ui| {
+                                art_marks_cell(ui, self.art_mark(&r.name));
+                            });
+                            row.col(|ui| {
                                 ui.colored_label(status_color(st), st.label());
                             });
                         }
@@ -2361,6 +2895,8 @@ impl App {
                             row.col(|ui| {
                                 ui.weak(p.display().to_string());
                             });
+                            row.col(|_| {});
+                            row.col(|_| {});
                             row.col(|_| {});
                             row.col(|_| {});
                             row.col(|_| {});
@@ -2720,6 +3256,11 @@ impl eframe::App for App {
         self.frame += 1;
         let ctx = ui.ctx().clone();
         self.poll(&ctx);
+        // (a collection opened: scan once the ROM list is there and nothing runs; no folders: nothing)
+        if self.scan_on_list && self.list.is_some() && self.busy.is_none() {
+            self.scan_on_list = false;
+            self.do_scan(&ctx);
+        }
         if let Some(t) = self.close_at {
             if Instant::now() >= t {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -2810,7 +3351,7 @@ impl eframe::App for App {
         if self.viewer.is_some() {
             self.viewer_box(&ctx);
         }
-        if self.checked_dirty {
+        if self.checked_dirty || self.ratings_dirty {
             self.save_config();
         }
         self.shot_step(&ctx);

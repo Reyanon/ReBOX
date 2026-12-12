@@ -11,6 +11,10 @@
 
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#define C355_NEON 1
+#endif
 
 #define COMBINE(p, d, m) (*(p) = (uint16_t)((*(p) & ~(m)) | ((d) & (m))))
 
@@ -43,6 +47,81 @@ void c355spr_free(c355spr_t *s)
 {
     free(s->bitmap);
     s->bitmap = NULL;
+    free(s->list);
+    s->list = NULL;
+    s->list_cap = s->list_n = 0;
+}
+
+int c355spr_list_init(c355spr_t *s, int cap)
+{
+    free(s->list);
+    s->list = (c355spr_tile *)malloc((size_t)cap * sizeof(c355spr_tile));
+    s->list_cap = s->list ? cap : 0;
+    s->list_n = 0;
+    return s->list ? 0 : -1;
+}
+
+/* the tile's rows y0..y1-1 (within its own) into the bitmap */
+static void raster_tile(c355spr_t *s, const c355spr_tile *t, int y0, int y1)
+{
+    const uint8_t *source_base = t->src;
+    const uint16_t bits = t->bits;
+    const int pribits = bits & 0xf000, pal = bits & 0x0fff;
+    const int dx = t->dx, dy = t->dy, x0 = t->x0, x1 = t->x1;
+    const uint8_t transpen = s->transpen;
+    int y_index = t->yi + (y0 - t->y0) * dy;
+#ifdef C355_NEON
+    /* the columns' source pixels are the same on every row: their indices once, then 8 pixels at a time by table
+       lookup in the row's 16 bytes (only when every index is inside the row, as the zoom arithmetic gives) */
+    const int n = x1 - x0;
+    if (n >= 8 && n <= 512) {
+        uint8_t ix[512];
+        int x_index = t->xib, ok = 1;
+        for (int k = 0; k < n; k++, x_index += dx) {
+            const int i = x_index >> 16;
+            ok &= (unsigned)i < 16u;
+            ix[k] = (uint8_t)i;
+        }
+        if (ok) {
+            const uint8x8_t tp = vdup_n_u8(transpen);
+            const uint16x8_t vpal = vdupq_n_u16((uint16_t)pal), k0fff = vdupq_n_u16(0x0fff),
+                vpri = vdupq_n_u16((uint16_t)pribits);
+            for (int y = y0; y < y1; y++, y_index += dy) {
+                const uint8_t *source = source_base + (y_index >> 16) * 16;
+                const uint8x16_t r = vld1q_u8(source);
+                uint8x8x2_t row;
+                row.val[0] = vget_low_u8(r);
+                row.val[1] = vget_high_u8(r);
+                uint16_t *dest = s->bitmap + (size_t)y * s->width + x0;
+                int k = 0;
+                for (; k + 8 <= n; k += 8) {
+                    const uint8x8_t px = vtbl2_u8(row, vld1_u8(ix + k));
+                    const uint16x8_t on = vreinterpretq_u16_s16(vmovl_s8(vreinterpret_s8_u8(vmvn_u8(vceq_u8(px, tp)))));
+                    const uint16x8_t v = vorrq_u16(vandq_u16(vaddq_u16(vmovl_u8(px), vpal), k0fff), vpri);
+                    vst1q_u16(dest + k, vbslq_u16(on, v, vld1q_u16(dest + k)));
+                }
+                for (; k < n; k++) {
+                    const uint8_t c = source[ix[k]];
+                    if (c != transpen)
+                        dest[k] = (uint16_t)(pribits | ((pal + c) & 0xfff));
+                }
+            }
+            return;
+        }
+    }
+#endif
+    for (int y = y0; y < y1; y++) {
+        const uint8_t *source = source_base + (y_index >> 16) * 16;
+        uint16_t *dest = s->bitmap + (size_t)y * s->width;
+        int x_index = t->xib;
+        for (int x = x0; x < x1; x++) {
+            const uint8_t c = source[x_index >> 16];
+            if (c != transpen)
+                dest[x] = (uint16_t)(pribits | ((pal + c) & 0xfff));
+            x_index += dx;
+        }
+        y_index += dy;
+    }
 }
 
 void c355spr_reset(c355spr_t *s)
@@ -119,6 +198,26 @@ void c355spr_zdrawgfxzoom(c355spr_t *s, const c355spr_rect *clip, uint32_t code,
         if (ex > clip->max_x + 1) ex = clip->max_x + 1;
         if (ey > clip->max_y + 1) ey = clip->max_y + 1;
 
+        if (s->list_on) {   /* (into the list: drawn later by rows) */
+            if (ex <= hpos || ey <= vpos)
+                return;
+            if (s->list_n >= s->list_cap) {
+                s->list_full = 1;
+                return;
+            }
+            c355spr_tile *t = &s->list[s->list_n++];
+            t->src = source_base;
+            t->xib = x_index_base;
+            t->dx = dx;
+            t->dy = dy;
+            t->yi = y_index;
+            t->x0 = (int16_t)hpos;
+            t->x1 = (int16_t)ex;
+            t->y0 = (int16_t)vpos;
+            t->y1 = (int16_t)ey;
+            t->bits = (uint16_t)(pribits | (pal & 0xfff));
+            return;
+        }
         if (ex > hpos) {
             for (int y = vpos; y < ey; y++) {
                 const uint8_t *source = source_base + (y_index >> 16) * 16;
@@ -266,6 +365,47 @@ void c355spr_build_list_and_render(c355spr_t *s, const c355spr_rect *cliprect)
     }
 }
 
+int c355spr_build_list(c355spr_t *s, const c355spr_rect *cliprect)
+{
+    s->list_n = 0;
+    s->list_full = 0;
+    if (s->list_cap) {
+        const uint16_t *ram = s->ram[s->buffer > 1 ? 1 : 0];
+        s->list_on = 1;
+        for (int i = 0; i < 256 && !s->list_full; i++) {
+            const uint16_t which = ram[0x2000 / 2 + i];
+            draw_single_sprite(s, ram, which & 0xff, cliprect);
+            if (which & 0x100) break;
+        }
+        s->list_on = 0;
+        if (!s->list_full)
+            return 1;
+    }
+    s->list_n = 0;
+    c355spr_build_list_and_render(s, cliprect);
+    return 0;
+}
+
+void c355spr_render_rows(c355spr_t *s, const c355spr_rect *clip, int y0, int y1)
+{
+    if (s->list_full || !s->list_cap)
+        return;
+    if (y0 < clip->min_y) y0 = clip->min_y;
+    if (y1 > clip->max_y + 1) y1 = clip->max_y + 1;
+    if (y0 >= y1)
+        return;
+    if (clip->min_x <= clip->max_x)
+        for (int y = y0; y < y1; y++)
+            memset(s->bitmap + (size_t)y * s->width + clip->min_x, 0xff,
+                   (size_t)(clip->max_x - clip->min_x + 1) * sizeof(uint16_t));
+    const c355spr_tile *t = s->list, *e = s->list + s->list_n;
+    for (; t < e; t++) {
+        const int a = t->y0 > y0 ? t->y0 : y0, b = t->y1 < y1 ? t->y1 : y1;
+        if (a < b)
+            raster_tile(s, t, a, b);
+    }
+}
+
 void c355spr_copy(c355spr_t *s, uint16_t *dest, int dest_pitch, uint8_t *destpri, int pri_pitch,
                   const c355spr_rect *clip, int pri)
 {
@@ -282,10 +422,16 @@ void c355spr_copy(c355spr_t *s, uint16_t *dest, int dest_pitch, uint8_t *destpri
                     d[x] = (uint16_t)(colbase + (v & 0xfff));
             }
         } else {
-            for (int x = clip->min_x; x <= clip->max_x; x++) {
+            for (int x = clip->min_x; x <= clip->max_x;) {
+                uint64_t q;   /* (four empty pixels at once: most of the bitmap) */
+                if (x + 3 <= clip->max_x && (memcpy(&q, src + x, 8), q == ~(uint64_t)0)) {
+                    x += 4;
+                    continue;
+                }
                 const uint16_t v = src[x];
                 if (v != 0xffff)
                     s->mix_cb(s->user, &d[x], &dp[x], colbase, (uint16_t)(v & 0xfff), (v >> 12) & 0xf, pri);
+                x++;
             }
         }
     }

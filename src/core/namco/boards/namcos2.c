@@ -24,6 +24,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#define NS2_NEON 1
+#endif
 
 #define VIS_W 288
 #define VIS_H 224
@@ -624,14 +628,53 @@ static int c68_idle(void)
 }
 
 // ---- drawing ----
-#define BANDS 8
+#define BANDS 14
 static int s_band_next, s_band_left, s_band_active, s_band_helpers;
 static int s_cx0, s_cx1, s_cy0, s_cy1;   // (the C116's window this frame, inclusive)
 static const int s_adj[4] = { 4, 2, 1, 0 };
 
 static inline uint16_t vword(const snap_t *sn, uint32_t w) { return rd16(sn->vram, (w & 0x7fff) * 2); }
 
-static void draw_c123(const snap_t *sn, const uint16_t *ctl, int i, int y, int x0, int x1, uint16_t *d, uint8_t *pri, int p)
+// a layer's tile row as last looked up (a band's, for each layer; the copy does not change while it is drawn): the
+// next lines of that tile row with the same scroll and window reuse its tiles, and skip it when every tile is
+// transparent in every row
+typedef struct {
+	int ok, any, n, tr, sx, x0, x1;
+	const uint8_t *msk[40], *src[40];   // (the tiles' mask and pixel bases, from the window's first column)
+} c123_row;
+
+// a whole row of a tile: the pixels whose mask bit is set (bit 7 the leftmost)
+static inline void c123_row8(uint16_t *d, uint8_t *pri, const uint8_t *src, uint8_t m, uint16_t cbase, int p)
+{
+#ifdef NS2_NEON
+	const uint16x8_t v = vaddq_u16(vmovl_u8(vld1_u8(src)), vdupq_n_u16(cbase));
+	if (m == 0xff) {
+		vst1q_u16(d, v);
+		vst1_u8(pri, vdup_n_u8((uint8_t)p));
+		return;
+	}
+	static const uint8_t bits[8] = { 0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01 };
+	const uint8x8_t mk = vtst_u8(vdup_n_u8(m), vld1_u8(bits));
+	const uint16x8_t mk16 = vreinterpretq_u16_s16(vmovl_s8(vreinterpret_s8_u8(mk)));
+	vst1q_u16(d, vbslq_u16(mk16, v, vld1q_u16(d)));
+	vst1_u8(pri, vbsl_u8(mk, vdup_n_u8((uint8_t)p), vld1_u8(pri)));
+#else
+	if (m == 0xff) {
+		for (int k = 0; k < 8; k++)
+			d[k] = (uint16_t)(cbase + src[k]);
+		memset(pri, p, 8);
+		return;
+	}
+	for (int k = 0; k < 8; k++)
+		if (m & (0x80 >> k)) {
+			d[k] = (uint16_t)(cbase + src[k]);
+			pri[k] = (uint8_t)p;
+		}
+#endif
+}
+
+static void draw_c123(const snap_t *sn, const uint16_t *ctl, int i, int y, int x0, int x1, uint16_t *d, uint8_t *pri, int p,
+                      c123_row *ec)
 {
 	const uint16_t cbase = (uint16_t)(0x1000 + (ctl[0x18 + i] & 7) * 0x100);
 	const int flip = (ctl[1] & 0x8000) != 0;
@@ -658,38 +701,68 @@ static void draw_c123(const snap_t *sn, const uint16_t *ctl, int i, int y, int x
 		wmask = 0x3ff;
 	}
 	const int row = (ty >> 3) * cols, fy = ty & 7;
-	for (int x = x0; x < x1;) {
-		const int tx = flip ? (sx - x) & wmask : i < 4 ? (x + sx) & wmask : x;
-		const uint16_t code = vword(sn, (uint32_t)(base + row + (tx >> 3)));
-		// TilemapCB: the tile's bits 15..11 from 13 12 11 15 14; the mask by the code itself
-		// (finalap2 / finalap3: bits 14..11 from 13 12 11 14, bit 15 dropped)
-		const uint32_t tile = rbx_wrap(s_fl_tile ? (uint32_t)((code & 0x07ff) | ((code & 0x3800) << 1) | ((code & 0x4000) >> 3))
-		                                         : (uint32_t)((code & 0x07ff) | ((code & 0x3800) << 2) | ((code & 0xc000) >> 3)), s_chr_count);
-		const uint8_t m = s_mask[rbx_wrap(code, s_mask_count) * 8 + (uint32_t)fy];
-		const uint8_t *src = s_chr + tile * 64 + (uint32_t)fy * 8;
-		if (flip) {   // (the tilemap's x going down: this tile's pixels from fx to 0)
+	const int fl_tile = s_fl_tile;
+	// TilemapCB: the tile's bits 15..11 from 13 12 11 15 14; the mask by the code itself
+	// (finalap2 / finalap3: bits 14..11 from 13 12 11 14, bit 15 dropped)
+#define C123_TILE(code) rbx_wrap(fl_tile ? (uint32_t)((code & 0x07ff) | ((code & 0x3800) << 1) | ((code & 0x4000) >> 3)) \
+                                         : (uint32_t)((code & 0x07ff) | ((code & 0x3800) << 2) | ((code & 0xc000) >> 3)), s_chr_count)
+	if (flip) {   // (the tilemap's x going down: each tile's pixels from fx to 0)
+		for (int x = x0; x < x1;) {
+			const int tx = (sx - x) & wmask;
+			const uint16_t code = vword(sn, (uint32_t)(base + row + (tx >> 3)));
+			const uint8_t m = s_mask[rbx_wrap(code, s_mask_count) * 8 + (uint32_t)fy];
 			int fx = tx & 7;
 			if (!m) {
 				x += fx + 1;
 				continue;
 			}
+			const uint8_t *src = s_chr + C123_TILE(code) * 64 + (uint32_t)fy * 8;
 			for (; fx >= 0 && x < x1; fx--, x++)
 				if (m & (0x80 >> fx)) {
 					d[x] = (uint16_t)(cbase + src[fx]);
 					pri[x] = (uint8_t)p;
 				}
-			continue;
 		}
-		int fx = tx & 7;
+		return;
+	}
+	// (not flipped: tx = x + sx for the scrolling layers, x for the fixed ones)
+	const int sxe = i < 4 ? sx : 0, tr = ty >> 3;
+	c123_row *e = &ec[i];
+	const int fx0 = (x0 + sxe) & 7;
+	if (!(e->ok && e->tr == tr && e->sx == sxe && e->x0 == x0 && e->x1 == x1)) {   // (the tile row's tiles, once)
+		const int n = x0 < x1 ? (fx0 + (x1 - 1 - x0)) / 8 + 1 : 0, c0 = (x0 + sxe) >> 3, cm = wmask >> 3;
+		const uint32_t rb = (uint32_t)(base + row);
+		uint64_t any = 0;
+		for (int j = 0; j < n; j++) {
+			const uint16_t code = vword(sn, rb + (uint32_t)((c0 + j) & cm));
+			const uint8_t *mt = s_mask + rbx_wrap(code, s_mask_count) * 8;
+			uint64_t q;
+			memcpy(&q, mt, 8);
+			any |= q;
+			e->msk[j] = mt;
+			e->src[j] = s_chr + C123_TILE(code) * 64;
+		}
+		e->ok = 1;
+		e->any = any != 0;
+		e->n = n;
+		e->tr = tr;
+		e->sx = sxe;
+		e->x0 = x0;
+		e->x1 = x1;
+	}
+#undef C123_TILE
+	if (!e->any)
+		return;
+	int x = x0, fx = fx0;
+	for (int j = 0; j < e->n; j++, fx = 0) {
+		const uint8_t m = e->msk[j][fy];
 		if (!m) {
 			x += 8 - fx;
 			continue;
 		}
-		if (m == 0xff && fx == 0 && x + 8 <= x1) {   // (an opaque row of the tile)
-			for (int k = 0; k < 8; k++) {
-				d[x + k] = (uint16_t)(cbase + src[k]);
-				pri[x + k] = (uint8_t)p;
-			}
+		const uint8_t *src = e->src[j] + (uint32_t)fy * 8;
+		if (fx == 0 && x + 8 <= x1) {   // (a whole row of the tile)
+			c123_row8(d + x, pri + x, src, m, cbase, p);
 			x += 8;
 			continue;
 		}
@@ -861,16 +934,24 @@ static void draw_road(const snap_t *sn, int y, int x0, int x1, uint16_t *d, uint
 	if (clip > 0)
 		numpixels -= clip;
 	const uint32_t row = (sourcey >> 4) * 64, fy = sourcey & 15;
+	const uint8_t *clut = s_clut;
+	uint32_t last = 0xffffffffu;   // (the 8-pixel group last looked up)
+	uint16_t w = 0;
+	int penb = 0;
 	while (numpixels-- > 0) {
 		const uint32_t sx = (sourcex >> 16) & 1023;
-		const uint16_t data = rd16(ram, (row + (sx >> 4)) * 2);
-		// 16x16 2bpp tiles from 0x10000: rows of two words, plane 0 in each word's high byte (the 68000's order)
-		const uint32_t tile = data & 0x3ff, fx = sx & 15;
-		const uint16_t w = rd16(ram, 0x10000 + (tile * 32 + fy * 2 + (fx >> 3)) * 2);
-		const int pix = (((w >> (15 - (fx & 7))) & 1) << 1) | ((w >> (7 - (fx & 7))) & 1);
-		int pen = 0xf00 + (data >> 10) * 4 + pix;
-		if (s_clut)
-			pen = (pen & ~0xff) | s_clut[pen & 0xff];
+		if (sx >> 3 != last) {
+			last = sx >> 3;
+			const uint16_t data = rd16(ram, (row + (sx >> 4)) * 2);
+			// 16x16 2bpp tiles from 0x10000: rows of two words, plane 0 in each word's high byte (the 68000's order)
+			w = rd16(ram, 0x10000 + ((data & 0x3ffu) * 32 + fy * 2 + ((sx >> 3) & 1)) * 2);
+			penb = 0xf00 + (data >> 10) * 4;
+		}
+		const uint32_t fx = sx & 7;
+		const int pix = (((w >> (15 - fx)) & 1) << 1) | ((w >> (7 - fx)) & 1);
+		int pen = penb + pix;
+		if (clut)
+			pen = (pen & ~0xff) | clut[pen & 0xff];
 		d[screenx] = (uint16_t)pen;
 		pri[screenx] = (uint8_t)p;
 		screenx++;
@@ -994,6 +1075,9 @@ static void run_band(int band)
 		return;
 	const int rozpri = (sn->gfx_ctrl & 0x7000) >> 12;
 	memset(s_pri + cy0 * VIS_W, 0, (size_t)(cy1 - cy0) * VIS_W);
+	c123_row ec[6];
+	for (int k = 0; k < 6; k++)
+		ec[k].ok = 0;
 	for (int y = cy0; y < cy1; y++) {
 		uint16_t *d = bm + y * pitch;
 		uint8_t *pri = s_pri + y * VIS_W;
@@ -1003,7 +1087,7 @@ static void run_band(int band)
 				for (int i = 0; i < 6; i++) {
 					const uint16_t c = ctl[0x10 + i];
 					if ((c & 7) == p && !(c & 8))
-						draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+						draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p, ec);
 				}
 			continue;
 		}
@@ -1015,23 +1099,26 @@ static void run_band(int band)
 					for (int i = 0; i < 6; i++) {
 						const uint16_t c = ctl[0x10 + i];
 						if ((c & 7) == p / 2 && !(c & 8))
-							draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+							draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p, ec);
 					}
 				c169roz_draw_line_p(&s_c169, lp, (const uint16_t *)sn->rozram, y, s_cx0, s_cx1 + 1, d, pri, p, (uint8_t)p);
 			}
 			continue;
 		}
 		if (s_fl || s_sg >= 2) {   // screen_update_finallap / luckywld: priorities 0-15, the tilemaps on the even ones, the road on all
+			c169roz_layer lp[2];
+			if (s_sg == 3)
+				c169roz_line_params(&s_c169, sn->c169ctl, (const uint16_t *)sn->c169ram, y, lp);
 			for (int p = 0; p < 16; p++) {
 				if (!(p & 1))
 					for (int i = 0; i < 6; i++) {
 						const uint16_t c = ctl[0x10 + i];
 						if ((c & 7) == p / 2 && !(c & 8))
-							draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+							draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p, ec);
 					}
 				draw_road(sn, y, s_cx0, s_cx1 + 1, d, pri, p);
 				if (s_sg == 3)
-					c169roz_draw_line(&s_c169, sn->c169ctl, (const uint16_t *)sn->c169ram, y, s_cx0, s_cx1 + 1, d, pri, p, (uint8_t)p);
+					c169roz_draw_line_p(&s_c169, lp, (const uint16_t *)sn->c169ram, y, s_cx0, s_cx1 + 1, d, pri, p, (uint8_t)p);
 			}
 			continue;
 		}
@@ -1039,17 +1126,14 @@ static void run_band(int band)
 			for (int i = 0; i < 6; i++) {
 				const uint16_t c = ctl[0x10 + i];
 				if ((c & 7) == p && !(c & 8))
-					draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p);
+					draw_c123(sn, ctl, i, y, s_cx0, s_cx1 + 1, d, pri, p, ec);
 			}
 			if (rozpri == p)
 				draw_roz(sn, y, s_cx0, s_cx1 + 1, d, pri, p);
 		}
 	}
-	if (s_sg) {   // the C355's bitmap (made before the bands) mixed in
-		const c355spr_rect clip = { s_cx0, s_cx1, cy0, cy1 - 1 };
-		c355spr_copy(&s_c355r, bm, pitch, s_pri, VIS_W, &clip, 0);
+	if (s_sg)   // (the C355's sprites: band_sprites, once the frame's tile list is built)
 		return;
-	}
 	if (s_mh)
 		draw_sprites_mh(sn, cy0, cy1);
 	else
@@ -1075,6 +1159,91 @@ static void run_band(int band)
 	}
 }
 
+// the C355 bitmap's pixel mixed in (sg_mix with colbase 0)
+static inline void sg_mix_px(uint16_t *d, uint8_t *dp, uint16_t v)
+{
+	const uint8_t sp = (uint8_t)(v >> 12);
+	const uint16_t c = v & 0xfff;
+	if (*dp <= sp && (c & 0xff) != 0xff) {
+		if (c == 0xffe)
+			*d |= 0x800;
+		else
+			*d = c;
+		*dp = sp;
+	}
+}
+
+// the C355's sprites of a band: its rows from the frame's tile list, then mixed in (c355spr_copy with sg_mix)
+static void band_sprites(int band)
+{
+	const int y0 = VIS_H * band / BANDS, y1 = VIS_H * (band + 1) / BANDS;
+	const int cy0 = s_cy0 > y0 ? s_cy0 : y0, cy1 = s_cy1 + 1 < y1 ? s_cy1 + 1 : y1;
+	if (s_cx0 > s_cx1 || cy0 >= cy1)
+		return;
+	const c355spr_rect all = { s_cx0, s_cx1, s_cy0, s_cy1 };
+	c355spr_render_rows(&s_c355r, &all, cy0, cy1);
+	uint16_t *bm = rbx_video.bitmap;
+	const int pitch = rbx_video.pitch;
+	for (int y = cy0; y < cy1; y++) {
+		const uint16_t *src = s_c355r.bitmap + (size_t)y * VIS_W;
+		uint16_t *d = bm + (size_t)y * pitch;
+		uint8_t *dp = s_pri + y * VIS_W;
+		int x = s_cx0;
+#ifdef NS2_NEON
+		const uint16x8_t k0fff = vdupq_n_u16(0x0fff), k00ff = vdupq_n_u16(0x00ff), kffe = vdupq_n_u16(0x0ffe),
+			k800 = vdupq_n_u16(0x0800);
+		for (; x + 7 <= s_cx1; x += 8) {
+			const uint16x8_t v = vld1q_u16(src + x);
+			const uint16x4_t a = vand_u16(vget_low_u16(v), vget_high_u16(v));
+			if (vget_lane_u64(vreinterpret_u64_u16(a), 0) == ~(uint64_t)0)
+				continue;
+			const uint16x8_t sp = vshrq_n_u16(v, 12), c = vandq_u16(v, k0fff);
+			const uint8x8_t dp8 = vld1_u8(dp + x);
+			const uint16x8_t on = vbicq_u16(vcleq_u16(vmovl_u8(dp8), sp), vceqq_u16(vandq_u16(c, k00ff), k00ff));
+			const uint16x8_t dd = vld1q_u16(d + x);
+			const uint16x8_t nd = vbslq_u16(vceqq_u16(c, kffe), vorrq_u16(dd, k800), c);
+			vst1q_u16(d + x, vbslq_u16(on, nd, dd));
+			vst1_u8(dp + x, vbsl_u8(vmovn_u16(on), vmovn_u16(sp), dp8));
+		}
+#endif
+		for (; x <= s_cx1;) {
+			uint64_t q;   // (four empty pixels at once: most of the bitmap)
+			if (x + 3 <= s_cx1 && (memcpy(&q, src + x, 8), q == ~(uint64_t)0)) {
+				x += 4;
+				continue;
+			}
+			const uint16_t v = src[x];
+			if (v != 0xffff)
+				sg_mix_px(d + x, dp + x, v);
+			x++;
+		}
+	}
+}
+
+// the frame's jobs: BANDS bands of the layers, then (the C355 boards) the bands' sprites, each once its layers are
+// drawn and the frame's tile list is built; whoever draws a band's layers after the list is ready takes its sprites
+static int s_spr_on, s_spr_ready;
+static int s_band_laid[BANDS], s_band_spr[BANDS];
+
+static void take_sprites(int band)
+{
+	if (!__atomic_exchange_n(&s_band_spr[band], 1, __ATOMIC_ACQ_REL)) {
+		band_sprites(band);
+		__atomic_sub_fetch(&s_band_left, 1, __ATOMIC_ACQ_REL);
+	}
+}
+
+static void take_band(int band)
+{
+	run_band(band);
+	if (s_spr_on) {
+		__atomic_store_n(&s_band_laid[band], 1, __ATOMIC_SEQ_CST);
+		if (__atomic_load_n(&s_spr_ready, __ATOMIC_SEQ_CST))
+			take_sprites(band);
+	}
+	__atomic_sub_fetch(&s_band_left, 1, __ATOMIC_ACQ_REL);
+}
+
 static void ns2_render(void)
 {
 	snap_t *sn = s_snap;
@@ -1094,19 +1263,28 @@ static void ns2_render(void)
 	if (s_cx1 > VIS_W - 1) s_cx1 = VIS_W - 1;
 	if (s_cy0 < 0) s_cy0 = 0;
 	if (s_cy1 > VIS_H - 1) s_cy1 = VIS_H - 1;
-	if (s_sg && s_cx0 <= s_cx1 && s_cy0 <= s_cy1) {   // (the C355's sprites: the whole frame's bitmap first)
-		const c355spr_rect clip = { s_cx0, s_cx1, s_cy0, s_cy1 };
-		c355spr_build_list_and_render(&s_c355r, &clip);
+	s_spr_on = s_sg && s_cx0 <= s_cx1 && s_cy0 <= s_cy1;
+	for (int k = 0; k < BANDS; k++) {
+		s_band_laid[k] = 0;
+		s_band_spr[k] = 0;
 	}
+	__atomic_store_n(&s_spr_ready, 0, __ATOMIC_SEQ_CST);
 	__atomic_store_n(&s_band_next, 0, __ATOMIC_SEQ_CST);
-	__atomic_store_n(&s_band_left, BANDS, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&s_band_left, s_spr_on ? 2 * BANDS : BANDS, __ATOMIC_SEQ_CST);
 	__atomic_store_n(&s_band_active, 1, __ATOMIC_SEQ_CST);
+	if (s_spr_on) {   // (the C355's tile list, while the helpers draw the layers)
+		const c355spr_rect clip = { s_cx0, s_cx1, s_cy0, s_cy1 };
+		c355spr_build_list(&s_c355r, &clip);   // (too many tiles: the bitmap drawn whole here)
+		__atomic_store_n(&s_spr_ready, 1, __ATOMIC_SEQ_CST);
+		for (int k = 0; k < BANDS; k++)
+			if (__atomic_load_n(&s_band_laid[k], __ATOMIC_SEQ_CST))
+				take_sprites(k);
+	}
 	for (;;) {
 		const int bnd = __atomic_fetch_add(&s_band_next, 1, __ATOMIC_ACQ_REL);
 		if (bnd >= BANDS)
 			break;
-		run_band(bnd);
-		__atomic_sub_fetch(&s_band_left, 1, __ATOMIC_ACQ_REL);
+		take_band(bnd);
 	}
 	while (__atomic_load_n(&s_band_left, __ATOMIC_ACQUIRE) > 0)
 		;
@@ -1128,8 +1306,7 @@ static int ns2_render_help(int helper)
 			const int bnd = __atomic_fetch_add(&s_band_next, 1, __ATOMIC_ACQ_REL);
 			if (bnd >= BANDS)
 				break;
-			run_band(bnd);
-			__atomic_sub_fetch(&s_band_left, 1, __ATOMIC_ACQ_REL);
+			take_band(bnd);
 			did = 1;
 			if (one)
 				break;
@@ -1151,6 +1328,7 @@ static void posirq_partial(int last)
 		memcpy(s_lctl[s_lctl_done], b.control, sizeof(b.control));
 }
 
+static int s_c355_full = 1;   // (the next capture copies all of the C355's RAM: after a reset or a load)
 static void vblank_capture(void)
 {
 	rbx_video_wait_idle();
@@ -1169,15 +1347,17 @@ static void vblank_capture(void)
 	memcpy(sn->rozctrl, b.rozctrl, sizeof(b.rozctrl));
 	sn->gfx_ctrl = b.gfx_ctrl;
 	memcpy(sn->vram, b.vram, sizeof(b.vram));
-	memcpy(sn->spr, b.spr, sizeof(sn->spr));   // (the 16 sprite banks)
-	if (s_sg) {   // (the C355's RAM and position registers for the drawing)
-		memcpy(s_c355r.ram[0], s_c355.ram[0], sizeof(s_c355.ram[0]));
+	if (!s_sg)
+		memcpy(sn->spr, b.spr, sizeof(sn->spr));   // (the 16 sprite banks)
+	else {   // (the C355's RAM and position registers for the drawing; the bus writes only its first 0x14200 bytes)
+		memcpy(s_c355r.ram[0], s_c355.ram[0], s_c355_full ? sizeof(s_c355.ram[0]) : 0x14200);
+		s_c355_full = 0;
 		memcpy(s_c355r.position, s_c355.position, sizeof(s_c355.position));
 	}
 	memcpy(sn->c169ctl, b.c169ctl, sizeof(b.c169ctl));
-	if (s_sg == 3)
+	if (s_sg == 3 && (!(b.c169ctl[1] & 0x8000) || !(b.c169ctl[9] & 0x8000)))   // (a C169 layer on: its RAM)
 		memcpy(sn->c169ram, b.spr, sizeof(sn->c169ram));
-	if (s_fl || s_mh || s_sg >= 2 || ((b.gfx_ctrl & 0x7000) >> 12) != 0)   // (the ROZ layer drawn: its RAM; the road's)
+	if (s_fl || s_mh || s_sg >= 2 || (!s_sg && ((b.gfx_ctrl & 0x7000) >> 12) != 0))   // (the ROZ layer drawn: its RAM; the road's)
 		memcpy(sn->rozram, b.rozram, sizeof(b.rozram));
 	if (s_pal_dirty) {
 		memcpy(sn->pal_r, b.pal_r, sizeof(b.pal_r));
@@ -1605,6 +1785,7 @@ static void ns2_reset(void)
 	b.fl_prot_count = 0;
 	memset(b.gun, 0x80, sizeof(b.gun));
 	memset(b.c169ctl, 0, sizeof(b.c169ctl));
+	s_c355_full = 1;
 	if (s_sg) {
 		c355spr_reset(&s_c355);
 		c355spr_reset(&s_c355r);
@@ -1688,6 +1869,7 @@ static int ns2_init(const rbx_game *g)
 			s_c355r.scrolloffs[0] = s_c355.scrolloffs[0] = 0x26;
 			s_c355r.scrolloffs[1] = s_c355.scrolloffs[1] = 0x19;
 			s_c355r.mix_cb = sg_mix;
+			c355spr_list_init(&s_c355r, 8192);   // (without it the sprites are drawn whole before the bands)
 		}
 		if (c355gfx && !s_sprrom) {   // (the C355 boards have no System 2 sprite ROMs)
 			static uint8_t none[1024];
@@ -1944,6 +2126,8 @@ static int ns2_init(const rbx_game *g)
 		return -1;
 	}
 	s_pal_valid = 0;
+	if (s_sg == 3)   // (Lucky & Wild's heavy bands: a helper on CPU1 too, which has only the YM2151)
+		rbx_render_set_help_cpu1(1);
 	ns2_reset();
 	return 0;
 }
@@ -2032,6 +2216,7 @@ static int ns2_state(void *ctx, int load)
 		m68k_multi_set_asserted(1, asserted[1]);
 		snd_bank();
 		s_pal_dirty = 1;
+		s_c355_full = 1;
 		m68k_multi_switch(0);
 	}
 	return rc;

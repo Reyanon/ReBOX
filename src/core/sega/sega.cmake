@@ -27,6 +27,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEGA_DIR}/boards/angelkds.c
   ${RBX_SEGA_DIR}/boards/blockade.c
   ${RBX_SEGA_DIR}/boards/deniam.c
+  ${RBX_SEGA_DIR}/boards/turbo.c
   ${RBX_SEGA_DIR}/video/s315_5313.c
   ${RBX_SEGA_DIR}/video/c2_vdp.c
   ${RBX_SEGA_DIR}/video/sms_vdp.c

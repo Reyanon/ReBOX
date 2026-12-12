@@ -126,6 +126,8 @@ static inline int32_t mix_sample(const Chip &c, const int32_t *d)
 		return (d[0] * g[0]) >> 8;
 	if (c.type == RBX_YMF262)   // (outputs A..D)
 		return ((d[0] + d[1] + d[2] + d[3]) * g[0]) >> 8;
+	if (c.type == RBX_YMF278B && (g[1] || g[2]))   // (DO0, DO1, DO2 each with its gain)
+		return ((d[0] + d[1]) * g[0] + (d[2] + d[3]) * g[1] + (d[4] + d[5]) * g[2]) >> 8;
 	if (c.type == RBX_YMF278B)   // (all six outputs to the one speaker)
 		return ((d[0] + d[1] + d[2] + d[3] + d[4] + d[5]) * g[0]) >> 8;
 	return (d[0] * g[0] + d[1] * g[1]) >> 8;
@@ -140,6 +142,9 @@ static inline void mix_lr(const Chip &c, const int32_t *d, int32_t *l, int32_t *
 	} else if (c.type == RBX_YMF262) {   // (MAME's usual routes: A, C left; B, D right)
 		*l = ((d[0] + d[2]) * g[0]) >> 8;
 		*r = ((d[1] + d[3]) * g[1]) >> 8;
+	} else if (c.type == RBX_YMF278B && (g[1] || g[2])) {   // (DO0, DO1, DO2: left, right each)
+		*l = (d[0] * g[0] + d[2] * g[1] + d[4] * g[2]) >> 8;
+		*r = (d[1] * g[0] + d[3] * g[1] + d[5] * g[2]) >> 8;
 	} else if (c.type == RBX_YM2151) {
 		*l = (d[0] * g[0]) >> 8;
 		*r = (d[1] * g[1]) >> 8;

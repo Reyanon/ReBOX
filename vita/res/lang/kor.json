@@ -552,7 +552,11 @@
   "Options": "옵션",
   "Update available: %s": "업데이트 있음: %s",
   "Cheats are up to date (%s)": "치트가 최신 버전입니다 (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "모든 게임의 MAME 치트 (cheat.zip, 약 8 MB) 를 cheats/ 에 받음: 게임 메뉴의 치트에서 사용"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "모든 게임의 MAME 치트 (cheat.zip, 약 8 MB) 를 cheats/ 에 받음: 게임 메뉴의 치트에서 사용",
+  "Cheats (not supported)": "치트 (지원 안 함)",
+  "Cheats are not supported for %s": "%s 는 치트를 지원하지 않습니다",
+  "Frame skip": "프레임 스킵",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "프레임을 실행하되 그리지 않습니다. 자동: 게임이 뒤처질 때. 1 / 2: 2 / 3 프레임마다 한 번만 그림"
  },
  "ROM list refresh cancelled": "롬 목록 새로고침을 취소했습니다"
 }

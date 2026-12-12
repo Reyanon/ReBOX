@@ -14,6 +14,7 @@
 */
 #include "../../rbx.h"
 #include "../../rbx_core.h"
+#include "../../rbx_prof.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,9 @@
 #include "psxdrv.h"
 #include "psx_spu.h"
 #include "../../cpu/tlcs900/tlcs900.h"
+#ifndef DRC_DISABLE
+#include "../../psx/libpcsxcore/new_dynarec/new_dynarec.h"
+#endif
 
 // the MAME machine configurations emulated (working in MAME; no I/O board, the EXIO(G): ptblank3, the EXIO with its
 // TMP95C061: gahaha, gahaha2, MEM(P3): g13jnr, nicetsuk, squizchs)
@@ -93,7 +97,9 @@ static int32_t *s_mix;
 static int16_t *s_mix_out;
 static int sound_take(const int16_t **pcm)
 {
+	const unsigned pa = rbx_prof_enter(S10_PA_SPU);
 	const int n = psx_spu_take(pcm);
+	rbx_prof_leave(pa);
 	if (!s_mix || n <= 0 || n > MIX_MAX)
 		return n;
 	for (int i = 0; i < n * 2; i++)
@@ -121,7 +127,12 @@ static uint32_t s_prof_f;
 static void s10_frame(void)
 {
 	const uint64_t f0 = s10_prof_on ? s10_prof_ns() : 0;
+#ifndef DRC_DISABLE
+	const struct rbx_ndrc_mon_t m0 = rbx_ndrc_mon;
+#endif
+	rbx_prof_set(S10_PA_PS1);
 	psxdrv_frame();
+	rbx_prof_set(RBX_PA_DRIVER);
 	if (!s10_prof_on)
 		return;
 	s_prof_f++;
@@ -152,8 +163,25 @@ static void s10_frame(void)
 	        (unsigned long long)(p->frame_ns / 1000), ti, tid, (unsigned long long)tic, th, p->lc_whole, p->lc_step,
 	        p->p3_cb, p->nb_ahead, p->nb_hit, p->nb_taken, p->nb_late, (unsigned long long)(p->nb_read_ns / 1000),
 	        (unsigned long long)(p->nb_wait_ns / 1000), p->nb_look_hit, p->nb_look_ahead);
-	fprintf(stderr, "s10p %u: feed %u runs %u bytes\n", s_prof_f, p->fd_run, p->fd_byte);
+	fprintf(stderr, "s10p %u: feed %u runs %u bytes, p3 writes %u held %u\n", s_prof_f, p->fd_run, p->fd_byte, p->p3_w,
+	        p->p3_held);
 #else
+	if (p->frame_ns > 20000000u) {   // (a slow frame: its parts)
+		uint32_t blk = 0;
+		uint64_t cns = 0;
+#ifndef DRC_DISABLE
+		blk = rbx_ndrc_mon.blocks - m0.blocks;
+		cns = rbx_ndrc_mon.compile_ns - m0.compile_ns;
+#endif
+		const double rest = ((double)p->frame_ns - (double)p->mcu_ns - (double)p->mp3_ns - (double)psx_spu_prof_ns -
+		                     (double)p->dma_ns - (double)p->clr_ns - (double)cns) / 1e6;
+		rbx_log("s10 slow f%u: %.2f ms = mcu %.2f (%u runs) + nand dma %.2f (%u words) + clear %.2f + mp3 %.2f + spu %.2f + "
+		        "ndrc %.2f (%u blocks) + rest (PS1, GPU) %.2f; p3 writes %u held %u, card read %.2f wait %.2f; nand run %u; "
+		        "mcu interpreted %u, idle passes %u, lc whole %u step %u, feed runs %u", s_prof_f,
+		        p->frame_ns / 1e6, p->mcu_ns / 1e6, p->mcu_exec, p->dma_ns / 1e6, p->dma_words, p->clr_ns / 1e6,
+		        p->mp3_ns / 1e6, psx_spu_prof_ns / 1e6, cns / 1e6, blk, rest, p->p3_w, p->p3_held, p->nb_read_ns / 1e6,
+		        p->nb_wait_ns / 1e6, p->nand_run, ti, tid, p->lc_whole, p->lc_step, p->fd_run);
+	}
 	{	// (the Vita, envset RBX_S10_PROF=1: lines a second, the sums and the frames' most)
 		static uint32_t w, wmax, d, n;
 		static uint64_t su, smax, mu, mmax, pu;
@@ -263,6 +291,11 @@ static int s10_init(const rbx_game *g)
 #endif
 	s_prof_f = 0;
 	memset(&s10_prof, 0, sizeof(s10_prof));
+	{
+		static const char *const names[S10_PA_END - S10_PA_PS1] = { "s10 ps1", "s10 mcu", "s10 p3 writes", "s10 nand dma",
+		                                                            "s10 dma clear", "s10 mp3", "s10 spu" };
+		rbx_prof_name(S10_PA_PS1, names, S10_PA_END - S10_PA_PS1);
+	}
 	s_cfg.m = s10_supported(g->machine) ? s10_machine(g->machine) : NULL;
 	if (!s_cfg.m) {
 		rbx_fail("%s: not supported", g->set);

@@ -494,14 +494,24 @@ static uint32_t next_event(const pokey_t *p)
 		const uint32_t first = div - (uint32_t)p->clock_cnt[base];   // clocks to the next base tick
 		const int async_reset = async_reset_on(p);
 		uint32_t w;
-		// counter c wraps to 0 on its (256 - c)-th increment
-		w = (p->AUDCTL & CH1_HICLK) ? 256u - (uint32_t)p->counter[CHAN1]
-		                            : first + (255u - (uint32_t)p->counter[CHAN1]) * div;
+		// counter c wraps to 0 on its (256 - c)-th increment. A channel on the 1.79 MHz clock whose wrap only arms its
+		// borrow (no timer IRQ) is not stepped there: the borrow fires B - 1 clocks later (B 4, 7 joined), and
+		// fast_forward arms it
+		if (p->AUDCTL & CH1_HICLK) {
+			w = 256u - (uint32_t)p->counter[CHAN1];
+			if (!p->borrow_cnt[CHAN1] && !(p->IRQEN & IRQ_TIMR1))
+				w += (p->AUDCTL & CH12_JOINED) ? 6u : 3u;
+		} else
+			w = first + (255u - (uint32_t)p->counter[CHAN1]) * div;
 		if (w < k)
 			k = w;
 		if (!async_reset) {
-			w = (p->AUDCTL & CH3_HICLK) ? 256u - (uint32_t)p->counter[CHAN3]
-			                            : first + (255u - (uint32_t)p->counter[CHAN3]) * div;
+			if (p->AUDCTL & CH3_HICLK) {
+				w = 256u - (uint32_t)p->counter[CHAN3];
+				if (!p->borrow_cnt[CHAN3])   // (channel 3 has no timer IRQ)
+					w += (p->AUDCTL & CH34_JOINED) ? 6u : 3u;
+			} else
+				w = first + (255u - (uint32_t)p->counter[CHAN3]) * div;
 			if (w < k)
 				k = w;
 		}
@@ -550,7 +560,13 @@ static inline uint32_t prescale(int32_t *c, uint32_t n, uint32_t div)
 // n clocks without an event (n < the clocks next_event gave)
 static void fast_forward(pokey_t *p, uint32_t n)
 {
+	int32_t arm1 = 0, arm3 = 0;   // (a 1.79 MHz channel that wrapped in these clocks: its borrow left, next_event's fold)
 	if (p->SKCTL & SK_RESET) {
+		if ((p->AUDCTL & CH1_HICLK) && !p->borrow_cnt[CHAN1] && n >= 256u - (uint32_t)p->counter[CHAN1])
+			arm1 = ((p->AUDCTL & CH12_JOINED) ? 6 : 3) - (int32_t)(n - (256u - (uint32_t)p->counter[CHAN1]));
+		if ((p->AUDCTL & CH3_HICLK) && !p->borrow_cnt[CHAN3] && !async_reset_on(p) &&
+		    n >= 256u - (uint32_t)p->counter[CHAN3])
+			arm3 = ((p->AUDCTL & CH34_JOINED) ? 6 : 3) - (int32_t)(n - (256u - (uint32_t)p->counter[CHAN3]));
 		p->p4 = add_mod(p->p4, n, 0x0f);
 		p->p5 = add_mod(p->p5, n, 0x1f);
 		p->p9 = add_mod(p->p9, n, 0x1ff);
@@ -583,6 +599,10 @@ static void fast_forward(pokey_t *p, uint32_t n)
 	for (int ch = 0; ch < 4; ch++)
 		if (p->borrow_cnt[ch] > 0)
 			p->borrow_cnt[ch] -= (int32_t)n;
+	if (arm1)
+		p->borrow_cnt[CHAN1] = arm1;
+	if (arm3)
+		p->borrow_cnt[CHAN3] = arm3;
 }
 
 // ---- the silent loop ----
@@ -651,7 +671,7 @@ static void quiet_skip(pokey_t *p, uint32_t c, int16_t *out, int *pn, int max)
 	*pn = n;
 }
 
-int pokey_advance(pokey_t *p, uint32_t clocks, int16_t *out, int max)
+static int advance_events(pokey_t *p, uint32_t clocks, int16_t *out, int max)
 {
 	int n = 0;
 	uint32_t lag = 0;   // quiet clocks not yet applied to the counters
@@ -675,12 +695,13 @@ int pokey_advance(pokey_t *p, uint32_t clocks, int16_t *out, int max)
 				fast_forward(p, lag);
 				lag = 0;
 			}
+			const int inval = p->old_raw_inval;
 			step_one_clock(p);
 			p->acc += (uint32_t)p->level;
 			p->sub += k;
 			clocks -= k;
 			p->ev = next_event(p);
-			stepped = 1;
+			stepped = 1 + (k == 1 && inval);
 		} else {
 			const uint32_t m = s < clocks ? s : clocks;
 			p->acc += (uint32_t)p->level * m;
@@ -700,6 +721,8 @@ int pokey_advance(pokey_t *p, uint32_t clocks, int16_t *out, int max)
 			quiet_shape(p, sh);
 			if (p->out_raw)
 				qs = 1;
+			else if (stepped == 2 && qs == 1)
+				;   // (a clock stepped only for a write's output update: no event's shape, it would not be met again)
 			else if (qs == 1 || ++qev > 1024) {
 				memcpy(qsnap, sh, sizeof(qsnap));
 				qleft = clocks;
@@ -720,6 +743,371 @@ int pokey_advance(pokey_t *p, uint32_t clocks, int16_t *out, int max)
 	if (lag)
 		fast_forward(p, lag);
 	return n;
+}
+
+// ---- the channel engine ----
+// With the serial clocks, two-tone, the async reset and the timer IRQs off, a call only counts:
+// no register changes in it, and between two of its borrows a channel's counter just runs on its clock, so the clock
+// of its next borrow is known. The engine keeps per channel the counter and borrow at an anchor clock and the clock of
+// its next borrow, and runs only those clocks, in step_one_clock's channel order. The polynomial indices, prescalers,
+// pots and keyboard scan, and the counters, are worked out at the end. A joined pair's high channel only counts the
+// low channel's borrows, so its counter is kept as it goes (its borrow fires in the clock it is armed).
+typedef struct {
+	uint32_t f[4];    // clock of the channel's next borrow (NEVER: only through its low channel)
+	uint32_t ta[4];   // anchor clock: the counter ca and borrow ba at its end
+	int32_t ca[4], ba[4];
+	uint8_t hi[4];    // counts every clock
+	uint8_t k[4];     // the borrow armed at a wrap
+	uint8_t gate[4];  // NOTPOLY5
+	uint8_t kind[4];  // 0 pure, 1 poly4, 2 poly9, 3 poly17
+	uint8_t joined[4];
+	uint8_t st[4];     // reset since the call began
+	uint8_t stale;     // after a skip: bits 0-3 the outputs, 4-5 the filter samples of channels 1-2
+	uint32_t div, ph0, p4, p5, p9, p17;
+} ceng_t;
+
+static int chan_engine_ok(const pokey_t *p)
+{
+	if (!(p->SKCTL & SK_RESET) || (p->SKCTL & (SK_OCLK | SK_ICLK | SK_ASYNC | SK_TWOTONE)) ||
+	    (p->IRQEN & (IRQ_TIMR1 | IRQ_TIMR2 | IRQ_TIMR4)))
+		return 0;
+	if (((p->AUDCTL & CH12_JOINED) && p->borrow_cnt[CHAN2]) || ((p->AUDCTL & CH34_JOINED) && p->borrow_cnt[CHAN4]))
+		return 0;
+	return 1;
+}
+
+// (constant divisors: no divide call)
+static inline uint32_t div_base(uint32_t x, uint32_t div) { return div == DIV_64 ? x / DIV_64 : x / DIV_15; }
+
+// the clock of the next borrow from the anchor
+static inline uint32_t ce_next(const ceng_t *e, int ch)
+{
+	const uint32_t ta = e->ta[ch];
+	if (e->ba[ch] > 0)
+		return ta + (uint32_t)e->ba[ch];
+	if (e->hi[ch])
+		return ta + 256u - (uint32_t)e->ca[ch] + e->k[ch] - 1u;
+	const uint32_t x = e->ph0 + ta;
+	return ta + e->div - (x - div_base(x, e->div) * e->div) + (255u - (uint32_t)e->ca[ch]) * e->div;
+}
+
+// the counter at the end of clock t
+static inline uint32_t ce_count(const ceng_t *e, int ch, uint32_t t)
+{
+	const uint32_t inc = e->hi[ch] ? t - e->ta[ch]
+	                               : div_base(e->ph0 + t, e->div) - div_base(e->ph0 + e->ta[ch], e->div);
+	return ((uint32_t)e->ca[ch] + inc) & 0xff;
+}
+
+// process_channel at clock t (a channel that sets its output is no longer stale)
+static inline int ce_process(pokey_t *p, ceng_t *e, int ch, uint32_t t)
+{
+	if (!e->gate[ch] && !(s_poly5[(e->p5 + t) % 0x1f] & 1))
+		return 0;
+	switch (e->kind[ch]) {
+	case 0: p->output[ch] ^= 1; break;
+	case 1: p->output[ch] = s_poly4[(e->p4 + t) % 0x0f] & 1; break;
+	case 2: p->output[ch] = s_poly9[(e->p9 + t) % 0x1ff] & 1; break;
+	default: p->output[ch] = (uint8_t)poly17_bit0((e->p17 + t) % P17_LEN); break;
+	}
+	e->stale &= (uint8_t)~(1u << ch);
+	return 1;
+}
+
+// the filter sample of channel 1 (at a channel 3 borrow) or 2 (at a channel 4 borrow)
+static inline void ce_filter(pokey_t *p, ceng_t *e, int ch)
+{
+	const int on = p->AUDCTL & (ch == CHAN1 ? CH1_FILTER : CH2_FILTER);
+	p->filter_sample[ch] = on ? p->output[ch] : 1;
+	if (!on || !(e->stale & (1u << ch)))
+		e->stale &= (uint8_t)~(0x10u << ch);
+}
+
+// a borrow of channel ch (not a joined high channel) at clock t; 1 if the output has to be updated
+static int ce_fire(pokey_t *p, ceng_t *e, int ch, uint32_t t)
+{
+	int iv;
+	if (e->joined[ch]) {
+		const int hc = ch + 1;
+		const uint32_t c = ce_count(e, ch, t);
+		p->counter[hc] = (p->counter[hc] + 1) & 0xff;
+		iv = ce_process(p, e, ch, t);
+		if (ch == CHAN3) {
+			ce_filter(p, e, CHAN1);
+			iv = 1;
+		}
+		if (p->counter[hc] == 0) {   // the high channel wraps: its borrow fires now, both reset
+			e->ca[ch] = p->AUDF[ch] ^ 0xff;
+			p->counter[hc] = p->AUDF[hc] ^ 0xff;
+			e->st[ch] = 1;
+			iv |= ce_process(p, e, hc, t);
+			if (hc == CHAN4) {
+				ce_filter(p, e, CHAN2);
+				iv = 1;
+			}
+		} else
+			e->ca[ch] = (int32_t)c;
+	} else {
+		e->ca[ch] = p->AUDF[ch] ^ 0xff;
+		e->st[ch] = 1;
+		iv = ce_process(p, e, ch, t);
+		if (ch == CHAN3) {
+			ce_filter(p, e, CHAN1);
+			iv = 1;
+		} else if (ch == CHAN4) {
+			ce_filter(p, e, CHAN2);
+			iv = 1;
+		}
+	}
+	e->ta[ch] = t;
+	e->ba[ch] = 0;
+	e->f[ch] = ce_next(e, ch);
+	return iv;
+}
+
+static uint64_t gcd64(uint64_t a, uint64_t b)
+{
+	while (b) {
+		const uint64_t r = a % b;
+		a = b;
+		b = r;
+	}
+	return a;
+}
+
+// clocks after which every channel is back where it was, once each has been reset since the call began (0: over lim)
+static uint32_t ce_cycle(const pokey_t *p, const ceng_t *e, uint32_t lim)
+{
+	uint64_t l = 1;
+	for (int ch = 0; ch < 4; ch += 1 + e->joined[ch]) {
+		uint64_t per;
+		if (e->joined[ch])
+			per = e->hi[ch] ? p->AUDF[ch] + 7u + 256u * p->AUDF[ch + 1]
+			                : (p->AUDF[ch] + 1u + 256u * p->AUDF[ch + 1]) * (uint64_t)e->div;
+		else
+			per = e->hi[ch] ? p->AUDF[ch] + 4u : (p->AUDF[ch] + 1u) * (uint64_t)e->div;
+		l = l / gcd64(l, per) * per;
+		if (l > lim)
+			return 0;
+	}
+	return (uint32_t)l;
+}
+
+static inline uint32_t raw_sum(const pokey_t *p)
+{
+	uint32_t sum = 0;
+	for (int ch = 0; ch < 4; ch++)
+		if ((p->output[ch] ^ p->filter_sample[ch]) || (p->AUDC[ch] & VOLUME_ONLY))
+			sum |= (uint32_t)(p->AUDC[ch] & VOLUME_MASK) << (ch * 4);
+	return sum;
+}
+
+// c clocks at the level lv into the output samples
+static int emit(pokey_t *p, uint32_t c, uint32_t lv, int16_t *out, int n, int max)
+{
+	const uint32_t s = POKEY_DIVIDER - p->sub;
+	if (c < s) {
+		p->acc += lv * c;
+		p->sub += c;
+		return n;
+	}
+	p->acc += lv * s;
+	if (n < max)
+		out[n++] = (int16_t)(p->acc / POKEY_DIVIDER);
+	c -= s;
+	for (; c >= POKEY_DIVIDER; c -= POKEY_DIVIDER)
+		if (n < max)
+			out[n++] = (int16_t)lv;
+	p->acc = lv * c;
+	p->sub = c;
+	return n;
+}
+
+static int advance_channels(pokey_t *p, uint32_t clocks, int16_t *out, int max)
+{
+	ceng_t e;
+	const uint8_t a = p->AUDCTL;
+	const int base = (a & CLK_15KHZ) ? CLK_114 : CLK_28;
+	e.div = base == CLK_114 ? DIV_15 : DIV_64;
+	e.ph0 = (uint32_t)p->clock_cnt[base];
+	e.p4 = p->p4;
+	e.p5 = p->p5;
+	e.p9 = p->p9;
+	e.p17 = p->p17;
+	e.hi[CHAN1] = (a & CH1_HICLK) != 0;
+	e.hi[CHAN3] = (a & CH3_HICLK) != 0;
+	e.hi[CHAN2] = e.hi[CHAN4] = 0;
+	e.joined[CHAN1] = (a & CH12_JOINED) != 0;
+	e.joined[CHAN3] = (a & CH34_JOINED) != 0;
+	e.joined[CHAN2] = e.joined[CHAN4] = 0;
+	e.k[CHAN1] = e.hi[CHAN1] ? (e.joined[CHAN1] ? 7 : 4) : 1;
+	e.k[CHAN3] = e.hi[CHAN3] ? (e.joined[CHAN3] ? 7 : 4) : 1;
+	e.k[CHAN2] = e.k[CHAN4] = 1;
+	for (int ch = 0; ch < 4; ch++) {
+		const uint8_t c = p->AUDC[ch];
+		e.gate[ch] = (c & NOTPOLY5) != 0;
+		e.kind[ch] = (c & PURE) ? 0 : (c & POLY4) ? 1 : (a & POLY9) ? 2 : 3;
+		e.ta[ch] = 0;
+		e.ca[ch] = p->counter[ch];
+		e.ba[ch] = p->borrow_cnt[ch];
+		const int high = (ch == CHAN2 && e.joined[CHAN1]) || (ch == CHAN4 && e.joined[CHAN3]);
+		e.f[ch] = high ? NEVER : ce_next(&e, ch);
+	}
+
+	e.st[0] = e.st[1] = e.st[2] = e.st[3] = 0;
+	e.stale = 0;
+
+	int n = 0;
+	uint32_t tl = 0, lv = (uint32_t)p->level;
+	uint32_t upd = p->old_raw_inval ? 1 : NEVER;   // (a write's output update)
+	// every volume 0: the output stays 0 and once every channel has been reset the borrows go round a cycle, so whole
+	// cycles are skipped (a multiple of 62 when a channel is pure: poly5's period twice, an even number of toggles).
+	// The outputs and filter samples left from before the skip are stale until the channel next sets its output (the
+	// filter: a borrow of channel 3 / 4 after that); if one is still stale at the end, the call runs again unskipped.
+	int quiet = 1;
+	for (int ch = 0; ch < 4; ch++)
+		if (p->AUDC[ch] & VOLUME_MASK)
+			quiet = 0;
+	pokey_t qp;
+	ceng_t qe;
+	int qn = 0;
+	uint32_t qtl = 0;
+	for (;;) {
+		uint32_t tn = upd;
+		for (int ch = 0; ch < 4; ch++)
+			if (e.f[ch] < tn)
+				tn = e.f[ch];
+		if (tn > clocks) {
+			if (!e.stale)
+				break;
+			*p = qp;   // (not settled: again from the skip, without it)
+			e = qe;
+			n = qn;
+			tl = qtl;
+			lv = (uint32_t)p->level;
+			continue;
+		}
+		int iv = tn == upd;
+		upd = NEVER;
+		if (e.f[CHAN3] == tn)
+			iv |= ce_fire(p, &e, CHAN3, tn);
+		if (e.f[CHAN4] == tn)
+			iv |= ce_fire(p, &e, CHAN4, tn);
+		if (e.f[CHAN1] == tn)
+			iv |= ce_fire(p, &e, CHAN1, tn);
+		if (e.f[CHAN2] == tn)
+			iv |= ce_fire(p, &e, CHAN2, tn);
+		if (iv) {
+			const uint32_t sum = raw_sum(p);
+			if (sum != p->out_raw) {
+				p->out_raw = sum;
+				update_level(p);
+				n = emit(p, tn - 1 - tl, lv, out, n, max);
+				tl = tn - 1;
+				lv = (uint32_t)p->level;
+			}
+		}
+		if (quiet && e.st[CHAN1] && e.st[CHAN3] && (e.joined[CHAN1] || e.st[CHAN2]) && (e.joined[CHAN3] || e.st[CHAN4])) {
+			quiet = 0;
+			const uint32_t rem = clocks - tn, l = p->out_raw ? 0 : ce_cycle(p, &e, rem / 8);
+			if (l) {
+				uint64_t m = l;
+				for (int ch = 0; ch < 4; ch++)
+					if (e.kind[ch] == 0)
+						m = (uint64_t)l * 62;
+				if ((uint64_t)m + 4u * l <= rem) {
+					const uint32_t s = (uint32_t)((rem - 4u * l) / m * m);
+					qp = *p;
+					qe = e;
+					qn = n;
+					qtl = tl;
+					for (int ch = 0; ch < 4; ch++)
+						if (e.f[ch] != NEVER) {
+							e.f[ch] += s;
+							e.ta[ch] += s;
+						}
+					e.stale = 0x30;
+					for (int ch = 0; ch < 4; ch++)
+						if (e.kind[ch])
+							e.stale |= (uint8_t)(1u << ch);
+				}
+			}
+		}
+	}
+	n = emit(p, clocks - tl, lv, out, n, max);
+	p->old_raw_inval = 0;
+
+	// the counters and borrows at the end
+	for (int ch = 0; ch < 4; ch++) {
+		if (e.f[ch] == NEVER)
+			continue;   // (a joined high channel: kept as it went, no borrow)
+		const uint32_t el = clocks - e.ta[ch];
+		int32_t b = 0;
+		if (e.ba[ch] > 0)
+			b = e.ba[ch] - (int32_t)el;
+		else if (e.hi[ch]) {
+			const uint32_t w = 256u - (uint32_t)e.ca[ch];
+			if (el >= w)
+				b = (int32_t)(e.k[ch] - 1u - (el - w));
+		}
+		p->counter[ch] = (int32_t)ce_count(&e, ch, clocks);
+		p->borrow_cnt[ch] = b;
+	}
+	p->p4 = add_mod(p->p4, clocks, 0x0f);
+	p->p5 = add_mod(p->p5, clocks, 0x1f);
+	p->p9 = add_mod(p->p9, clocks, 0x1ff);
+	p->p17 = add_mod(p->p17, clocks, P17_LEN);
+	(void)prescale(&p->clock_cnt[CLK_28], clocks, DIV_64);
+	const uint32_t t114 = prescale(&p->clock_cnt[CLK_114], clocks, DIV_15);
+	const uint32_t pt = (p->SKCTL & SK_PADDLE) ? clocks : t114;   // (the fast scan: every clock)
+	if (pt && p->pot_counter < 228) {
+		const uint32_t room = 228u - p->pot_counter;
+		p->pot_counter = (uint8_t)(p->pot_counter + (pt < room ? pt : room));
+		pot_latch(p);
+	}
+	if (t114 && (p->SKCTL & SK_KEYSCAN))
+		p->kbd_cnt = (uint8_t)((p->kbd_cnt + t114) & 63);
+	p->ev = next_event(p);
+	return n;
+}
+
+#ifdef POKEY_CHECK
+#include <stdio.h>
+#include <stdlib.h>
+#endif
+
+int pokey_advance(pokey_t *p, uint32_t clocks, int16_t *out, int max)
+{
+#ifndef POKEY_REFERENCE
+	if (clocks && clocks >= p->ev && chan_engine_ok(p)) {
+#ifdef POKEY_CHECK
+		pokey_t ref = *p;
+		int16_t *rbuf = max > 0 ? malloc(sizeof(int16_t) * (size_t)max) : NULL;
+		const int rn = advance_events(&ref, clocks, rbuf, max);
+		const pokey_t before = *p;
+		const int n = advance_channels(p, clocks, out, max);
+		if (rn != n || (n > 0 && memcmp(rbuf, out, sizeof(int16_t) * (size_t)n)) ||
+		    memcmp(&ref, p, offsetof(pokey_t, ev))) {
+			fprintf(stderr, "POKEY_CHECK mismatch: clocks %u n %d/%d AUDCTL %02x SKCTL %02x\n", clocks, n, rn,
+			        before.AUDCTL, before.SKCTL);
+			for (int ch = 0; ch < 4; ch++)
+				fprintf(stderr, " ch%d before c %d b %d AUDF %02x AUDC %02x | ref c %d b %d o %d f %d | new c %d b %d o %d f %d\n",
+				        ch, before.counter[ch], before.borrow_cnt[ch], before.AUDF[ch], before.AUDC[ch],
+				        ref.counter[ch], ref.borrow_cnt[ch], ref.output[ch], ref.filter_sample[ch],
+				        p->counter[ch], p->borrow_cnt[ch], p->output[ch], p->filter_sample[ch]);
+			fprintf(stderr, " ref out_raw %x sub %u acc %u p17 %u cc %d %d | new out_raw %x sub %u acc %u p17 %u cc %d %d\n",
+			        ref.out_raw, ref.sub, ref.acc, ref.p17, ref.clock_cnt[1], ref.clock_cnt[2],
+			        p->out_raw, p->sub, p->acc, p->p17, p->clock_cnt[1], p->clock_cnt[2]);
+			abort();
+		}
+		free(rbuf);
+		return n;
+#else
+		return advance_channels(p, clocks, out, max);
+#endif
+	}
+#endif
+	return advance_events(p, clocks, out, max);
 }
 
 void pokey_render(pokey_t *p, int16_t *out, int n)

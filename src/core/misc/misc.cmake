@@ -51,6 +51,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_MISC_DIR}/boards/thief.c
   ${RBX_MISC_DIR}/boards/oneshot.c
   ${RBX_MISC_DIR}/boards/gotcha.c
+  ${RBX_MISC_DIR}/boards/cedar_magnet.c
   ${RBX_MISC_DIR}/video/hd63484.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_MISC)

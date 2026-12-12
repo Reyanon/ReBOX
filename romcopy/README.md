@@ -12,8 +12,7 @@ snaps, box art and marquees for the games you copy.
   `neogeo.zip` and device zips are used too). Subfolders are searched; broken zips are skipped
   with a warning.
 - It scans the target like clrmamepro: every set is complete, incomplete (missing files listed)
-  or missing; zips that are no ReBOX set are reported as unknown (and only deleted with
-  `--remove-unknown`).
+  or missing; zips that are no ReBOX set are reported as unknown (never deleted).
 - Fixing: a source zip with exactly the set's files is copied as it is; otherwise
   `<set>.zip` is built from the files found anywhere in the sources (matched by CRC and size),
   copying the compressed data without recompressing, under the names ReBOX expects. Every
@@ -58,6 +57,21 @@ release's ROM list. The window reads top to bottom:
    see it large (a click, Esc or the close button closes it).
 5. The status bar: what the scan found or the progress, and how many sets are ticked.
 
+**Genres and ratings**: each set shows its genre (the Vita app's genres, from catver.ini) and
+its rating, bestgames.ini's band as half stars (0.5 "Worst" to 5 "Best Games"). The **Genre**
+drop-down filters the set table by genre and the **Rating** column sorts it by rating. Click the stars in a set's details to give your own rating (half stars: the left or
+right half of a star); a right click goes back to bestgames.ini's.
+
+**Art column**: S (snap), B (box art) and M (marquee) of each set: bright when the picture is in
+the art folder, dim when it can be fetched from libretro-thumbnails, blank when there is none.
+The column sorts like the others.
+
+**Collections**: the **Collection** menu saves the ticked sets under a name (a small `.rbxcol`
+file), with the sources, the target, the artwork folders and kinds and the copy options, and
+opens them again (then scans); the recent ones are listed there, and the collection open when the
+tool closed opens again at start (it can be turned off in the same menu). **New collection**
+clears the ticks and closes the collection, as on the first run. A collection copies nothing by itself.
+
 Double-click a set to copy it with its artwork; if the set is complete already, only the
 missing pictures are fetched. Rows can be picked several at a time (Ctrl+click, Shift+click,
 Ctrl+A): **Space** ticks / clears them, **Enter** copies them.
@@ -69,7 +83,7 @@ Right-click menus:
 - a system: Check all, Uncheck all, Show only this system, Copy this system
 - a picture: View large, Open the image file, Open its folder
 
-**Settings** (top right) holds the rest: No clones, Partial, Verify, Remove unknown, the
+**Settings** (top right) holds the rest: No clones, Partial, Verify, the
 artwork kinds and their folders, the ROM list (*Reload latest*, *Open list file...*),
 *Save report...* and *Check for updates*. The ticks, options and folders are remembered.
 
@@ -102,7 +116,6 @@ rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --tabs snk,psikyo --art snap
 | `--snap-dir DIR`, `--boxart-dir DIR`, `--marquee-dir DIR` | save that artwork in this folder instead of the default one |
 | `--no-clones` | parent sets only |
 | `--report FILE` | the full lists (every set, the missing file names) in a text file |
-| `--remove-unknown` | delete the target's zips that are no ReBOX set |
 | `--partial` | also write sets that stay incomplete, when they gain some of their own files (not only BIOS files) |
 | `--verify` | unpack every written zip and check the CRCs |
 | `--romlist FILE` | use this `rebox_romlist.json` (or work offline with `--offline`) |

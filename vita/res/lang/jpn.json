@@ -568,6 +568,10 @@
   "Options": "オプション",
   "Update available: %s": "更新あり: %s",
   "Cheats are up to date (%s)": "チートは最新です (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "全ゲームの MAME チート (cheat.zip、約 8 MB) を cheats/ へ: ゲームメニューのチートで使用"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "全ゲームの MAME チート (cheat.zip、約 8 MB) を cheats/ へ: ゲームメニューのチートで使用",
+  "Cheats (not supported)": "チート (非対応)",
+  "Cheats are not supported for %s": "%s はチート非対応です",
+  "Frame skip": "フレームスキップ",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "フレームを実行し、描画しません。自動: ゲームが遅れたとき。1 / 2: 2 / 3 フレームに 1 回だけ描画"
  }
 }

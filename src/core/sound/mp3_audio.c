@@ -22,6 +22,19 @@ void mp3_audio_clear(mp3_audio *m)
 	m->found_stream = 0;
 }
 
+int mp3_audio_next_frame(const uint8_t *header, int free_format_bytes, const uint8_t *base, int limit)
+{
+	// (mp3dec_decode_frame's path when the header matches the decoder's and the next one follows: the frame and the
+	// next header are all it reads)
+	if (limit <= HDR_SIZE || header[0] != 0xff || !hdr_compare(header, base) || HDR_IS_FREE_FORMAT(base) ||
+	    HDR_GET_LAYER(base) != 1)
+		return 0;
+	const int fs = hdr_frame_bytes(base, free_format_bytes) + hdr_padding(base);
+	if (fs <= HDR_SIZE || fs + HDR_SIZE > limit || !hdr_compare(base, base + fs))
+		return 0;
+	return fs;
+}
+
 int mp3_audio_decode_buffer(mp3_audio *m, const uint8_t *base, int *pos, int limit, int16_t *output, int *output_samples,
                             int *sample_rate, int *channels)
 {

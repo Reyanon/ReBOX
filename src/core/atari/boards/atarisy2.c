@@ -49,7 +49,9 @@ static slapstic_t s_slap;
 static int s_port_in0, s_port_in1, s_port_adc[4], s_port_leta[4], s_port_dsw[2], s_port_sel, s_port_fjx, s_port_fjy,
 	s_port_fsp;
 static char s_nv_path[512];
-// (ADR-462, for A/B: RBX_SY2_YMSYNC the YM2151 on the emulation thread, RBX_SY2_PKSYNC the POKEYs there)
+// (for A/B: RBX_SY2_YMSYNC the YM2151 on the emulation thread. The POKEYs are there too unless
+// RBX_SY2_PKTHREAD: on CPU3 the worker, held off by the system, kept the emulation thread waiting, and they cost
+// little more here)
 static int s_ym_sync, s_pk_sync;
 
 // ---- main memory ----
@@ -124,40 +126,152 @@ enum { SY_PA_T11 = RBX_PA_DRV, SY_PA_6502, SY_PA_DRAW, SY_PA_YM, SY_PA_POKEY, SY
 static const char *const s_sy_pa_names[] = { "t11", "6502", "draw", "ym2151", "pokey", "tms5220", "mix", "pokey wait" };
 
 // the two POKEYs on the second worker (gauntlet's way): the 6502's writes and the samples to make are queued in order
-// and done there (the same calls in the same order: the same samples). A read, the mix, a reset and the state wait
-// for it first
+// and done in that order (the same calls: the same samples). A read, the mix, a reset and the state need all queued
+// done first.
+// The worker runs a batch on copies of the chips into its own buffers and puts them back only if no one went on
+// meanwhile; the emulation thread, needing the work, waits a moment for a batch under way, else (the worker not on it,
+// or held off its core: CPU3 is shared with the system) does the rest itself on the chips. Either way each item runs
+// once on the state that counts: the same samples
 enum { PK_RENDER = 0x01000000u, PK_WRITE = 0x02000000u, PK_KIND = 0xff000000u };
 #define PKQ 4096
 static uint32_t s_pkq[PKQ][2];
 static volatile uint32_t s_pkq_h, s_pkq_t;
-static void pk_job(void)
+static volatile int s_pk_lock;          // the chips, s_pkq_t, the buffers and s_pk_gen
+static volatile uint32_t s_pk_gen;      // bumped when the chips move on: a batch run on older copies is dropped
+static volatile uint32_t s_pk_wend;     // the worker's batch under way: its end + 1 (0: none)
+static pokey_t s_pk_wchip[2];           // (the worker's copies and buffers)
+static int16_t *s_pk_wbuf[2];
+static int s_pk_wait_us = 200;          // how long the emulation thread waits for a batch under way (RBX_SY2_PKWAIT)
+static unsigned s_pk_took, s_pk_got;    // (counts: rest done by the emulation thread, by the worker)
+static int s_pk_frames;
+
+static void pk_lock(void)
 {
 	for (;;) {
-		const uint32_t t = s_pkq_t, h = __atomic_load_n(&s_pkq_h, __ATOMIC_ACQUIRE);
-		if (t == h)
+		int free = 0;
+		if (__atomic_compare_exchange_n(&s_pk_lock, &free, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
 			return;
-		for (uint32_t i = t; i != h; i++) {
-			const uint32_t a = s_pkq[i % PKQ][0], b = s_pkq[i % PKQ][1];
-			if ((a & PK_KIND) == PK_WRITE)
-				pokey_write(&s_pokey[(a >> 4) & 1], (int)(a & 0x0f), (uint8_t)b);
-			else {
-				const int n = (int)(a & 0xffff), off = (int)b;
-				pokey_render(&s_pokey[0], s_pk_buf[0] + off, n);
-				pokey_render(&s_pokey[1], s_pk_buf[1] + off, n);
-			}
-		}
-		__atomic_store_n(&s_pkq_t, h, __ATOMIC_RELEASE);
+		while (__atomic_load_n(&s_pk_lock, __ATOMIC_RELAXED)) {}
 	}
 }
+static void pk_unlock(void) { __atomic_store_n(&s_pk_lock, 0, __ATOMIC_RELEASE); }
+
+// items t..h on the chips c into the buffers b (0: an item out of range, the queue overwritten under a stale batch)
+static int pk_run(pokey_t *c, int16_t *const *b, uint32_t t, uint32_t h)
+{
+	for (uint32_t i = t; i != h; i++) {
+		const uint32_t a = s_pkq[i % PKQ][0], v = s_pkq[i % PKQ][1];
+		if ((a & PK_KIND) == PK_WRITE)
+			pokey_write(&c[(a >> 4) & 1], (uint8_t)(a & 0x0f), (uint8_t)v);
+		else {
+			const uint32_t n = a & 0xffff;
+			if (v > (uint32_t)s_pk_cap || n > (uint32_t)s_pk_cap - v)
+				return 0;
+			pokey_render(&c[0], b[0] + v, (int)n);
+			pokey_render(&c[1], b[1] + v, (int)n);
+		}
+	}
+	return 1;
+}
+
+// the queue up to the head done on the chips themselves (the emulation thread)
+static void pk_finish(void)
+{
+	pk_lock();
+	const uint32_t t = s_pkq_t, h = s_pkq_h;
+	if (t != h) {
+		pk_run(s_pokey, s_pk_buf, t, h);
+		s_pk_gen++;
+		__atomic_store_n(&s_pkq_t, h, __ATOMIC_RELEASE);
+		s_pk_took++;
+	}
+	pk_unlock();
+}
+
+// the worker: batches until the queue is empty
+static void pk_job(void)
+{
+	if (!rbx_aux2_threaded()) {   // (no worker thread: here, at each kick)
+		pk_finish();
+		return;
+	}
+	for (;;) {
+		pk_lock();
+		const uint32_t t = s_pkq_t, h = __atomic_load_n(&s_pkq_h, __ATOMIC_ACQUIRE), gen = s_pk_gen;
+		if (t == h) {
+			pk_unlock();
+			return;
+		}
+		s_pk_wchip[0] = s_pokey[0];
+		s_pk_wchip[1] = s_pokey[1];
+		__atomic_store_n(&s_pk_wend, h + 1, __ATOMIC_RELEASE);
+		pk_unlock();
+		const int ok = pk_run(s_pk_wchip, s_pk_wbuf, t, h);
+		pk_lock();
+		if (ok && s_pk_gen == gen) {
+			s_pokey[0] = s_pk_wchip[0];
+			s_pokey[1] = s_pk_wchip[1];
+			for (uint32_t i = t; i != h; i++) {
+				const uint32_t a = s_pkq[i % PKQ][0], v = s_pkq[i % PKQ][1];
+				if ((a & PK_KIND) == PK_RENDER) {
+					const size_t n = (a & 0xffff) * sizeof(int16_t);
+					memcpy(s_pk_buf[0] + v, s_pk_wbuf[0] + v, n);
+					memcpy(s_pk_buf[1] + v, s_pk_wbuf[1] + v, n);
+				}
+			}
+			s_pk_gen++;
+			__atomic_store_n(&s_pkq_t, h, __ATOMIC_RELEASE);
+			s_pk_got++;
+		}
+		__atomic_store_n(&s_pk_wend, 0, __ATOMIC_RELEASE);
+		pk_unlock();
+	}
+}
+
+// all queued done (the emulation thread): the worker's batches under way are waited for a moment, the rest done here
+static void pk_wait(void)
+{
+	const uint32_t h = s_pkq_h;
+	if (__atomic_load_n(&s_pkq_t, __ATOMIC_ACQUIRE) == h)
+		return;
+	if (s_pk_wait_us > 0 && rbx_aux2_threaded()) {
+		uint64_t t0 = 0;
+		for (unsigned k = 0; __atomic_load_n(&s_pkq_t, __ATOMIC_ACQUIRE) != h; k++) {
+			if (!__atomic_load_n(&s_pk_wend, __ATOMIC_ACQUIRE) && k > 64)   // (no batch: the worker not on it)
+				break;
+			if ((k & 63) == 63) {
+				const uint64_t now = rbx_clock_us();
+				if (!now) {   // (no clock: by the count)
+					if (k > 200000u)
+						break;
+				} else if (!t0)
+					t0 = now;
+				else if (now - t0 > (uint64_t)s_pk_wait_us)
+					break;
+			}
+		}
+		if (__atomic_load_n(&s_pkq_t, __ATOMIC_ACQUIRE) == h)
+			return;
+	}
+	pk_finish();
+}
+
 static void pk_push(uint32_t a, uint32_t b)
 {
 	const uint32_t h = s_pkq_h;
 	if (h - __atomic_load_n(&s_pkq_t, __ATOMIC_ACQUIRE) >= PKQ)
-		rbx_aux2_sync();
+		pk_wait();
 	s_pkq[h % PKQ][0] = a;
 	s_pkq[h % PKQ][1] = b;
 	__atomic_store_n(&s_pkq_h, h + 1, __ATOMIC_RELEASE);
 	rbx_aux2_kick();
+}
+
+// nothing queued and no batch under way (a reset, the state, the exit)
+static void pk_idle(void)
+{
+	pk_wait();
+	rbx_aux2_sync();
 }
 
 static void update_partial(int vpos);
@@ -616,7 +730,7 @@ static uint8_t pokey_rd(int chip, int reg)
 		pot_now(q);
 		const uint8_t v = (uint8_t)q->cnt;
 		if (s_pg_chk) {
-			rbx_aux2_sync();
+			pk_wait();
 			const uint8_t r = pokey_read(&s_pokey[chip], reg);
 			if (r != v)
 				fprintf(stderr, "atarisy2: pot read %d.%d %u, the chip %u\n", chip, reg, v, r);
@@ -625,7 +739,7 @@ static uint8_t pokey_rd(int chip, int reg)
 	}
 	if (!s_pk_sync) {
 		const unsigned pa = rbx_prof_enter(SY_PA_PKWAIT);
-		rbx_aux2_sync();
+		pk_wait();
 		rbx_prof_leave(pa);
 	}
 	return pokey_read(&s_pokey[chip], reg);
@@ -1197,7 +1311,13 @@ static void sy_frame(void)
 	tms_sync();
 	if (!s_pk_sync) {
 		rbx_prof_set(SY_PA_PKWAIT);
-		rbx_aux2_sync();   // (the POKEYs' samples done)
+		pk_wait();   // (the POKEYs' samples done)
+		if (++s_pk_frames == 1800) {   // (a log line every 30 s: who did the POKEYs' work)
+			if (rbx_aux2_threaded())
+				rbx_log("atarisy2: POKEY batches by the worker %u, finished here %u\n", s_pk_got, s_pk_took);
+			s_pk_frames = 0;
+			s_pk_got = s_pk_took = 0;
+		}
 	}
 	rbx_prof_set(SY_PA_MIX);
 	if (!s_ym_sync)
@@ -1305,7 +1425,7 @@ static void sy_reset(void)
 	memset(s_il_fpv, 0, sizeof(s_il_fpv));
 	s_il_fpev = 0;
 	rbx_ym_reset(0);
-	rbx_aux2_sync();
+	pk_idle();
 	s_pkq_h = s_pkq_t = 0;
 	pokey_reset(&s_pokey[0]);
 	pokey_reset(&s_pokey[1]);
@@ -1415,8 +1535,14 @@ static int sy_init(const rbx_game *g)
 	s_mobm = (uint16_t *)calloc(VIS_W * VIS_H, sizeof(uint16_t));
 	s_prif = (uint8_t *)calloc(VIS_W * VIS_H, 1);
 	s_ym_sync = getenv("RBX_SY2_YMSYNC") != NULL;
-	s_pk_sync = getenv("RBX_SY2_PKSYNC") != NULL;
+	s_pk_sync = getenv("RBX_SY2_PKTHREAD") == NULL;
 	s_pg_chk = getenv("RBX_SY2_PGCHK") != NULL;
+	{
+		const char *e = getenv("RBX_SY2_PKWAIT");   // (testing: 0 = never wait for the worker's batch)
+		s_pk_wait_us = e ? atoi(e) : 200;
+	}
+	s_pk_took = s_pk_got = 0;
+	s_pk_frames = 0;
 	s_rec = 0;
 	int lrc = 0;
 	for (int i = 0; i < 2; i++) {
@@ -1448,6 +1574,8 @@ static int sy_init(const rbx_game *g)
 		s_tms_cap = 20000 / 50 + 64;
 		s_pk_buf[0] = (int16_t *)calloc((size_t)s_pk_cap, sizeof(int16_t));
 		s_pk_buf[1] = (int16_t *)calloc((size_t)s_pk_cap, sizeof(int16_t));
+		s_pk_wbuf[0] = (int16_t *)calloc((size_t)s_pk_cap, sizeof(int16_t));
+		s_pk_wbuf[1] = (int16_t *)calloc((size_t)s_pk_cap, sizeof(int16_t));
 		s_tms_buf = (int16_t *)calloc((size_t)s_tms_cap, sizeof(int16_t));
 		s_pkq_h = s_pkq_t = 0;
 		if (!s_pk_sync) {
@@ -1455,7 +1583,7 @@ static int sy_init(const rbx_game *g)
 			rbx_aux2_set_job(pk_job);
 			rbx_aux2_set_spin(300);   // (the 6502's writes come in bursts: it waits for the next by spinning)
 		}
-		rc = !s_ym_l || !s_ym_r || !s_pk_buf[0] || !s_pk_buf[1] || !s_tms_buf ||
+		rc = !s_ym_l || !s_ym_r || !s_pk_buf[0] || !s_pk_buf[1] || !s_pk_wbuf[0] || !s_pk_wbuf[1] || !s_tms_buf ||
 		     rbx_audio_setup_stereo(rbx_ym_rate(0)) || rbx_video_setup(VIS_W, VIS_H, 0x100);
 	}
 	if (rc) {
@@ -1507,7 +1635,10 @@ static int sy_init(const rbx_game *g)
 
 static void sy_exit(void)
 {
-	rbx_aux2_set_job(NULL);   // (syncs first)
+	pk_idle();
+	if (s_pk_took + s_pk_got)
+		rbx_log("atarisy2: POKEY batches by the worker %u, finished here %u\n", s_pk_got, s_pk_took);
+	rbx_aux2_set_job(NULL);
 	rbx_video_wait_idle();
 	if (s_nv_path[0]) {
 		rbx_file_put_now(s_nv_path, s_eeprom, sizeof(s_eeprom));
@@ -1532,6 +1663,9 @@ static void sy_exit(void)
 	free(s_ym_r);
 	free(s_pk_buf[0]);
 	free(s_pk_buf[1]);
+	free(s_pk_wbuf[0]);
+	free(s_pk_wbuf[1]);
+	s_pk_wbuf[0] = s_pk_wbuf[1] = NULL;
 	free(s_tms_buf);
 	s_pft = s_pfb = s_mobm = NULL;
 	s_ym_l = s_ym_r = NULL;
@@ -1568,7 +1702,7 @@ static int sy_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "sram", s_sram, sizeof(s_sram));
 	rc |= rbx_state_io(ctx, "eeprom", s_eeprom, sizeof(s_eeprom));
 	rc |= rbx_ym_state(0, ctx, load);
-	rbx_aux2_sync();
+	pk_idle();
 	rc |= pokey_state(&s_pokey[0], ctx, load, "pokey0");
 	rc |= pokey_state(&s_pokey[1], ctx, load, "pokey1");
 	if (load) {   // (pokey_rd's pots followed from the loaded chips)

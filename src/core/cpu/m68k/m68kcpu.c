@@ -985,12 +985,22 @@ void m68k_switch_context(void* save, const void* load)
 	/* ReBOX: one pass of word copies (a fixed count the compiler unrolls: two library memcpy calls of these ~180
 	   bytes were most of a switch on the Vita) */
 	enum { N = offsetof(m68ki_cpu_core, cyc_bcc_notake_b) / sizeof(uint) };
-	uint *cur = (uint *)&m68ki_cpu, *sv = (uint *)save;
-	const uint *ld = (const uint *)load;
-	for (int i = 0; i < N; i++) {
-		const uint t = cur[i];
-		cur[i] = ld[i];
-		sv[i] = t;
+	/* (three distinct blocks, 8 bytes at a time) */
+	unsigned char *__restrict cur = (unsigned char *)&m68ki_cpu, *__restrict sv = (unsigned char *)save;
+	const unsigned char *__restrict ld = (const unsigned char *)load;
+	for (int i = 0; i < N / 2; i++) {
+		unsigned long long a, b;
+		memcpy(&a, cur + 8 * i, 8);
+		memcpy(&b, ld + 8 * i, 8);
+		memcpy(cur + 8 * i, &b, 8);
+		memcpy(sv + 8 * i, &a, 8);
+	}
+	if (N & 1) {
+		uint a, b;
+		memcpy(&a, cur + 8 * (N / 2), 4);
+		memcpy(&b, ld + 8 * (N / 2), 4);
+		memcpy(cur + 8 * (N / 2), &b, 4);
+		memcpy(sv + 8 * (N / 2), &a, 4);
 	}
 }
 

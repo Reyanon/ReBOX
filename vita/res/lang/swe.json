@@ -569,6 +569,10 @@
   "Options": "Alternativ",
   "Update available: %s": "Uppdatering finns: %s",
   "Cheats are up to date (%s)": "Fusken är uppdaterade (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-fusk för alla spel (cheat.zip, cirka 8 MB) till cheats/: Fusk i spelets meny"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-fusk för alla spel (cheat.zip, cirka 8 MB) till cheats/: Fusk i spelets meny",
+  "Cheats (not supported)": "Fusk (stöds inte)",
+  "Cheats are not supported for %s": "Fusk stöds inte för %s",
+  "Frame skip": "Bildhopp",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Bilder körs men ritas inte. Auto: när spelet hamnar efter. 1 / 2: bara var 2:a / 3:e bild ritas"
  }
 }

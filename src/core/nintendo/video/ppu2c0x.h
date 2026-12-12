@@ -26,6 +26,14 @@ struct ppu2c0x_s {
 	int lines, vblank_first;      // scanlines a frame, the first of the vblank
 	uint16_t *bitmap;             // 256 x 240 pens (the board's)
 	int rline;                    // (the line being drawn)
+	// optional (PlayChoice-10): the name tables as four 1 KB pages (ntp[0] set: used instead of nt), the CHR pages
+	// written as RAM (bit n: chr[n]), MAME's latch callback (the PPU's pattern fetches and $2007 accesses) and its
+	// scanline callback (at each scanline's end, before it is drawn)
+	uint8_t *ntp[4];
+	uint8_t chr_wmask;
+	void (*latch)(void *ctx, uint32_t a);
+	void (*scanline_cb)(void *ctx, int scanline, int vblank, int blanked);
+	void *cb_ctx;
 	// ---- state (saved: from regs) ----
 	uint8_t regs[8];
 	int32_t scanline;

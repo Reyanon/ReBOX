@@ -399,6 +399,30 @@ static inline void lcd_advance(s3c2410_t *s, uint32_t width)
 	}
 }
 
+// the TFT 16 bpp read about to write every pixel of the picture (fb_maxw x fb_maxh) in its first pass: from the first
+// visible pixel, lines at least as wide as the picture, the memory before the DMA end enough for all lines
+static int lcd_covers(const s3c2410_t *s)
+{
+	if (s->fb_w != s->fb_maxw || s->fb_h != s->fb_maxh || ST.bppmode != 0x0c)
+		return 0;
+	if (ST.lcd_hpos != (int)ST.hpos_min || ST.lcd_vpos != (int)ST.vpos_min)
+		return 0;
+	if (ST.pagewidth_max == 0 || ST.pagewidth_max < (uint32_t)s->fb_w || ST.vpos_max < ST.vpos_min)
+		return 0;
+	const uint64_t lines = (uint64_t)(ST.vpos_max - ST.vpos_min) + 1;
+	const uint64_t need = lines * 2u * ST.pagewidth_max + (lines + 1) * 2u * ST.offsize;
+	return ST.vramaddr_cur < ST.vramaddr_max && (uint64_t)(ST.vramaddr_max - ST.vramaddr_cur) >= need;
+}
+
+// fb back to the frame shown (fb_show) before a read that may leave pixels of it
+static void fb_unstale(s3c2410_t *s, int covered)
+{
+	if (!covered)
+		for (int y = 0; y < s->fb_maxh; y++)
+			memcpy(s->fb + y * S3C2410_FB_W, s->fb_show + y * S3C2410_FB_W, (size_t)s->fb_maxw * 2);
+	s->fb_stale = 0;
+}
+
 // MAME s3c24xx_lcd_timer_exp: the frame read from memory at the LCD timer (the first visible pixel)
 static void lcd_timer_exp(s3c2410_t *s)
 {
@@ -409,10 +433,14 @@ static void lcd_timer_exp(s3c2410_t *s)
 	if (s->fb_w > S3C2410_FB_W) s->fb_w = S3C2410_FB_W;
 	if (s->fb_h > S3C2410_FB_H) s->fb_h = S3C2410_FB_H;
 	s->fb_565 = (int)BIT(ST.lcd.lcdcon5, 11);
+	if (s->fb_w > s->fb_maxw) s->fb_maxw = s->fb_w;
+	if (s->fb_h > s->fb_maxh) s->fb_maxh = s->fb_h;
 	const uint32_t tpalen = BIT(ST.tpal, 24);
 	if (tpalen == 0) {
 		if (ST.vramaddr_cur >= ST.vramaddr_max)
 			lcd_dma_reload(s);
+		if (s->fb_stale)
+			fb_unstale(s, lcd_covers(s));
 		while (ST.vramaddr_cur < ST.vramaddr_max) {
 			switch (ST.bppmode) {
 			case 0x0b:   // TFT 8 bpp: palette entries (the TFT 16 bpp value of the palette word)
@@ -468,6 +496,8 @@ static void lcd_timer_exp(s3c2410_t *s)
 		}
 	} else {
 		// TPAL: one colour (24-bit) on the whole screen, kept as its 565 value
+		if (s->fb_stale)
+			fb_unstale(s, s->fb_w == s->fb_maxw && s->fb_h == s->fb_maxh);
 		const uint32_t c = BITS(ST.tpal, 23, 0);
 		const uint16_t v = (uint16_t)(((c >> 19) & 0x1f) << 11 | ((c >> 10) & 0x3f) << 5 | ((c >> 3) & 0x1f));
 		for (int y = 0; y < s->fb_h; y++)
@@ -561,8 +591,15 @@ static void video_update(s3c2410_t *s)
 {
 	if (ST.lcd.lcdcon1 & 1) {
 		if (s->fb_w > 0 && s->fb_h > 0) {
-			for (int y = 0; y < s->fb_h; y++)
-				memcpy(s->fb_show + y * S3C2410_FB_W, s->fb + y * S3C2410_FB_W, (size_t)s->fb_w * 2);
+			// (stale: nothing read since the last turn, fb_show is the frame already)
+			if (!s->fb_stale) {
+				uint16_t *t = s->fb_old[1];
+				s->fb_old[1] = s->fb_old[0];
+				s->fb_old[0] = s->fb_show;
+				s->fb_show = s->fb;
+				s->fb = t;
+				s->fb_stale = 1;
+			}
 			s->show_w = s->fb_w;
 			s->show_h = s->fb_h;
 			s->show_565 = s->fb_565;
@@ -1520,18 +1557,22 @@ int s3c2410_init(s3c2410_t *s, arm7_t *cpu, uint32_t clock)
 	s->clock = clock;
 	s->fb = (uint16_t *)calloc((size_t)S3C2410_FB_W * S3C2410_FB_H, 2);
 	s->fb_show = (uint16_t *)calloc((size_t)S3C2410_FB_W * S3C2410_FB_H, 2);
+	s->fb_old[0] = (uint16_t *)calloc((size_t)S3C2410_FB_W * S3C2410_FB_H, 2);
+	s->fb_old[1] = (uint16_t *)calloc((size_t)S3C2410_FB_W * S3C2410_FB_H, 2);
 	const char *e = getenv("RBX_S3C_UART");
 	s->uart_log = e && *e == '1';
 	if (!s_ecc_ready)
 		ecc_tables();
-	return (s->fb && s->fb_show) ? 0 : -1;
+	return (s->fb && s->fb_show && s->fb_old[0] && s->fb_old[1]) ? 0 : -1;
 }
 
 void s3c2410_exit(s3c2410_t *s)
 {
 	free(s->fb);
 	free(s->fb_show);
-	s->fb = s->fb_show = NULL;
+	free(s->fb_old[0]);
+	free(s->fb_old[1]);
+	s->fb = s->fb_show = s->fb_old[0] = s->fb_old[1] = NULL;
 }
 
 void s3c2410_reset(s3c2410_t *s, uint32_t cpu_clock)
@@ -1555,6 +1596,9 @@ void s3c2410_reset(s3c2410_t *s, uint32_t cpu_clock)
 	s->fb_w = s->fb_h = 0;
 	memset(s->fb, 0, (size_t)S3C2410_FB_W * S3C2410_FB_H * 2);
 	memset(s->fb_show, 0, (size_t)S3C2410_FB_W * S3C2410_FB_H * 2);
+	memset(s->fb_old[0], 0, (size_t)S3C2410_FB_W * S3C2410_FB_H * 2);
+	memset(s->fb_old[1], 0, (size_t)S3C2410_FB_W * S3C2410_FB_H * 2);
+	s->fb_stale = s->fb_maxw = s->fb_maxh = 0;
 
 	// (MAME s3c24xx_device_reset)
 	for (int ch = 0; ch < 3; ch++) {

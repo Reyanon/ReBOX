@@ -4,6 +4,8 @@
 */
 #include "c169roz.h"
 
+#include <string.h>
+
 typedef struct {
 	uint32_t left, top, size;
 	int color, priority, wrap;
@@ -47,7 +49,10 @@ static void unpack(const uint16_t *src, roz_params *pr)
 	pr->incyy = (int32_t)((uint32_t)pr->incyy << 8);
 }
 
-// draw_helper (non-FL): the line y, x0..x1-1; the start as MAME's after its rows from clip.min_y
+// draw_helper (non-FL): the line y, x0..x1-1; the start as MAME's after its rows from clip.min_y. The tile column
+// changes only when cx >> 20 does (left and top are multiples of 512, the size at least 512), the tile row only when
+// cy >> 20 does: a transparent row of a tile (no rotation) or a transparent tile is passed over to that change
+// (The Outfoxies: 85% of its ROZ pixels transparent)
 static void helper(const c169roz_t *r, const uint16_t *ram, int which, const roz_params *pr, int y, int x0, int x1,
                    uint16_t *dest, uint8_t *pri, uint8_t prival)
 {
@@ -57,10 +62,11 @@ static void helper(const c169roz_t *r, const uint16_t *ram, int which, const roz
 	const uint16_t cbase = (uint16_t)(pr->color + r->color_base);
 	uint32_t last = 0xffffffffu;
 	const uint8_t *tp = 0, *mp = 0;
+	int empty = 0;
 	if (!pr->incxy) {   // (no vertical step along the line: its row, tile row and mask row fixed)
 		const uint32_t ypos = (((cy >> 16) & size_mask) + pr->top) & 0xfff;
 		const uint32_t rowbits = ((ypos >> 4) & 0xff) << 7, fy = ypos & 15;
-		for (int x = x0; x < x1; x++, cx += (uint32_t)pr->incxx) {
+		for (int x = x0; x < x1;) {
 			const uint32_t xpos = (((cx >> 16) & size_mask) + pr->left) & 0xfff;
 			const uint32_t col = xpos >> 4;
 			const uint32_t cell = ((col & 0x80) << 8) | rowbits | (col & 0x7f);
@@ -72,16 +78,27 @@ static void helper(const c169roz_t *r, const uint16_t *ram, int which, const roz
 					r->cb(code, &tile, &mask, which);
 				tp = r->gfx + ((uint32_t)tile % r->count) * 256 + fy * 16;
 				mp = r->mask + ((uint32_t)mask % r->mask_count) * 32 + fy * 2;
+				empty = !(mp[0] | mp[1]);
+			}
+			if (empty) {   // (to the next tile column)
+				const uint32_t c20 = cx >> 20;
+				do {
+					x++;
+					cx += (uint32_t)pr->incxx;
+				} while (x < x1 && cx >> 20 == c20);
+				continue;
 			}
 			const uint32_t fx = xpos & 15;
 			if (mp[fx >> 3] & (0x80 >> (fx & 7))) {
 				dest[x] = (uint16_t)(tp[fx] + cbase);
 				pri[x] = prival;
 			}
+			x++;
+			cx += (uint32_t)pr->incxx;
 		}
 		return;
 	}
-	for (int x = x0; x < x1; x++, cx += (uint32_t)pr->incxx, cy += (uint32_t)pr->incxy) {
+	for (int x = x0; x < x1;) {
 		const uint32_t xpos = (((cx >> 16) & size_mask) + pr->left) & 0xfff;
 		const uint32_t ypos = (((cy >> 16) & size_mask) + pr->top) & 0xfff;
 		const uint32_t col = xpos >> 4, row = ypos >> 4;
@@ -94,12 +111,27 @@ static void helper(const c169roz_t *r, const uint16_t *ram, int which, const roz
 				r->cb(code, &tile, &mask, which);
 			tp = r->gfx + ((uint32_t)tile % r->count) * 256;
 			mp = r->mask + ((uint32_t)mask % r->mask_count) * 32;
+			uint64_t q[4];
+			memcpy(q, mp, 32);
+			empty = !(q[0] | q[1] | q[2] | q[3]);
+		}
+		if (empty) {   // (to the next tile)
+			const uint32_t c20 = cx >> 20, r20 = cy >> 20;
+			do {
+				x++;
+				cx += (uint32_t)pr->incxx;
+				cy += (uint32_t)pr->incxy;
+			} while (x < x1 && cx >> 20 == c20 && cy >> 20 == r20);
+			continue;
 		}
 		const uint32_t fy = ypos & 15, fx = xpos & 15;
 		if (mp[fy * 2 + (fx >> 3)] & (0x80 >> (fx & 7))) {
 			dest[x] = (uint16_t)(tp[fy * 16 + fx] + cbase);
 			pri[x] = prival;
 		}
+		x++;
+		cx += (uint32_t)pr->incxx;
+		cy += (uint32_t)pr->incxy;
 	}
 }
 

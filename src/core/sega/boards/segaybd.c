@@ -1048,6 +1048,11 @@ static void bsprites_writeback(void)
 
 static void vblank_draw(void)
 {
+	if (rbx_video_skipping()) {   // (no snapshot; the sprite chip's write back is the emulation's)
+		if (b.display_enable)
+			bsprites_writeback();
+		return;
+	}
 	rbx_video_wait_slot();   // (a free snapshot: the frame before this one may still be being drawn)
 	const int slot = (int)(rbx_video_post_seq() & 1);
 	ybd_snap *const sn = s_snapv[slot];
@@ -1438,4 +1443,4 @@ static int ybd_supported(const char *machine)
 }
 
 const rbx_driver rbx_drv_segaybd = { "Sega Y-Board", ybd_init, ybd_exit, ybd_reset, ybd_frame, ybd_save, ybd_load,
-                                     ybd_supported, ybd_render, ybd_help };
+                                     ybd_supported, ybd_render, ybd_help, .skip_ok = 1 };

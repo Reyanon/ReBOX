@@ -4,6 +4,7 @@
 */
 #include "../../rbx.h"
 #include "../../rbx_core.h"
+#include "../../rbx_prof.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -890,6 +891,10 @@ int psxdrv_alloc(const rbx_game *g, const psxdrv_board *b)
 {
 	s_b = b;
 	s_game = g;
+	{
+		static const char *const gpu[1] = { "ps1 gpu dma" };
+		rbx_prof_name(PSX_PA_GPU, gpu, 1);
+	}
 	for (int k = 0; k < SNAP_N; k++) {
 		s_snap[k].pix = (uint8_t *)calloc((size_t)SNAP_W * SNAP_H, 3);
 		if (!s_snap[k].pix) {
@@ -1524,6 +1529,19 @@ void psxdrv_frame(void)
 	// the recompiler and the H8 code write the block from this thread (ReSys12 opened it at new_dynarec_init on its
 	// emulation thread; here rbx_init ran on the loader thread)
 	vm_hold();
+#ifndef DRC_DISABLE
+	{ // harness RBX_S12_IDLESTAT=1: polling loop skips every 300 frames (idle_skip.c)
+		extern unsigned int ndrc_idle_stat[3];
+		static int on = -1, n;
+		if (on < 0)
+			on = getenv("RBX_S12_IDLESTAT") != NULL;
+		if (on && ++n % 300 == 0) {
+			printf("idle: %u checks, %u skips, %u passes skipped a frame\n", ndrc_idle_stat[0] / 300,
+				ndrc_idle_stat[1] / 300, ndrc_idle_stat[2] / 300);
+			memset(ndrc_idle_stat, 0, sizeof(ndrc_idle_stat));
+		}
+	}
+#endif
 	const uint64_t fa = s12_now_us();
 	s_b->inputs();
 	psxRegs.stop = 0;

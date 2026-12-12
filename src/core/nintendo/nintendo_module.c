@@ -11,6 +11,7 @@
 #include "gen/popeye.inc"
 #include "gen/n8080.inc"
 #include "gen/spacefb.inc"
+#include "gen/playch10.inc"
 
 extern const rbx_driver rbx_drv_vsnes;
 extern const rbx_driver rbx_drv_punchout;
@@ -18,6 +19,7 @@ extern const rbx_driver rbx_drv_dkong;
 extern const rbx_driver rbx_drv_popeye;
 extern const rbx_driver rbx_drv_n8080;
 extern const rbx_driver rbx_drv_spacefb;
+extern const rbx_driver rbx_drv_playch10;
 
 static const rbx_board_tab s_boards[] = {
 	{ vsnes_games, VSNES_GAME_COUNT, &rbx_drv_vsnes },
@@ -26,14 +28,17 @@ static const rbx_board_tab s_boards[] = {
 	{ popeye_games, POPEYE_GAME_COUNT, &rbx_drv_popeye },
 	{ n8080_games, N8080_GAME_COUNT, &rbx_drv_n8080 },
 	{ spacefb_games, SPACEFB_GAME_COUNT, &rbx_drv_spacefb },
+	{ playch10_games, PLAYCH10_GAME_COUNT, &rbx_drv_playch10 },
 };
 
-static const char *const s_groups[] = { "VS. System", "Classic", "Donkey Kong" };
+static const char *const s_groups[] = { "VS. System", "Classic", "Donkey Kong", "PlayChoice-10" };
 
 static int group(const rbx_game *g)
 {
 	if (!strcmp(g->board, "Nintendo VS. System"))
 		return 0;
+	if (!strcmp(g->board, "Nintendo PlayChoice-10"))
+		return 3;
 	return strcmp(g->board, "Nintendo Donkey Kong") ? 1 : 2;
 }
 

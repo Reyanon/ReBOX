@@ -569,6 +569,10 @@
   "Options": "Options",
   "Update available: %s": "Mise à jour : %s",
   "Cheats are up to date (%s)": "Triches à jour (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Triches MAME pour tous les jeux (cheat.zip, env. 8 MB) dans cheats/ : Triches dans le menu du jeu"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Triches MAME pour tous les jeux (cheat.zip, env. 8 MB) dans cheats/ : Triches dans le menu du jeu",
+  "Cheats (not supported)": "Triches (non prises en charge)",
+  "Cheats are not supported for %s": "Triches non prises en charge pour %s",
+  "Frame skip": "Saut d'images",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Images exécutées mais non dessinées. Auto : quand le jeu prend du retard. 1 / 2 : une image sur 2 / 3 dessinée"
  }
 }

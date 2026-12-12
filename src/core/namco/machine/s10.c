@@ -10,6 +10,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "s10.h"
+#include "../../rbx_prof.h"
 #include "ns10crypt.h"
 #include "../../cpu/tlcs900/tlcs900.h"
 #include "../../sound/lc82310.h"
@@ -472,6 +473,7 @@ uint64_t s10_prof_ns(void)
 // the bit order as two byte tables (ADR-417: the same as the loop below; s_unscr_on 0 with RBX_S10_NOTAB)
 static uint16_t s_unscr[2][256];
 static int s_unscr_on;
+static uint16_t s_unscr_b[2][256];   // (the NAND's byte order and the 0xaaaa mask folded in: [0] its first byte, [1] the second)
 static uint16_t unscramble_loop(uint16_t v)
 {
 	uint16_t r = 0;
@@ -627,10 +629,26 @@ static uint32_t s_mcu_clock;
 #ifndef VITA
 static uint32_t *s_pch;   // (RBX_S10_MP3=4: the PCs at 0xff0000-0xffffff counted, the rest in the last)
 #endif
-static void exio_sync(void)
+// (MEM(P3)) the PS1's writes to the TMP95C061's RAM held back: a copy loop writes there word by word and each write
+// synced the TMP95C061 for a few clocks. A write is kept with its place in the clocks owed (the TMP95C061 sees it
+// from an instruction starting at or after that place) and the TMP95C061 catches up in one run at the next sync. In
+// that run the held words are reached only through the callbacks, which put in the writes due at the instruction's
+// place first (pw_at); the native routines that read the RAM directly step aside unless they cannot reach them
+#define PW_MAX 8192
+static int32_t *s_pw_e;               // (each write's place: the clocks owed just after it)
+static uint16_t *s_pw_v;
+static uint32_t s_pw_n, s_pw_head;    // (writes held, of them put in)
+static uint32_t s_pw_lo;              // (the RAM offset of the first: the writes are the words s_pw_lo + 2 * i)
+static int32_t s_pw_run;              // (the run's clocks while writes are held, else 0)
+static int s_pw_off;                  // (RBX_S10_NOHOLD: never)
+static int s_pw_touch;                // (an access of the run met the held words: no idle pass counted from it)
+static int s_nand_run = 1;            // (the NAND DMA a page's run at a time; RBX_S10_NONANDRUN: a word at a time)
+static int pw_run(void);
+static void exio_run_owed(void);
+
+// the clocks owed to the TMP95C061 up to the PS1's time (0: not running, nothing owed)
+static int exio_owe(void)
 {
-	if (!s_mcu)
-		return;
 	const uint32_t now = psxRegs.cycle, d = now - b->exio_last;
 	b->exio_last = now;
 	const uint64_t t = (uint64_t)d * s_mcu_clock + b->exio_frac;
@@ -644,7 +662,7 @@ static void exio_sync(void)
 		b->exio_frac = (uint32_t)(t % PSXCLK);
 	}
 	if (!b->exio_run)
-		return;
+		return 0;
 	if (s_exio_idle > 1 && !b->exio_busy) {   // (idle: the clock / s_exio_idle)
 		cyc += b->exio_idle_acc;
 		b->exio_idle_acc = cyc % (uint32_t)s_exio_idle;
@@ -652,6 +670,13 @@ static void exio_sync(void)
 	}
 	b->exio_owed += (int32_t)cyc;
 	PROF(s10_prof.mcu_sync++);
+	return 1;
+}
+
+static void exio_sync(void)
+{
+	if (!s_mcu || !exio_owe())
+		return;
 #ifndef VITA
 	if (s_pch && !tlcs900_pch && b->exio_owed > 0) {   // (diagnostics: an instruction at a time, the PCs counted)
 		while (b->exio_owed > 0) {
@@ -663,12 +688,26 @@ static void exio_sync(void)
 		return;
 	}
 #endif
+	exio_run_owed();
+}
+
+static void exio_run_owed(void)
+{
 	if (b->exio_owed > 0) {
 		const uint64_t t0 = s10_prof_on ? s10_prof_ns() : 0;
-		const int n = tlcs900_execute(s_mcu, b->exio_owed);
+		const unsigned pa = rbx_prof_enter(S10_PA_MCU);
+		const int n = s_pw_n ? pw_run() : tlcs900_execute(s_mcu, b->exio_owed);
+		rbx_prof_leave(pa);
 		b->exio_owed -= n;
 		PROF(s10_prof.mcu_exec++; s10_prof.mcu_cyc += (uint32_t)n; s10_prof.mcu_ns += s10_prof_ns() - t0);
 	}
+}
+
+// the held writes run through (the TMP95C061 up to the last one's place), as a sync at the last write left things
+static void pw_flush(void)
+{
+	if (s_pw_n)
+		exio_run_owed();
 }
 
 static uint16_t exio_r16(uint32_t a)
@@ -790,10 +829,98 @@ static void p3_reg_w(uint32_t o, uint16_t d)
 	}
 }
 
+// (the held writes) those due by the place `at` of the run (its clocks spent) put in
+static void pw_apply(int32_t at)
+{
+	while (s_pw_head < s_pw_n && s_pw_e[s_pw_head] <= at) {
+		uint8_t *p = s_p3_ram + s_pw_lo + 2 * s_pw_head;
+		p[0] = (uint8_t)s_pw_v[s_pw_head];
+		p[1] = (uint8_t)(s_pw_v[s_pw_head] >> 8);
+		s_pw_head++;
+	}
+}
+// whether RAM bytes [a, a + len) (the TMP95C061's addresses) meet the held words
+static inline int pw_meets(uint32_t a, uint32_t len)
+{
+	const uint32_t o = (a & 0xffffffu) - 0x800000u;
+	return o < P3_RAM && o < s_pw_lo + 2 * s_pw_n && o + len > s_pw_lo;
+}
+// an access of the run at a (len bytes): the writes due by the current instruction's place first
+static inline void pw_at(uint32_t a, uint32_t len)
+{
+	if (s_pw_run && pw_meets(a, len)) {
+		s_pw_touch = 1;
+		pw_apply(s_pw_run - s_mcu->m_icount);
+	}
+}
+
+// the TMP95C061's catch-up with writes held: the RAM windows around the held words, the writes put in as the run
+// reaches them, the rest at its end
+static int pw_run(void)
+{
+	tlcs900 *c = s_mcu;
+	uint8_t *const w0 = c->win0, *const w1 = c->win1;
+	const uint32_t w0lo = c->win0_lo, w0sz = c->win0_size, w1m = c->win1_mask, w1lo = c->win1_lo, w1sz = c->win1_size;
+	const uint32_t lo = s_pw_lo, hi = s_pw_lo + 2 * s_pw_n;
+	if (w0) {
+		c->win0 = s_p3_ram + hi;
+		c->win0_lo = 0x800000u + hi;
+		c->win0_size = P3_RAM - hi;
+		c->win1 = s_p3_ram;
+		c->win1_mask = 0xffffffu;
+		c->win1_lo = 0x800000u;
+		c->win1_size = lo;
+	}
+	s_pw_run = b->exio_owed;
+	const int n = tlcs900_execute(c, s_pw_run);
+	s_pw_run = 0;
+	pw_apply(INT32_MAX);
+	s_pw_n = s_pw_head = 0;
+	c->win0 = w0;
+	c->win0_lo = w0lo;
+	c->win0_size = w0sz;
+	c->win1 = w1;
+	c->win1_mask = w1m;
+	c->win1_lo = w1lo;
+	c->win1_size = w1sz;
+	return n;
+}
+
+// a PS1 write to the RAM (offset o): held when the TMP95C061 owes clocks for it, else as a sync then the write
+static void p3_ram_w(uint32_t o, uint16_t d)
+{
+	PROF(s10_prof.p3_w++);
+	if (s_pw_e && b->exio_run) {
+#ifndef VITA
+		if (!s_pch)
+#endif
+		{
+			if (s_pw_n && (o != s_pw_lo + 2 * s_pw_n || s_pw_n == PW_MAX))
+				exio_run_owed();   // (not the next word: the ones held run through first)
+			exio_owe();
+			if (b->exio_owed > 0) {
+				if (!s_pw_n)
+					s_pw_lo = o;
+				s_pw_e[s_pw_n] = b->exio_owed;
+				s_pw_v[s_pw_n++] = d;
+				PROF(s10_prof.p3_held++);
+				return;
+			}
+			s_p3_ram[o] = (uint8_t)d;   // (nothing owed: no run, as the sync's)
+			s_p3_ram[o + 1] = (uint8_t)(d >> 8);
+			return;
+		}
+	}
+	exio_sync();
+	s_p3_ram[o] = (uint8_t)d;
+	s_p3_ram[o + 1] = (uint8_t)(d >> 8);
+}
+
 static uint8_t p3_read8(void *user, uint32_t a)
 {
 	(void)user;
 	PROF(s10_prof.p3_cb++);
+	pw_at(a, 1);
 	if (a >= 0x800000u)
 		return s_p3_ram[a - 0x800000u];
 	if (a >= 0x100000u && a < 0x100034u) {
@@ -807,6 +934,7 @@ static uint16_t p3_read16(void *user, uint32_t a)
 {
 	(void)user;
 	PROF(s10_prof.p3_cb++);
+	pw_at(a, 2);
 	if (a >= 0x800000u) {
 		const uint8_t *p = s_p3_ram + (a - 0x800000u);
 		return (uint16_t)(p[0] | (p[1] << 8));
@@ -820,6 +948,7 @@ static void p3_write8(void *user, uint32_t a, uint8_t v)
 {
 	(void)user;
 	PROF(s10_prof.p3_cb++);
+	pw_at(a, 1);
 	if (a >= 0x800000u)
 		s_p3_ram[a - 0x800000u] = v;
 	else if (a >= 0x100000u && a < 0x100034u)   // (the other lane 0, as MAME's handlers without a mask)
@@ -830,6 +959,7 @@ static void p3_write16(void *user, uint32_t a, uint16_t v)
 {
 	(void)user;
 	PROF(s10_prof.p3_cb++);
+	pw_at(a, 2);
 	if (a >= 0x800000u) {
 		uint8_t *p = s_p3_ram + (a - 0x800000u);
 		p[0] = (uint8_t)v;
@@ -1005,6 +1135,12 @@ static uint8_t s_p3_sig[P3_SIG_A + P3_SIG_B];
 static int p3_idle_board(void *user, int save)
 {
 	(void)user;
+	if (s_pw_run) {   // (writes held: a pass that met them is not counted; one that did not never does)
+		if (save)
+			s_pw_touch = 0;
+		else if (s_pw_touch)
+			return 0;
+	}
 	const uint8_t *b = (const uint8_t *)s_mp3 + offsetof(lc82310_t, mp3data_count);
 	if (save) {
 		memcpy(s_p3_sig, s_p3, P3_SIG_A);
@@ -1575,15 +1711,29 @@ static int fd_same(void)
 }
 
 // memory as the instructions' (the RAM at 0x800000-0xffffff directly: the same bytes as the window's)
+// (writes held) the feed loops' RAM accesses: s_fd_pos is the current instruction's start in clocks from the native
+// run's start (FD_I), so the writes due by it go in first, as at the interpreter's place
+static int32_t s_fd_pos;
+static inline void fd_pw(tlcs900 *c, uint32_t a, uint32_t len)
+{
+	if (s_pw_run && pw_meets(a, len)) {
+		s_pw_touch = 1;
+		pw_apply(s_pw_run - c->m_icount + s_fd_pos);
+	}
+}
 static inline uint8_t fd_r8(tlcs900 *c, uint32_t a)
 {
 	a &= 0xffffff;
-	return a >= P3_RAM ? s_p3_ram[a - P3_RAM] : tlcs900_rd8(c, a);
+	if (a < P3_RAM)
+		return tlcs900_rd8(c, a);
+	fd_pw(c, a, 1);
+	return s_p3_ram[a - P3_RAM];
 }
 static inline uint16_t fd_r16(tlcs900 *c, uint32_t a)
 {
 	a &= 0xffffff;
 	if (a >= P3_RAM && a < 0xffffffu) {
+		fd_pw(c, a, 2);
 		const uint8_t *p = s_p3_ram + (a - P3_RAM);
 		return (uint16_t)(p[0] | (p[1] << 8));
 	}
@@ -1593,6 +1743,7 @@ static inline uint32_t fd_r32(tlcs900 *c, uint32_t a)
 {
 	a &= 0xffffff;
 	if (a >= P3_RAM && a < 0xfffffdu) {
+		fd_pw(c, a, 4);
 		const uint8_t *p = s_p3_ram + (a - P3_RAM);
 		return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 	}
@@ -1601,15 +1752,17 @@ static inline uint32_t fd_r32(tlcs900 *c, uint32_t a)
 static inline void fd_w8(tlcs900 *c, uint32_t a, uint8_t v)
 {
 	a &= 0xffffff;
-	if (a >= P3_RAM)
+	if (a >= P3_RAM) {
+		fd_pw(c, a, 1);
 		s_p3_ram[a - P3_RAM] = v;
-	else
+	} else
 		tlcs900_wr8(c, a, v);
 }
 static inline void fd_w16(tlcs900 *c, uint32_t a, uint16_t v)
 {
 	a &= 0xffffff;
 	if (a >= P3_RAM && a < 0xffffffu) {
+		fd_pw(c, a, 2);
 		uint8_t *p = s_p3_ram + (a - P3_RAM);
 		p[0] = (uint8_t)v;
 		p[1] = (uint8_t)(v >> 8);
@@ -1620,6 +1773,7 @@ static inline void fd_w32(tlcs900 *c, uint32_t a, uint32_t v)
 {
 	a &= 0xffffff;
 	if (a >= P3_RAM && a < 0xfffffdu) {
+		fd_pw(c, a, 4);
 		uint8_t *p = s_p3_ram + (a - P3_RAM);
 		p[0] = (uint8_t)v;
 		p[1] = (uint8_t)(v >> 8);
@@ -1728,6 +1882,7 @@ static inline void fd_bit(tlcs900 *c, uint32_t v, int n)
 			stop = (at);                                \
 			goto out;                                   \
 		}                                               \
+		s_fd_pos = cl;                                  \
 		cl += k_;                                       \
 		last = k_;                                      \
 		if (adp && (ad -= k_) <= 0) {                   \
@@ -1779,6 +1934,7 @@ static int fd_run(tlcs900 *c)
 		goto tend;
 
 head:   // ld A,(state); extz WA; cp WA,0; jrl Z,Z; cp WA,1; jrl Z,P (not an idle pass: the interpreter's)
+	s_fd_pos = cl;   // (the reads before H's FD_I: at H's start)
 	x = fd_r8(c, fd_ad(H));
 	if (x > 1 || (x == 1 && (s_p3->received_byte || !lc82310_demand_r(s_mp3)) && !fd_r8(c, sp + 0x10)))
 		FD_STOP(H);
@@ -2111,6 +2267,7 @@ static int fq_run(tlcs900 *c)
 		goto vb9;
 
 head:   // as fd_run's
+	s_fd_pos = cl;   // (the reads before H's FD_I: at H's start)
 	x = fd_r8(c, fd_ad(H));
 	if (x > 1 || (x == 1 && (s_p3->received_byte || !lc82310_demand_r(s_mp3)) && !fd_r8(c, sp + 0x10)))
 		FD_STOP(H);
@@ -2392,6 +2549,24 @@ out:
 // (tlcs900 hle) the LC82310 routine's range or the feed loop's
 static int p3_hle(void *user, tlcs900 *c)
 {
+	if (s_pw_run) {   // (writes held: the native routines' code and stack must not meet them; the feed loops' data
+		              // accesses put the writes in at their places, fd_pw)
+		if (pw_meets(s_lc_pc, s_lc_var[s_lc_v].len))
+			return 0;
+		if (c->m_pc.d - c->hle_pc < c->hle_len)
+			return pw_meets(c->m_xssp.d, 8) ? 0 : lc_hle(user, c);
+		const uint32_t *at = s_fd_at[FD_H] ? s_fd_at : s_fq_at;
+		const int na = s_fd_at[FD_H] ? 12 : 8;
+		uint32_t lo = 0xffffffffu, hi = 0;
+		for (int i = 0; i < na; i++)
+			if (at[i]) {
+				lo = at[i] < lo ? at[i] : lo;
+				hi = at[i] > hi ? at[i] : hi;
+			}
+		if (!hi || pw_meets(lo, hi - lo + 0x200) || pw_meets(c->m_xssp.d - 0x100, 0x140))
+			return 0;
+		return s_fd_at[FD_H] ? fd_run(c) : fq_run(c);
+	}
 	if (c->m_pc.d - c->hle_pc < c->hle_len)
 		return lc_hle(user, c);
 	return s_fd_at[FD_H] ? fd_run(c) : s_fq_at[FQ_H] ? fq_run(c) : 0;
@@ -2439,13 +2614,14 @@ static uint16_t p3_r16(uint32_t a)
 
 static void p3_w16(uint32_t a, uint16_t d)
 {
-	exio_sync();
 	if (a >= 0x1f320000u) {   // ram_w
 		const uint32_t w = ((uint32_t)s_p3->ram_bank * 0x10000u + ((a - 0x1f320000u) >> 1)) & (P3_RAM / 2 - 1);
-		s_p3_ram[2 * w] = (uint8_t)d;
-		s_p3_ram[2 * w + 1] = (uint8_t)(d >> 8);
+		const unsigned pa = rbx_prof_enter(S10_PA_P3W);
+		p3_ram_w(2 * w, d);
+		rbx_prof_leave(pa);
 		return;
 	}
+	exio_sync();
 	switch (a) {
 	case 0x1f300000u:   // firmware_write_w: 1 resets the TMP95C061 (and lets it run)
 		if (d == 1) {
@@ -2469,6 +2645,7 @@ int s10_mp3_render(int32_t *mix, int n, uint32_t rate)
 {
 	if (!s_mp3)
 		return 0;
+	pw_flush();   // (the decoder as the last write's sync left it)
 #ifndef VITA
 	// diagnostics (RBX_S10_MP3=1: a line a second, the decoder's buffer, rate, gains, stream flag, the TMP95C061's PC;
 	// RBX_S10_MP3=2: the MP3 decoder muted)
@@ -2514,7 +2691,9 @@ int s10_mp3_render(int32_t *mix, int n, uint32_t rate)
 	if (s_mp3_off)
 		return 1;
 	const uint64_t t0 = s10_prof_on ? s10_prof_ns() : 0;
+	const unsigned pa = rbx_prof_enter(S10_PA_MP3);
 	lc82310_render(s_mp3, mix, n, rate);
+	rbx_prof_leave(pa);
 	PROF(s10_prof.mp3_ns += s10_prof_ns() - t0);
 	return 1;
 }
@@ -2926,6 +3105,65 @@ static uint16_t memn_data_r(void)
 	return unscramble(data ^ 0xaaaa);
 }
 
+// memn_data_r for up to n words into ram (little-endian words) while both bytes of each stay in the page being read;
+// the words done (0: not such a read, memn_data_r's single word)
+static uint32_t memn_data_run(uint8_t *ram, uint32_t n)
+{
+	if (!nand_here())
+		return 0;
+	const int i = (int)b->nand_dev;
+	S10Nand *nd = &b->nand[i];
+	if ((nd->mode != NM_READ && nd->mode != NM_RDO) || nd->mode_3065 || (uint32_t)nd->byte_addr + 1 >= NAND_PAGE ||
+	    (uint32_t)nd->page_addr >= s_nand_pages[i] || !nand_has(i))
+		return 0;
+	const uint32_t left = (NAND_PAGE - (uint32_t)nd->byte_addr) / 2;
+	if (n > left)
+		n = left;
+	nbt_page(i, (uint32_t)nd->page_addr);
+	const uint8_t *p = nand_blk(i, (uint32_t)nd->page_addr >> 5) + ((uint32_t)nd->page_addr & 31u) * NAND_PAGE +
+	                   (uint32_t)nd->byte_addr;
+	nd->byte_addr += 2 * n;
+	PROF(s10_prof.nand_words += n; s10_prof.nand_run += n);
+	if (b->crypt.active) {
+		PROF(s10_prof.dec_words += n);
+		for (uint32_t k = 0; k < n; k++, p += 2) {
+			const uint16_t w = ns10_crypt_decrypt(&b->crypt, s_m, s_cfg.nl, s_cfg.nl_size, (uint16_t)(p[0] << 8 | p[1]));
+			ram[2 * k] = (uint8_t)w;
+			ram[2 * k + 1] = (uint8_t)(w >> 8);
+		}
+	} else if (i == 0 && (((b->nand_address >> 8) & 0xffff) >> 5) < 2) {   // (blocks 0 and 1: plain)
+		for (uint32_t k = 0; k < n; k++, p += 2) {
+			ram[2 * k] = p[1];
+			ram[2 * k + 1] = p[0];
+		}
+	} else if (s_unscr_on) {   // (two words a step, the next lines asked for ahead)
+		uint32_t k = 0;
+		for (; k + 2 <= n; k += 2, p += 4) {
+			__builtin_prefetch(p + 128);
+			__builtin_prefetch(ram + 2 * k + 128, 1);
+			const uint32_t w = (uint32_t)(s_unscr_b[0][p[0]] | s_unscr_b[1][p[1]]) |
+			                   (uint32_t)(s_unscr_b[0][p[2]] | s_unscr_b[1][p[3]]) << 16;
+			uint8_t *d = ram + 2 * k;
+			d[0] = (uint8_t)w;
+			d[1] = (uint8_t)(w >> 8);
+			d[2] = (uint8_t)(w >> 16);
+			d[3] = (uint8_t)(w >> 24);
+		}
+		if (k < n) {
+			const uint16_t w = (uint16_t)(s_unscr_b[0][p[0]] | s_unscr_b[1][p[1]]);
+			ram[2 * k] = (uint8_t)w;
+			ram[2 * k + 1] = (uint8_t)(w >> 8);
+		}
+	} else {
+		for (uint32_t k = 0; k < n; k++, p += 2) {
+			const uint16_t w = unscramble((uint16_t)(p[0] << 8 | p[1]) ^ 0xaaaa);
+			ram[2 * k] = (uint8_t)w;
+			ram[2 * k + 1] = (uint8_t)(w >> 8);
+		}
+	}
+	return n;
+}
+
 // ---- the main CPU's bus (16 bits wide, as MAME's handlers) ----
 static uint16_t board_r16(uint32_t a)
 {
@@ -3184,6 +3422,8 @@ static void s10_mem_reset(void)
 
 static void s10_cpu_reset(void)
 {
+	if (s_mcu)
+		pw_flush();
 	// MAME machine_reset (the RAM, the flash's and NANDs' contents stay)
 	b->i2c_dev_clock = b->i2c_dev_data = 1;
 	b->i2c_host_clock = b->i2c_host_data = 1;
@@ -3268,13 +3508,22 @@ static void s10_dma5(uint32_t madr, uint32_t bcr, uint32_t chcr)
 #ifndef VITA
 			s_nbt_dma = 1;
 #endif
-			for (int64_t i = 0; i < size * 2; i++) {
+			unsigned pa = rbx_prof_enter(S10_PA_NAND);
+			for (int64_t i = 0; i < size * 2;) {
+				const uint32_t k = s_nand_run ? memn_data_run(ram + 2 * i, (uint32_t)(size * 2 - i)) : 0;
+				if (k) {   // (a run inside the page)
+					i += k;
+					continue;
+				}
 				const uint16_t w = memn_data_r();
 				ram[2 * i] = (uint8_t)w;
 				ram[2 * i + 1] = (uint8_t)(w >> 8);
+				i++;
 			}
 			const uint64_t t1 = s10_prof_on ? s10_prof_ns() : 0;
+			rbx_prof_set(S10_PA_CLEAR);
 			psxCpu->Clear(addr, (uint32_t)size);
+			rbx_prof_leave(pa);
 			PROF(s10_prof.dma_n++; s10_prof.dma_words += (uint32_t)size * 2; const uint64_t t2 = s10_prof_ns();
 			     s10_prof.dma_ns += t1 - t0; s10_prof.clr_ns += t2 - t1);
 #ifndef VITA
@@ -3290,8 +3539,17 @@ const psx_board_t s10_board = { s10_read8, s10_read16, s10_read32, s10_write8, s
 
 // ---- save states: the board, the saved flash / NAND block ----
 static uint32_t board_size(void) { return (uint32_t)sizeof(S10Board); }
-static void board_save(void *dst) { memcpy(dst, b, sizeof(S10Board)); }
-static void board_load(const void *src) { memcpy(b, src, sizeof(S10Board)); }
+static void board_save(void *dst)
+{
+	if (s_mcu)
+		pw_flush();   // (before any block: the run changes the board, the TMP95C061, its RAM and the decoder)
+	memcpy(dst, b, sizeof(S10Board));
+}
+static void board_load(const void *src)
+{
+	memcpy(b, src, sizeof(S10Board));
+	s_pw_n = s_pw_head = 0;
+}
 static uint32_t nv_size(void) { return s10_nv_size; }
 static void nv_save(void *dst) { memcpy(dst, s10_nv, s10_nv_size); }
 static void nv_load(const void *src)
@@ -3320,7 +3578,11 @@ static void p3_load(const void *src)
 }
 static uint32_t mp3_size(void) { return (uint32_t)LC82310_STATE_SIZE; }
 static void mp3_save(void *dst) { memcpy(dst, (uint8_t *)s_mp3 + LC82310_STATE_OFFSET, LC82310_STATE_SIZE); }
-static void mp3_load(const void *src) { memcpy((uint8_t *)s_mp3 + LC82310_STATE_OFFSET, src, LC82310_STATE_SIZE); }
+static void mp3_load(const void *src)
+{
+	lc82310_ahead_drop(s_mp3);
+	memcpy((uint8_t *)s_mp3 + LC82310_STATE_OFFSET, src, LC82310_STATE_SIZE);
+}
 static const S12StateBlock s_blocks[6] = {
 	{ board_size, board_save, board_load },
 	{ nv_size, nv_save, nv_load },
@@ -3359,12 +3621,17 @@ int s10_attach(const S10Config *cfg)
 	s_nv_dirty = 0;
 	s_logged = 0;
 	s_unscr_on = 0;
+	s_nand_run = getenv("RBX_S10_NONANDRUN") == NULL;
 	memset(s_gun, 0, sizeof(s_gun));
 	s_exio_ident = s_m->io != S10_IO_EXIO ? 0xff : !strcmp(s_m->machine, "ns10_ptblank3") ? 0x32 : 0x30;
 	if (!getenv("RBX_S10_NOTAB")) {   // (the tables: the same words as the loops, a few lookups each)
 		for (int v = 0; v < 256; v++) {
 			s_unscr[0][v] = unscramble_loop((uint16_t)v);
 			s_unscr[1][v] = unscramble_loop((uint16_t)(v << 8));
+		}
+		for (int v = 0; v < 256; v++) {
+			s_unscr_b[0][v] = s_unscr[1][v ^ 0xaa];
+			s_unscr_b[1][v] = s_unscr[0][v ^ 0xaa];
 		}
 		s_unscr_on = 1;
 		if (ns10_crypt_prepare(s_m)) {
@@ -3474,6 +3741,20 @@ int s10_attach(const S10Config *cfg)
 			s_mcu->win0_size = P3_RAM;
 		}
 		s_mcu->hle = p3_hle;   // (the LC82310 command routine and the feed loop natively, found at the upload)
+		s_pw_n = s_pw_head = 0;
+		s_pw_run = 0;
+		s_pw_off = getenv("RBX_S10_NOHOLD") != NULL;
+		s_pw_touch = 0;
+		if (!s_pw_off) {   // (without them the writes sync as before)
+			s_pw_e = (int32_t *)calloc(PW_MAX, sizeof(int32_t));
+			s_pw_v = (uint16_t *)calloc(PW_MAX, sizeof(uint16_t));
+			if (!s_pw_e || !s_pw_v) {
+				free(s_pw_e);
+				free(s_pw_v);
+				s_pw_e = NULL;
+				s_pw_v = NULL;
+			}
+		}
 		s_mcu->idle_board = p3_idle_board;   // (the main loop's idle passes: its head found with the routine)
 		s_lc_pc = 0;
 		s_lc_need = 1;
@@ -3487,6 +3768,9 @@ int s10_attach(const S10Config *cfg)
 		s_mcu_clock = P3_CLOCK;
 		s_exio_idle = 0;   // (the EXIO's idle mode is the EXIO's)
 		lc82310_init(s_mp3);
+		// (the MP3 frames decoded ahead on the second worker; RBX_S10_NOAHEAD=1: all here)
+		if (!getenv("RBX_S10_NOAHEAD") && !lc82310_ahead_start(s_mp3))
+			rbx_aux2_set_job(lc82310_ahead_job);
 		s_p3_dipsw = s_cfg.port_memp3_dipsw;
 	}
 	s12_state_board(s_cfg.set, s_cfg.set, s_blocks, s_p3 ? 6 : s_mcu ? 4 : 3);
@@ -3501,8 +3785,20 @@ void s10_detach(void)
 	s_p3 = NULL;
 	free(s_p3_ram);
 	s_p3_ram = NULL;
+	if (s_mp3 && s_mp3->ahead) {
+		uint32_t tk, hr, ms;
+		lc82310_ahead_stats(s_mp3, &tk, &hr, &ms);
+		rbx_log("s10: mp3 decodes taken from the worker %u, done here %u; queues dropped %u", tk, hr, ms);
+		rbx_aux2_set_job(NULL);   // (syncs first)
+		lc82310_ahead_stop(s_mp3);
+	}
 	free(s_mp3);
 	s_mp3 = NULL;
+	free(s_pw_e);
+	free(s_pw_v);
+	s_pw_e = NULL;
+	s_pw_v = NULL;
+	s_pw_n = s_pw_head = 0;
 #ifndef VITA
 	free(s_pch);
 	tlcs900_pch = NULL;

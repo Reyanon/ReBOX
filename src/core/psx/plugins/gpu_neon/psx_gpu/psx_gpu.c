@@ -713,7 +713,8 @@ static void flush_render_block_buffer_(psx_gpu_struct *psx_gpu)
         u32 fb_offset = (u32)((u8 *)block_src->fb_ptr - (u8 *)vram_ptr);
         if(fb_offset & (1 << 11))
         {
-          *block_dest = *block_src;
+          if(block_dest != block_src) // ReBOX: (kept in place: no copy)
+            *block_dest = *block_src;
           num_blocks_dest++;
           block_dest++;
         }
@@ -727,7 +728,8 @@ static void flush_render_block_buffer_(psx_gpu_struct *psx_gpu)
         u32 fb_offset = (u32)((u8 *)block_src->fb_ptr - (u8 *)vram_ptr);
         if((fb_offset & (1 << 11)) == 0)
         {
-          *block_dest = *block_src;
+          if(block_dest != block_src) // ReBOX: (kept in place: no copy)
+            *block_dest = *block_src;
           num_blocks_dest++;
           block_dest++;
         }
@@ -4634,8 +4636,26 @@ static void render_sprite_rows(psx_gpu_struct *psx_gpu, s32 x, s32 y, u32 u,
    &(render_sprite_block_handlers[render_state]);
   psx_gpu->render_block_handler = render_block_handler;
 
-  ((setup_sprite_function_type *)render_block_handler->setup_blocks)
-   (psx_gpu, x, y, u, v, width, height, color);
+  setup_sprite_function_type *setup =
+   (setup_sprite_function_type *)render_block_handler->setup_blocks;
+
+  // ReBOX: field rendering keeps only the rows of one field (the block
+  // buffer's flush drops the others by the row each block starts in), so set
+  // up those rows alone, one at a time. A sprite's blocks never overlap: the
+  // pixels are the same. Not when a row's first block starts in the row above
+  // (x under the texel offset): the flush sorts that block by the row above
+  if(unlikely(psx_gpu->render_mode & RENDER_INTERLACE_ENABLED) && height > 1 &&
+   x >= (s32)(u & 0xF) && psx_gpu->vram_out_ptr == psx_gpu->vram_ptr)
+  {
+    const u32 want = (psx_gpu->render_mode & RENDER_INTERLACE_ODD) ? 1 : 0;
+    s32 r = ((u32)y & 1) == want ? 0 : 1;
+
+    for(; r < height; r += 2)
+      setup(psx_gpu, x, y + r, u, v + r, width, 1, color);
+    return;
+  }
+
+  setup(psx_gpu, x, y, u, v, width, height, color);
 }
 
 #define draw_pixel_line_mask_evaluate_yes()                                    \

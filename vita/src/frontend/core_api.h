@@ -72,6 +72,9 @@ static inline void rbx_core_set_native_pace(int on) { rbx_set_native_pace(on); }
 
 // run one frame: fb (pitch in bytes) receives the screen, audio up to max stereo samples; returns the samples written
 int rbx_core_run_frame(void *fb, int pitch, int16_t *audio, int max);
+// frame skip: the next frame's picture not drawn when the board allows it; after the frame, 0 = it was not drawn
+static inline void rbx_core_set_skip_draw(int skip) { rbx_set_skip_draw(skip); }
+static inline int rbx_core_frame_drawn(void) { return rbx_frame_drawn(); }
 int rbx_core_state_exists(const char *path);
 
 static inline int rbx_core_dip_count(void) { return rbx_dip_count(); }
@@ -97,6 +100,7 @@ int rbx_core_state_load(const char *path);
 static inline int rbx_core_has_cheats(void) { return 0; }
 int rbx_core_cheats_load(const char *dir);
 int rbx_core_cheat_count(void);
+int rbx_core_cheat_unsupported(void);   // (the cheat file has cheats this board cannot run)
 const char *rbx_core_cheat_name(int i);
 int rbx_core_cheat_options(int i);
 const char *rbx_core_cheat_option_name(int i, int o);

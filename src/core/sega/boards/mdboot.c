@@ -6,9 +6,17 @@
     space), a YM2612 at MCLK / 7 and the VDP's SN76489; the three I/O ports (3 or 6 button pads, the third port the
     bootleg's coins). Each bootleg's descrambling and protection as MAME: the PIC16C57 of Aladdin / Bare Knuckle II /
     Jurassic Park, the DIP switches at 0x770070, the Conny boards' check address, coin NMI and 3 in 1 banking.
+    Sega Mega-Tech, ported from MAME src/mame/sega/megatech.cpp (BSD-3-Clause, copyright-holders: David Haywood,
+    Barry Rodewald) with src/devices/machine/cxd1095.cpp (BSD-3-Clause, AJR): the cartridge's Mega Drive game, or its
+    SMS game on the Mega Drive's Z80 with the VDP in mode 4 (video/sms_vdp.c), and the BIOS board (a Z80, its
+    315-5246 VDP and two CXD1095 I/O chips) that selects and resets the game. Only the game's screen is shown.
+    Sega Mega Play, ported from MAME src/mame/sega/megaplay.cpp (BSD-3-Clause, copyright-holders: David Haywood,
+    Barry Rodewald): the same BIOS board idea, its 315-5246 drawn over the game (stretched 256 to the game's width),
+    the RAM shared with the sound Z80 and the BIOS's window on the 68000's space.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
+#include "../../cheat_cpu.h"
 #include "../../cpu/m68k_bus.h"
 #include "../../cpu/m68k/m68k.h"
 #include "../../cpu/m68k_spin.h"
@@ -18,6 +26,7 @@
 #include "../../sound/sn76496.h"
 #include "../../sound/okim6295.h"
 #include "../video/c2_vdp.h"
+#include "../video/sms_vdp.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -45,13 +54,14 @@ extern unsigned int m68k_read_memory_8(unsigned int address);
 extern unsigned int m68k_read_memory_16(unsigned int address);
 extern void m68k_write_memory_8(unsigned int address, unsigned int value);
 
-enum { MAP_MD, MAP_BOOTLEG, MAP_MCU, MAP_SSF2, MAP_CONNY, MAP_CONNY3, MAP_YBOX };
+enum { MAP_MD, MAP_BOOTLEG, MAP_MCU, MAP_SSF2, MAP_CONNY, MAP_CONNY3, MAP_YBOX, MAP_MEGATECH, MAP_MEGAPLAY };
+#define MT_BIOS (s_map == MAP_MEGATECH || s_map == MAP_MEGAPLAY)   // (a BIOS board: its Z80 and 315-5246)
 // (megadriv_ybox: puckpkmn / jingling / puckpkmnb map the 0x4b2476 and 0x70001c values and drop the Z80 window's
 // writes as MAME's puckpkmnb_map, jzth its 0x710000 counter, songjang / shuifeng the protval latch)
 enum { Y_PUCKPKMN, Y_JINGLING, Y_PUCKPKMNB, Y_JZTH, Y_SONGJANG, Y_SHUIFENG };
 enum { X_NONE, X_DSW770, X_BAREK2CH, X_BAREK3, X_SONIC2MB, X_CONNY };
 enum { P_PAD1, P_PAD2, P_EXP, P_DSW, P_DSWA, P_DSWB, P_DSWC, P_IN0, P_COINS, P_YP2, P_YP1, P_YUNK, P_YDSW1, P_YDSW2,
-       P_NPORTS };
+       P_BDSW0, P_BDSW1, P_BIN0, P_BIN1, P_TEST, P_COIN, P_DSW0, P_NPORTS };
 
 // ---- configuration ----
 static int s_map, s_extra, s_6button, s_mcu, s_biohzd, s_version, s_ybox;
@@ -142,6 +152,8 @@ static struct {
 
 static struct {
 	const uint16_t *fb;
+	const uint16_t *ov;          // (Mega Play: the BIOS's layer, 256 wide; OV_NONE where not shown)
+	const uint8_t *ovrow;
 	int width;
 } *s_snap;
 // the lines drawn into one of two frames: at vblank the render thread gets it and the next frame goes to the other
@@ -150,7 +162,45 @@ static uint16_t *s_fbs[2];
 static int s_draw;
 
 static uint32_t s_pens[NPENS];
+#define SMS_PEN (BLACK + 1)      // (the 315-5313's SMS colours: Mega-Tech; the 315-5124's: Mega Play)
+#define OV_NONE 0xffff
 
+// ---- Mega-Tech: the state (the code after the Z80's) ----
+#define MT_HPOS 342              // (the SMS VDPs' line: 228 Z80 cycles)
+#define MT_VPOS0 27              // (the screens' first visible line in the 315-5124's frame)
+static int s_mt_sms;             // the cartridge is an SMS game (its "sms_pin")
+static const uint8_t *s_mt_bios;
+static smsvdp_t s_mt_vdp1;       // the BIOS's 315-5246
+static smsvdp_t s_mt_svdp;       // the 315-5313's mode 4 (the SMS games)
+static z80 s_bz80;
+static const uint8_t *s_bmap[256];
+static unsigned long s_mt_gbase, s_mt_bbase;   // (the Z80s' cycle counts at the line's start)
+static struct {
+	uint8_t ram[0x2000];         // the BIOS's 0x4000-0x5fff
+	uint8_t bram[0x8000];        // the BIOS's 0x3000-0x3fff: a page per cartridge slot
+	uint8_t vram1[0x4000];
+	uint8_t svram[0x4000];
+	uint8_t sram[0x2000];        // the SMS game's RAM (0xc000-0xdfff)
+	uint8_t latch[2][5], dir[2][5];   // the CXD1095s
+	uint8_t cart_sel, port_ctrl, svdp_latch, run68k;
+	uint8_t page[3];             // the SMS game's ROM pages
+	int32_t birq, sirq;
+	uint32_t bank_addr;
+	uint64_t bz80_frac;
+	// Mega Play (mplay_state)
+	uint8_t ic3[0x1000];         // the BIOS's 0x6800-0x77ff
+	uint8_t bios_mode, bios_bank, bios_width, b6600, b6403, b6404, io_exp, readpos;
+	uint16_t game_banksel;
+	uint8_t state_end;
+} *mt;
+static struct {
+	uint16_t ic36[0x8000];       // (MAME's old code: a byte in each word; the sound Z80 sees the words' bytes)
+	uint8_t ic37[0x10000];
+} *mp;
+static sn76496_t s_mp_psg;       // the BIOS VDP's PSG
+static uint16_t *s_ovs[2];       // the BIOS's layer, a frame each (as s_fbs)
+static uint8_t s_ovrow[2][VIS_H];   // (a line of it shows something)
+#define MP_IC36B ((uint8_t *)mp->ic36)   // (the sound Z80's view: the host's byte order, as MAME on a little endian host)
 // ---- inputs ----
 static uint32_t port_rd(int i)
 {
@@ -162,7 +212,9 @@ static uint32_t port_rd(int i)
 // md_ctrl_state ioport_in_3button / 6button
 static uint8_t pad_in(int n)
 {
-	const uint32_t pad = port_rd(n ? P_PAD2 : P_PAD1);
+	uint32_t pad = port_rd(n ? P_PAD2 : P_PAD1);
+	if (s_map == MAP_MEGAPLAY)   // (start1_r / start2_r: the start buttons through the BIOS)
+		pad = (pad & ~0x80u) | ((uint32_t)(mt->bios_bank >> (4 + n)) & 1) << 7;
 	const int ph = s_6button ? t->phase[n] : 0;
 	if (ph == 2 && !t->th[n])
 		return (uint8_t)(((pad >> 6) & 3) << 4);
@@ -192,7 +244,7 @@ static uint8_t io_data_r(int p)
 	const uint8_t outmask = (uint8_t)(t->io_ctrl[p] | 0x80), inmask = (uint8_t)~outmask;
 	uint8_t r = (uint8_t)((t->io_data[p] & outmask) | (0x40 & inmask));
 	if (inmask & 0x3f) {
-		const uint8_t in = p < 2 ? pad_in(p) : (uint8_t)(s_port[P_EXP] >= 0 ? port_rd(P_EXP) : 0x3f);
+		const uint8_t in = p < 2 ? pad_in(p) : s_map == MAP_MEGAPLAY ? mt->io_exp : (uint8_t)(s_port[P_EXP] >= 0 ? port_rd(P_EXP) : 0x3f);
 		r |= in & inmask;
 	}
 	return r;
@@ -201,6 +253,8 @@ static void io_update_out(int p)
 {
 	if (p < 2)
 		pad_out(p, (uint8_t)((t->io_data[p] | ~t->io_ctrl[p]) & 0x7f));
+	else if (s_map == MAP_MEGAPLAY)   // mp_io_exp_out
+		mt->io_exp = (uint8_t)(((t->io_data[2] | ~t->io_ctrl[2]) & 0x07) | (mt->io_exp & 0xf8));
 }
 static void io_data_w(int p, uint8_t v) { t->io_data[p] = v; io_update_out(p); }
 static void io_ctrl_w(int p, uint8_t v) { t->io_ctrl[p] = v; io_update_out(p); }
@@ -241,6 +295,12 @@ static void int_taken(int level)
 	update_irq();
 }
 
+static void mt_sync_pages(void);
+static uint8_t m_read8(uint32_t a);
+static void m_write8(uint32_t a, uint8_t d);
+static uint8_t mt_sms_in(uint8_t p);
+static void mt_sms_out(uint8_t p, uint8_t v);
+
 // ---- the Z80 ----
 static uint32_t rnd16(void)
 {
@@ -262,7 +322,9 @@ static void bank_w(uint8_t bit) { t->z80_bank = ((t->z80_bank >> 1) | ((uint32_t
 static uint8_t z_read(void *u, uint16_t a)
 {
 	(void)u;
-	if (a < 0x4000) return t->zram[a & 0x1fff];
+	if (s_mt_sms && a < 0xe000)   // (set_genz80_as_sms: the ROM and RAM, the rest still the 68000's window)
+		return a >= 0xc000 ? mt->sram[a & 0x1fff] : s_rom[(uint32_t)mt->page[a >> 14] * 0x4000 + (a & 0x3fff)];
+	if (a < 0x4000) return (s_map == MAP_MEGAPLAY && a >= 0x2000) ? MP_IC36B[a - 0x2000] : t->zram[a & 0x1fff];
 	if (a < 0x6000) return rbx_ym_read(0, a & 3);
 	if (a < 0x7f00) return 0xff;
 	if (a < 0x8000) {   // megadriv_z80_vdp_read
@@ -283,8 +345,30 @@ static uint8_t z_read(void *u, uint16_t a)
 static void z_write(void *u, uint16_t a, uint8_t v)
 {
 	(void)u;
-	if (a < 0x4000) t->zram[a & 0x1fff] = v;
-	else if (a < 0x6000) rbx_ym_write(0, a & 3, v);
+	if (s_mt_sms) {
+		if (a < 0xc000)
+			return;
+		if (a < 0xe000) {
+			mt->sram[a & 0x1fff] = v;
+			return;
+		}
+		if (a >= 0xfffc) {   // mt_sms_standard_rom_bank_w
+			mt->sram[0x1ffc + (a & 3)] = v;
+			if (a & 3) {
+				mt->page[(a & 3) - 1] = v & 0x1f;
+				mt_sync_pages();
+			}
+			return;
+		}
+		m68k_write_memory_8(t->z80_bank + (a & 0x7fff), v);
+		return;
+	}
+	if (a < 0x4000) {
+		if (s_map == MAP_MEGAPLAY && a >= 0x2000)
+			MP_IC36B[a - 0x2000] = v;
+		else
+			t->zram[a & 0x1fff] = v;
+	} else if (a < 0x6000) rbx_ym_write(0, a & 3, v);
 	else if (a < 0x6100) bank_w(v);
 	else if (a >= 0x7f00 && a < 0x8000) {
 		const int o = a & 0xff;
@@ -293,8 +377,8 @@ static void z_write(void *u, uint16_t a, uint8_t v)
 	} else if (a >= 0x8000)
 		m68k_write_memory_8(t->z80_bank + (a & 0x7fff), v);
 }
-static uint8_t z_in(z80 *z, uint8_t p) { (void)z; (void)p; return 0xff; }
-static void z_out(z80 *z, uint8_t p, uint8_t v) { (void)z; (void)p; (void)v; }
+static uint8_t z_in(z80 *z, uint8_t p) { (void)z; return s_mt_sms ? mt_sms_in(p) : 0xff; }
+static void z_out(z80 *z, uint8_t p, uint8_t v) { (void)z; if (s_mt_sms) mt_sms_out(p, v); }
 
 static void z_setup(void)
 {
@@ -305,6 +389,379 @@ static void z_setup(void)
 	s_z80.port_out = z_out;
 	s_z80.read_map = s_zmap;
 	s_z80.int_data = 0xff;
+}
+
+// ---- Mega-Tech ----
+static void mt_sync_pages(void)
+{
+	for (int p = 0; p < 0xc0; p++)
+		s_zmap[p] = s_rom + (uint32_t)mt->page[p >> 6] * 0x4000 + (uint32_t)(p & 0x3f) * 256;
+	for (int p = 0xc0; p < 0xe0; p++)
+		s_zmap[p] = mt->sram + (p & 0x1f) * 256;
+	for (int p = 0xe0; p < 0x100; p++)
+		s_zmap[p] = NULL;
+}
+
+static int mt_hpos(const z80 *z, unsigned long base) { return (int)((z->cyc - base) * 3 / 2); }
+
+// the SMS game's ports (set_genz80_as_sms; the rest is the Mega Drive Z80's nop map)
+static uint8_t mt_pad(int n) { return (uint8_t)port_rd(n ? P_PAD2 : P_PAD1); }
+static uint8_t mt_dc(void) { return (uint8_t)((mt_pad(0) & 0x3f) | ((mt_pad(1) & 0x03) << 6)); }
+static uint8_t mt_dd(void) { return (uint8_t)(((mt_pad(1) & 0x3c) >> 2) | 0x10); }
+static uint8_t mt_sms_in(uint8_t p)
+{
+	s_mt_svdp.hpos = mt_hpos(&s_z80, s_mt_gbase);
+	if (p >= 0x40 && p < 0x80)
+		return (p & 1) ? 0 : smsvdp_vcount(&s_mt_svdp);   // (the H counter is only latched by a light gun)
+	if (p >= 0x80 && p < 0xc0) {
+		if (!(p & 1))
+			return smsvdp_data_r(&s_mt_svdp);
+		const uint8_t r = smsvdp_ctrl_r(&s_mt_svdp);
+		mt->sirq = smsvdp_int(&s_mt_svdp);
+		return r;
+	}
+	if (p == 0xdc)
+		return mt_dc();
+	if (p == 0x10 || (p >= 0xdd && p <= 0xdf))
+		return mt_dd();
+	return 0;
+}
+static void mt_sms_out(uint8_t p, uint8_t v)
+{
+	s_mt_svdp.hpos = mt_hpos(&s_z80, s_mt_gbase);
+	if (p >= 0x40 && p < 0x80)
+		sn76496_write(&s_psg, v);
+	else if (p >= 0x80 && p < 0xc0) {
+		if (!(p & 1))
+			smsvdp_data_w(&s_mt_svdp, v);
+		else {
+			smsvdp_ctrl_w(&s_mt_svdp, v);
+			mt->sirq = smsvdp_int(&s_mt_svdp);
+		}
+	}
+}
+
+// switch_cart: the game reset, then started on its CPU (the 68000, or the Z80 for an SMS game); the other slots
+// are empty: their game stays in reset and the 68000's ROM reads 0
+static void mt_switch_cart(void)
+{
+	vdp_sync();
+	t->z80_is_reset = 1;
+	rbx_ym_reset(0);
+	c2vdp_reset();
+	sn76496_reset(&s_psg);
+	smsvdp_reset(&s_mt_svdp);
+	if (mt->cart_sel) {
+		mt->run68k = 0;
+		return;
+	}
+	if (!s_mt_sms) {
+		mt->run68k = 1;
+		m68k_pulse_reset();
+		update_irq();
+		return;
+	}
+	mt->run68k = 0;
+	memset(mt->sram, 0, sizeof(mt->sram));
+	mt->page[0] = 0;
+	mt->page[1] = 1;
+	mt->page[2] = 2;
+	mt_sync_pages();
+	s_mt_svdp.md_latch = 0;
+	mt->sirq = 0;
+	const unsigned long cyc = s_z80.cyc;   // (the line's position kept)
+	z_setup();
+	s_z80.cyc = cyc;
+	t->z80_is_reset = 0;
+	t->z80_has_bus = 1;
+}
+
+// the CXD1095s: 0 (DSW0, DSW1, the cartridge select on E), 1 (IN0, IN1, the lamps)
+static uint8_t mt_cxd_r(int c, int o)
+{
+	if (o >= 5)
+		return 0;
+	uint8_t mask = mt->dir[c][o];
+	if (o == 4)
+		mask &= 0x0f;
+	uint8_t in = 0;
+	if (mask && o < 2)
+		in = (uint8_t)(port_rd(c ? (o ? P_BIN1 : P_BIN0) : (o ? P_BDSW1 : P_BDSW0)) & mask);
+	return (uint8_t)(in | (mt->latch[c][o] & ~mt->dir[c][o]));
+}
+static void mt_cxd_w(int c, int o, uint8_t d)
+{
+	if (o < 5) {
+		if (o == 4)
+			d &= 0x0f;
+		mt->latch[c][o] = d;
+		if (c == 0 && o == 4) {   // cart_select_w
+			mt->cart_sel = (uint8_t)(d & ~mt->dir[0][4] & 0x07);
+			mt_switch_cart();
+		}
+	} else if (o == 6) {
+		for (int p = 0; p < 4; p++, d >>= 2)
+			mt->dir[c][p] = (uint8_t)(((d & 1) ? 0x0f : 0) | ((d & 2) ? 0xf0 : 0));
+	} else if (o == 7)
+		mt->dir[c][4] = (uint8_t)((d & 0x0f) | 0xf0);
+}
+
+// the BIOS Z80 (megatech_bios_map / megatech_bios_portmap)
+static uint8_t b_read(void *u, uint16_t a)
+{
+	(void)u;
+	if (a < 0x3000 || (a >= 0x7000 && a < 0x7800)) return s_mt_bios[a];
+	if (a < 0x4000) return mt->bram[(a & 0xfff) + 0x1000u * mt->cart_sel];
+	if (a < 0x6000) return mt->ram[a & 0x1fff];
+	if (a >= 0x6400 && a < 0x6408) return mt_cxd_r(0, a & 7);
+	if (a >= 0x6800 && a < 0x6808) return mt_cxd_r(1, a & 7);
+	if (a >= 0x8000 && a < 0xa000) {
+		const uint32_t ad = mt->bank_addr + (a & 0x1fff);
+		return (mt->cart_sel && ad < 0x400000) ? 0 : (uint8_t)m68k_read_memory_8(ad);
+	}
+	return 0;
+}
+static void b_write(void *u, uint16_t a, uint8_t v)
+{
+	(void)u;
+	if (a >= 0x3000 && a < 0x4000) mt->bram[(a & 0xfff) + 0x1000u * mt->cart_sel] = v;
+	else if (a >= 0x4000 && a < 0x6000) mt->ram[a & 0x1fff] = v;
+	else if (a == 0x6000) mt->bank_addr = ((mt->bank_addr >> 1) | ((uint32_t)v << 23)) & 0xff8000;
+	else if (a >= 0x6400 && a < 0x6408) mt_cxd_w(0, a & 7, v);
+	else if (a >= 0x6800 && a < 0x6808) mt_cxd_w(1, a & 7, v);
+	else if (a >= 0x8000 && a < 0xa000) m68k_write_memory_8(mt->bank_addr + (a & 0x1fff), v);
+}
+static uint8_t b_in(z80 *z, uint8_t p)
+{
+	(void)z;
+	s_mt_vdp1.hpos = mt_hpos(&s_bz80, s_mt_bbase);
+	if (p >= 0x40 && p < 0x80)
+		return (p & 1) ? 0 : smsvdp_vcount(&s_mt_vdp1);
+	if (p >= 0x80 && p < 0xc0) {
+		if (!(p & 1))
+			return smsvdp_data_r(&s_mt_vdp1);
+		const uint8_t r = smsvdp_ctrl_r(&s_mt_vdp1);
+		mt->birq = smsvdp_int(&s_mt_vdp1);
+		return r;
+	}
+	if (p == 0xdc || p == 0xdd) {   // bios_joypad_r
+		if (mt->port_ctrl == 0x55)
+			return (uint8_t)(((mt_pad(0) & 0x40) >> 2) | ((mt_pad(1) & 0x40) >> 4) | 0xeb);
+		return p == 0xdc ? mt_dc() : (uint8_t)(((mt_pad(1) & 0x3c) >> 2) | 0xf0);
+	}
+	return 0;
+}
+static void b_out(z80 *z, uint8_t p, uint8_t v)
+{
+	(void)z;
+	s_mt_vdp1.hpos = mt_hpos(&s_bz80, s_mt_bbase);
+	if (p == 0x3f)
+		mt->port_ctrl = v;
+	else if (p >= 0x80 && p < 0xc0) {
+		if (!(p & 1))
+			smsvdp_data_w(&s_mt_vdp1, v);
+		else {
+			smsvdp_ctrl_w(&s_mt_vdp1, v);
+			mt->birq = smsvdp_int(&s_mt_vdp1);
+		}
+	}
+}
+
+// ---- Mega Play: the BIOS Z80 (megaplay_bios_map / megaplay_bios_io_map) ----
+#define MP_ROM 1
+static uint8_t mp_bank_r(uint16_t o)   // bank_r (0x8000-0xffff)
+{
+	const uint32_t ad = mt->bank_addr + o;
+	if (ad <= 0x3fffff) {
+		if (mt->bios_mode == MP_ROM)
+			return s_mt_bios[((mt->bios_bank >> 6) & 3) * 0x8000u + o];
+		if (mt->bios_width & 0x08)
+			return o >= 0x2000 ? (uint8_t)mp->ic36[o - 0x2000] : mp->ic37[0x2000u * (mt->bios_bank & 3) + o];
+		return ad < s_rom_size ? s_rom[ad ^ 1] : 0;
+	}
+	if (ad >= 0xa10000 && ad <= 0xa1001f)
+		return m_read8(ad);
+	return 0;
+}
+static void mp_bank_w(uint16_t o, uint8_t v)
+{
+	const uint32_t ad = mt->bank_addr + o;
+	if (ad <= 0x3fffff && (mt->bios_width & 0x08)) {
+		if (o >= 0x2000)
+			mp->ic36[o - 0x2000] = v;
+		else
+			mp->ic37[0x2000u * (mt->bios_bank & 3) + o] = v;
+	} else if (ad >= 0xa10000 && ad <= 0xa1001f)
+		m_write8(ad, v);
+}
+static void mp_game_w(uint8_t v)   // game_w: the 68000 bank, a bit a write
+{
+	if (mt->readpos == 1)
+		mt->game_banksel = 0;
+	mt->game_banksel |= (uint16_t)((1u << (mt->readpos - 1)) * (v & 1));
+	if (++mt->readpos > 9) {
+		mt->bios_mode = 0;
+		mt->readpos = 1;
+	}
+	mt->bank_addr = ((mt->bank_addr >> 1) | ((uint32_t)v << 23)) & 0xff8000;
+}
+// the CXD1095s: 0 at 0x6200 (DSW0, DSW1, -, the bank select, the width), 1 at 0x6400 (TEST, COIN, the expansion,
+// the game select, the reset)
+static uint8_t mp_cxd_in(int c, int o)
+{
+	switch (c * 8 + o) {
+	case 0: return (uint8_t)port_rd(P_DSW0);
+	case 1: return (uint8_t)port_rd(P_YDSW1);
+	case 4: return mt->io_exp;                          // bios_6204_r
+	case 8: return (uint8_t)port_rd(P_TEST);
+	case 9: return (uint8_t)port_rd(P_COIN);
+	case 10: return mt->io_exp;                         // bios_6402_r
+	case 12: return (uint8_t)((mt->b6403 & 0x10) >> 4);   // bios_6404_r
+	default: return 0;
+	}
+}
+static void mp_cxd_out(int c, int o, uint8_t d)
+{
+	switch (c * 8 + o) {
+	case 3:   // bios_banksel_w
+		mt->bios_bank = d;
+		mt->bios_mode = MP_ROM;
+		break;
+	case 4:   // bios_width_w
+		mt->bios_width = d;
+		mt->io_exp = (uint8_t)((mt->io_exp & 0x07) | (d & 0xf8));
+		break;
+	case 10:   // bios_6402_w
+		mt->io_exp = (uint8_t)((mt->io_exp & 0x07) | ((d & 0x70) >> 1));
+		break;
+	case 11:   // bios_gamesel_w
+		mt->b6403 = d;
+		mt->bios_mode = (d >> 4) & 1;
+		break;
+	case 12:   // bios_6404_w: the 68000's reset pulsed
+		if (!(mt->b6404 & 0x0c) && (d & 0x0c) == 0x0c)
+			m68k_pulse_reset();
+		mt->b6404 = d;
+		break;
+	default: break;
+	}
+}
+static uint8_t mp_cxd_r(int c, int o)
+{
+	if (o >= 5)
+		return 0;
+	uint8_t mask = mt->dir[c][o];
+	if (o == 4)
+		mask &= 0x0f;
+	const uint8_t in = mask ? (uint8_t)(mp_cxd_in(c, o) & mask) : 0;
+	return (uint8_t)(in | (mt->latch[c][o] & ~mt->dir[c][o]));
+}
+static void mp_cxd_w(int c, int o, uint8_t d)
+{
+	if (o < 5) {
+		if (o == 4)
+			d &= 0x0f;
+		mt->latch[c][o] = d;
+		mp_cxd_out(c, o, (uint8_t)(d & ~mt->dir[c][o]));
+	} else if (o == 6) {
+		for (int p = 0; p < 4; p++, d >>= 2)
+			mt->dir[c][p] = (uint8_t)(((d & 1) ? 0x0f : 0) | ((d & 2) ? 0xf0 : 0));
+	} else if (o == 7)
+		mt->dir[c][4] = (uint8_t)((d & 0x0f) | 0xf0);
+}
+static uint8_t mp_read(void *u, uint16_t a)
+{
+	(void)u;
+	if (a < 0x4000) return s_mt_bios[a];
+	if (a < 0x6000) return mt->ram[a & 0x1fff];
+	if (a >= 0x6200 && a < 0x6208) return mp_cxd_r(0, a & 7);
+	if (a >= 0x6400 && a < 0x6408) return mp_cxd_r(1, a & 7);
+	if (a == 0x6600) return mt->b6600;
+	if (a >= 0x6800 && a < 0x7800) return mt->ic3[a - 0x6800];
+	if (a >= 0x8000) return mp_bank_r((uint16_t)(a - 0x8000));
+	return 0;
+}
+static void mp_write(void *u, uint16_t a, uint8_t v)
+{
+	(void)u;
+	if (a >= 0x4000 && a < 0x6000) mt->ram[a & 0x1fff] = v;
+	else if (a == 0x6000) mp_game_w(v);
+	else if (a >= 0x6200 && a < 0x6208) mp_cxd_w(0, a & 7, v);
+	else if (a >= 0x6400 && a < 0x6408) mp_cxd_w(1, a & 7, v);
+	else if (a == 0x6600) mt->b6600 = v;
+	else if (a >= 0x6800 && a < 0x7800) mt->ic3[a - 0x6800] = v;
+	else if (a >= 0x8000) mp_bank_w((uint16_t)(a - 0x8000), v);
+}
+static uint8_t mp_in(z80 *z, uint8_t p)
+{
+	(void)z;
+	s_mt_vdp1.hpos = mt_hpos(&s_bz80, s_mt_bbase);
+	if (p >= 0x40 && p < 0x80)
+		return (p & 1) ? 0 : smsvdp_vcount(&s_mt_vdp1);   // (the H counter: only latched by a light gun)
+	if (p >= 0x80 && p < 0xc0) {
+		if (!(p & 1))
+			return smsvdp_data_r(&s_mt_vdp1);
+		const uint8_t r = smsvdp_ctrl_r(&s_mt_vdp1);
+		mt->birq = smsvdp_int(&s_mt_vdp1);
+		return r;
+	}
+	return 0;
+}
+static void mp_out(z80 *z, uint8_t p, uint8_t v)
+{
+	(void)z;
+	s_mt_vdp1.hpos = mt_hpos(&s_bz80, s_mt_bbase);
+	if (p == 0x7f)
+		sn76496_write(&s_mp_psg, v);
+	else if (p >= 0x80 && p < 0xc0) {
+		if (!(p & 1))
+			smsvdp_data_w(&s_mt_vdp1, v);
+		else {
+			smsvdp_ctrl_w(&s_mt_vdp1, v);
+			mt->birq = smsvdp_int(&s_mt_vdp1);
+		}
+	}
+}
+
+static void b_hooks(z80 *z)
+{
+	const int mpl = s_map == MAP_MEGAPLAY;
+	z->read_byte = mpl ? mp_read : b_read;
+	z->write_byte = mpl ? mp_write : b_write;
+	z->port_in = mpl ? mp_in : b_in;
+	z->port_out = mpl ? mp_out : b_out;
+	z->userdata = NULL;
+	z->read_map = s_bmap;
+	z->op_rom = NULL;
+}
+static void b_setup(void)
+{
+	z80_init(&s_bz80);
+	b_hooks(&s_bz80);
+	s_bz80.int_data = 0xff;
+}
+static void b_run_to(unsigned long end)   // (to a cycle count: the overshoot carried into the next step)
+{
+	mt->birq = smsvdp_int(&s_mt_vdp1);
+	z80_run(&s_bz80, end, &mt->birq, 0);
+}
+
+static void mt_reset(void)
+{
+	memset(mt, 0, offsetof(__typeof__(*mt), state_end));
+	for (int c = 0; c < 2; c++)
+		memset(mt->dir[c], 0xff, 5);
+	smsvdp_reset(&s_mt_vdp1);
+	b_setup();
+	if (s_map == MAP_MEGAPLAY) {   // (machine_reset; the expansion port's reset output: its low bits high)
+		mt->bios_mode = MP_ROM;
+		mt->readpos = 1;
+		mt->io_exp = 0x07;
+		sn76496_reset(&s_mp_psg);
+	} else
+		mt_switch_cart();   // (machine_reset: switch_cart(0))
+	s_mt_gbase = s_z80.cyc;
+	s_mt_bbase = s_bz80.cyc;
 }
 
 // ---- the PIC (md_boot_mcu_state) ----
@@ -410,6 +867,10 @@ static uint16_t m_read16(uint32_t a)
 		c2vdp_set_line_cycle(s_slice_base + m68k_cycles_run(), s_line_cycles);
 		return c2vdp_read(a & 0x1f);
 	}
+	if (s_map == MAP_MEGAPLAY && a >= 0xa02000 && a < 0xa04000) {   // extra_ram_r
+		const uint32_t o = (a - 0xa02000) & ~1u;
+		return (uint16_t)(mp->ic36[o ^ 1] | mp->ic36[o] << 8);
+	}
 	if (a >= 0xa00000 && a < 0xa02000) {
 		if (!z80_ok())
 			return (uint16_t)rnd16();
@@ -469,7 +930,15 @@ static int ybox_w(uint32_t a, uint16_t d, uint16_t mask)
 	return 0;
 }
 
-static void z80_bus_w(int on) { t->z80_has_bus = !on; }
+static int s_mp_resync;   // (Mega Play: the Z80's bus given back in the slice)
+static void z80_bus_w(int on)
+{
+	if (s_map == MAP_MEGAPLAY && on == t->z80_has_bus && !on) {   // (z80_run_timer at zero: the Z80 catches up now)
+		s_mp_resync = 1;
+		m68k_end_timeslice();
+	}
+	t->z80_has_bus = !on;
+}
 static void z80_reset_w(int release)
 {
 	const int was = t->z80_is_reset;
@@ -494,6 +963,10 @@ static void m_write16(uint32_t a, uint16_t d)
 	if (s_mcu && (a == 0x100000 || a == 0x200000 || a == 0x220000)) {   // mcu_w
 		t->in_lsb = (uint8_t)d;
 		t->in_msb = (uint8_t)(d >> 8);
+		return;
+	}
+	if (s_map == MAP_MEGAPLAY && a >= 0xa02000 && a < 0xa04000) {   // extra_ram_w (a word: the high byte only)
+		mp->ic36[a - 0xa02000] = (uint8_t)(d >> 8);
 		return;
 	}
 	if (a >= 0xa00000 && a < 0xa04000) {
@@ -527,6 +1000,10 @@ static void m_write8(uint32_t a, uint8_t d)
 	if (s_map == MAP_CONNY3 && a == 0x820000) {   // game_bank_w
 		t->gamebank = d & 3;
 		map_conny3();
+		return;
+	}
+	if (s_map == MAP_MEGAPLAY && a >= 0xa02000 && a < 0xa04000) {   // extra_ram_w (a byte)
+		mp->ic36[a - 0xa02000] = d;   // (even: (offset << 1), odd: (offset << 1) ^ 1, the same index)
 		return;
 	}
 	if (a >= 0xa00000 && a < 0xa04000) {
@@ -574,9 +1051,36 @@ static void md_render(void)
 	uint32_t *pal = rbx_video.palette;
 	memcpy(pal, s_pens, sizeof(s_pens));
 	pal[BLACK] = 0;
-	rbx_video.width = s_snap->width;
-	for (int y = 0; y < VIS_H; y++)
-		memcpy(rbx_video.bitmap + y * rbx_video.pitch, s_snap->fb + y * VIS_W, (size_t)s_snap->width * sizeof(uint16_t));
+	if (s_map == MAP_MEGATECH) {   // sega315_5313_palette: the SMS compatible colours
+		static const uint8_t sl[4] = { 0, 99, 162, 255 };
+		for (int i = 0; i < 64; i++)
+			pal[SMS_PEN + i] = (uint32_t)sl[i & 3] << 16 | (uint32_t)sl[(i >> 2) & 3] << 8 | sl[(i >> 4) & 3];
+	} else if (s_map == MAP_MEGAPLAY) {   // sega315_5246_palette
+		static const uint8_t lv[4] = { 0, 89, 174, 255 };
+		for (int i = 0; i < 64; i++)
+			pal[SMS_PEN + i] = (uint32_t)lv[i & 3] << 16 | (uint32_t)lv[(i >> 2) & 3] << 8 | lv[(i >> 4) & 3];
+	}
+	const int w = s_snap->width;
+	rbx_video.width = w;
+	static uint16_t ovx[VIS_W];   // (the overlay's column for each pixel: x * 256 / w)
+	static int ovw;
+	if (s_map == MAP_MEGAPLAY && ovw != w) {
+		for (int x = 0; x < w; x++)
+			ovx[x] = (uint16_t)(x * 256 / w);
+		ovw = w;
+	}
+	for (int y = 0; y < VIS_H; y++) {
+		uint16_t *d = rbx_video.bitmap + y * rbx_video.pitch;
+		memcpy(d, s_snap->fb + y * VIS_W, (size_t)w * sizeof(uint16_t));
+		if (s_map == MAP_MEGAPLAY && s_snap->ov && s_snap->ovrow[y]) {   // screen_update_megplay: the overlay where its Y1 is set
+			const uint16_t *o = s_snap->ov + y * 256;
+			for (int x = 0; x < w; x++) {
+				const uint16_t v = o[ovx[x]];
+				if (v != OV_NONE)
+					d[x] = v;
+			}
+		}
+	}
 }
 
 static void draw_line(int line)
@@ -621,6 +1125,8 @@ static void vblank_capture(void)
 	vdp_sync();
 	rbx_video_wait_idle();
 	s_snap->fb = s_fbs[s_draw];
+	s_snap->ov = s_ovs[s_draw];
+	s_snap->ovrow = s_ovrow[s_draw];
 	s_draw ^= 1;
 	s_snap->width = t->width ? t->width : 256;
 	rbx_video_frame_done();
@@ -654,6 +1160,8 @@ static void md_reset(void)
 	m68k_spin_clear(&s_spin);
 	m68k_pulse_reset();
 	update_irq();
+	if (MT_BIOS)
+		mt_reset();
 }
 
 static void md_exit(void);
@@ -743,7 +1251,7 @@ static int md_init(const rbx_game *g)
 	const char *init = colon ? colon + 1 : "";
 	if (colon)
 		*colon = 0;
-	s_map = !strcmp(mach, "md_bootleg") ? MAP_BOOTLEG : !strcmp(mach, "md_boot_mcu") ? MAP_MCU : !strcmp(mach, "ssf2mdb") ? MAP_SSF2 :
+	s_map = !strncmp(mach, "megatech", 8) ? MAP_MEGATECH : !strcmp(mach, "megaplay") ? MAP_MEGAPLAY : !strcmp(mach, "md_bootleg") ? MAP_BOOTLEG : !strcmp(mach, "md_boot_mcu") ? MAP_MCU : !strcmp(mach, "ssf2mdb") ? MAP_SSF2 :
 	        !strcmp(mach, "conny") ? MAP_CONNY : !strcmp(mach, "conny3in1") ? MAP_CONNY3 :
 	        !strcmp(init, "puckpkmn") ? MAP_YBOX : MAP_MD;
 	s_frame_mhz = s_map == MAP_YBOX ? 60000 : FRAME_MHZ_MD;
@@ -755,7 +1263,7 @@ static int md_init(const rbx_game *g)
 	s_extra = (!strcmp(init, "mk3mdb") || !strcmp(init, "srmdb") || !strcmp(init, "barekch") || !strcmp(init, "bk3ssrmb") ||
 	           !strcmp(init, "srssf2mb") || s_biohzd || s_map == MAP_SSF2) ? X_DSW770
 	        : !strcmp(init, "barek2ch") ? X_BAREK2CH : !strcmp(init, "barek3") ? X_BAREK3 : !strcmp(init, "sonic2mb") ? X_SONIC2MB : X_NONE;
-	s_version = !strcmp(init, "mk3mdb") || !strcmp(init, "srmdb") ? 0xa0 : 0x20;   // (init_megadriv: export, else Japan)
+	s_version = !strcmp(init, "mk3mdb") || !strcmp(init, "srmdb") || MT_BIOS ? 0xa0 : 0x20;   // (init_megadriv: export, else Japan)
 	s_conny_addr = 0;
 	s_conny_val = 0;
 	if (!strncmp(init, "conny_bit", 9)) {
@@ -763,7 +1271,67 @@ static int md_init(const rbx_game *g)
 		s_conny_addr = lt ? (uint32_t)strtoul(lt + 1, NULL, 16) : 0;
 		s_conny_val = init[9] == '6' ? 0x40 : 0x80;
 	}
-	s_rom = rbx_region("maincpu", &s_rom_size);
+	s_mt_sms = 0;
+	free(mt);
+	mt = NULL;
+	free(mp);
+	mp = NULL;
+	if (s_map == MAP_MEGAPLAY) {   // (init_megaplay: the game's instructions copied to 0x300000, both bytes of a word)
+		uint32_t bs = 0, us = 0;
+		s_mt_bios = rbx_region("mtbios", &bs);
+		const uint8_t *ins = rbx_region("user1", &us);
+		s_rom = rbx_region("maincpu", &s_rom_size);
+		mt = calloc(1, sizeof(*mt));
+		mp = calloc(1, sizeof(*mp));
+		s_ovs[0] = (uint16_t *)malloc(VIS_H * 256 * sizeof(uint16_t));
+		s_ovs[1] = (uint16_t *)malloc(VIS_H * 256 * sizeof(uint16_t));
+		if (!s_mt_bios || bs < 0x20000 || !ins || us < 0x8000 || !s_rom || s_rom_size < 0x310000 || !mt || !mp || !s_ovs[0] || !s_ovs[1]) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			md_exit();
+			return -1;
+		}
+		for (int i = 0; i < VIS_H * 256; i++)
+			s_ovs[0][i] = s_ovs[1][i] = OV_NONE;
+		for (uint32_t o = 0; o < 0x8000; o++)
+			s_rom[0x300000 + o * 2] = s_rom[0x300001 + o * 2] = ins[o];
+		s_mt_vdp1.vram = mt->vram1;
+		s_mt_vdp1.md = 0;
+		s_mt_vdp1.a5246 = 1;
+		memset(s_bmap, 0, sizeof(s_bmap));
+		for (int p = 0; p < 0x40; p++)
+			s_bmap[p] = s_mt_bios + p * 256;
+		for (int p = 0x40; p < 0x60; p++)
+			s_bmap[p] = mt->ram + (p & 0x1f) * 256;
+		for (int p = 0x68; p < 0x78; p++)
+			s_bmap[p] = mt->ic3 + (p - 0x68) * 256;
+		sn76496_init(&s_mp_psg, PSG_CLOCK, 0x8000, 0x01, 0x08, 1, 8, 64, 32, 1);   // (SEGAPSG in the 315-5246, 0.25)
+		sn76496_set_sega(&s_mp_psg, 1);
+	} else if (s_map == MAP_MEGATECH) {   // (switch_cart copies the cartridge over "maincpu": the cartridge used as it)
+		uint32_t bs = 0, ps = 0;
+		s_mt_bios = rbx_region("mtbios", &bs);
+		const uint8_t *pin = rbx_region("sms_pin", &ps);
+		s_rom = rbx_region("mt_slot1:cart", &s_rom_size);
+		mt = calloc(1, sizeof(*mt));
+		if (!s_mt_bios || bs < 0x8000 || !pin || !ps || !s_rom || !mt) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			md_exit();
+			return -1;
+		}
+		s_mt_sms = pin[0] != 0;
+		s_mt_vdp1.vram = mt->vram1;
+		s_mt_vdp1.md = 0;
+		s_mt_vdp1.a5246 = 1;
+		s_mt_svdp.vram = mt->svram;
+		s_mt_svdp.md = 1;
+		memset(s_bmap, 0, sizeof(s_bmap));
+		for (int p = 0; p < 0x30; p++)
+			s_bmap[p] = s_mt_bios + p * 256;
+		for (int p = 0x40; p < 0x60; p++)
+			s_bmap[p] = mt->ram + (p & 0x1f) * 256;
+		for (int p = 0x70; p < 0x78; p++)
+			s_bmap[p] = s_mt_bios + p * 256;
+	} else
+		s_rom = rbx_region("maincpu", &s_rom_size);
 	if (!s_rom || s_rom_size < 0x80000) {
 		rbx_fail("%s: ROM regions missing", g->set);
 		return -1;
@@ -818,7 +1386,7 @@ static int md_init(const rbx_game *g)
 	sn76496_set_sega(&s_psg, 1);
 	s_mix_cap = (int)(rate / 50) + 256;
 	s_mix = (int32_t *)calloc((size_t)s_mix_cap, sizeof(int32_t));
-	if (!s_mix || rbx_audio_setup(rate) || rbx_video_setup(VIS_W, VIS_H, BLACK + 1)) {
+	if (!s_mix || rbx_audio_setup(rate) || rbx_video_setup(VIS_W, VIS_H, MT_BIOS ? SMS_PEN + 64 : BLACK + 1)) {
 		rbx_fail("%s: out of memory", g->set);
 		md_exit();
 		return -1;
@@ -834,7 +1402,8 @@ static int md_init(const rbx_game *g)
 		oki_init(&s_oki, 1000000, 1, oki, os, 64);
 	}
 	static const char *const names[P_NPORTS] = { "PAD1", "PAD2", "EXP", "DSW", "DSWA", "DSWB", "DSWC", "IN0", "COINS",
-	                                             "P2", "P1", "UNK", "DSW1", "DSW2" };
+	                                             "P2", "P1", "UNK", "DSW1", "DSW2", "BIOS_DSW0", "BIOS_DSW1", "BIOS_IN0",
+	                                             "BIOS_IN1", "TEST", "COIN", "DSW0" };
 	for (int i = 0; i < P_NPORTS; i++) {
 		s_port[i] = rbx_port_find(names[i]);
 		s_cover[i] = 0;
@@ -867,8 +1436,13 @@ static int md_init(const rbx_game *g)
 	s_zrom_hi = (s_extra == X_BAREK3 && msz > 0x380000) ? 0x380000 : msz;
 	memset(s_zmap, 0, sizeof(s_zmap));
 	for (int p = 0; p < 0x40; p++)
-		s_zmap[p] = t->zram + (p & 0x1f) * 256;
+		s_zmap[p] = (s_map == MAP_MEGAPLAY && p >= 0x20) ? MP_IC36B + (p - 0x20) * 256 : t->zram + (p & 0x1f) * 256;
 	md_reset();
+	if (MT_BIOS) {   // (the cheats: "maincpu" the game's CPU, "mtbios" the BIOS's Z80)
+		rbx_cheat_alias("mtbios", &s_bz80);
+		if (s_mt_sms)
+			rbx_cheat_prefer_cpu(&s_z80);
+	}
 	return 0;
 }
 
@@ -892,6 +1466,106 @@ static void md_exit(void)
 	s_fbs[0] = s_fbs[1] = NULL;
 	free(t);
 	t = NULL;
+	free(mt);
+	mt = NULL;
+	free(mp);
+	mp = NULL;
+	free(s_ovs[0]);
+	free(s_ovs[1]);
+	s_ovs[0] = s_ovs[1] = NULL;
+	s_mt_sms = 0;
+}
+
+// an SMS game's frame: the two Z80s and the two VDPs' line events (MAME's 315-5124 line timer)
+static void mt_run_to(int hpos)
+{
+	const unsigned long bc = (unsigned long)(hpos * 228 / MT_HPOS);
+	b_run_to(s_mt_bbase + bc);
+	if (!t->z80_is_reset) {
+		mt->sirq = smsvdp_int(&s_mt_svdp);
+		z80_run(&s_z80, s_mt_gbase + bc, &mt->sirq, 0);
+	}
+}
+static void mt_draw_sms(int vpos)
+{
+	uint8_t col[256], y1[256];
+	const int shown = smsvdp_draw(&s_mt_svdp, col, y1);
+	const int y = vpos - MT_VPOS0;
+	if (y < 0 || y >= VIS_H)
+		return;
+	uint16_t *d = s_fbs[s_draw] + y * VIS_W;
+	if (!y)
+		t->width = 256;
+	if (!shown) {   // (the borders: the backdrop colour)
+		const uint8_t b = (uint8_t)(s_mt_svdp.cram[(0x10 + (s_mt_svdp.reg[7] & 0x0f)) & 0x1f] & 0x3f);
+		for (int x = 0; x < 256; x++)
+			d[x] = (uint16_t)(SMS_PEN + b);
+		return;
+	}
+	for (int x = 0; x < 256; x++)
+		d[x] = (uint16_t)(SMS_PEN + col[x]);
+}
+static void mt_frame_sms(void)
+{
+	static int32_t psg[256];
+	for (int vpos = 0; vpos < LINES; vpos++) {
+		mt_run_to(2);
+		smsvdp_line_start(&s_mt_svdp, vpos);
+		smsvdp_line_start(&s_mt_vdp1, vpos);
+		mt_run_to(SMSVDP_VINT_HPOS);
+		smsvdp_vint(&s_mt_vdp1);
+		mt_run_to(26);
+		smsvdp_hint(&s_mt_vdp1);
+		smsvdp_vint(&s_mt_svdp);
+		mt_run_to(27);
+		smsvdp_hint(&s_mt_svdp);
+		mt_run_to(SMSVDP_DRAW_HPOS);
+		mt_draw_sms(vpos);
+		if (vpos == MT_VPOS0 + VIS_H)
+			vblank_capture();
+		mt_run_to(MT_HPOS);
+		smsvdp_line_end(&s_mt_svdp);
+		smsvdp_line_end(&s_mt_vdp1);
+		s_mt_gbase += 228;
+		s_mt_bbase += 228;
+		const uint32_t yc = (uint32_t)rbx_line_cycles(&t->ym_frac, YM_CLOCK, FRAME_MHZ, LINES);
+		const int n = rbx_ym_advance(0, yc, s_mix + s_mix_n, s_mix_cap - s_mix_n);
+		const uint32_t pc = (uint32_t)rbx_line_cycles(&t->psg_frac, PSG_CLOCK, FRAME_MHZ, LINES);
+		const int m = sn76496_render(&s_psg, pc, psg, 256);
+		for (int i = 0; i < n; i++)
+			s_mix[s_mix_n + i] += m > 0 ? psg[(i * m) / n] : 0;
+		if (m > 0)
+			memset(psg, 0, sizeof(int32_t) * (size_t)m);
+		s_mix_n += n;
+	}
+	rbx_ym_async_take(0, s_mix, s_mix_n);
+	for (int i = 0; i < s_mix_n; i++)
+		rbx_audio_put(s_mix[i]);
+	memset(s_mix, 0, sizeof(int32_t) * (size_t)s_mix_n);
+	s_mix_n = 0;
+	t->frame++;
+}
+
+// the BIOS VDP's line (MD line + 27 in its frame) into the overlay: its colour where Y1 is set (MAME's
+// m_y1_bitmap: the borders show the backdrop when the backdrop colour is not 0)
+static void mp_draw_overlay(int line)
+{
+	uint8_t col[256], y1[256];
+	uint16_t *d = s_ovs[s_draw] + line * 256;
+	if (!smsvdp_draw(&s_mt_vdp1, col, y1)) {
+		const smsvdp_t *v = &s_mt_vdp1;
+		const uint16_t b = (v->reg[7] & 0x0f) ? (uint16_t)(SMS_PEN + (v->cram[(0x10 + (v->reg[7] & 0x0f)) & 0x1f] & 0x3f)) : OV_NONE;
+		for (int x = 0; x < 256; x++)
+			d[x] = b;
+		s_ovrow[s_draw][line] = b != OV_NONE;
+		return;
+	}
+	uint8_t any = 0;
+	for (int x = 0; x < 256; x++) {
+		d[x] = y1[x] ? (uint16_t)(SMS_PEN + col[x]) : OV_NONE;
+		any |= y1[x];
+	}
+	s_ovrow[s_draw][line] = any;
 }
 
 static void md_frame(void)
@@ -906,10 +1580,16 @@ static void md_frame(void)
 			t->nmi_lines = 16;
 		}
 	}
+	if (s_map == MAP_MEGATECH && s_mt_sms) {
+		mt_frame_sms();
+		return;
+	}
 	static int32_t psg[256];
 	for (int line = 0; line < LINES; line++) {
 		if (line == 0 || line >= VIS_H)   // (line 0 clears the collision flag and may change the visible height)
 			vdp_sync();
+		if (MT_BIOS)
+			smsvdp_line_start(&s_mt_vdp1, (line + MT_VPOS0) % LINES);
 		c2vdp_line_start(line);
 		t->z80_irq = c2vdp_z80_irq();
 		for (int n = 0; n < 2; n++)
@@ -931,20 +1611,53 @@ static void md_frame(void)
 		s_slice_base = 0;
 		for (int k = 0; k < SLICES; k++) {   // (the CPUs and the YM in steps: the Z80's bus requests, the DAC's samples)
 			const int zk = zc * (k + 1) / SLICES - zc * k / SLICES;
-			if (!t->z80_is_reset && t->z80_has_bus)
-				z80_run(&s_z80, s_z80.cyc + (unsigned long)zk, &t->z80_irq, 0);
 			const int ck = s_line_cycles * (k + 1) / SLICES - s_line_cycles * k / SLICES;
-			m68k_spin_execute(&s_spin, ck, 0);
+			const unsigned long z0 = s_z80.cyc;
+			if (s_map != MAP_MEGAPLAY && !t->z80_is_reset && t->z80_has_bus)
+				z80_run(&s_z80, s_z80.cyc + (unsigned long)zk, &t->z80_irq, 0);
+			if (MT_BIOS) {
+				b_run_to(s_mt_bbase + (unsigned long)(228 * (k + 1) / SLICES));
+				if (k == 0) {
+					smsvdp_vint(&s_mt_vdp1);
+					smsvdp_hint(&s_mt_vdp1);
+					if (s_map == MAP_MEGAPLAY && line < VIS_H)
+						mp_draw_overlay(line);
+				}
+			}
+			if (s_map == MAP_MEGAPLAY) {   // (the 68000 first; the Z80 brought up to it when it gets its bus back)
+				const int base = s_slice_base;
+				for (int done = 0; done < ck;) {
+					s_mp_resync = 0;
+					const int r = m68k_spin_execute(&s_spin, ck - done, 0);
+					done += r > 0 ? r : ck - done;
+					s_slice_base = base + done;
+					if (s_mp_resync && !t->z80_is_reset)
+						z80_run(&s_z80, z0 + (unsigned long)((long)zk * done / ck), &t->z80_irq, 0);
+				}
+				s_slice_base = base;
+				if (!t->z80_is_reset && t->z80_has_bus)
+					z80_run(&s_z80, z0 + (unsigned long)zk, &t->z80_irq, 0);
+			} else if (s_map != MAP_MEGATECH || mt->run68k)
+				m68k_spin_execute(&s_spin, ck, 0);
 			s_slice_base += ck;
 			const uint32_t yk = yc * (uint32_t)(k + 1) / SLICES - yc * (uint32_t)k / SLICES;
 			n += rbx_ym_advance(0, yk, s_mix + s_mix_n + n, s_mix_cap - s_mix_n - n);
+		}
+		if (MT_BIOS) {
+			smsvdp_line_end(&s_mt_vdp1);
+			s_mt_bbase += 228;
 		}
 		if (s_mcu)
 			pic16c5x_execute(&s_pic, rbx_line_cycles(&t->pic_frac, PIC_CLOCK, FRAME_MHZ, LINES));
 		if (t->nmi_lines > 0 && --t->nmi_lines == 0)
 			update_irq();
 		const uint32_t pc = (uint32_t)rbx_line_cycles(&t->psg_frac, PSG_CLOCK, FRAME_MHZ, LINES);
-		const int m = sn76496_render(&s_psg, pc, psg, 256);   // (psg[] kept zero between lines: cleared after use)
+		int m = sn76496_render(&s_psg, pc, psg, 256);   // (psg[] kept zero between lines: cleared after use)
+		if (s_map == MAP_MEGAPLAY) {   // (the BIOS VDP's PSG, the same clock: added into the same samples)
+			const int m2 = sn76496_render(&s_mp_psg, pc, psg, 256);
+			if (m2 > m)
+				m = m2;
+		}
 		for (int i = 0; i < n; i++)
 			s_mix[s_mix_n + i] += m > 0 ? psg[(i * m) / n] : 0;
 		if (s_map == MAP_YBOX) {
@@ -1004,6 +1717,30 @@ static int md_state(void *ctx, int load)
 	if (s_map == MAP_YBOX)
 		rc |= rbx_state_io(ctx, "md_oki", s_oki.v, sizeof(s_oki.v) + sizeof(int));
 	rc |= rbx_ym_state(0, ctx, load);
+	if (s_map == MAP_MEGAPLAY) {
+		rc |= rbx_state_io(ctx, "mp_ram", mp, (uint32_t)sizeof(*mp));
+		rc |= rbx_state_io(ctx, "mp_psg", &s_mp_psg, (uint32_t)sn76496_state_size());
+	}
+	if (MT_BIOS) {
+		if (!load)
+			mt->svdp_latch = s_mt_svdp.md_latch;
+		rc |= rbx_state_io(ctx, "mt", mt, (uint32_t)offsetof(__typeof__(*mt), state_end));
+		z80 b = s_bz80;
+		rc |= rbx_state_io(ctx, "mt_z80", &b, sizeof(b));
+		rc |= rbx_state_io(ctx, "mt_vdp1", (uint8_t *)&s_mt_vdp1 + SMSVDP_STATE_OFFSET, (uint32_t)SMSVDP_STATE_SIZE);
+		rc |= rbx_state_io(ctx, "mt_svdp", (uint8_t *)&s_mt_svdp + SMSVDP_STATE_OFFSET, (uint32_t)SMSVDP_STATE_SIZE);
+		uint64_t bases[2] = { s_mt_gbase, s_mt_bbase };
+		rc |= rbx_state_io(ctx, "mt_base", bases, sizeof(bases));
+		if (!rc && load) {
+			s_bz80 = b;
+			b_hooks(&s_bz80);
+			s_mt_svdp.md_latch = mt->svdp_latch;
+			s_mt_gbase = (unsigned long)bases[0];
+			s_mt_bbase = (unsigned long)bases[1];
+			if (s_mt_sms)
+				mt_sync_pages();
+		}
+	}
 	if (!rc && load) {
 		if (s_map == MAP_CONNY3)
 			map_conny3();
@@ -1024,7 +1761,7 @@ static int md_supported(const char *machine)
 		if (!strcmp(machine, bad[i]))
 			return 0;
 	static const char *const ok[] = { "megadrvb", "md_bootleg", "md_boot_mcu", "megadrvb_6b", "ssf2mdb", "conny", "conny3in1",
-	                                  "puckpkmn", "jingling", "puckpkmnb", "jzth", "songjang" };
+	                                  "puckpkmn", "jingling", "puckpkmnb", "jzth", "songjang", "megatech_fixedslot", "megaplay" };
 	const size_t n = strcspn(machine, ":");
 	for (size_t i = 0; i < sizeof(ok) / sizeof(ok[0]); i++)
 		if (strlen(ok[i]) == n && !strncmp(machine, ok[i], n))

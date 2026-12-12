@@ -199,7 +199,8 @@ static void apu_noise(nesapu_t *a, nesapu_noise_t *c)
 	c->phaseacc -= 4;
 	while (c->phaseacc < 0) {
 		c->phaseacc += freq;
-		c->lfsr |= (uint16_t)((BIT(c->lfsr, 0) ^ BIT(c->lfsr, 1)) << 15);   // (apu2a03_device::update_lfsr)
+		// (apu2a03_device::update_lfsr; the NES_APU of the RP2A03G: nesapu_device's, with the short mode)
+		c->lfsr |= (uint16_t)((BIT(c->lfsr, 0) ^ BIT(c->lfsr, (a->short_noise && (c->regs[2] & 0x80)) ? 6 : 1)) << 15);
 		c->lfsr >>= 1;
 	}
 	if (BIT(c->lfsr, 0)) {

@@ -82,7 +82,13 @@ typedef struct {
 	uint32_t lc_whole, lc_step, p3_cb;
 	uint32_t fd_run, fd_byte;   // (ADR-440) the feed loop's native runs and the MP3 bytes written in them
 	uint64_t frame_ns;
+	uint32_t p3_w, p3_held;   // the PS1's writes to the TMP95C061's RAM, of them held back
+	uint32_t nand_run;        // (the NAND words read a page's run at a time)
 } s10_prof_t;
+// the sampled profile's marks (rbx_prof.h; named by namcos10.c): the PS1 (its code and the board's handlers), the
+// TMP95C061, the PS1's writes to its RAM, the NAND DMA and the recompiler's invalidation after it, the MP3 decoder,
+// the SPU (the GPU DMA: PSX_PA_GPU)
+enum { S10_PA_PS1 = 32, S10_PA_MCU, S10_PA_P3W, S10_PA_NAND, S10_PA_CLEAR, S10_PA_MP3, S10_PA_SPU, S10_PA_END };
 extern s10_prof_t s10_prof;
 extern int s10_prof_on;
 uint64_t s10_prof_ns(void);

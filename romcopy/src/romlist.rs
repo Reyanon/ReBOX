@@ -39,6 +39,12 @@ pub struct Game {
     /// The Vita app's list tab ("SNK"; lists before 1.1.0 of this tool have none).
     #[serde(default)]
     pub tab: String,
+    /// The genre of the Vita app's list ("Shooter", "Fighter"; from catver.ini; lists before 1.1.4 have none).
+    #[serde(default)]
+    pub genre: String,
+    /// The rating in half stars, 1 to 10 (bestgames.ini's ten bands; 0: none, and lists before 1.1.4).
+    #[serde(default)]
+    pub rating: u8,
     pub roms: Vec<Rom>,
 }
 

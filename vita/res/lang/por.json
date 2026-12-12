@@ -569,6 +569,10 @@
   "Options": "Opções",
   "Update available: %s": "Atualização disponível: %s",
   "Cheats are up to date (%s)": "Batotas atualizadas (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Batotas MAME para todos os jogos (cheat.zip, cerca de 8 MB) em cheats/: Batotas no menu do jogo"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Batotas MAME para todos os jogos (cheat.zip, cerca de 8 MB) em cheats/: Batotas no menu do jogo",
+  "Cheats (not supported)": "Batotas (não suportadas)",
+  "Cheats are not supported for %s": "Batotas não suportadas em %s",
+  "Frame skip": "Saltar fotogramas",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Fotogramas executados mas não desenhados. Auto: quando o jogo se atrasa. 1 / 2: só um fotograma em cada 2 / 3 é desenhado"
  }
 }

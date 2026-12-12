@@ -21,6 +21,7 @@
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../cheat_cpu.h"
+#include "../../rbx_prof.h"
 #include "arm7.h"
 
 #include <stdlib.h>
@@ -164,6 +165,26 @@ A7_INLINE uint8_t *page_w(const arm7_t *c, uint32_t a)
 }
 
 #define POFS(a) ((a) & ((1u << ARM7_PAGE_SHIFT) - 1))
+// (a driver's routine at a)
+#define FAST_AT(c, a) ((c)->fast_fn && ((a) == (c)->fast_pc || (a) == (c)->fast_pc2))
+
+// the sampled profile's marks (RBX_PA_CPU..): translated code, arm7_run's loop and the lookups between blocks, block
+// making, the translated code's slow memory accesses, the interpreter, the generated code's other calls, a driver's
+// routine (fast_fn)
+enum { A7_PA_JIT = RBX_PA_CPU, A7_PA_ENTRY, A7_PA_MAKE, A7_PA_MEM, A7_PA_INTERP, A7_PA_CALL, A7_PA_FAST, A7_PA_N };
+static const char *const s_a7_pa_names[A7_PA_N - RBX_PA_CPU] = { "a7 jit", "a7 entry", "a7 make", "a7 mem",
+                                                                "a7 interp", "a7 call", "a7 fast" };
+
+uint8_t *arm7_host_rd(const arm7_t *c, uint32_t a)
+{
+	uint8_t *p = page_r(c, a);
+	return p ? p + POFS(a) : NULL;
+}
+uint8_t *arm7_host_rw(const arm7_t *c, uint32_t a)
+{
+	uint8_t *p = page_r(c, a);
+	return p && page_w(c, a) == p ? p + POFS(a) : NULL;
+}
 
 A7_INLINE uint32_t RD32(arm7_t *c, uint32_t addr)
 {
@@ -1352,6 +1373,7 @@ static void cheat_wr(void *x, uint32_t a, uint8_t v) { WR8((arm7_t *)x, a, v); }
 void arm7_init(arm7_t *c)
 {
 	rbx_cheat_offer("arm7", cheat_rd, cheat_wr, c, 0, 1);
+	rbx_prof_name(A7_PA_JIT, s_a7_pa_names, A7_PA_N - RBX_PA_CPU);
 	memset(c, 0, sizeof(*c));
 	build_cond_table();
 	for (int k = 0; k < ARM7_TLB_N; k++)
@@ -1471,8 +1493,14 @@ A7_INLINE void run_loop(arm7_t *c, const int mmu)
 	do {
 #ifdef ARM7_JIT_HOST
 		if (c->jit && !(R15 & ((c->cpsr & T_MASK) ? 1u : 3u))) {   // (translated code: arm7_jit.inc)
+			rbx_prof_set(A7_PA_ENTRY);
 			const jit_block_fn f = jit_lookup(c, (c->cpsr & T_MASK) ? R15 | 1 : R15, natural);
-			const uint32_t prev = f ? f(c) : 1;
+			uint32_t prev = 1;
+			if (f) {
+				rbx_prof_set(A7_PA_JIT);
+				prev = f(c);
+				rbx_prof_set(A7_PA_ENTRY);
+			}
 			arm7_count[f ? (prev != 1 ? A7C_DISP : A7C_NOTRUN) : A7C_NOBLK]++;
 			if (prev != 1) {   // (1: not run, near the slice's end)
 				natural = 1;   // (a jump, or the end of a block; or the slice's end, and then the loop ends)
@@ -1482,6 +1510,16 @@ A7_INLINE void run_loop(arm7_t *c, const int mmu)
 			}
 		}
 #endif
+		if (UNLIKELY(FAST_AT(c, R15)) && !(c->cpsr & T_MASK)) {
+			rbx_prof_set(A7_PA_FAST);
+			if (c->fast_fn(c)) {
+#ifdef ARM7_JIT_HOST
+				natural = 1;
+#endif
+				continue;
+			}
+		}
+		rbx_prof_set(A7_PA_INTERP);
 		const uint32_t prev_pc = R15;
 		arm7_count[A7C_INTERP]++;
 		if (UNLIKELY(prev_pc == c->hook_pc) && c->hook_eat)
@@ -1612,6 +1650,7 @@ int arm7_run(arm7_t *c, int cycles)
 	c->slice = cycles;
 	c->icount = cycles;
 	c->running = 1;
+	const unsigned pm = rbx_prof_enter(A7_PA_ENTRY);
 #ifdef ARM7_JIT_HOST
 	s_jin_run++;
 #endif
@@ -1629,6 +1668,7 @@ int arm7_run(arm7_t *c, int cycles)
 			break;
 	}
 	c->running = 0;
+	rbx_prof_leave(pm);
 #ifdef ARM7_JIT_HOST
 	s_jin_run--;
 #endif

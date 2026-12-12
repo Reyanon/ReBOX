@@ -53,6 +53,13 @@ static const char *s_prefer;     // (rbx_cheat_prefer)
 static m68k_bus_t *s_mbus;       // (rbx_cheat_m68k_bus: the main 68000's bus, NULL = m68k_bus)
 
 static const void *s_prefer_ctx;   // (rbx_cheat_prefer_cpu)
+static struct { const char *tag; const void *ctx; } s_alias[2];   // (rbx_cheat_alias: other CPUs by their MAME tag)
+static int s_nalias;
+void rbx_cheat_alias(const char *tag, const void *ctx)
+{
+	if (s_nalias < 2)
+		s_alias[s_nalias++] = (__typeof__(s_alias[0])){ tag, ctx };
+}
 void rbx_cheat_prefer(const char *cpu) { s_prefer = cpu; }
 void rbx_cheat_prefer_cpu(const void *ctx) { s_prefer_ctx = ctx; s_prefer = ""; }
 void rbx_cheat_m68k_bus(void *bus) { s_mbus = (m68k_bus_t *)bus; }
@@ -83,6 +90,18 @@ void rbx_cheat_cpu_reset(void)
 	s_prefer = NULL;
 	s_prefer_ctx = NULL;
 	s_mbus = NULL;
+	s_nalias = 0;
+}
+
+// an aliased CPU's space (1-based index into s_alias), NULL when it was not offered
+static const cheat_cpu *alias_cpu(int i)
+{
+	if (i < 1 || i > s_nalias)
+		return NULL;
+	for (int k = 0; k < s_noffer; k++)
+		if (s_offer[k].ctx == s_alias[i - 1].ctx)
+			return &s_offer[k];
+	return NULL;
 }
 
 static int m68k_main(void);
@@ -125,6 +144,23 @@ static void mem_wr8(uint32_t a, uint8_t v, int direct)
 }
 
 static int s_m68k;   // (the main CPU is the 68000 on the shared bus: set at load)
+
+static uint64_t cpu_read(const cheat_cpu *c, uint32_t a, int size)
+{
+	uint64_t v = 0;
+	for (int i = 0; i < size; i++) {
+		const uint8_t b = c->rd(c->ctx, a + (uint32_t)(i * c->unit));
+		v = c->big ? v << 8 | b : v | (uint64_t)b << (8 * i);
+	}
+	return v;
+}
+static void cpu_write(const cheat_cpu *c, uint32_t a, int size, uint64_t v)
+{
+	for (int i = 0; i < size; i++) {
+		const int k = c->big ? size - 1 - i : i;
+		c->wr(c->ctx, a + (uint32_t)(i * c->unit), (uint8_t)(v >> (8 * k)));
+	}
+}
 
 static uint64_t mem_read(uint32_t a, int size)
 {
@@ -201,17 +237,25 @@ static int name(ex_t *e, char *out, int max)
 }
 
 // an lvalue: a variable (kind 1: temp n / 2: param) or memory (3: address, size, direct); 0 = not one
-typedef struct { int kind, idx, size, direct; uint32_t addr; } lval_t;
+typedef struct { int kind, idx, size, direct, cpu; uint32_t addr; } lval_t;   // (cpu: 0 main, else an alias)
 
-// [cpu.][type]size@ : the memory reference's size (1..8) and type, or 0
-static int memref(const char *nm, int *direct)
+// [cpu.][type]size@ : the memory reference's size (1..8) and type, or 0; *cpu: 0 the main CPU, n an alias
+static int memref(const char *nm, int *direct, int *cpu)
 {
 	const char *dot = strrchr(nm, '.');
 	const char *spec = dot ? dot + 1 : nm;
 	// (the main CPU: "maincpu", or a path ending in it, "mainpcb:maincpu" of Sega System 32)
 	const size_t cl = dot ? (size_t)(dot - nm) : 0;
-	if (dot && !((cl == 7 || (cl > 7 && nm[cl - 8] == ':')) && !strncasecmp(dot - 7, "maincpu", 7)))
-		return -1;   // (another CPU: not reached)
+	*cpu = 0;
+	if (dot && !((cl == 7 || (cl > 7 && nm[cl - 8] == ':')) && !strncasecmp(dot - 7, "maincpu", 7))) {
+		const char *tag = nm[0] == ':' ? nm + 1 : nm;   // (an aliased CPU by its tag)
+		const size_t tl = (size_t)(dot - tag);
+		for (int i = 0; i < s_nalias && !*cpu; i++)
+			if (strlen(s_alias[i].tag) == tl && !strncasecmp(tag, s_alias[i].tag, tl) && alias_cpu(i + 1))
+				*cpu = i + 1;
+		if (!*cpu)
+			return -1;   // (another CPU: not reached)
+	}
 	char t = 'p', s;
 	if (strlen(spec) == 2) {
 		t = (char)tolower((unsigned char)spec[0]);
@@ -230,6 +274,8 @@ static uint64_t lval_get(const lval_t *l)
 {
 	if (l->kind == 1) return s_cur->temp[l->idx];
 	if (l->kind == 2) return s_cur->param;
+	if (l->cpu)
+		return cpu_read(alias_cpu(l->cpu), l->addr, l->size);
 	return mem_read(l->addr, l->size);
 }
 
@@ -239,6 +285,7 @@ static void lval_set(ex_t *e, const lval_t *l, uint64_t v)
 		return;
 	if (l->kind == 1) s_cur->temp[l->idx] = v;
 	else if (l->kind == 2) s_cur->param = v;
+	else if (l->kind == 3 && l->cpu) cpu_write(alias_cpu(l->cpu), l->addr, l->size, v);
 	else if (l->kind == 3) mem_write(l->addr, l->size, v, l->direct);
 }
 
@@ -252,8 +299,8 @@ static int lvalue(ex_t *e, lval_t *l)
 	if (!n)
 		return 0;
 	if (e->p[n] == '@') {
-		int direct = 0;
-		const int size = memref(nm, &direct);
+		int direct = 0, cpu = 0;
+		const int size = memref(nm, &direct, &cpu);
 		if (size < 0) {
 			e->err = 2;   // (another CPU)
 			return 0;
@@ -263,6 +310,7 @@ static int lvalue(ex_t *e, lval_t *l)
 			l->kind = 3;
 			l->size = size;
 			l->direct = direct;
+			l->cpu = cpu;
 			l->addr = (uint32_t)ex_unary(e);
 			return 1;
 		}
@@ -561,8 +609,14 @@ static int add_item(uint64_t v, const char *text)
 	return s_nitem++;
 }
 
+// 1 when the last file had cheats but none could be used: no main CPU known for the board, or every cheat
+// was for another CPU or another address space
+static int s_unsupported;
+int rbx_cheat_unsupported(void) { return s_unsupported; }
+
 void rbx_cheat_clear(void)
 {
+	s_unsupported = 0;
 	free(s_xml);
 	free(s_cheat);
 	free(s_act);
@@ -597,6 +651,7 @@ int rbx_cheat_load_xml(const char *xml, size_t len)
 	s_m68k = m68k_main();
 	if (!s_m68k && !cpu_pick()) {
 		rbx_log("cheats: no main CPU known for this board");
+		s_unsupported = strstr(xml, "<cheat") != NULL;
 		return 0;
 	}
 	s_xml = (char *)malloc(len + 1);
@@ -699,8 +754,10 @@ int rbx_cheat_load_xml(const char *xml, size_t len)
 		}
 		p = next;
 	}
-	if (s_n == 0)
+	if (s_n == 0) {
 		rbx_cheat_clear();
+		s_unsupported = skipped > 0;
+	}
 	rbx_log("cheats: %d (%d left out%s), main CPU %s", s_n, skipped, other_cpu ? ", some for another CPU" : "",
 	        rbx_cheat_cpu_name());
 	return s_n;

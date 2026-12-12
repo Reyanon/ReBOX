@@ -17,6 +17,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/cpu/m68k/m68kopdm.c
   ${RBX_CORE_DIR}/cpu/m68k/m68kopnz.c
   ${RBX_CORE_DIR}/cpu/z80/z80.c
+  ${RBX_CORE_DIR}/cpu/z180/z180.c
   ${RBX_CORE_DIR}/cpu/nec/nec.c
   ${RBX_CORE_DIR}/cpu/nec/irem_cpu.c
   ${RBX_CORE_DIR}/cpu/i8080/i8080.c
@@ -72,6 +73,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/machine/s3c2410.c
   ${RBX_CORE_DIR}/machine/tmp68301.c
   ${RBX_CORE_DIR}/machine/i8255.c
+  ${RBX_CORE_DIR}/machine/i8279.c
   ${RBX_CORE_DIR}/machine/z80pio.c
   ${RBX_CORE_DIR}/machine/mc8123.c
   ${RBX_CORE_DIR}/machine/z80ctc.c
@@ -120,6 +122,7 @@ set(RBX_CORE_SOURCES
   ${RBX_CORE_DIR}/sound/lc82310.c
   ${RBX_CORE_DIR}/sound/mp3_audio.c
   ${RBX_CORE_DIR}/cpu/mb88xx/mb88xx.c
+  ${RBX_CORE_DIR}/cpu/z8000/z8000.c
   ${RBX_CORE_DIR}/sound/sn76496.c
   ${RBX_CORE_DIR}/sound/ymz280b.c
   ${RBX_CORE_DIR}/sound/mpeg_audio.c

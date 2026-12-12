@@ -88,6 +88,43 @@ static uint8_t *s_pri;               // the priority bitmap
 static int s_last_drawn;
 static struct { uint16_t frame[VIS_W * VIS_H]; uint32_t pal[0x800]; } *s_snap;
 
+// a band of lines to draw and the video state it is drawn with (update_partial's)
+typedef struct {
+	int16_t y0, y1;
+	int16_t pf0_scrollx, pf1_scrollx, pf0_yscroll, pf1_yscroll, mo_xscroll, mo_yscroll;
+	uint8_t alpha_bank, mo_bank;
+	uint32_t jpos;                   // (deferred) the journal's length when the band was taken
+} vad_band;
+
+// what drawing reads: the emulation's RAM, or (deferred) the drawing side's copy
+static struct { const uint16_t *pf, *pf2, *ext, *mob, *alpha, *slip; amo_t *mo; } s_src;
+
+// ThunderJaws / Batman: drawn by vad_render (the render thread with one) from a journal. The writes to 0x3f0000-0x3f8fff
+// (the playfields, their upper bytes, the MO, the alphanumerics, the SLIP) go through the handlers, which log each word
+// written to the journal of the frame being emulated; update_partial logs a band with the journal's length. The
+// drawing side keeps its own copy of that RAM (as it was at the last frame's vblank): for each band it applies the
+// journal up to the band's position and draws the lines, as update_partial did on the emulation thread. A full journal
+// is drawn up to there by the emulation thread (after waiting for the render), then started again.
+// RBX_VAD_NODEFER=1: every band drawn at once on the emulation thread (the same way)
+#define DR_A0 0x3f0000
+#define DR_W 0x4800                  // words of 0x3f0000-0x3f8fff
+typedef struct {
+	uint32_t *j;                     // (word index << 16 | value)
+	uint32_t jn;
+	int nb;
+	vad_band b[VIS_H];
+	uint16_t pal[0x800];             // the palette RAM at the vblank
+	int pending;                     // posted, not drawn yet
+} vad_slot;
+static struct {
+	uint16_t ram[DR_W];
+	vad_slot s[2];
+	amo_t mo;                        // (the drawing side's: its active list)
+	uint32_t pal[0x800];
+} *s_dr;
+static int s_defer, s_nodefer, s_cur, s_rslot;
+static uint32_t s_jcap;
+
 static inline uint8_t pal6bit(uint8_t x) { return (uint8_t)((x << 2) | (x >> 4)); }
 static inline uint32_t irgb_1555(uint16_t raw)   // IRRRRRGGGGGBBBBB_decoder
 {
@@ -99,13 +136,14 @@ static inline uint32_t irgb_1555(uint16_t raw)   // IRRRRRGGGGGBBBBB_decoder
 }
 
 // ---- drawing ----
-static void draw_playfield(int which, int y)
+static void draw_playfield(const vad_band *bd, int which, int y)
 {
 	const int wide = s_game == G_OFFTWALL || s_game == G_SHUUZ ? 0 : 1;
 	const int width = wide ? 512 : 496;   // (62 or 64 columns)
-	const uint16_t *base = which ? s_pf2 : s_pf;
-	const int sx = which ? v.pf1_scrollx : v.pf0_scrollx;
-	const int sy = which ? v.pf1_yscroll : v.pf0_yscroll;
+	const uint16_t *base = which ? s_src.pf2 : s_src.pf;
+	const uint16_t *const ext = s_src.ext;
+	const int sx = which ? bd->pf1_scrollx : bd->pf0_scrollx;
+	const int sy = which ? bd->pf1_yscroll : bd->pf0_yscroll;
 	const int ty = (y + sy) & 511, row = ty >> 3, py = ty & 7;
 	uint16_t *d = s_frame + y * VIS_W;
 	uint8_t *pr = s_pri + y * VIS_W;
@@ -118,7 +156,7 @@ static void draw_playfield(int which, int y)
 		const uint16_t data1 = base[idx];
 		uint32_t code;
 		int color, cat = 0, gfxbase;
-		const uint16_t e = s_ext[idx];
+		const uint16_t e = ext[idx];
 		switch (s_game) {
 		case G_THUNDERJ:
 		case G_BATMAN:
@@ -183,20 +221,20 @@ static void draw_playfield(int which, int y)
 	}
 }
 
-static void draw_alpha(int y)
+static void draw_alpha(const vad_band *bd, int y)
 {
 	const int row = y >> 3, py = y & 7;
 	if (row >= 30)
 		return;
 	uint16_t *d = s_frame + y * VIS_W;
 	for (int col = 0; col < VIS_W / 8; col++) {
-		const uint16_t data = s_alpha[row * 64 + col];
+		const uint16_t data = s_src.alpha[row * 64 + col];
 		int code, color;
 		if (s_game == G_THUNDERJ) {
-			code = ((data & 0x200) ? v.alpha_bank * 0x200 : 0) + (data & 0x1ff);
+			code = ((data & 0x200) ? bd->alpha_bank * 0x200 : 0) + (data & 0x1ff);
 			color = ((data >> 10) & 0x0f) | ((data >> 9) & 0x20);
 		} else {
-			code = ((data & 0x400) ? v.alpha_bank * 0x400 : 0) + (data & 0x3ff);
+			code = ((data & 0x400) ? bd->alpha_bank * 0x400 : 0) + (data & 0x3ff);
 			color = (data >> 11) & 0x0f;
 		}
 		const uint32_t c = rbx_wrap((uint32_t)code, s_gfx_an.count);
@@ -231,15 +269,20 @@ static void apply_stain(uint16_t *pf, const uint16_t *mo, int x)
 	}
 }
 
-static void draw_lines(int y0, int y1)   // screen_update on [y0, y1]
+static void draw_lines(const vad_band *bd)   // screen_update on [y0, y1]
 {
+	const int y0 = bd->y0, y1 = bd->y1;
 	const int two = s_game == G_THUNDERJ || s_game == G_BATMAN || s_game == G_RELIEF;
 	for (int y = y0; y <= y1; y++) {
-		draw_playfield(0, y);
+		draw_playfield(bd, 0, y);
 		if (two)
-			draw_playfield(1, y);
+			draw_playfield(bd, 1, y);
 	}
-	amo_draw(&s_mo, s_mob, s_slip, s_mobm, VIS_W, 0, VIS_W - 1, y0, y1);
+	amo_t *const amo = s_src.mo;
+	amo->xscroll = bd->mo_xscroll;
+	amo->yscroll = bd->mo_yscroll;
+	amo->bank = bd->mo_bank;
+	amo_draw(amo, s_src.mob, s_src.slip, s_mobm, VIS_W, 0, VIS_W - 1, y0, y1);
 	for (int y = y0; y <= y1; y++) {
 		const uint16_t *mo = s_mobm + y * VIS_W;
 		uint16_t *pf = s_frame + y * VIS_W;
@@ -351,7 +394,7 @@ static void draw_lines(int y0, int y1)   // screen_update on [y0, y1]
 	if (s_game != G_THUNDERJ && s_game != G_BATMAN)
 		return;
 	for (int y = y0; y <= y1; y++)
-		draw_alpha(y);
+		draw_alpha(bd, y);
 	for (int y = y0; y <= y1; y++) {   // the upper bit of the MO priority
 		const uint16_t *mo = s_mobm + y * VIS_W;
 		uint16_t *pf = s_frame + y * VIS_W;
@@ -366,14 +409,82 @@ static void draw_lines(int y0, int y1)   // screen_update on [y0, y1]
 	}
 }
 
+// (deferred) the slot's bands drawn (each after the journal up to its position), then the rest of the journal applied:
+// the drawing side's RAM is the emulation's of the slot's end
+static void draw_slot(vad_slot *sl)
+{
+	uint16_t *const ram = s_dr->ram;
+	uint32_t p = 0;
+	for (int i = 0; i < sl->nb; i++) {
+		const vad_band *b = &sl->b[i];
+		for (; p < b->jpos; p++)
+			ram[sl->j[p] >> 16] = (uint16_t)sl->j[p];
+		draw_lines(b);
+	}
+	for (; p < sl->jn; p++)
+		ram[sl->j[p] >> 16] = (uint16_t)sl->j[p];
+	sl->nb = 0;
+	sl->jn = 0;
+}
+
+// (the emulation thread) the slot being filled drawn now: the journal full, or RBX_VAD_NODEFER
+static void flush_bands(void)
+{
+	rbx_video_wait_idle();   // (the drawing side's RAM and bitmaps free: the last frame drawn)
+	draw_slot(&s_dr->s[s_cur]);
+}
+
+static inline void jlog(const uint16_t *p)   // a word of 0x3f0000-0x3f8fff written (p: in s_hi)
+{
+	vad_slot *sl = &s_dr->s[s_cur];
+	if (sl->jn == s_jcap)
+		flush_bands();
+	const uint32_t w = (uint32_t)(p - HI(DR_A0));
+	sl->j[sl->jn++] = w << 16 | *p;
+}
+
+// (deferred) the drawing side's RAM set to the emulation's, nothing pending (reset, state load: the render idle)
+static void draw_sync(void)
+{
+	memcpy(s_dr->ram, HI(DR_A0), sizeof(s_dr->ram));
+	for (int i = 0; i < 2; i++) {
+		s_dr->s[i].nb = 0;
+		s_dr->s[i].jn = 0;
+		s_dr->s[i].pending = 0;
+	}
+	s_dr->mo = s_mo;
+	s_cur = s_rslot = 0;
+}
+
 static void update_partial(int vpos)   // screen().update_partial(vpos)
 {
 	if (vpos > VIS_H - 1)
 		vpos = VIS_H - 1;
 	if (vpos <= s_last_drawn)
 		return;
-	draw_lines(s_last_drawn + 1, vpos);
+	if (rbx_video_skipping()) {   // (a skipped frame: no band; its writes stay in the journal for the next frame drawn)
+		s_last_drawn = vpos;
+		return;
+	}
+	vad_band tmp, *b = s_defer ? &s_dr->s[s_cur].b[s_dr->s[s_cur].nb++] : &tmp;   // (at most VIS_H bands a slot)
+	b->y0 = (int16_t)(s_last_drawn + 1);
+	b->y1 = (int16_t)vpos;
+	b->pf0_scrollx = (int16_t)v.pf0_scrollx;
+	b->pf1_scrollx = (int16_t)v.pf1_scrollx;
+	b->pf0_yscroll = (int16_t)v.pf0_yscroll;
+	b->pf1_yscroll = (int16_t)v.pf1_yscroll;
+	b->mo_xscroll = (int16_t)s_mo.xscroll;
+	b->mo_yscroll = (int16_t)s_mo.yscroll;
+	b->mo_bank = (uint8_t)s_mo.bank;
+	b->alpha_bank = (uint8_t)v.alpha_bank;
 	s_last_drawn = vpos;
+	if (!s_defer) {
+		draw_lines(b);
+		return;
+	}
+	b->jpos = s_dr->s[s_cur].jn;
+	if (s_nodefer)
+		flush_bands();
 }
 
 // ---- the VAD ----
@@ -620,10 +731,22 @@ static void wmask(uint16_t *p, uint16_t d, uint16_t mask) { *p = (uint16_t)((*p 
 static void pf_write(uint16_t *base, int off, uint16_t d, uint16_t mask, int lsb)
 {
 	wmask(&base[off], d, mask);
+	if (s_defer)
+		jlog(&base[off]);
 	if (v.control[0x0a] & 0x80) {
 		if (lsb) wmask(&s_ext[off], v.control[0x1d], 0x00ff);
 		else wmask(&s_ext[off], v.control[0x1c], 0xff00);
+		if (s_defer)
+			jlog(&s_ext[off]);
 	}
+}
+
+// (deferred) a write to 0x3f4000-0x3f8fff (o: the offset in s_hi): to the RAM and the journal
+static void hi_write(uint32_t o, uint16_t d, uint16_t mask)
+{
+	uint16_t *p = s_hi + (o >> 1);
+	wmask(p, d, mask);
+	jlog(p);
 }
 
 static void latch_thunderj(uint16_t d, uint16_t mask)
@@ -651,6 +774,7 @@ static void main_write16m(uint32_t a, uint16_t d, uint16_t mask)
 	switch (s_game) {
 	case G_THUNDERJ:
 		if (m68k_multi_current() == 0) {
+			if (a >= 0x3f4000 && a < 0x3f9000 && s_defer) { hi_write(a - 0x3e0000, d, mask); return; }
 			if (a >= 0x0e0000 && a < 0x0e1000) { if (mask & 0xff) eep_w((a & 0xfff) >> 1, (uint8_t)d); return; }
 			if ((a & 0xff0000) == 0x1f0000) { s_eep_unlocked = 1; return; }
 			if (a >= 0x3effc0 && a < 0x3f0000) {
@@ -669,6 +793,10 @@ static void main_write16m(uint32_t a, uint16_t d, uint16_t mask)
 		return;
 	case G_BATMAN:
 		a &= 0x3fffff;
+		if ((a & 0x2e0000) == 0x2e0000 && s_defer && (a & 0x1ffff) >= 0x14000 && (a & 0x1ffff) < 0x19000) {
+			hi_write(a & 0x1ffff, d, mask);
+			return;
+		}
 		if ((a & 0x3e0000) == 0x120000) { if (mask & 0xff) eep_w((a & 0xfff) >> 1, (uint8_t)d); return; }
 		if ((a & 0x2e0000) == 0x260000) {
 			switch (a & 0x70) {
@@ -780,7 +908,11 @@ static void map_hi(uint32_t g, uint32_t base)   // RAM pages of 0x3e0000-0x3ffff
 		m68k_bus_map(base + 0x00000, base + 0x0efff, s_hi, 0xf000, 1, 1);   // palette (and what follows)
 		m68k_bus_map(base + 0x0f000, base + 0x0ffbf, s_hi + 0x7800, 0xfc0, 1, 1);
 		m68k_bus_map(base + 0x10000, base + 0x13fff, s_hi + 0x8000, 0x4000, 1, 0);   // the playfields (latched writes)
-		m68k_bus_map(base + 0x14000, base + 0x1ffff, s_hi + 0xa000, 0xc000, 1, 1);
+		if (s_defer) {   // (the drawing's RAM: writes journaled)
+			m68k_bus_map(base + 0x14000, base + 0x18fff, s_hi + 0xa000, 0x5000, 1, 0);
+			m68k_bus_map(base + 0x19000, base + 0x1ffff, s_hi + 0xc800, 0x7000, 1, 1);
+		} else
+			m68k_bus_map(base + 0x14000, base + 0x1ffff, s_hi + 0xa000, 0xc000, 1, 1);
 		break;
 	default:   // (offtwall's 0x3fd000 page: map_main)
 		m68k_bus_map(base + 0x00000, base + 0x0efff, s_hi, 0xf000, 1, 1);
@@ -851,7 +983,18 @@ static void map_main(void)
 // ---- frame ----
 static void capture(void)
 {
+	if (rbx_video_skipping())
+		return;
 	rbx_video_wait_idle();
+	if (s_defer) {   // (the slot posted: drawn by vad_render)
+		vad_slot *sl = &s_dr->s[s_cur];
+		memcpy(sl->pal, s_pal, sizeof(sl->pal));
+		sl->pending = 1;
+		s_rslot = s_cur;
+		s_cur ^= 1;   // (the other slot drawn and empty: the render is idle)
+		rbx_video_frame_done();
+		return;
+	}
 	memcpy(s_snap->frame, s_frame, sizeof(s_snap->frame));
 	const int n = s_game == G_SHUUZ ? 0x400 : 0x800;
 	for (int i = 0; i < n; i++)
@@ -861,6 +1004,19 @@ static void capture(void)
 
 static void vad_render(void)
 {
+	if (s_defer) {
+		vad_slot *sl = &s_dr->s[s_rslot];
+		if (sl->pending) {   // (drawn once)
+			sl->pending = 0;
+			draw_slot(sl);
+			for (int i = 0; i < 0x800; i++)
+				s_dr->pal[i] = irgb_1555(sl->pal[i]);
+		}
+		for (int y = 0; y < VIS_H; y++)
+			memcpy(rbx_video.bitmap + y * rbx_video.pitch, s_frame + y * VIS_W, VIS_W * 2);
+		memcpy(rbx_video.palette, s_dr->pal, sizeof(s_dr->pal));
+		return;
+	}
 	for (int y = 0; y < VIS_H; y++)
 		memcpy(rbx_video.bitmap + y * rbx_video.pitch, s_snap->frame + y * VIS_W, VIS_W * 2);
 	memcpy(rbx_video.palette, s_snap->pal, sizeof(s_snap->pal));
@@ -1021,6 +1177,10 @@ static void vad_reset(void)
 	m68k_multi_reset();
 	for (int c = 0; c < s_ncpu; c++)
 		m68k_multi_set_asserted(c, 0);
+	if (s_defer) {
+		rbx_video_wait_idle();
+		draw_sync();
+	}
 }
 
 static void vad_exit(void);
@@ -1157,6 +1317,44 @@ static int vad_init(const rbx_game *g)
 		s_eof = HI(0x3f8f00);
 		s_slip = HI(0x3f8f80);
 	}
+	// the drawing: deferred (ThunderJaws, Batman), or on the emulation's RAM
+	s_defer = s_game == G_THUNDERJ || s_game == G_BATMAN;
+	s_nodefer = getenv("RBX_VAD_NODEFER") != NULL;
+	// (RBX_VAD_JCAP: the journal's size in words; small to test the full journal's path)
+	s_jcap = getenv("RBX_VAD_JCAP") ? (uint32_t)atoi(getenv("RBX_VAD_JCAP")) : 0x8000;
+	if (s_jcap < 1)
+		s_jcap = 1;
+	if (s_defer) {
+		s_dr = calloc(1, sizeof(*s_dr));
+		if (s_dr)
+			for (int i = 0; i < 2; i++)
+				if (!(s_dr->s[i].j = (uint32_t *)malloc(s_jcap * sizeof(uint32_t)))) {
+					rbx_fail("%s: out of memory", g->set);
+					vad_exit();
+					return -1;
+				}
+		if (!s_dr) {
+			rbx_fail("%s: out of memory", g->set);
+			vad_exit();
+			return -1;
+		}
+		uint16_t *r = s_dr->ram;
+		s_src.pf2 = r;
+		s_src.pf = r + 0x1000;
+		s_src.ext = r + 0x2000;
+		s_src.mob = r + 0x3000;
+		s_src.alpha = r + 0x4000;
+		s_src.slip = r + 0x47c0;
+		s_src.mo = &s_dr->mo;
+	} else {
+		s_src.pf = s_pf;
+		s_src.pf2 = s_pf2;
+		s_src.ext = s_ext;
+		s_src.mob = s_mob;
+		s_src.alpha = s_alpha;
+		s_src.slip = s_slip;
+		s_src.mo = &s_mo;
+	}
 	// ports
 	static const char *const names[5][8] = {
 		{ "260000", "260010", "260012", "JSA", NULL, NULL, NULL, NULL },
@@ -1285,6 +1483,13 @@ static void vad_exit(void)
 	free(s_pri);
 	free(s_snap);
 	free(s_mix);
+	if (s_dr) {
+		free(s_dr->s[0].j);
+		free(s_dr->s[1].j);
+		free(s_dr);
+		s_dr = NULL;
+	}
+	s_defer = 0;
 	s_hi = s_low = s_frame = s_mobm = NULL;
 	s_pri = NULL;
 	s_snap = NULL;
@@ -1329,6 +1534,10 @@ static int vad_state(void *ctx, int load)
 			rbx_ym_set_volume(0, v.ym_vol * v.overall_vol * 256 / (127 * 15));
 			s_oki.gain = 128 * v.overall_vol / 127;
 		}
+		if (s_defer) {
+			rbx_video_wait_idle();
+			draw_sync();
+		}
 	}
 	return rc ? -1 : 0;
 }
@@ -1342,4 +1551,4 @@ static int vad_supported(const char *machine)
 }
 
 const rbx_driver rbx_drv_atarivad = { "Atari VAD", vad_init, vad_exit, vad_reset, vad_frame, vad_save, vad_load,
-                                      vad_supported, vad_render, NULL };
+                                      vad_supported, vad_render, NULL, .skip_ok = 1 };

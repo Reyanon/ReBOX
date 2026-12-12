@@ -341,6 +341,10 @@ static struct compile_info
   // ReSys12: a loop that only polls a RAM word (load; nops; beq/bne on it; nop delay slot): when it branches back,
   // emulated time skips to just before the next event (see poll_hack_assemble). i = branch, t = load
   static int poll_hack_i = -1, poll_hack_t;
+  // ReBOX: polling loops skipped exactly (idle_skip.c): back-edge branch, load
+  static int idle_n, idle_br[8], idle_ld[8];
+  // ReBOX: the second half of a VSync wait loop whose first half is another block (idle_skip.c): its back-edge branch
+  static int vwait_i = -1;
 #ifdef STAT_PRINT
   static int stat_bc_direct;
   static int stat_bc_restore;
@@ -435,6 +439,10 @@ struct compile_state
 // asm linkage
 void dyna_linker();
 void cc_interrupt();
+void cc_idle();
+int ndrc_idle_shape(const u_int *c, int n);
+int ndrc_vwait_shape(const u_int *c);
+int ndrc_idle_enabled(void);
 void jump_syscall   (u_int u0, u_int u1, u_int pc);
 void jump_syscall_ds(u_int u0, u_int u1, u_int pc);
 void jump_break   (u_int u0, u_int u1, u_int pc);
@@ -5958,6 +5966,25 @@ static void do_cc(struct compile_state *st, int i, const signed char i_regmap[],
   }
   count = cinfo[i].ccadj;
   count_plus2 = count + CLOCK_ADJUST(2);
+  u_int idle_info = 0;
+  for (int k = 0; k < idle_n; k++) {
+    if (idle_br[k] == i && internal_branch(st, cinfo[i].ba) && !dops[t].is_ds) {
+      // polling loop: every pass goes to the stub, cc_idle checks for the event or skips passes
+      int pass = count_plus2 - cinfo[t].ccadj, to_ld = cinfo[idle_ld[k]].ccadj - cinfo[t].ccadj;
+      if (pass > 0 && pass < 256 && to_ld >= 0 && to_ld < 256)
+        idle_info = (1u << 31) | pass | (to_ld << 8) | ((i - t + 1) << 16);
+    }
+  }
+  if (i == vwait_i && !internal_branch(st, cinfo[i].ba))
+    idle_info = (1u << 31) | (1u << 30); // (the two-block VSync wait: measured at run time)
+  if (idle_info) {
+    if(*adj==0||invert)
+      emit_addimm_and_set_flags(count_plus2, HOST_CCREG);
+    jaddr = out;
+    emit_jmp(0);
+    add_stub(CC_STUB,jaddr,out,(*adj==0||invert)?0:count_plus2,i,addr,taken,idle_info);
+    return;
+  }
   if(taken==TAKEN && i==(cinfo[i].ba-st->start)>>2 && st->source[i+1]==0) {
     // Idle loop
     if(count&1) emit_addimm_and_set_flags(2*(count+2),HOST_CCREG);
@@ -6147,6 +6174,13 @@ static void do_ccstub(struct compile_state *st, int n)
   // Update cycle count
   assert(branch_regs[i].regmap[HOST_CCREG]==CCREG||branch_regs[i].regmap[HOST_CCREG]==-1);
   if(stubs[n].a) emit_addimm(HOST_CCREG,(int)stubs[n].a,HOST_CCREG);
+  if (stubs[n].e >> 31) {
+    // polling loop pass (do_cc): loop info, loop head
+    emit_movimm(stubs[n].e & 0x7fffffff, 0);
+    emit_movimm(cinfo[i].ba, 1);
+    emit_far_call(cc_idle);
+  }
+  else
   emit_far_call(cc_interrupt);
   if(stubs[n].a) emit_addimm(HOST_CCREG,-(int)stubs[n].a,HOST_CCREG);
   if(stubs[n].d==TAKEN) {
@@ -7787,6 +7821,8 @@ static int apply_hacks(struct compile_state *st)
   int i;
   vsync_hack = 0;
   poll_hack_i = -1;
+  idle_n = 0;
+  vwait_i = -1;
   if (HACK_ENABLED(NDHACK_NO_COMPAT_HACKS))
     return 0;
   // ReSys12: RAM polling loop: t: load rX, imm(rB); nops; beq/bne rX, $0 or rY, t; nop (only rX written)
@@ -7846,6 +7882,29 @@ static int apply_hacks(struct compile_state *st)
     SysPrintf("F1 2000 hack @%08x\n", st->start);
     cycle_multiplier_active = 100;
   }
+  // polling loops whose passes ndrc_idle_skip can skip exactly (idle_skip.c)
+  for (i = 1; i < st->slen - 1 && idle_n < ARRAY_SIZE(idle_br) && ndrc_idle_enabled(); i++)
+  {
+    const int t = (cinfo[i].ba - st->start) >> 2;
+    int ld;
+    if ((dops[i].itype != CJUMP && dops[i].itype != SJUMP) || !internal_branch(st, cinfo[i].ba)
+        || t >= i || i - t > 15 || dops[t].is_ds || i == poll_hack_i
+        || (vsync_hack && (vsync_hack >> 16) == i))
+      continue;
+    ld = ndrc_idle_shape(&st->source[t], i - t + 1);
+    if (ld < 0)
+      continue;
+    idle_br[idle_n] = i;
+    idle_ld[idle_n] = t + ld;
+    idle_n++;
+  }
+  // lui x, hi; lw x, lo(x); nop; slt x, x, y; bne x, $0, <back, another block>; nop: the VSync wait's counter check
+  // (its first half, the timeout count on the stack, checked at run time by ndrc_idle_skip)
+  vwait_i = -1;
+  if (ndrc_idle_enabled() && st->slen >= 6 && (st->source[0] >> 26) == 0x0f && (st->source[1] >> 26) == 0x23
+      && st->source[2] == 0 && st->source[5] == 0 && dops[4].opcode == 5 && dops[4].rs2 == 0
+      && !internal_branch(st, cinfo[4].ba) && cinfo[4].ba < st->start && ndrc_vwait_shape(&st->source[0]))
+    vwait_i = 4;
   i = st->slen;
   if (i > 10 && st->source[i-1] == 0 && st->source[i-2] == 0x03e00008
       && st->source[i-4] == 0x8fbf0018 && st->source[i-6] == 0x00c0f809

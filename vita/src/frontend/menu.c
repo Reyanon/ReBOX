@@ -646,7 +646,7 @@ static int main_kind(int row)
 enum { S_SLOT, S_SAVE, S_LOAD, S_BACK, S_COUNT };
 
 #define D_NEON_N 7   // (user 11-22: the list's corridor knobs, in the list's options for now; the games' stay fixed)
-enum { D_FPS, D_FRAMEBUF, D_ASPECT, D_ROTATE, D_MONITOR, D_CROP, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_ART_OP, D_THEME,
+enum { D_FPS, D_FRAMEBUF, D_FRAMESKIP, D_ASPECT, D_ROTATE, D_MONITOR, D_CROP, D_FILTER, D_SCAN, D_SCAN_STR, D_BORDER, D_BORDER_COL, D_ART_OP, D_THEME,
 	D_LAYOUT, D_NEON,
 	D_NEONGAP = D_NEON + D_NEON_N, D_BACK, D_COUNT };   // (D_NEONGAP: the list corridor's walls apart, user 11-22)
 // the rows shown: Border color only with a border that shows it (Color, Marquee); the list's neon only in builds with
@@ -1206,6 +1206,7 @@ static const char *page_row_help(void)
 		switch (disp_kind(s_sel)) {
 		case D_FPS: return "Frames per second in a corner of the game picture";
 		case D_FRAMEBUF: return "1 frame: the game may run a frame ahead to even out slow frames (input about 17 ms later). Auto: on for the games that need it";
+		case D_FRAMESKIP: return "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn";
 		case D_ASPECT: return "4:3, 14:9 (between 4:3 and full), the full screen, or the largest whole-number scale";
 		case D_ROTATE: return "Auto: vertical games upright. Vertical L / R: hold the Vita turned, the controls turn with it";
 		case D_MONITOR: return "This game's monitors side by side: all of them, or only one (kept for this game)";
@@ -1814,6 +1815,7 @@ static const char *crop_name(int i)
 	return k[i];
 }
 static const char *const framebuf[] = { "Auto", "Off", "1 frame" };
+static const char *const frameskip[] = { "Off", "Auto", "1", "2" };
 // Frame buffer's value as shown: Auto with what it means for the running game
 static const char *framebuf_text(void)
 {
@@ -1997,6 +1999,7 @@ static int item_choices(const char **out, int *cur, const char **title)
 			break;
 		}
 		case D_FRAMEBUF: v = framebuf; n = RBX_FRAMEBUF_COUNT; *cur = g_settings.frame_buffer; *title = "Frame buffer"; break;
+		case D_FRAMESKIP: v = frameskip; n = RBX_FSKIP_COUNT; *cur = g_settings.frame_skip; *title = "Frame skip"; break;
 		case D_FILTER: v = filter; n = RBX_FILTER_COUNT; *cur = g_settings.filter; *title = "Filter"; break;
 		case D_SCAN: v = scan; n = RBX_SCAN_COUNT; *cur = g_settings.scan_type; *title = "Scanlines"; break;
 		case D_SCAN_STR: v = scan_str; n = RBX_SCAN_STRENGTH_COUNT; *cur = g_settings.scan_strength; *title = "Scanline strength"; break;
@@ -2318,6 +2321,7 @@ static void change(int dir)
 			rbx_settings_save_view();
 			break;
 		case D_FRAMEBUF: g_settings.frame_buffer = wrap(g_settings.frame_buffer + dir, RBX_FRAMEBUF_COUNT); break;
+		case D_FRAMESKIP: g_settings.frame_skip = wrap(g_settings.frame_skip + dir, RBX_FSKIP_COUNT); break;
 		case D_FILTER: g_settings.filter = wrap(g_settings.filter + dir, RBX_FILTER_COUNT); break;
 		case D_SCAN: g_settings.scan_type = wrap(g_settings.scan_type + dir, RBX_SCAN_COUNT); break;
 		case D_SCAN_STR: g_settings.scan_strength = wrap(g_settings.scan_strength + dir, RBX_SCAN_STRENGTH_COUNT); break;
@@ -2849,6 +2853,8 @@ static rbx_menu_result confirm(void)
 		case M_CHEATS:
 			if (any_cheats())
 				go_page(PAGE_CHEATS);
+			else if (rbx_core_cheat_unsupported())
+				rbx_osd_show(T("Cheats are not supported for %s"), s_set);
 			else
 				rbx_osd_show(T("No cheats: put %s.xml in cheats/"), s_set);
 			break;
@@ -4585,7 +4591,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				name = rbuf;
 			}
 			if (k == M_CHEATS && !any_cheats())
-				name = "Cheats (none for this game)";
+				name = rbx_core_cheat_unsupported() ? "Cheats (not supported)" : "Cheats (none for this game)";
 			if (k == M_DIPS && !dips_open())
 				name = "DIP switches (none)";
 			item(c, px, ty, i, s_sel, name, k == M_GROUP ? s_group_name[g_settings.list_group] : k == M_SORT ? s_sort_name[g_settings.list_sort]
@@ -4593,7 +4599,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 			break;
 		}
 		case PAGE_DISPLAY: {
-			static const char *const names[D_NEON] = { "Show FPS", "Frame buffer", "Screen", "Rotate", "Monitor", "Crop", "Filter",
+			static const char *const names[D_NEON] = { "Show FPS", "Frame buffer", "Frame skip", "Screen", "Rotate", "Monitor", "Crop", "Filter",
 				"Scanlines", "Scanline strength", "Border (4:3 / 2x)", "Border color", "Artwork opacity", "Menu colors", "Layout" };
 			const int d = disp_kind(i);
 			static char nn[48];
@@ -4617,6 +4623,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 			case D_MONITOR: v = monitor_name(g_settings.screen_sel); break;
 			case D_CROP: v = crop_name(g_settings.crop); break;
 			case D_FRAMEBUF: v = framebuf_text(); break;
+			case D_FRAMESKIP: v = frameskip[g_settings.frame_skip]; break;
 			case D_FILTER: v = filter[g_settings.filter]; break;
 			case D_SCAN: v = scan[g_settings.scan_type]; break;
 			case D_SCAN_STR: v = scan_str[g_settings.scan_strength]; break;
@@ -5709,8 +5716,8 @@ void rbx_fps_tick(int ran, float target_hz)
 	const uint64_t now = rbx_time_us();
 	if (!s_fps_t0)
 		s_fps_t0 = now;
-	s_fps_frames += ran ? 1 : 0;
-	s_fps_frame_no += ran ? 1 : 0;
+	s_fps_frames += ran > 0 ? ran : 0;   // (the game's frames run, drawn or not)
+	s_fps_frame_no += ran > 0 ? (uint32_t)ran : 0;
 	if (now - s_fps_t0 >= 500000) {
 		s_fps = s_fps_frames * 1000000.0f / (float)(now - s_fps_t0);
 		s_fps_frames = 0;

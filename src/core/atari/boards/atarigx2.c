@@ -68,7 +68,39 @@ static int s_first_frame;            // (the scanline timer's first expiry: time
 
 // video
 static uint16_t *s_frame;            // VIS_W x VIS_H being drawn
-static struct { uint16_t frame[VIS_W * VIS_H]; uint32_t pal[0x800]; } *s_snap;
+
+// a band of lines to draw and the video state it is drawn with (update_partial's)
+typedef struct {
+	int16_t y0, y1, xscroll, yscroll;
+	uint8_t tile_bank, color_bank;
+	uint32_t jpos;                   // the journal's length when the band was taken
+} gx2_band;
+
+// The drawing runs from a journal (on the render thread when there is one). The writes to d72000-d76fff (the
+// playfield, the alphanumerics) go through the handlers, which log each word written to the journal of the frame
+// being emulated; update_partial logs a band with the journal's length and copies the band's rows of the MO bitmap
+// shown. The drawing side keeps its own copy of that RAM (as it was at the last frame drawn): for each band it applies
+// the journal up to the band's position and draws the lines. A full journal is drawn up to there by the emulation
+// thread (after waiting for the render), then started again.
+// RBX_GX2_NODEFER=1: every band drawn at once on the emulation thread (the same way)
+#define DR_W0 0x1000                 // the drawn RAM: s_vram's words 0x1000-0x37ff
+#define DR_W 0x2800
+typedef struct {
+	uint32_t *j;                     // (word index << 16 | value)
+	uint32_t jn;
+	int nb;
+	gx2_band b[VIS_H];
+	uint16_t pal[0x800];             // the palette RAM at the vblank
+	uint16_t *mo;                    // the MO bitmap's rows, each as its band saw it
+	int pending;                     // posted, not drawn yet
+} gx2_slot;
+static struct {
+	uint16_t ram[DR_W];
+	gx2_slot s[2];
+	uint32_t pal[0x800];
+} *s_dr;
+static int s_nodefer, s_cur, s_rslot;
+static uint32_t s_jcap;
 
 static inline uint8_t pal6bit(uint8_t x) { return (uint8_t)((x << 2) | (x >> 4)); }
 
@@ -81,46 +113,122 @@ static inline uint32_t irgb_1555(uint16_t raw)   // IRRRRRGGGGGBBBBB_decoder
 	return r << 16 | g << 8 | b;
 }
 
-static void draw_lines(int y0, int y1)   // screen_update on [y0, y1]
+static void draw_lines(const gx2_band *bd, const uint16_t *mo)   // screen_update on [y0, y1] (mo: the MO bitmap)
 {
-	const uint16_t *mo = arle_vram(&s_rle, 0);
-	const int pfpri = (s_pf_color_bank >> 2) & 7;
-	const int colbase = (s_playfield_base >> 5) + ((s_pf_color_bank << 3) & 0x18);
+	const int y0 = bd->y0, y1 = bd->y1;
+	const uint16_t *const pf_ram = s_dr->ram, *const an_ram = s_dr->ram + 0x2000;
+	const int pfpri = (bd->color_bank >> 2) & 7;
+	const int colbase = (s_playfield_base >> 5) + ((bd->color_bank << 3) & 0x18);
 	for (int y = y0; y <= y1; y++) {
 		uint16_t *d = s_frame + y * VIS_W;
 		// the playfield (128x64: atarigx2_playfield_scan, the left half from 0x1000)
-		const int ty = (y + s_pf_yscroll) & 511;
+		const int ty = (y + bd->yscroll) & 511;
 		const int row = ty >> 3, py = ty & 7;
-		int x = 0, tx = s_pf_xscroll & 1023;
+		int x = 0, tx = bd->xscroll & 1023;
+		const uint16_t *pfrow = pf_ram + row * 64;
 		while (x < VIS_W) {
 			const int col = tx >> 3;
-			const uint16_t data = PF_RAM[(1 - (col >> 6)) * 0x1000 + row * 64 + (col & 63)];
-			const uint32_t code = (uint32_t)((s_pf_tile_bank << 12) | (data & 0xfff)) % s_npf;
+			const uint16_t data = pfrow[(1 - (col >> 6)) * 0x1000 + (col & 63)];
+			const uint32_t code = rbx_wrap((uint32_t)((bd->tile_bank << 12) | (data & 0xfff)), s_npf);
 			const uint16_t color = (uint16_t)((colbase + ((data >> 12) & 7)) * 32);
 			const uint8_t *src = s_pfpix + code * 64 + py * 8;
-			const int flip = data >> 15;
-			for (int px = tx & 7; px < 8 && x < VIS_W; px++, x++, tx++)
-				d[x] = (uint16_t)(color + src[flip ? 7 - px : px]);
-			tx &= 1023;
+			int px = tx & 7, n = 8 - px;
+			if (n > VIS_W - x)
+				n = VIS_W - x;
+			if (n == 8) {   // (a whole tile: fixed-length loops the compiler vectorizes)
+				uint16_t *dd = d + x;
+				if (data >> 15)
+					for (int k = 0; k < 8; k++)
+						dd[k] = (uint16_t)(color + src[7 - k]);
+				else
+					for (int k = 0; k < 8; k++)
+						dd[k] = (uint16_t)(color + src[k]);
+			} else if (data >> 15) {
+				for (int k = 0; k < n; k++)
+					d[x + k] = (uint16_t)(color + src[7 - px - k]);
+			} else {
+				for (int k = 0; k < n; k++)
+					d[x + k] = (uint16_t)(color + src[px + k]);
+			}
+			x += n;
+			tx = (tx + n) & 1023;
 		}
-		// the motion objects against the playfield's priority
+		// the motion objects against the playfield's priority (4 empty pixels skipped at once)
 		const uint16_t *m = mo + y * VIS_W;
-		for (x = 0; x < VIS_W; x++)
-			if (m[x] && (m[x] >> ARLE_PRIORITY_SHIFT) >= pfpri)
-				d[x] = m[x] & 0x0fff;
+		for (x = 0; x < VIS_W; x += 4) {
+			uint64_t q;
+			memcpy(&q, m + x, 8);
+			if (!q)
+				continue;
+			for (int k = x; k < x + 4; k++)
+				if (m[k] && (m[k] >> ARLE_PRIORITY_SHIFT) >= pfpri)
+					d[k] = m[k] & 0x0fff;
+		}
 		// the alphanumerics (64x32, by rows; pen 0 transparent unless opaque)
 		const int arow = y >> 3, apy = y & 7;
 		for (int c = 0; c < VIS_W / 8; c++) {
-			const uint16_t data = AN_RAM[arow * 64 + c];
-			const int opaque = data & 0x8000;
-			const uint16_t color = (uint16_t)(((data >> 12) & 0x0f) * 16);
+			const uint16_t data = an_ram[arow * 64 + c];
 			const uint8_t *src = s_anpix + (uint32_t)(data & 0xfff) * 64 + apy * 8;
+			uint64_t q;
+			memcpy(&q, src, 8);
+			const uint16_t color = (uint16_t)(((data >> 12) & 0x0f) * 16);
 			uint16_t *dd = d + c * 8;
-			for (int k = 0; k < 8; k++)
-				if (src[k] || opaque)
+			if (data & 0x8000) {
+				for (int k = 0; k < 8; k++)
 					dd[k] = (uint16_t)(color + src[k]);
+			} else if (q) {
+				for (int k = 0; k < 8; k++)
+					if (src[k])
+						dd[k] = (uint16_t)(color + src[k]);
+			}
 		}
 	}
+}
+
+// the slot's bands drawn (each after the journal up to its position), then the rest of the journal applied: the
+// drawing side's RAM is the emulation's of the slot's end
+static void draw_slot(gx2_slot *sl)
+{
+	uint16_t *const ram = s_dr->ram;
+	const uint32_t *const j = sl->j;
+	uint32_t p = 0;
+	for (int i = 0; i < sl->nb; i++) {
+		const gx2_band *b = &sl->b[i];
+		for (; p < b->jpos; p++)
+			ram[j[p] >> 16] = (uint16_t)j[p];
+		draw_lines(b, sl->mo);
+	}
+	for (; p < sl->jn; p++)
+		ram[j[p] >> 16] = (uint16_t)j[p];
+	sl->nb = 0;
+	sl->jn = 0;
+}
+
+// (the emulation thread) the slot being filled drawn now: the journal full, or RBX_GX2_NODEFER
+static void flush_bands(void)
+{
+	rbx_video_wait_idle();   // (the drawing side's RAM and bitmap free: the last frame drawn)
+	draw_slot(&s_dr->s[s_cur]);
+}
+
+static inline void jlog(uint32_t i)   // s_vram's word i (in the drawn RAM) written
+{
+	gx2_slot *sl = &s_dr->s[s_cur];
+	if (sl->jn == s_jcap)
+		flush_bands();
+	sl->j[sl->jn++] = (i - DR_W0) << 16 | s_vram[i];
+}
+
+// the drawing side's RAM set to the emulation's, nothing pending (reset, state load: the render idle)
+static void draw_sync(void)
+{
+	memcpy(s_dr->ram, s_vram + DR_W0, sizeof(s_dr->ram));
+	for (int i = 0; i < 2; i++) {
+		s_dr->s[i].nb = 0;
+		s_dr->s[i].jn = 0;
+		s_dr->s[i].pending = 0;
+	}
+	s_cur = s_rslot = 0;
 }
 
 static void update_partial(int vpos)   // screen().update_partial(vpos)
@@ -129,8 +237,24 @@ static void update_partial(int vpos)   // screen().update_partial(vpos)
 		vpos = VIS_H - 1;
 	if (vpos <= s_last_drawn)
 		return;
-	draw_lines(s_last_drawn + 1, vpos);
+	if (rbx_video_skipping()) {   // (a skipped frame: no band; its writes stay in the journal for the next frame drawn)
+		s_last_drawn = vpos;
+		return;
+	}
+	gx2_slot *sl = &s_dr->s[s_cur];
+	gx2_band *b = &sl->b[sl->nb++];   // (at most VIS_H bands a slot)
+	b->y0 = (int16_t)(s_last_drawn + 1);
+	b->y1 = (int16_t)vpos;
+	b->xscroll = (int16_t)s_pf_xscroll;
+	b->yscroll = (int16_t)s_pf_yscroll;
+	b->tile_bank = (uint8_t)s_pf_tile_bank;
+	b->color_bank = (uint8_t)s_pf_color_bank;
+	b->jpos = sl->jn;
+	const int o = b->y0 * VIS_W;
+	memcpy(sl->mo + o, arle_vram(&s_rle, 0) + o, (size_t)(vpos - b->y0 + 1) * VIS_W * sizeof(uint16_t));
 	s_last_drawn = vpos;
+	if (s_nodefer)
+		flush_bands();
 }
 
 static void scanline_update(int scanline)   // the alphanumerics' scroll words, every 8 scanlines
@@ -289,6 +413,15 @@ static void bus_w32(uint32_t a, uint32_t d, uint32_t mask)
 		}
 		return;
 	}
+	if (a >= 0xd72000 && a < 0xd77000) {   // the playfield, the alphanumerics: to the RAM and the journal
+		const uint32_t i = (a - 0xd70000) >> 1;
+		ram_w32(s_vram, i, d, mask);
+		if (mask & 0xffff0000u)
+			jlog(i);
+		if (mask & 0x0000ffffu)
+			jlog(i + 1);
+		return;
+	}
 	if (a >= 0xd7a000 && a < 0xd7b000) {   // (the page of mo_command_w)
 		ram_w32(s_vram, (a - 0xd70000) >> 1, d, mask);
 		if (a == 0xd7a200 && (mask & 0xffff))
@@ -367,7 +500,9 @@ static void map_main(void)
 	if (s_game != G_SPCLORDS)   // (Space Lords: the XGA's polynomial registers at c80f00: the page by the handlers)
 		m68k_bus_map(0xc80000, 0xc80fff, s_ramc8, sizeof(s_ramc8), 1, 1);
 	m68k_bus_map(0xd40000, 0xd40fff, s_pal, sizeof(s_pal), 1, 1);
-	m68k_bus_map(0xd70000, 0xd79fff, s_vram, 0xa000, 1, 1);
+	m68k_bus_map(0xd70000, 0xd71fff, s_vram, 0x2000, 1, 1);
+	m68k_bus_map(0xd72000, 0xd76fff, (uint8_t *)s_vram + 0x2000, 0x5000, 1, 0);   // (writes: journaled)
+	m68k_bus_map(0xd77000, 0xd79fff, (uint8_t *)s_vram + 0x7000, 0x3000, 1, 1);
 	m68k_bus_map(0xd7a000, 0xd7afff, (uint8_t *)s_vram + 0xa000, 0x1000, 1, 0);   // (writes: the MO command)
 	m68k_bus_map(0xd7b000, 0xd7ffff, (uint8_t *)s_vram + 0xb000, 0x5000, 1, 1);
 	m68k_bus_map(0xff8000, 0xffffff, s_wram, sizeof(s_wram), 1, 1);
@@ -382,18 +517,29 @@ static void map_main(void)
 // ---- frame ----
 static void capture(void)
 {
+	if (rbx_video_skipping())
+		return;
 	rbx_video_wait_idle();
-	memcpy(s_snap->frame, s_frame, sizeof(s_snap->frame));
-	for (int i = 0; i < 0x800; i++)
-		s_snap->pal[i] = irgb_1555(s_pal[i]);
+	gx2_slot *sl = &s_dr->s[s_cur];   // (the slot posted: drawn by gx2_render)
+	memcpy(sl->pal, s_pal, sizeof(sl->pal));
+	sl->pending = 1;
+	s_rslot = s_cur;
+	s_cur ^= 1;   // (the other slot drawn and empty: the render is idle)
 	rbx_video_frame_done();
 }
 
 static void gx2_render(void)
 {
+	gx2_slot *sl = &s_dr->s[s_rslot];
+	if (sl->pending) {   // (drawn once)
+		sl->pending = 0;
+		draw_slot(sl);
+		for (int i = 0; i < 0x800; i++)
+			s_dr->pal[i] = irgb_1555(sl->pal[i]);
+	}
 	for (int y = 0; y < VIS_H; y++)
-		memcpy(rbx_video.bitmap + y * rbx_video.pitch, s_snap->frame + y * VIS_W, VIS_W * 2);
-	memcpy(rbx_video.palette, s_snap->pal, sizeof(s_snap->pal));
+		memcpy(rbx_video.bitmap + y * rbx_video.pitch, s_frame + y * VIS_W, VIS_W * 2);
+	memcpy(rbx_video.palette, s_dr->pal, sizeof(s_dr->pal));
 }
 
 static void gx2_frame(void)
@@ -458,6 +604,8 @@ static void gx2_reset(void)
 	s_last_drawn = -1;
 	s_first_frame = 1;
 	m68k_pulse_reset();
+	rbx_video_wait_idle();
+	draw_sync();
 }
 
 static void gx2_exit(void);
@@ -509,8 +657,19 @@ static int gx2_init(const rbx_game *g)
 	s_pfpix = (uint8_t *)malloc((size_t)s_npf * 64);
 	s_anpix = (uint8_t *)malloc(NAN_ * 64);
 	s_frame = (uint16_t *)calloc(VIS_W * VIS_H, sizeof(uint16_t));
-	s_snap = calloc(1, sizeof(*s_snap));
-	if (!s_pfpix || !s_anpix || !s_frame || !s_snap) {
+	s_nodefer = getenv("RBX_GX2_NODEFER") != NULL;
+	// (RBX_GX2_JCAP: the journal's size in words; small to test the full journal's path)
+	s_jcap = getenv("RBX_GX2_JCAP") ? (uint32_t)atoi(getenv("RBX_GX2_JCAP")) : 0x4000;
+	if (s_jcap < 1)
+		s_jcap = 1;
+	s_dr = calloc(1, sizeof(*s_dr));
+	if (s_dr)
+		for (int i = 0; i < 2; i++) {
+			s_dr->s[i].j = (uint32_t *)malloc(s_jcap * sizeof(uint32_t));
+			s_dr->s[i].mo = (uint16_t *)calloc(VIS_W * VIS_H, sizeof(uint16_t));
+		}
+	if (!s_pfpix || !s_anpix || !s_frame || !s_dr || !s_dr->s[0].j || !s_dr->s[1].j || !s_dr->s[0].mo ||
+	    !s_dr->s[1].mo) {
 		rbx_fail("%s: out of memory", g->set);
 		gx2_exit();
 		return -1;
@@ -613,10 +772,16 @@ static void gx2_exit(void)
 	free(s_pfpix);
 	free(s_anpix);
 	free(s_frame);
-	free(s_snap);
+	if (s_dr) {
+		for (int i = 0; i < 2; i++) {
+			free(s_dr->s[i].j);
+			free(s_dr->s[i].mo);
+		}
+		free(s_dr);
+		s_dr = NULL;
+	}
 	s_pfpix = s_anpix = NULL;
 	s_frame = NULL;
-	s_snap = NULL;
 }
 
 // ---- save state ----
@@ -667,6 +832,8 @@ static int gx2_state(void *ctx, int load)
 		s_last_write = (uint16_t)regs[11];
 		s_last_write_offset = (uint16_t)regs[12];
 		s_first_frame = regs[13];
+		rbx_video_wait_idle();
+		draw_sync();
 	}
 	free(cpu);
 	return rc ? -1 : 0;
@@ -680,4 +847,4 @@ static int gx2_supported(const char *machine)
 }
 
 const rbx_driver rbx_drv_atarigx2 = { "Atari GX2", gx2_init, gx2_exit, gx2_reset, gx2_frame, gx2_save, gx2_load,
-                                      gx2_supported, gx2_render, NULL };
+                                      gx2_supported, gx2_render, NULL, .skip_ok = 1 };

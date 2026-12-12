@@ -55,9 +55,6 @@ struct Args {
     /// Write the full scan and results to this text file.
     #[arg(long, value_name = "FILE")]
     report: Option<PathBuf>,
-    /// Delete zips in the target that are no ReBOX set.
-    #[arg(long)]
-    remove_unknown: bool,
     /// Also write sets that stay incomplete (when they gain files).
     #[arg(long)]
     partial: bool,
@@ -171,7 +168,6 @@ pub fn run() -> Result<(), String> {
         no_clones: args.no_clones,
         partial: args.partial,
         verify: args.verify,
-        remove_unknown: args.remove_unknown,
         jobs: args.jobs,
     };
     for s in &o.sources {
@@ -227,9 +223,6 @@ pub fn run() -> Result<(), String> {
         println!();
         for (t, v) in engine::sections(&scan, false) {
             show(&t, &v, has_report);
-        }
-        if !f.removed.is_empty() {
-            show("deleted unknown zips", &f.removed, has_report);
         }
         if !f.errors.is_empty() {
             show("errors", &f.errors, has_report);

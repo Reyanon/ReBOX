@@ -63,6 +63,7 @@ typedef struct {
 	int32_t gain;                // output = mixer (0 .. 1) x gain
 	int32_t *out;                // the board's buffer (the samples are stored), its size, the count so far
 	int32_t out_cap, out_n;
+	int short_noise;             // the noise's short mode ($400E bit 7: MAME's NES_APU of the RP2A03G), set after init
 } nesapu_t;
 #define NESAPU_STATE_OFFSET offsetof(nesapu_t, squ)
 #define NESAPU_STATE_SIZE (offsetof(nesapu_t, samps_per_sync) - offsetof(nesapu_t, squ))

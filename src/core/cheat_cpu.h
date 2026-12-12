@@ -17,6 +17,8 @@ void rbx_cheat_offer(const char *cpu, rbx_cheat_rd rd, rbx_cheat_wr wr, void *ct
 // kind offered is taken; a 68000 on the shared bus is then not used), before or after setting the CPUs up
 void rbx_cheat_prefer(const char *cpu);
 void rbx_cheat_prefer_cpu(const void *ctx);   // (the same, by the CPU's context: two CPUs of one kind)
+// another CPU reached by its MAME tag in the cheats ("cart.pb@07FA"), by its context (offered when set up)
+void rbx_cheat_alias(const char *tag, const void *ctx);
 // a driver whose main 68000 has a bus of its own (m68k_bus_select) names it
 void rbx_cheat_m68k_bus(void *bus);   // (an m68k_bus_t)
 const char *rbx_cheat_cpu_name(void);   // (the main CPU the cheats reach: "68000", "z80" ..., "" none)

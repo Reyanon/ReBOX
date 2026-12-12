@@ -55,6 +55,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^arm" OR CMAKE_C_COMPILER MATCHES "arm-vita-e
     ${RBX_PSX_DIR}/libpcsxcore/new_dynarec/new_dynarec.c
     ${RBX_PSX_DIR}/libpcsxcore/new_dynarec/pcsxmem.c
     ${RBX_PSX_DIR}/libpcsxcore/new_dynarec/emu_if.c
+    ${RBX_PSX_DIR}/libpcsxcore/new_dynarec/idle_skip.c
   )
   list(APPEND RBX_S12_DEFS HAVE_NEON_ASM)
   set(RBX_S12_OPTS -marm -fno-optimize-sibling-calls -w)

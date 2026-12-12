@@ -20,6 +20,7 @@
 #include "gen/pipibibi.inc"
 #include "gen/toaplan1.inc"
 #include "gen/rallybik.inc"
+#include "gen/fireshrk.inc"
 #include "gen/twincobr.inc"
 #include "gen/wardner.inc"
 #include "gen/snowbros.inc"
@@ -47,6 +48,7 @@ static const rbx_board_tab s_boards[] = {
 	{ pipibibi_games, PIPIBIBI_GAME_COUNT, &rbx_drv_toaplan2 },
 	{ toaplan1_games, TOAPLAN1_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ rallybik_games, RALLYBIK_GAME_COUNT, &rbx_drv_toaplan1 },
+	{ fireshrk_games, FIRESHRK_GAME_COUNT, &rbx_drv_toaplan1 },
 	{ twincobr_games, TWINCOBR_GAME_COUNT, &rbx_drv_twincobr },
 	{ wardner_games, WARDNER_GAME_COUNT, &rbx_drv_wardner },
 	{ snowbros_games, SNOWBROS_GAME_COUNT, &rbx_drv_snowbros },

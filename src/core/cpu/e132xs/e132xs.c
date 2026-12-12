@@ -4664,6 +4664,49 @@ static inline __attribute__((always_inline)) uint32_t lr_pix(int L, int S, int q
 	return v;
 }
 
+// one row of loop_rows' halfword copy (LDHU / STHU, both stepping 2, each pixel stored as loaded) when the row lies in
+// one piece of host memory apart from the other side: a lone first or last pixel, the words between at once (q15: the
+// halves with bit 15 set not stored). Guest halfword a is the host's a ^ 2. Returns 0 (nothing done) otherwise
+static int s_nolrh;   // (E1_NOLRH=1: a pixel at a time, as before)
+static uint64_t s_lrh_px;   // (E1_JITFRAME: the pixels)
+static inline void lr_hpix(uint8_t *wb, uint32_t ws, const uint8_t *rb, uint32_t rs, int q15)
+{
+	const uint16_t x = *(const uint16_t *)(rb + (rs ^ 2));
+	if (!q15 || !(x & 0x8000))
+		*(uint16_t *)(wb + (ws ^ 2)) = x;
+}
+static int lr_hcopy(uint8_t *wb, uint32_t wm, const uint8_t *rb, uint32_t rm, uint32_t sp, uint32_t lp, uint32_t n,
+	int q15, uint32_t *vp)
+{
+	uint32_t ws = sp & ~1u & wm, rs = lp & ~1u & rm;
+	const uint32_t span = 2 * (n - 1);
+	if (((sp + span) & ~1u & wm) != ws + span || ((lp + span) & ~1u & rm) != rs + span)
+		return 0;
+	if (wb + (ws & ~3u) < rb + rs + 2 * n + 4 && rb + (rs & ~3u) < wb + ws + 2 * n + 4)
+		return 0;   // (the words met: the pixels' order matters)
+	uint32_t m = n;
+	if (ws & 2) {   // (the destination from a word's start)
+		lr_hpix(wb, ws, rb, rs, q15);
+		ws += 2;
+		rs += 2;
+		m--;
+	}
+	const uint32_t k = m >> 1;
+	uint32_t *const d = (uint32_t *)(void *)(wb + ws);
+	if (!(rs & 2)) {
+		if (q15)
+			lf_q15_copy(d, (const uint32_t *)(const void *)(rb + rs), k);
+		else
+			memcpy(d, rb + rs, 4 * k);
+	} else if (k)   // (the source a halfword into a word: the words funnelled)
+		lf_copy_odd(d, (const uint32_t *)(const void *)(rb + rs - 2), k, q15);
+	if (m & 1)
+		lr_hpix(wb, ws + 4 * k, rb, rs + 4 * k, q15);
+	*vp = *(const uint16_t *)(rb + (((lp + span) & ~1u & rm) ^ 2));
+	s_lrh_px += n;
+	return 1;
+}
+
 static void loop_rows(e132xs_t *c)
 {
 	const uint32_t A = PC - 2, P = c->delay_pc, fp = GET_FP;
@@ -4712,9 +4755,15 @@ static void loop_rows(e132xs_t *c)
 		{
 			const uint32_t step = (int32_t)imm_w < 0 ? 0u - imm_w : imm_w;
 			const uint32_t m = (int32_t)imm_w < 0 ? w : 0u - w;
-			if (!m || m % step)
-				break;
-			k = m / step;
+			if (step && !(step & (step - 1))) {   // (a power of two: no division, each row)
+				if (!m || (m & (step - 1)))
+					break;
+				k = m >> __builtin_ctz(step);
+			} else {
+				if (!m || m % step)
+					break;
+				k = m / step;
+			}
 		}
 		const int64_t R = (int64_t)(5 + 3 * k) * c1 + (int64_t)k * c2;
 		if (k > 0x10000)
@@ -4764,6 +4813,11 @@ static void loop_rows(e132xs_t *c)
 				        : lr_pix(L, FL_STW, 0, rb, rm, wb, wm, &lp, &sp, n, ld_inc, st_step, sconst, sis); \
 				break; \
 			}
+			if (ld == FL_LDHU && st == FL_STHU && sis && ld_inc == 2 && st_step == 2 && !s_nolrh &&
+			    lr_hcopy(wb, wm, rb, rm, sp, lp, n, q15, &v)) {
+				sp += 2 * n;
+				lp += 2 * n;
+			} else
 			switch (ld) {
 			case FL_LDWP:
 			case FL_LDW: LR_ST(FL_LDW) break;
@@ -6572,6 +6626,7 @@ int e132xs_init(e132xs_t *c, int type, int bus16)
 	memset(c, 0, sizeof(*c));
 	rbx_cheat_offer("e132xs", cheat_rd, cheat_wr, c, 1, 1);
 	s_nolib = getenv("E1_NOLIB") != NULL;
+	s_nolrh = getenv("E1_NOLRH") != NULL;
 	s_nof2end = getenv("E1_NOF2END") != NULL;
 	s_nof2add = getenv("E1_NOF2ADD") != NULL;
 	s_noodd = getenv("E1_NOF2ODD") != NULL;
@@ -6643,6 +6698,26 @@ void e132xs_frame_stat(void)
 #ifdef E1_JIT
 	s_ej_framed = 1;   // (the blocks made in a frame counted from here)
 	s_ej_mframe = 0;
+#ifdef RBX_ENABLE_LOG
+	if (s_ejt_fmade > s_ejt_fmax)
+		s_ejt_fmax = s_ejt_fmade;
+	s_ejt_fmade = 0;
+	if (s_ej_on > 0 && ++s_ejt_frames >= 300) {   // (log builds: the blocks' making over 300 frames)
+		rbx_log("e1 jit make: %llu blocks (frame max %u, over budget %llu), %llu us (max %llu): gen %llu us (max %llu), "
+		        "copy %llu us (max %llu), sync %llu calls %llu us (max %llu) %llu KB, pending found %llu",
+		        (unsigned long long)s_ejt_make.n, s_ejt_fmax, (unsigned long long)s_ejt_over,
+		        (unsigned long long)s_ejt_make.us, (unsigned long long)s_ejt_make.max, (unsigned long long)s_ejt_gen.us,
+		        (unsigned long long)s_ejt_gen.max, (unsigned long long)s_ejt_copy.us, (unsigned long long)s_ejt_copy.max,
+		        (unsigned long long)s_ejt_sync.n, (unsigned long long)s_ejt_sync.us, (unsigned long long)s_ejt_sync.max,
+		        (unsigned long long)(s_ejt_bytes >> 10), (unsigned long long)s_ejt_pendrun);
+		memset(&s_ejt_make, 0, sizeof s_ejt_make);
+		memset(&s_ejt_gen, 0, sizeof s_ejt_gen);
+		memset(&s_ejt_copy, 0, sizeof s_ejt_copy);
+		memset(&s_ejt_sync, 0, sizeof s_ejt_sync);
+		s_ejt_bytes = s_ejt_pendrun = s_ejt_over = 0;
+		s_ejt_frames = s_ejt_fmax = 0;
+	}
+#endif
 	static int on = -1;
 	static unsigned fr;
 	static uint64_t p[24];
@@ -6655,9 +6730,9 @@ void e132xs_frame_stat(void)
 		steps += s_ej_hop[i];
 	const uint64_t v[24] = { s_ej_runs, s_ej_made, s_ej_remade, s_ej_flushes, s_ej_cmps, s_ej_fails, steps,
 		s_ej_why[0] + s_ej_why[1] + s_ej_why[2], s_ej_why0[0], s_ej_why0[1], s_ej_ins, s_ej_nat, s_e1_loopn[8], s_e1_loopn[9],
-		s_e1_loopn[10], s_e1_loopn[11], s_e1_loopn[12], s_e1_loopn[13], s_e1_loopn[14], s_ej_chains, 0, 0, 0, 0 };
+		s_e1_loopn[10], s_e1_loopn[11], s_e1_loopn[12], s_e1_loopn[13], s_e1_loopn[14], s_ej_chains, s_lrh_px, 0, 0, 0 };
 	fprintf(stderr, "e1f %u", ++fr);
-	for (int i = 0; i < 20; i++)
+	for (int i = 0; i < 21; i++)
 		fprintf(stderr, " %llu", (unsigned long long)(v[i] - p[i]));
 	fprintf(stderr, "\n");
 	memcpy(p, v, sizeof(p));

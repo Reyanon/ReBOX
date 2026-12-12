@@ -1171,6 +1171,8 @@ static void xbd_render(void)
 
 static void vblank_draw(void)
 {
+	if (rbx_video_skipping())   // (no snapshot: the palette's changes stay against the frame drawn last)
+		return;
 	rbx_video_wait_idle();
 	if (memcmp(s_snap->paletteram, b.paletteram, sizeof(b.paletteram))) {
 		memcpy(s_snap->paletteram, b.paletteram, sizeof(b.paletteram));
@@ -1603,4 +1605,4 @@ static int xbd_supported(const char *machine)
 }
 
 const rbx_driver rbx_drv_segaxbd = { "Sega X-Board", xbd_init, xbd_exit, xbd_reset, xbd_frame, xbd_save, xbd_load,
-                                     xbd_supported, xbd_render, xbd_help };
+                                     xbd_supported, xbd_render, xbd_help, .skip_ok = 1 };

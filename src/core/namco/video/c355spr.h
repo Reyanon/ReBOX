@@ -47,7 +47,19 @@ typedef struct {
     /* render bitmap: (prio << 12) | (pen & 0xfff), 0xffff = empty */
     uint16_t *bitmap;
     int width, height;
+    /* the tile list for drawing in bands (c355spr_list_init) */
+    struct c355spr_tile *list;
+    int list_n, list_cap, list_on, list_full;
 } c355spr_t;
+
+/* one zoomed tile, clipped: rows y0..y1-1, columns x0..x1-1 */
+typedef struct c355spr_tile {
+    const uint8_t *src;
+    int32_t xib, dx, dy, yi;
+    int16_t x0, x1, y0, y1;
+    uint16_t bits;         /* (prio << 12) | the palette base */
+    uint16_t pad_;
+} c355spr_tile;
 
 #define C355SPR_SAVE_PTR(s) ((void *)(s)->ram)
 #define C355SPR_SAVE_SIZE (offsetof(c355spr_t, scrolloffs))
@@ -65,6 +77,14 @@ void c355spr_position_w(c355spr_t *s, uint32_t offset, uint16_t data, uint16_t m
 void c355spr_vblank(c355spr_t *s, int state, const c355spr_rect *visible);
 
 void c355spr_build_list_and_render(c355spr_t *s, const c355spr_rect *clip);
+
+/* The same drawing split in two: the tile list built once, then the bitmap's rows drawn in bands (each band clears
+   and draws its rows, in the list's order: the same pixels). list_init allocates room for cap tiles (0 = ok).
+   build_list returns 0 when the tiles do not fit: the whole bitmap is then drawn already and render_rows does
+   nothing. */
+int c355spr_list_init(c355spr_t *s, int cap);
+int c355spr_build_list(c355spr_t *s, const c355spr_rect *clip);
+void c355spr_render_rows(c355spr_t *s, const c355spr_rect *clip, int y0, int y1);
 /* MAME draw(): with pri 0 and buffer 0, builds and renders first, then copybitmap (ind16). */
 void c355spr_draw(c355spr_t *s, uint16_t *dest, int dest_pitch, uint8_t *destpri, int pri_pitch,
                   const c355spr_rect *clip, int pri);

@@ -13,6 +13,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_NAMCO_DIR}/boards/pacman.c
   ${RBX_NAMCO_DIR}/boards/rallyx.c
   ${RBX_NAMCO_DIR}/boards/galaga.c
+  ${RBX_NAMCO_DIR}/boards/polepos.c
   ${RBX_NAMCO_DIR}/boards/toypop.c
   ${RBX_NAMCO_DIR}/boards/gaplus.c
   ${RBX_NAMCO_DIR}/boards/warpwarp.c

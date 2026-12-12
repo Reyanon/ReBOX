@@ -569,6 +569,10 @@
   "Options": "Valgmuligheder",
   "Update available: %s": "Opdatering: %s",
   "Cheats are up to date (%s)": "Snydekoderne er opdaterede (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-snydekoder til alle spil (cheat.zip, ca. 8 MB) i cheats/: Snydekoder i spillets menu"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-snydekoder til alle spil (cheat.zip, ca. 8 MB) i cheats/: Snydekoder i spillets menu",
+  "Cheats (not supported)": "Snydekoder (understøttes ikke)",
+  "Cheats are not supported for %s": "Snydekoder understøttes ikke for %s",
+  "Frame skip": "Billedspring",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Billeder køres, men tegnes ikke. Auto: når spillet kommer bagud. 1 / 2: kun hvert 2. / 3. billede tegnes"
  }
 }

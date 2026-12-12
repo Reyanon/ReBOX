@@ -17,6 +17,7 @@
 #include "gen/jrpacman.inc"
 #include "gen/rallyx.inc"
 #include "gen/galaga.inc"
+#include "gen/polepos.inc"
 #include "gen/toypop.inc"
 #include "gen/gaplus.inc"
 #include "gen/warpwarp.inc"
@@ -44,6 +45,7 @@ extern const rbx_driver rbx_drv_pacman;
 extern const rbx_driver rbx_drv_pengo;
 extern const rbx_driver rbx_drv_rallyx;
 extern const rbx_driver rbx_drv_galaga;
+extern const rbx_driver rbx_drv_polepos;
 extern const rbx_driver rbx_drv_toypop;
 extern const rbx_driver rbx_drv_gaplus;
 extern const rbx_driver rbx_drv_warpwarp;
@@ -70,6 +72,7 @@ static const rbx_board_tab s_boards[] = {
 	{ jrpacman_games, JRPACMAN_GAME_COUNT, &rbx_drv_pacman },
 	{ rallyx_games, RALLYX_GAME_COUNT, &rbx_drv_rallyx },
 	{ galaga_games, GALAGA_GAME_COUNT, &rbx_drv_galaga },
+	{ polepos_games, POLEPOS_GAME_COUNT, &rbx_drv_polepos },
 	{ toypop_games, TOYPOP_GAME_COUNT, &rbx_drv_toypop },
 	{ gaplus_games, GAPLUS_GAME_COUNT, &rbx_drv_gaplus },
 	{ warpwarp_games, WARPWARP_GAME_COUNT, &rbx_drv_warpwarp },

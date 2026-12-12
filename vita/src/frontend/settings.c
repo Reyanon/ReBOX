@@ -344,6 +344,7 @@ typedef struct {
 	int touch_keys, touch_show;
 	rbx_aim_cfg aim[2];
 	int frame_buffer;
+	int frame_skip;
 } game_part;
 static game_part s_global;   // values from the global settings file (written back to it while per-game settings are on)
 static int s_game_on;        // per-game settings are on for the current game
@@ -357,6 +358,7 @@ static void part_get(game_part *g)
 	g->rotate = g_settings.rotate;
 	g->touch_keys = g_settings.touch_keys; g->touch_show = g_settings.touch_show; memcpy(g->aim, g_settings.aim, sizeof(g->aim));
 	g->frame_buffer = g_settings.frame_buffer;
+	g->frame_skip = g_settings.frame_skip;
 }
 static void part_set(const game_part *g)
 {
@@ -367,6 +369,7 @@ static void part_set(const game_part *g)
 	g_settings.rotate = g->rotate;
 	g_settings.touch_keys = g->touch_keys; g_settings.touch_show = g->touch_show; memcpy(g_settings.aim, g->aim, sizeof(g->aim));
 	g_settings.frame_buffer = g->frame_buffer;
+	g_settings.frame_skip = g->frame_skip;
 }
 // A game's own controls (issue #25: controls changed in a game's menu are that game's): <set>_keys.cfg, the ports and the
 // touch buttons on / shown, read after <set>_game.cfg. While a game is loaded the global file keeps the global controls
@@ -576,6 +579,7 @@ static int read_part(const char *key, int val)
 	else if (!strcmp(key, "touch_keys")) g_settings.touch_keys = val != 0;
 	else if (!strcmp(key, "touch_show")) g_settings.touch_show = val != 0;
 	else if (!strcmp(key, "frame_buffer")) g_settings.frame_buffer = clampi(val, 0, RBX_FRAMEBUF_COUNT - 1);
+	else if (!strcmp(key, "frame_skip")) g_settings.frame_skip = clampi(val, 0, RBX_FSKIP_COUNT - 1);
 	else
 		return read_port(key, val);
 	return 1;
@@ -616,6 +620,7 @@ static void write_part(FILE *f, const game_part *g, int ports)
 		write_ports(f, g->port, g->touch_keys, g->touch_show, g->aim);
 	fprintf(f, "rotate=%d\n", g->rotate);
 	fprintf(f, "frame_buffer=%d\n", g->frame_buffer);
+	fprintf(f, "frame_skip=%d\n", g->frame_skip);
 }
 
 // Favorite games: set names in favorites.cfg, one per line

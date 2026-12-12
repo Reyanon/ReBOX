@@ -25,6 +25,7 @@
 #include "psxdma.h"
 #include <stdio.h>
 #include "gpu.h"
+#include "../../rbx_prof.h"
 
 #ifndef min
 #define min(a, b) ((b) < (a) ? (b) : (a))
@@ -138,7 +139,7 @@ static u32 gpuDmaChainSize(u32 addr) {
 }
 #endif
 
-void psxDma2(u32 madr, u32 bcr, u32 chcr) { // GPU
+static void psxDma2_run(u32 madr, u32 bcr, u32 chcr) { // GPU
 	u32 *ptr, madr_next, *madr_next_p;
 	u32 words, words_left, words_max, words_copy;
 	s32 cycles_last_cmd = 0;
@@ -285,6 +286,13 @@ void gpuInterrupt() {
 
 void psxAbortDma2() {
 	psxRegs.gpuIdleAfter = psxRegs.cycle + 32;
+}
+
+// ReBOX: the GPU DMA as a mark of the sampled profile (named by psxdrv.c)
+void psxDma2(u32 madr, u32 bcr, u32 chcr) {
+	const unsigned pa = rbx_prof_enter(PSX_PA_GPU);
+	psxDma2_run(madr, bcr, chcr);
+	rbx_prof_leave(pa);
 }
 
 void psxDma6(u32 madr, u32 bcr, u32 chcr) {

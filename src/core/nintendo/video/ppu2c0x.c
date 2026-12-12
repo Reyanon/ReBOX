@@ -58,17 +58,21 @@ uint8_t ppu_readbyte(ppu2c0x_t *p, uint32_t a)
 		return c ? c[a & 0x3ff] : 0;
 	}
 	if (a < 0x3f00)
-		return p->nt[a & p->nt_mask];
+		return p->ntp[0] ? p->ntp[(a >> 10) & 3][a & 0x3ff] : p->nt[a & p->nt_mask];
 	return palette_read(p, a & 0xff);
 }
 static void writebyte(ppu2c0x_t *p, uint32_t a, uint8_t d)
 {
 	a &= 0x3fff;
 	if (a < 0x2000) {
-		if (p->chr_ram && p->chr[a >> 10])
+		if ((p->chr_ram || BIT(p->chr_wmask, a >> 10)) && p->chr[a >> 10])
 			p->chr[a >> 10][a & 0x3ff] = d;
-	} else if (a < 0x3f00)
-		p->nt[a & p->nt_mask] = d;
+	} else if (a < 0x3f00) {
+		if (p->ntp[0])
+			p->ntp[(a >> 10) & 3][a & 0x3ff] = d;
+		else
+			p->nt[a & p->nt_mask] = d;
+	}
 	else
 		palette_write(p, a & 0xff, d);
 }
@@ -105,6 +109,8 @@ static void draw_background(ppu2c0x_t *p, uint8_t *pri)
 		const int page = (index1 & 0x0c00) >> 10;
 		const int color_byte = ppu_readbyte(p, (uint32_t)((((page * 0x400) + 0x3c0 + pos) & 0xfff) + 0x2000));
 		const int color_bits = ((index1 & 0x40) >> 4) + (index1 & 0x02);
+		if (p->latch)
+			p->latch(p->cb_ctx, (uint32_t)((p->tile_page_hi ? 0x1000 : 0) | (page2 << 4)));
 		if (start_x < PPU_W) {
 			const int address = (p->tile_page_hi ? 0x1000 : 0) + page2 * 16 + scroll_y_fine;
 			const int color = (color_byte >> color_bits) & 3;
@@ -194,6 +200,8 @@ static void draw_sprites(ppu2c0x_t *p, uint8_t *pri)
 			tile &= ~1;
 			tile |= 0x100;
 		}
+		if (p->latch)
+			p->latch(p->cb_ctx, (uint32_t)((p->sprite_page_hi ? 0x1000 : 0) | ((tile & 0xff) << 4)));
 		int sline = p->rline - ypos;
 		if (flipy)
 			sline = (size - 1) - sline;
@@ -296,6 +304,8 @@ int ppu_scanline_tick(ppu2c0x_t *p, int render)
 {
 	const int blanked = (p->regs[CONTROL1] & (C1_BG | C1_SPR)) == 0;
 	int nmi = 0;
+	if (p->scanline_cb)
+		p->scanline_cb(p->cb_ctx, p->scanline, p->scanline >= p->vblank_first - 1 && p->scanline < p->lines - 1, blanked);
 	if (render)
 		ppu_render_line(p, p->scanline);
 	p->scanline++;
@@ -341,6 +351,8 @@ uint8_t ppu_read(ppu2c0x_t *p, int offset)
 		p->data_latch = p->spriteram[p->regs[SPRITE_ADDRESS]];
 		break;
 	case DATA:
+		if (p->latch)
+			p->latch(p->cb_ctx, p->videomem_addr & 0x3fff);
 		if (p->videomem_addr >= 0x3f00) {
 			p->data_latch = ppu_readbyte(p, p->videomem_addr);
 			p->buffered_data = ppu_readbyte(p, p->videomem_addr & 0x2fff);
@@ -433,6 +445,8 @@ void ppu_write(ppu2c0x_t *p, int offset, uint8_t data)
 		p->toggle = !p->toggle;
 		break;
 	case DATA:
+		if (p->latch)
+			p->latch(p->cb_ctx, p->videomem_addr & 0x3fff);
 		writebyte(p, p->videomem_addr & 0x3fff, data);
 		p->videomem_addr += (uint32_t)p->add;
 		break;

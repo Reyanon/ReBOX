@@ -91,6 +91,11 @@ struct arm7_s {
 	// eaten when that instruction runs, the same count in the same instruction; hook_eat 0 = none
 	uint32_t hook_pc;
 	int32_t hook_eat;
+	// ReBOX: a driver's routine for the guest code at fast_pc or fast_pc2 (ARM state; the routine looks at R15), called by arm7_run before that instruction
+	// would run: it runs a part of that code itself (registers, memory, icount exactly as the instructions would)
+	// and returns 1, or 0 to have the instruction run. No translated block starts at or runs through those (one place: both the same)
+	uint32_t fast_pc, fast_pc2;
+	int (*fast_fn)(arm7_t *c);
 	// unmapped accesses. Addresses are passed as MAME's arm7_cpu_* give them to the bus: read32/write32 word aligned,
 	// read16/write16 halfword aligned, read8/write8 unchanged. An unaligned 32-bit read rotates the word and an odd
 	// 16-bit read rotates the halfword in the core, as MAME does. Instruction fetches from unmapped addresses use
@@ -164,8 +169,12 @@ void arm7_jit_stats(uint32_t *builds, uint32_t *us);
 // block there, blocks not run (the slice's end near), instructions interpreted by arm7_run, by the translated code
 // (jit_interp), accesses off the translated code's page cache (the bus callbacks), MMU walks (the walk cache missed),
 // translated code thrown away
-enum { A7C_DISP, A7C_NOBLK, A7C_NOTRUN, A7C_INTERP, A7C_JINTERP, A7C_SLOW, A7C_WALK, A7C_DROP, A7C_NOPAGE, A7C_N };   // (NOPAGE: slow accesses with no page to cache: I/O, watched code)
+enum { A7C_DISP, A7C_NOBLK, A7C_NOTRUN, A7C_INTERP, A7C_JINTERP, A7C_SLOW, A7C_WALK, A7C_DROP, A7C_NOPAGE, A7C_IND, A7C_INDNO, A7C_N };   // (NOPAGE: slow accesses with no page to cache: I/O, watched code)
 extern uint32_t arm7_count[A7C_N];
+// (for a fast_fn) the host memory of the guest byte at virtual address a when its page is mapped for reads (rd), or
+// for both reads and writes to the same memory (rw); NULL otherwise (I/O, watched code, not translated yet)
+uint8_t *arm7_host_rd(const arm7_t *c, uint32_t a);
+uint8_t *arm7_host_rw(const arm7_t *c, uint32_t a);
 // MAME eat_cycles: remove n clocks from the current slice (they count as used)
 void arm7_eat_cycles(arm7_t *c, int n);
 // MAME pc() (STATE_GENPC = R15): inside a memory handler, the address of the executing instruction

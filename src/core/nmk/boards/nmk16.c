@@ -424,8 +424,23 @@ static uint8_t pm_read(void *u, uint32_t a)   // mcu_side_shared_r: the 68000's 
 	return main_r8(a);
 }
 static void pm_write(void *u, uint32_t a, uint8_t v) { (void)u; main_w8(a & 0xfffff, v); }
+static uint16_t *s_spr_rows;   // per sprite tile: the rows holding a pixel other than pen 15
+static void spr_rows_build(void)
+{
+	const uint32_t n = s_spr_size / 128;
+	for (uint32_t c = 0; s_spr_rows && c < n; c++) {
+		uint16_t m = 0;
+		for (int y = 0; y < 16; y++) {
+			const uint8_t *p = s_spr + c * 128 + (uint32_t)(y >> 3) * 32 + (uint32_t)(y & 7) * 4;
+			if ((p[0] & p[1] & p[2] & p[3] & p[64] & p[65] & p[66] & p[67]) != 0xff)
+				m |= (uint16_t)(1u << y);
+		}
+		s_spr_rows[c] = m;
+	}
+}
 static void decode_nmk214(void)
 {
+	rbx_video_wait_idle();
 	nmk214_t spr = { 0, s_214_spr_bits, b.nmk214_cfg[0], 1 }, bg = { 1, s_214_bg_bits, b.nmk214_cfg[1], 1 };
 	for (uint32_t a = 0; a < s_bg_size; a++)
 		s_bg[a] = nmk214_decode_byte(&bg, a, s_bg[a]);
@@ -434,6 +449,7 @@ static void decode_nmk214(void)
 		s_spr[a] = (uint8_t)(w >> 8);
 		s_spr[a + 1] = (uint8_t)w;
 	}
+	spr_rows_build();
 	s_gfx_decoded = 1;
 }
 static void pm_port_w(void *u, int port, uint8_t v)
@@ -584,6 +600,17 @@ static inline uint8_t pix16(const uint8_t *g, uint32_t count, uint32_t code, int
 	return (x & 1) ? (v & 15) : (v >> 4);
 }
 
+static inline void row16(const uint8_t *g, uint32_t count, uint32_t code, int y, uint8_t out[16])   // pix16's row y
+{
+	const uint8_t *p = g + rbx_wrap(code, count) * 128 + (uint32_t)(y >> 3) * 32 + (uint32_t)(y & 7) * 4;
+	for (int k = 0; k < 4; k++) {
+		out[2 * k] = p[k] >> 4;
+		out[2 * k + 1] = p[k] & 15;
+		out[8 + 2 * k] = p[64 + k] >> 4;
+		out[9 + 2 * k] = p[64 + k] & 15;
+	}
+}
+
 // nmk_16bit_sprite_device::draw_sprites (its list, the cliprect the visible area: 28..411, 16..239)
 static void build_sprites(const uint16_t *spriteram, int colmask)
 {
@@ -694,21 +721,36 @@ static void draw_band(int y0, int y1)
 			scrollx = s_snap->scrollram[0] + s_snap->scrollram[sy & 0xff];
 		}
 		const int ty = (sy + scrolly) & 0x1ff;
-		for (int x = 0; x < VIS_W; x++) {
-			const int tx = (x + VIS_X0 - 92 + scrollx) & 0xfff;
-			const int col = tx >> 4, row = ty >> 4;
-			const uint32_t idx = (uint32_t)(((row & 0xf) | ((col & 0xff) << 4) | ((row & 0x10) << 8)) & 0x1fff);
-			if (s_snap->video == 2) {   // bioship_get_bg_tile_info: the ROM map, gfx 3 (bg2tile)
+		if (s_snap->video == 2) {
+			for (int x = 0; x < VIS_W; x++) {
+				const int tx = (x + VIS_X0 - 92 + scrollx) & 0xfff;
+				const int col = tx >> 4, row = ty >> 4;
+				const uint32_t idx = (uint32_t)(((row & 0xf) | ((col & 0xff) << 4) | ((row & 0x10) << 8)) & 0x1fff);
+				// bioship_get_bg_tile_info: the ROM map, gfx 3 (bg2tile)
 				const uint32_t ri = ((uint32_t)s_snap->bioship_bank << 13 | idx) % (s_tilerom_size / 2 ? s_tilerom_size / 2 : 1);
 				const uint16_t code = s_tilerom ? (uint16_t)(s_tilerom[ri] << 8 | s_tilerom[ri] >> 8) : 0;   // (ROM_REGION16_BE)
 				d[x] = (uint16_t)((code >> 12) * 16 + pix16(s_bg2, s_bg2_size / 128, code & 0xfff, tx & 15, ty & 15));
-			} else {
-				const uint16_t code = s_snap->bgvram[idx];
-				const uint32_t tile = (uint32_t)(code & 0xfff) | ((uint32_t)s_snap->bgbank << 12);
-				d[x] = (uint16_t)(s_bgbase + (code >> 12) * 16 + pix16(s_bg, bgcount, tile, tx & 15, ty & 15));
 			}
-			pri[x] = 1;
+		} else {   // a tile at a time
+			const int row = ty >> 4, py = ty & 15;
+			const uint32_t rowbits = (uint32_t)((row & 0xf) | ((row & 0x10) << 8));
+			const uint32_t bank = (uint32_t)s_snap->bgbank << 12;
+			int tx = (VIS_X0 - 92 + scrollx) & 0xfff;
+			for (int x = 0; x < VIS_W;) {
+				const uint16_t code = s_snap->bgvram[(rowbits | (uint32_t)((tx >> 4) & 0xff) << 4) & 0x1fff];
+				uint8_t px16[16];
+				row16(s_bg, bgcount, (uint32_t)(code & 0xfff) | bank, py, px16);
+				const uint16_t base = (uint16_t)(s_bgbase + (code >> 12) * 16);
+				int px = tx & 15, n = 16 - px;
+				if (n > VIS_W - x)
+					n = VIS_W - x;
+				for (int k = 0; k < n; k++)
+					d[x + k] = (uint16_t)(base + px16[px + k]);
+				x += n;
+				tx = (tx + n) & 0xfff;
+			}
 		}
+		memset(pri, 1, (size_t)VIS_W);
 		if (s_snap->video) {   // the second background (16x16 pages, pen 15 transparent)
 			const uint32_t cnt3 = s_bg2_size / 128;
 			const int vx0 = s_snap->video == 1 ? s_snap->scrollx1 : s_snap->scrollx1, vy0 = s_snap->scrolly1;
@@ -734,14 +776,25 @@ static void draw_band(int y0, int y1)
 		}
 		// the text layer (64x32, columns; pen 15 transparent)
 		const int txy = sy & 0xff;
-		for (int x = 0; x < VIS_W; x++) {
-			const int tx = (x + VIS_X0 - 92) & 0x1ff;
+		int tx = (VIS_X0 - 92) & 0x1ff;
+		for (int x = 0; x < VIS_W;) {   // a tile at a time, fully transparent rows skipped
 			const uint16_t code = s_snap->txvram[((tx >> 3) * 32 + (txy >> 3)) & 0x7ff];
-			const uint8_t p = pix8(s_fg, fgcount, code & 0xfff, tx & 7, txy & 7);
-			if (p != 15) {
-				d[x] = (uint16_t)(s_txbase + (code >> 12) * 16 + p);
-				pri[x] |= 2;
+			const uint8_t *src = s_fg + rbx_wrap(code & 0xfff, fgcount) * 32 + (uint32_t)(txy & 7) * 4;
+			int px = tx & 7, n = 8 - px;
+			if (n > VIS_W - x)
+				n = VIS_W - x;
+			if ((src[0] & src[1] & src[2] & src[3]) != 0xff) {
+				const uint16_t base = (uint16_t)(s_txbase + (code >> 12) * 16);
+				for (int k = 0; k < n; k++, px++) {
+					const uint8_t p = (px & 1) ? (src[px >> 1] & 15) : (src[px >> 1] >> 4);
+					if (p != 15) {
+						d[x + k] = (uint16_t)(base + p);
+						pri[x + k] |= 2;
+					}
+				}
 			}
+			x += n;
+			tx = (tx + n) & 0x1ff;
 		}
 	}
 	// the sprites (prio_transpen, pen 15; GFX_PMASK_2: under the text layer), the first drawn decides
@@ -750,18 +803,23 @@ static void draw_band(int y0, int y1)
 		const spr_t *s = &s_snap->spr[i];
 		if (s->y > y1 - 1 || s->y + 15 < y0 || s->x > VIS_W - 1 || s->x + 15 < 0)
 			continue;
+		const unsigned rows = s_spr_rows[rbx_wrap(s->code, sprcount)];
+		if (!rows)
+			continue;
 		const uint16_t base = (uint16_t)(s_sprbase + s->colour * 16);
-		for (int py = 0; py < 16; py++) {
-			const int y = s->y + py;
-			if (y < y0 || y >= y1)
+		const int pa = s->y < y0 ? y0 - s->y : 0, pb = s->y + 16 > y1 ? y1 - s->y : 16;
+		const int xa = s->x < 0 ? -s->x : 0, xb = s->x + 16 > VIS_W ? VIS_W - s->x : 16;
+		for (int py = pa; py < pb; py++) {
+			if (!(rows >> (s->flipy ? 15 - py : py) & 1))
 				continue;
+			const int y = s->y + py;
 			uint16_t *d = rbx_video.bitmap + y * rbx_video.pitch;
 			uint8_t *pri = s_pri[y];
-			for (int px = 0; px < 16; px++) {
+			uint8_t px16[16];
+			row16(s_spr, sprcount, s->code, s->flipy ? 15 - py : py, px16);
+			for (int px = xa; px < xb; px++) {
 				const int x = s->x + px;
-				if (x < 0 || x >= VIS_W)
-					continue;
-				const uint8_t p = pix16(s_spr, sprcount, s->code, s->flipx ? 15 - px : px, s->flipy ? 15 - py : py);
+				const uint8_t p = px16[s->flipx ? 15 - px : px];
 				if (p == 15)
 					continue;
 				if (!((1u << (pri[x] & 0x1f)) & pmask))
@@ -1004,6 +1062,8 @@ static void nmk_exit(void)
 	s_bp = NULL;
 	free(s_pri_hp);
 	s_pri_hp = NULL;
+	free(s_spr_rows);
+	s_spr_rows = NULL;
 }
 
 static int kind_of(const char *machine)
@@ -1100,6 +1160,13 @@ static int nmk_init(const rbx_game *g)
 		s_oki_size[0] = 0;
 	}
 	m68k_bus_swap16(s_rom, s_rom_size);
+	free(s_spr_rows);
+	s_spr_rows = (uint16_t *)calloc(s_spr_size / 128 ? s_spr_size / 128 : 1, sizeof(uint16_t));
+	if (!s_spr_rows) {
+		rbx_fail("%s: out of memory", g->set);
+		return -1;
+	}
+	spr_rows_build();
 	s_port_in0 = rbx_port_find("IN0");
 	s_port_in1 = rbx_port_find("IN1");
 	s_port_dsw1 = rbx_port_find("DSW1");

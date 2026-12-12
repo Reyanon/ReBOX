@@ -109,9 +109,14 @@ void irq_test(psxCP0Regs *cp0)
 		psxException(0, 0, cp0);
 }
 
+// ReBOX: counts the event checks that ran (and the recompiler's entries), for idle_skip.c
+unsigned int ndrc_idle_epoch;
+
 void gen_interupt(psxCP0Regs *cp0)
 {
 	psxRegisters *regs = cp0TOpsxRegs(cp0);
+
+	ndrc_idle_epoch++;
 
 	evprintf("  +ge %08x, %u->%u (%d)\n", regs->pc, regs->cycle,
 		regs->next_interupt, regs->next_interupt - regs->cycle);

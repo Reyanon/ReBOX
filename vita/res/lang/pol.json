@@ -569,6 +569,10 @@
   "Options": "Opcje",
   "Update available: %s": "Dostępna aktualizacja: %s",
   "Cheats are up to date (%s)": "Kody są aktualne (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Kody MAME do każdej gry (cheat.zip, ok. 8 MB) do cheats/: Kody w menu gry"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "Kody MAME do każdej gry (cheat.zip, ok. 8 MB) do cheats/: Kody w menu gry",
+  "Cheats (not supported)": "Kody (nieobsługiwane)",
+  "Cheats are not supported for %s": "Kody nie są obsługiwane w %s",
+  "Frame skip": "Pomijanie klatek",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Klatki są wykonywane, ale nie rysowane. Auto: gdy gra nie nadąża. 1 / 2: rysowana tylko co 2. / 3. klatka"
  }
 }

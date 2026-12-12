@@ -36,6 +36,9 @@ static uint8_t *s_chr_rows, *s_pri;
 static int s_banked, s_wpk, s_spritesystem;
 static int s_port_p12, s_port_coins, s_port_dsw, s_port_p34, s_port_wpk[5];
 static int s_vbl_cycles;   // (the main CPU's cycles of the 2500 us vblank)
+// (the sampled profile: the main V33, the sound board's line sync, the frame snapshot and sound end)
+enum { M107_PA_V33 = RBX_PA_DRV, M107_PA_SND, M107_PA_CAPTURE, M107_PA_END };
+static const char *const s_pa_names[] = { "v33", "sound sync", "capture" };
 
 static struct {
 	uint16_t ram[0x8000], vram[0x8000];
@@ -335,6 +338,11 @@ static uint16_t main_in16(uint32_t p)
 	}
 	return 0;
 }
+// (the polling loops' ports: the vblank bit of port 2 stays clear to the run's end once clear, vbl_at moves between runs)
+static int main_pure_in(uint32_t p)
+{
+	return (p == 2 || p == 3) && nec_now(&s_cpu) - t.vbl_at >= s_vbl_cycles;
+}
 static uint8_t main_in8(uint32_t p)
 {
 	if (p == 9 || p == 0x41 || p == 0x43)
@@ -404,6 +412,7 @@ static int m107_init(const rbx_game *g)
 	}
 	rbx_audio.frame_mhz = FRAME_MHZ;
 	s_pic.out_int = pic_out;
+	rbx_prof_name(RBX_PA_DRV, s_pa_names, M107_PA_END - RBX_PA_DRV);
 	m107_reset();
 	return 0;
 }
@@ -447,11 +456,14 @@ static void m107_reset(void)
 	nec_map(&s_cpu, 0xf8000, 0xf9000, (uint8_t *)t.spriteram, (uint8_t *)t.spriteram);
 	nec_map(&s_cpu, 0xf9000, 0xfa000, (uint8_t *)t.palette, (uint8_t *)t.palette);
 	s_cpu.omap[0xff] = s_rom + 0x7f000;
+	nec_idle_enable(&s_cpu, NULL);   // (the polling loops on RAM and on the vblank bit: skipped exactly)
+	nec_idle_set_pure_in(&s_cpu, main_pure_in);
 	nec_reset(&s_cpu);
 }
 
 static void m107_frame(void)
 {
+	unsigned pa;
 	for (int i = 0; i < LINES; i++) {
 		const int vpos = (VBLANK_LINE + i) % LINES;
 		if (vpos == t.raster) {   // (scanline_interrupt)
@@ -459,7 +471,9 @@ static void m107_frame(void)
 			pic8259_set_irq(&s_pic, 2, 1);
 		}
 		if (vpos == VBLANK_LINE) {
+			pa = rbx_prof_enter(M107_PA_CAPTURE);
 			capture();
+			rbx_prof_leave(pa);
 			t.vbl_at = nec_now(&s_cpu);
 		}
 		if (vpos != t.raster) {
@@ -470,10 +484,16 @@ static void m107_frame(void)
 				pic8259_set_irq(&s_pic, 0, 0);
 		}
 		t.cpu_end += rbx_line_cycles(&t.cyc_frac, s_clock, FRAME_MHZ, LINES);
+		pa = rbx_prof_enter(M107_PA_V33);
 		nec_run_until(&s_cpu, t.cpu_end);
+		rbx_prof_leave(pa);
+		pa = rbx_prof_enter(M107_PA_SND);
 		isnd_line(i);
+		rbx_prof_leave(pa);
 	}
+	pa = rbx_prof_enter(M107_PA_CAPTURE);
 	isnd_frame();
+	rbx_prof_leave(pa);
 	t.frame++;
 }
 

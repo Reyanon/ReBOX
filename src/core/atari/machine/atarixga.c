@@ -20,7 +20,14 @@ static uint16_t ctz16(uint16_t x)
 	return n;
 }
 
-static uint16_t parity16(uint16_t x) { return (uint16_t)(__builtin_popcount(x) & 1); }
+static uint16_t parity16(uint16_t x)   // (folded: no popcount library call on the Vita)
+{
+	x ^= x >> 8;
+	x ^= x >> 4;
+	x ^= x >> 2;
+	x ^= x >> 1;
+	return x & 1;
+}
 
 // ---- 136094-0072 (Moto Frenzy) ----
 enum { M94_RESET, M94_SETKEY, M94_DECIPHER };
@@ -28,7 +35,7 @@ enum { M94_RESET, M94_SETKEY, M94_DECIPHER };
 static uint16_t lfsr1_94(uint16_t x) { return (uint16_t)((x << 1) | parity16(x & 0x8016)); }
 static uint16_t lfsr2_94(uint16_t x) { return (uint16_t)((x >> 1) | (parity16(x & 0x002D) << 15)); }
 
-static uint16_t powers2_94(uint8_t k, uint16_t x)
+static uint16_t powers2_94_calc(uint8_t k, uint16_t x)
 {
 	static const uint16_t L[16] = {
 		0x5E85,0xBD0B,0x2493,0x17A3,
@@ -40,6 +47,19 @@ static uint16_t powers2_94(uint8_t k, uint16_t x)
 	for (unsigned i = 0; i < k; ++i)
 		t = lfsr1_94(t);
 	return t;
+}
+
+static uint16_t s_p94[128][17];   // powers2_94 by key and bit, filled on a key's first use
+static uint8_t s_p94_ok[128];
+static uint16_t powers2_94(uint8_t k, uint16_t x)
+{
+	k &= 127;
+	if (!s_p94_ok[k]) {
+		for (uint16_t i = 0; i < 17; i++)
+			s_p94[k][i] = powers2_94_calc(k, i);
+		s_p94_ok[k] = 1;
+	}
+	return s_p94[k][x];
 }
 
 static uint16_t decipher_94(uint8_t k, uint16_t c)
@@ -152,13 +172,31 @@ static uint16_t lfsr2_95(atarixga_t *x, uint16_t v)
 	return (uint16_t)((v >> 1) | (parity16(v & (uint16_t)(0x8201 | (x->poly_lsb << 1))) << 15));
 }
 
-static uint16_t powers2_95(atarixga_t *x, uint8_t k, uint16_t v)
+static uint16_t powers2_95_calc(atarixga_t *x, uint8_t k, uint16_t v)
 {
 	uint16_t t = (uint16_t)(1 << (v % 16));
 	const unsigned n = (v == 15 || v == 16) ? k + 13u : k + 14u;
 	for (unsigned i = 0; i < n; ++i)
 		t = lfsr1_95(x, t);
 	return t;
+}
+
+static uint16_t s_p95[128][17];   // powers2_95 by key and bit for the polynomial s_p95_poly
+static uint8_t s_p95_ok[128];
+static int s_p95_poly = -1;
+static uint16_t powers2_95(atarixga_t *x, uint8_t k, uint16_t v)
+{
+	k &= 127;
+	if (s_p95_poly != x->poly_lsb) {
+		memset(s_p95_ok, 0, sizeof(s_p95_ok));
+		s_p95_poly = x->poly_lsb;
+	}
+	if (!s_p95_ok[k]) {
+		for (uint16_t i = 0; i < 17; i++)
+			s_p95[k][i] = powers2_95_calc(x, k, i);
+		s_p95_ok[k] = 1;
+	}
+	return s_p95[k][v];
 }
 
 static uint16_t decipher_95(atarixga_t *x, uint8_t k, uint16_t c)

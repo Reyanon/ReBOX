@@ -1,0 +1,126 @@
+{
+"name":"Misc",
+"order":33,
+"games":[
+{
+"rompath":"/roms/mag_day.zip",
+"title":"A Day In Space (31/03/87)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/mag_day.png",
+"snap":"/snap/mag_day.png",
+"video":"/video/mag_day.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_boob.zip",
+"title":"Booby Kids (Magnet System)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Maze",
+"marquee":"/marquee/mag_boob.png",
+"snap":"/snap/mag_boob.png",
+"video":"/video/mag_boob.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_drac.zip",
+"title":"Dracula's Castle (Magnet System)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Platform",
+"marquee":"/marquee/mag_drac.png",
+"snap":"/snap/mag_drac.png",
+"video":"/video/mag_drac.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_exzi.zip",
+"title":"Exzisus (EX 1.0, Magnet System)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/mag_exzi.png",
+"snap":"/snap/mag_exzi.png",
+"video":"/video/mag_exzi.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_pdak.zip",
+"title":"Paris Dakar (31/03/87, Spanish)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Driving",
+"marquee":"/marquee/mag_pdak.png",
+"snap":"/snap/mag_pdak.png",
+"video":"/video/mag_pdak.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_burn.zip",
+"title":"The Burning Cavern (31/03/87)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/mag_burn.png",
+"snap":"/snap/mag_burn.png",
+"video":"/video/mag_burn.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_time.zip",
+"title":"Time Scanner (TS 2.0, Magnet System)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Arcade",
+"marquee":"/marquee/mag_time.png",
+"snap":"/snap/mag_time.png",
+"video":"/video/mag_time.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_war.zip",
+"title":"War Mission (WM 04/06/87)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/mag_war.png",
+"snap":"/snap/mag_war.png",
+"video":"/video/mag_war.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_wara.zip",
+"title":"War Mission (WM 09/04/87)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Shooter",
+"marquee":"/marquee/mag_wara.png",
+"snap":"/snap/mag_wara.png",
+"video":"/video/mag_wara.mp4",
+"description":null
+},
+{
+"rompath":"/roms/mag_xain.zip",
+"title":"Xain'd Sleena (SC 3.0, Magnet System)",
+"board":"Misc",
+"publisher":"EFO SA",
+"year":"1987",
+"genre":"Platform",
+"marquee":"/marquee/mag_xain.png",
+"snap":"/snap/mag_xain.png",
+"video":"/video/mag_xain.mp4",
+"description":null
+}
+]
+}

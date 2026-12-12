@@ -569,6 +569,10 @@
   "Options": "Valg",
   "Update available: %s": "Oppdatering: %s",
   "Cheats are up to date (%s)": "Juksekodene er oppdatert (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-juksekoder for alle spill (cheat.zip, ca. 8 MB) til cheats/: Juksekoder i spillmenyen"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-juksekoder for alle spill (cheat.zip, ca. 8 MB) til cheats/: Juksekoder i spillmenyen",
+  "Cheats (not supported)": "Juksekoder (støttes ikke)",
+  "Cheats are not supported for %s": "Juksekoder støttes ikke for %s",
+  "Frame skip": "Bildehopp",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Bilder kjøres, men tegnes ikke. Auto: når spillet henger etter. 1 / 2: bare hvert 2. / 3. bilde tegnes"
  }
 }

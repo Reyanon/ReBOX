@@ -28,6 +28,9 @@ void mp3_audio_clear(mp3_audio *m);
 // was decoded (pos = its bytes, output_samples, sample_rate, channels set)
 int mp3_audio_decode_buffer(mp3_audio *m, const uint8_t *base, int *pos, int limit, int16_t *output, int *output_samples,
                             int *sample_rate, int *channels);
+// a layer III frame at base that a decoder with this header (and found_stream set) takes as the next of its stream,
+// reading only the frame and the 4 bytes after it: its size (0: not so, or not known from these limit bytes)
+int mp3_audio_next_frame(const uint8_t *header, int free_format_bytes, const uint8_t *base, int limit);
 
 #ifdef __cplusplus
 }

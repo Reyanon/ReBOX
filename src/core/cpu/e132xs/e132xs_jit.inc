@@ -27,28 +27,31 @@
 #define EJ_WORDS (512u << 10)   // (the blocks' kept host words, uint32_t)
 #define EJ_BUFW 8192             // (words: one block's code being made)
 
+// (the fields a lookup and a link read first, in the first 32 bytes: one cache line, the pool aligned to it)
 typedef struct ej_blk {
 	struct ej_blk *next;
 	uint32_t pc, fp;
-	const uint8_t *base;          // the page's host memory
-	uint32_t ofs;                 // the first host word's offset in it
-	uint16_t nb, n;               // host bytes kept, instructions
-	uint16_t nnat;                // (E1_JITSTAT) its native instructions
-	uint8_t nh, hop[EJ_MAXI];     // (E1_JITSTAT) its interpreter's steps' opcodes
-	uint32_t need;                // (cc1) cycles its first native instructions take: it runs only with more left
+	uint32_t gmax;                // (a generic block: the most FP & 63 it runs for, 63 less its highest local code)
 	void (*code)(void);
-	uint32_t *words;              // (in s_ej_words)
 	const uint32_t *pgen;         // its page's write count (c->pgw, the loops' and the maps') ...
 	uint32_t gen;                 // ... when its words were last found the same: no test while it has not moved
+	uint32_t need;                // (cc1) cycles its first native instructions take: it runs only with more left
 	const uint32_t *lgen;         // its 4 KB line's (c->lgw, single writes), the same way
 	uint32_t lg;
 	const uint32_t *body;         // (its code after the prologue: a block chained to it jumps there)
-	uint32_t gmax;                // (a generic block: the most FP & 63 it runs for, 63 less its highest local code)
+	const uint8_t *base;          // the page's host memory
+	uint32_t ofs;                 // the first host word's offset in it
+	uint32_t *words;              // (in s_ej_words)
+	uint16_t nb, n;               // host bytes kept, instructions
+	uint16_t nnat;                // (E1_JITSTAT) its native instructions
+	uint8_t nh, hop[EJ_MAXI];     // (E1_JITSTAT) its interpreter's steps' opcodes
 } ej_blk;
+_Static_assert(sizeof(ej_blk) % 32 == 0, "ej_blk: whole cache lines");
 
 static e132xs_t *s_ej_c;          // (the CPU the blocks are made for: one at a time)
 static aj_code s_ejc;
 static ej_blk *s_ej_pool, **s_ej_tab;
+static void *s_ej_pool_mem;       // (s_ej_pool's allocation, the pool 32-byte aligned in it)
 static uint32_t *s_ej_words;
 static unsigned s_ej_nwords;
 static uint32_t *s_ej_pgw;        // (c->pgw: 64K page write counts)
@@ -86,6 +89,35 @@ static unsigned s_ej_hot = 4;
 // E1_JITBUDGET=n, 0: no limit)
 static unsigned s_ej_budget = 48, s_ej_mframe;
 static int s_ej_framed;
+// (the code written is made visible to instruction fetch (rbx_jit_write_end) in batches: a new or remade block is
+// pending until a block is about to run from it, then every pending one is synced at once. While pending its write
+// counts point at s_ej_pend_gen with gen 0, so no link or lookup enters it. E1_JITSYNC=1: each block synced as it is
+// made and run at once, as before)
+#define EJ_PEND 256
+typedef struct { ej_blk *k; uint32_t gen, lg; } ej_pend_t;
+static ej_pend_t s_ej_pend[EJ_PEND];
+static unsigned s_ej_npend, s_ej_synced;   // (s_ej_synced: the region's words synced so far)
+static const uint32_t s_ej_pend_gen = 1;
+static int s_ej_syncnow;
+static uint32_t s_ej_dlo, s_ej_dlen, s_ej_dlast;   // (the newest pending block's words: pc, bytes; the last step there)
+#define EJ_PENDING(k) ((k)->pgen == &s_ej_pend_gen)
+#ifdef RBX_ENABLE_LOG
+// (log builds: the blocks' making timed, gen (the code made) / copy (into the region) / sync, printed every 300 frames)
+typedef struct { uint64_t n, us, max; } ej_tm_t;
+static ej_tm_t s_ejt_make, s_ejt_gen, s_ejt_copy, s_ejt_sync;
+static uint64_t s_ejt_bytes, s_ejt_pendrun, s_ejt_over;
+static unsigned s_ejt_frames, s_ejt_fmax, s_ejt_fmade;
+static void ej_tm_add(ej_tm_t *t, uint64_t us)
+{
+	t->n++;
+	t->us += us;
+	if (us > t->max)
+		t->max = us;
+}
+#define EJ_NOW() rbx_clock_us()
+#else
+#define EJ_NOW() 0
+#endif
 #define EJ_LOWCYC 64u
 static uint64_t s_ej_runs, s_ej_made, s_ej_flushes, s_ej_remade, s_ej_ins, s_ej_nat, s_ej_fails, s_ej_cmps;
 static uint64_t s_ej_hop[256];
@@ -244,7 +276,53 @@ static void ej_flush(void)
 	s_ej_nwords = 0;
 	s_ej_nslots = 0;
 	s_ejc.used = 0;
+	s_ej_synced = 0;
+	s_ej_npend = 0;
+	s_ej_dlen = 0;
 	s_ej_flushes++;
+}
+// the staged code appended to the region (not synced): its address, or NULL when it is full
+static void *ej_code_put(const aj_buf *b)
+{
+	aj_code *const c = &s_ejc;
+	if (!c->base || b->fail || b->n > c->words - c->used)
+		return NULL;
+#ifdef RBX_ENABLE_LOG
+	const uint64_t t0 = EJ_NOW();
+#endif
+	uint32_t *dst = c->base + c->used;
+	rbx_jit_write_begin();
+	memcpy(dst, b->w, b->n * 4);
+	c->used += b->n;
+#ifdef RBX_ENABLE_LOG
+	ej_tm_add(&s_ejt_copy, EJ_NOW() - t0);
+#endif
+	return dst;
+}
+// the code written since the last sync made visible to instruction fetch, the pending blocks then enterable
+static void ej_sync(void)
+{
+	if (s_ej_synced < s_ejc.used) {
+#ifdef RBX_ENABLE_LOG
+		const uint64_t t0 = EJ_NOW();
+		s_ejt_bytes += (s_ejc.used - s_ej_synced) * 4u;
+#endif
+		rbx_jit_write_end(s_ejc.base + s_ej_synced, (s_ejc.used - s_ej_synced) * 4);
+		s_ej_synced = s_ejc.used;
+#ifdef RBX_ENABLE_LOG
+		ej_tm_add(&s_ejt_sync, EJ_NOW() - t0);
+#endif
+	}
+	const e132xs_t *const c = s_ej_c;
+	for (unsigned i = 0; i < s_ej_npend; i++) {
+		ej_blk *const k = s_ej_pend[i].k;
+		k->pgen = &c->pgw[k->pc >> E132XS_PAGE_SHIFT];
+		k->gen = s_ej_pend[i].gen;
+		k->lgen = &c->lgw[E132XS_LINE(k->pc)];
+		k->lg = s_ej_pend[i].lg;
+	}
+	s_ej_npend = 0;
+	s_ej_dlen = 0;
 }
 static void ej_stat_print(void)
 {
@@ -313,8 +391,8 @@ static void ej_setup(e132xs_t *c)
 			}
 		}
 		ej_ft_init();
-		if (!s_ej_pool)
-			s_ej_pool = (ej_blk *)calloc(EJ_BLOCKS, sizeof(ej_blk));
+		if (!s_ej_pool && (s_ej_pool_mem = calloc((size_t)EJ_BLOCKS * sizeof(ej_blk) + 32, 1)))
+			s_ej_pool = (ej_blk *)(((uintptr_t)s_ej_pool_mem + 31) & ~(uintptr_t)31);
 		if (!s_ej_seen)
 			s_ej_seen = (uint8_t *)calloc(EJ_TAB, 1);
 		else
@@ -350,6 +428,8 @@ static void ej_setup(e132xs_t *c)
 		s_ej_genold = getenv("E1_JITGENOLD") != NULL;
 		s_ej_hot = getenv("E1_JITHOT") ? (unsigned)atoi(getenv("E1_JITHOT")) : 4;
 		s_ej_budget = getenv("E1_JITBUDGET") ? (unsigned)atoi(getenv("E1_JITBUDGET")) : 48;
+		s_ej_syncnow = getenv("E1_JITSYNC") != NULL;
+		rbx_log("e1 jit: budget %u blocks a frame, sync %s", s_ej_budget, s_ej_syncnow ? "each block" : "batched");
 		s_ej_framed = 0;
 		s_ej_mframe = 0;
 		if (!s_ej_pool || !s_ej_tab || !s_ej_buf || !s_ej_words || !s_ej_pgw || !s_ej_lgw || !s_ej_slots || !s_ej_sgen ||
@@ -2157,6 +2237,9 @@ static int ej_jr_pc(const e132xs_t *c, const ej_ins *in, const ej_memop *m)
 static ej_blk *ej_compile(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 {
 	const unsigned m = rbx_prof_enter(EJ_PA_MAKE);
+#ifdef RBX_ENABLE_LOG
+	const uint64_t t0 = EJ_NOW(), cp0 = s_ejt_copy.us, sy0 = s_ejt_sync.us;
+#endif
 	ej_blk *r = ej_compile_(c, pc, fp, k);
 	if (r && r->fp == EJ_FPANY && (fp & 63) > r->gmax) {
 		if (k)
@@ -2166,6 +2249,14 @@ static ej_blk *ej_compile(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 			r = ej_compile_(c, pc, fp, r);
 		}
 	}
+#ifdef RBX_ENABLE_LOG
+	{
+		const uint64_t us = EJ_NOW() - t0, other = (s_ejt_copy.us - cp0) + (s_ejt_sync.us - sy0);
+		ej_tm_add(&s_ejt_make, us);
+		ej_tm_add(&s_ejt_gen, us > other ? us - other : 0);
+		s_ejt_fmade++;
+	}
+#endif
 	rbx_prof_leave(m);
 	return r;
 }
@@ -2186,10 +2277,15 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 	}
 	// the instructions
 	ej_ins ins[EJ_MAXI];
-	uint32_t a = pc;
-	unsigned n = 0;
-	int last = 0;
-	uint32_t reach = 0;   // (the furthest forward target of the branches so far: a BR there does not end the block)
+	uint32_t a;
+	unsigned n;
+	int last;
+	uint32_t reach;   // (the furthest forward target of the branches so far: a BR there does not end the block)
+again:
+	a = pc;
+	n = 0;
+	last = 0;
+	reach = 0;
 	while (n < EJ_MAXI) {
 		if (n >= EJ_MAXI0 && !(reach > a))
 			break;
@@ -2266,6 +2362,13 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 	}
 	if (!n)
 		return ej_none(pc, fp, k);
+	if (s_ej_gen && !k && !s_ej_genold && (fp & 63) > 63 - s_ej_maxloc) {
+		// (a new generic block whose locals already wrap for this FP: one for this FP alone, as ej_compile would make
+		// after it, without making the generic one first)
+		s_ej_gen = 0;
+		s_ej_maxloc = 0;
+		goto again;
+	}
 	aj_buf b = { s_ej_buf, 0, EJ_BUFW, 0 };
 	unsigned ex[AJ_CT_MAXEXIT], nex = 0;
 	s_ej_ndef = s_ej_no5 ? ~0u : 0;
@@ -2477,15 +2580,16 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 		for (unsigned i = 0; i < nex; i++)
 			aj_patch(&b, ex[i], end);
 	}
-	void *code = aj_code_put(&s_ejc, &b);
+	void *code = ej_code_put(&b);
 	if (!code) {
 		if (b.fail)
 			return ej_none(pc, fp, k);
 		ej_flush();   // (the region full: everything again)
 		k = NULL;
-		if (!(code = aj_code_put(&s_ejc, &b)))
+		if (!(code = ej_code_put(&b)))
 			return NULL;
 	}
+	const int again = k != NULL;
 	if (!k) {
 		k = &s_ej_pool[s_ej_npool++];
 		const unsigned h = EJ_HASH(pc);
@@ -2494,6 +2598,13 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 		s_ej_made++;
 	} else
 		s_ej_remade++;
+	{   // (E1_JITMKLOG=1: each block made, to stderr: pc, FP, new / again, instructions, code words, pool size)
+		static int on = -1;
+		if (on < 0)
+			on = getenv("E1_JITMKLOG") != NULL;
+		if (on)
+			fprintf(stderr, "e1mk %08x %2u %c %2u %4u %u\n", pc, fp, again ? 'r' : 'n', n, b.n, s_ej_npool);
+	}
 	k->pc = pc;
 	k->fp = s_ej_gen ? EJ_FPANY : fp;
 	k->gmax = s_ej_genold ? EJ_GENMAX : 63 - s_ej_maxloc;
@@ -2543,6 +2654,19 @@ static ej_blk *ej_compile_(e132xs_t *c, uint32_t pc, uint32_t fp, ej_blk *k)
 	k->gen = *k->pgen;
 	k->lgen = &c->lgw[E132XS_LINE(pc)];
 	k->lg = *k->lgen;
+	if (s_ej_syncnow || s_ej_npend >= EJ_PEND)
+		ej_sync();
+	else {   // (pending: not entered until synced)
+		ej_pend_t *const e = &s_ej_pend[s_ej_npend++];
+		e->k = k;
+		e->gen = k->gen;
+		e->lg = k->lg;
+		k->pgen = k->lgen = &s_ej_pend_gen;
+		k->gen = k->lg = 0;
+		s_ej_dlo = pc;   // (its words: the interpreter's steps through them make no blocks inside it)
+		s_ej_dlen = a - pc;
+		s_ej_dlast = pc;
+	}
 	return k;
 }
 
@@ -2563,7 +2687,8 @@ static void ej_peek(void)
 static void ej_exit(void)
 {
 	ej_peek();
-	free(s_ej_pool);
+	free(s_ej_pool_mem);
+	s_ej_pool_mem = NULL;
 	free(s_ej_tab);
 	free(s_ej_seen);
 	s_ej_seen = NULL;
@@ -2609,7 +2734,23 @@ static int ej_run_(e132xs_t *c)
 	ej_blk *k = s_ej_tab[h];
 	while (k && (k->pc != pc || !EJ_FITS(k, fp)))
 		k = k->next;
+	if (k && EJ_PENDING(k)) {
+#ifdef RBX_ENABLE_LOG
+		s_ejt_pendrun++;
+#endif
+		ej_sync();   // (its code, and every block's made since the last sync, visible first)
+	}
 	const e132xs_page *p = &c->rd[pc >> E132XS_PAGE_SHIFT];
+	if (!k && pc - s_ej_dlo < s_ej_dlen) {
+		// (inside the newest pending block: no block made here while the steps go forward through it; a step back
+		// (a loop inside it) syncs it, then blocks here are made as before)
+		if (pc > s_ej_dlast) {
+			s_ej_dlast = pc;
+			s_ej_why0[0]++;
+			return 0;
+		}
+		ej_sync();
+	}
 	if (!k) {
 		// (made only where it pays: not with the line's last cycles (the steps there would make one at each
 		// instruction they reach), and at a pc seen before (code run once, as a scene's setup, stays the
@@ -2624,11 +2765,18 @@ static int ej_run_(e132xs_t *c)
 			return 0;
 		}
 		if (s_ej_framed && s_ej_budget && s_ej_mframe >= s_ej_budget) {
+#ifdef RBX_ENABLE_LOG
+			s_ejt_over++;
+#endif
 			s_ej_why0[0]++;
 			return 0;
 		}
 		s_ej_mframe++;
 		if (!(k = ej_compile(c, pc, fp, NULL))) {
+			s_ej_why0[0]++;
+			return 0;
+		}
+		if (EJ_PENDING(k)) {   // (the interpreter's step now, the block from the next time)
 			s_ej_why0[0]++;
 			return 0;
 		}
@@ -2642,7 +2790,7 @@ static int ej_run_(e132xs_t *c)
 		s_ej_why0[0]++;
 		return 0;
 	} else if (k->base != p->base || ((*k->pgen != k->gen || *k->lgen != k->lg) && (s_ej_cmps++, memcmp(k->words, p->base + k->ofs, k->nb)))) {
-		if (!(k = ej_compile(c, pc, fp, k)))   // (the code changed there: made again in place)
+		if (!(k = ej_compile(c, pc, fp, k)) || EJ_PENDING(k))   // (the code changed there: made again in place)
 			return 0;
 	}
 	if (!k->code) {

@@ -258,6 +258,24 @@ FUNCTION(cc_interrupt):
 	.size	cc_interrupt, .-cc_interrupt
 
 	.align	2
+/* ReBOX: back-edge check of a polling loop, r0 = loop info, r1 = loop head (idle_skip.c).
+ * An event due: as cc_interrupt. Otherwise ndrc_idle_skip may move the cycle count; last_count stays. */
+FUNCTION(cc_idle):
+	cmp	r10, #0
+	bpl	cc_interrupt
+	ldr	r2, [fp, #LO_last_count]
+	add	r2, r2, r10
+	str	r2, [fp, #LO_cycle]
+	mov	r10, lr
+	bl	ndrc_idle_skip
+	mov	lr, r10
+	ldr	r0, [fp, #LO_cycle]
+	ldr	r1, [fp, #LO_last_count]
+	sub	r10, r0, r1
+	bx	lr
+	.size	cc_idle, .-cc_idle
+
+	.align	2
 FUNCTION(jump_addrerror_ds): /* R3000E_AdEL / R3000E_AdES in r0 */
 	str	r1, [fp, #(LO_psxRegs + (34+8)*4)]  /* BadVaddr */
 	mov	r1, #1

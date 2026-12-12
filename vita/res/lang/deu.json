@@ -569,6 +569,10 @@
   "Options": "Optionen",
   "Update available: %s": "Update verfügbar: %s",
   "Cheats are up to date (%s)": "Cheats sind aktuell (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-Cheats für jedes Spiel (cheat.zip, ca. 8 MB) nach cheats/: Cheats im Spielmenü"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-Cheats für jedes Spiel (cheat.zip, ca. 8 MB) nach cheats/: Cheats im Spielmenü",
+  "Cheats (not supported)": "Cheats (nicht unterstützt)",
+  "Cheats are not supported for %s": "Cheats werden für %s nicht unterstützt",
+  "Frame skip": "Frameskip",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Frames laufen, werden aber nicht gezeichnet. Auto: wenn das Spiel zurückfällt. 1 / 2: nur jeder 2. / 3. Frame wird gezeichnet"
  }
 }

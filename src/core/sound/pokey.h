@@ -17,6 +17,9 @@
     the clocks where something happens run the full MAME step_one_clock. The result is identical to stepping
     every clock (build with -DPOKEY_REFERENCE to step every clock, for comparison). A chip left counting with every
     volume at 0 goes round a cycle of events: whole cycles are skipped then (pokey.c, the silent loop; exact too).
+    When no serial clock, two-tone, async reset or timer IRQ is on (the arcade boards' usual set-up), a call runs
+    per channel instead: each channel's next borrow clock is computed and only those borrows are run
+    (pokey.c, the channel engine; -DPOKEY_CHECK runs both engines on every call and stops at a difference).
 
     Left out: the keyboard callback (no key is ever pressed: the scan counter runs, KBCODE stays 0x09);
     the SOD / OCLK output callbacks (the serial shift registers and their IRQs are kept, the serial input

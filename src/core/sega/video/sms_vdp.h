@@ -3,6 +3,9 @@
     The TMS9918 modes 0-3 draw the backdrop only (the System E games use mode 4).
     The board drives the line timing: smsvdp_line_start at hpos 2 of each of the 262 lines, the interrupt points,
     smsvdp_draw at hpos 63; its VRAM is the board's (16 KB, smsvdp_t.vram).
+    With smsvdp_t.md set: the 315-5313's mode 4 (its own line timing, the 315-5246's tile and sprite addressing, no
+    sprite zoom, the sprite collision found at the line's start), as MAME's sega315_5313_mode4_device.
+    With smsvdp_t.a5246 set: the 315-5246's table addressing (no masks) and its sprite zoom on 8 sprites.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #ifndef RBX_SMS_VDP_H
@@ -20,6 +23,10 @@
 
 typedef struct {
 	uint8_t *vram;                     // (not saved: the board's bank)
+	// the 315-5313's mode 4 (sega315_5313_mode4_device: a Mega Drive VDP in SMS mode): set by the board, kept by
+	// smsvdp_reset; its control word latch is not saved here (the board saves it)
+	uint8_t md, md_latch;
+	uint8_t a5246;                     // (set by the board: the 315-5246's addressing and sprite zoom, not saved)
 	// ---- state (saved: from reg) ----
 	uint8_t reg[16];
 	uint8_t cram[32];

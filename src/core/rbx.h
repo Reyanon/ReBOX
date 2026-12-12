@@ -125,6 +125,9 @@ typedef struct {
 	// game), given into dst before its ROMs are read: 1 = given (its ROM loads skipped, no post-processing), else
 	// 0 (dst's bytes do not matter: the region is filled and loaded as usual). Called in region order, before init
 	int (*region_preload)(const rbx_game *g, const char *name, uint8_t *dst, uint32_t size);
+	// optional: 1 = a frame's drawing may be skipped (rbx_set_skip_draw). Only for a driver whose render draws the whole
+	// picture from the frame's snapshot, with no drawn state carried to the next frame; the emulation is the same
+	int skip_ok;
 } rbx_driver;
 #define RBX_EARLY_MAX 4
 void *rbx_early(int i, size_t *size);   // block i of rbx_driver.early (NULL: none)
@@ -283,6 +286,9 @@ void rbx_video_set_screens(int n);
 // on the render thread. The driver also waits before touching state the drawing side writes (sprite frame buffer)
 void rbx_video_wait_idle(void);
 void rbx_video_frame_done(void);
+// 1 while a frame runs whose drawing is skipped (rbx_set_skip_draw, driver skip_ok): rbx_video_frame_done neither draws
+// nor posts; a driver may also leave out its own drawing and snapshot, nothing else
+int rbx_video_skipping(void);
 // two snapshots (core.c): set at init, the vblank waits with rbx_video_wait_slot instead of rbx_video_wait_idle, takes
 // slot rbx_video_post_seq() & 1; render draws slot rbx_video_render_seq() & 1
 void rbx_video_set_depth(int depth);

@@ -116,6 +116,8 @@ endif()
 
 if(RBX_LOG)
   target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_ENABLE_LOG)
+  # (core sources with log-build-only timing lines)
+  set_source_files_properties(${RBX_CORE_DIR}/cpu/e132xs/e132xs.c PROPERTIES COMPILE_DEFINITIONS RBX_ENABLE_LOG)
   if(RBX_LOG_HOST)
     target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_LOG_HOST="${RBX_LOG_HOST}")
   endif()

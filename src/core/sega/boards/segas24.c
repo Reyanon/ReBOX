@@ -1667,6 +1667,8 @@ static void s24_render(void)
 
 static void vblank_draw(void)   // (screen_update at the vblank's end)
 {
+	if (rbx_video_skipping())   // (no snapshot: the palette's changes stay against the frame posted last)
+		return;
 	rbx_video_wait_slot();   // (a free snapshot: the frame before this one may still be being drawn)
 	const int slot = (int)(rbx_video_post_seq() & 1);
 	s24_snap *const sn = s_snapv[slot];
@@ -2192,4 +2194,4 @@ static int s24_supported(const char *machine)
 }
 
 const rbx_driver rbx_drv_segas24 = { "Sega System 24", s24_init, s24_exit, s24_reset, s24_frame, s24_save, s24_load,
-                                     s24_supported, s24_render, s24_help };
+                                     s24_supported, s24_render, s24_help, .skip_ok = 1 };

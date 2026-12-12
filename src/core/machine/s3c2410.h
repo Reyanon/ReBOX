@@ -92,9 +92,14 @@ typedef struct {
 	arm7_t *cpu;
 	uint32_t clock;          // the crystal (12 MHz)
 	// the picture (16-bit colour words or palette words: the TFT 16 bpp value) and its colour mode, rendered at the
-	// LCD timer; shown: the frame copied at the VBLANK start (fb_show, fb_w x fb_h, fb_565 = LCDCON5 FRM565)
-	uint16_t *fb, *fb_show;
+	// LCD timer; shown: the frame at the VBLANK start (fb_show, fb_w x fb_h, fb_565 = LCDCON5 FRM565).
+	// Four buffers in turn instead of a copy: at the VBLANK start fb becomes fb_show and the oldest becomes fb, so a
+	// shown buffer is not written again before the third VBLANK after it (a renderer a frame behind may read it in
+	// place). fb_stale: fb still holds an old frame, the picture is fb_show until the next LCD read (which copies it
+	// back unless it covers the whole picture); fb_maxw / fb_maxh: the largest picture since the reset (zero beyond)
+	uint16_t *fb, *fb_show, *fb_old[2];
 	int fb_w, fb_h, fb_565, show_w, show_h, show_565, show_valid;
+	int fb_stale, fb_maxw, fb_maxh;
 	// the bus (physical): the LCD and DMA reads, the NAND auto boot
 	uint8_t *sdram;          // the SDRAM's host memory (guest byte order) and its physical range
 	uint32_t sdram_base, sdram_size;

@@ -511,7 +511,8 @@ int rbx_game_flags(int i)
 	// (sets a driver turns down by name, its machine shared with a set it runs: 12-07 RC check, puzzloopkbl listed
 	// as playable but its init failed)
 	// (and the CPS3 sets without the SIMM flash, the CD sets: cps3.c turns them down, 12-07 RC check)
-	static const char *const not_run[] = { "puzzloopkbl",
+	// (mp_mazin: its title never comes after a coin, so it cannot be started yet)
+	static const char *const not_run[] = { "puzzloopkbl", "mp_mazin",
 		"cps3boota", "cps3bootao", "cps3bootao2", "cps3booto", "cps3booto2", "cps3bs32", "cps3bs32a", "jojoa", "jojoar1",
 		"jojoar2", "jojobajr1", "jojobajr2", "jojobar1", "jojobar2", "jojoj", "jojojr1", "jojojr2", "jojor1", "jojor2",
 		"jojou", "jojour1", "jojour2", "redearthr1", "sfiii2a", "sfiii2h", "sfiii2j", "sfiii3j", "sfiii3jr1", "sfiii3r1",
@@ -3262,8 +3263,16 @@ void rbx_video_wait_slot(void)
 			wait_site(1);
 }
 
+// frame skip: asked by the frontend for the next frame, in force while a frame of a driver that allows it runs
+static int s_skip_req, s_skipping, s_drawn = 1;
+void rbx_set_skip_draw(int skip) { s_skip_req = skip; }
+int rbx_frame_drawn(void) { return s_drawn; }
+int rbx_video_skipping(void) { return s_skipping; }
+
 void rbx_video_frame_done(void)
 {
+	if (s_skipping)
+		return;
 	if (s_rt_on)
 		__atomic_add_fetch(&s_rt_posted, 1, __ATOMIC_RELEASE);
 	else if (s_drv && s_drv->render) {   // (here on the emulation thread)
@@ -3335,6 +3344,12 @@ static int aux_claim_run(aux_worker *w)
 	if (!__atomic_compare_exchange_n(&w->busy, &free, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
 		return 0;
 	const unsigned posted = __atomic_load_n(&w->posted, __ATOMIC_ACQUIRE);
+	// nothing asked since the last run (a waiting thread ran it first): no run, the driver may be moving the job's
+	// state now (pgm: the Z80 time rebased at the frame end)
+	if (posted == __atomic_load_n(&w->done, __ATOMIC_ACQUIRE)) {
+		__atomic_store_n(&w->busy, 0, __ATOMIC_RELEASE);
+		return 1;
+	}
 	void (*job)(void) = w->job;
 	if (job)
 		job();
@@ -3984,12 +3999,15 @@ int rbx_run_frame(void *fb, int pitch, int16_t *audio, int max_samples)
 	tms57002_jit_install();   // (a DSP program compiled by the sound thread into place, see tms57002_jit.inc)
 	gen_frame();
 	update_ports();
-	const int direct = !s_rt_on;   // (without the render thread the frame is drawn within run_frame: the fb on offer)
+	s_skipping = s_skip_req == 2 || (s_skip_req && s_drv->skip_ok);   // (2: any driver, testing)
+	s_drawn = !s_skipping;
+	const int direct = !s_rt_on && !s_skipping;   // (without the render thread the frame is drawn within run_frame: the fb on offer)
 	if (direct)
 		out_offer(fb, pitch);
 	rbx_prof_set(RBX_PA_DRIVER);
 	s_drv->run_frame();
 	rbx_cheat_frame();
+	s_skipping = 0;
 	if (direct) {
 		rbx_prof_set(RBX_PA_VIDEO_OUT);
 		rbx_video.out = NULL;

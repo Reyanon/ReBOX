@@ -86,6 +86,7 @@ typedef struct nec_t {
 	uint32_t idle_tgt;         // (the last taken backward branch's target and how often it came again)
 	int idle_cnt;
 	int (*idle_pure)(uint32_t a);
+	int (*idle_pure_in)(uint32_t p);
 } nec_t;
 
 #define NEC_STATE_SIZE ((uint32_t)offsetof(nec_t, state_end))
@@ -110,6 +111,9 @@ void nec_after_load(nec_t *c);          // state bytes back: the bank pointer, t
 // addresses inside nec_run_until, and an abort (stop = 1) comes only from a handler. One CPU probing at a time
 // (static state: the emulation thread's CPUs only).
 void nec_idle_enable(nec_t *c, int (*pure)(uint32_t a));
+// I/O ports a polling loop may read (after nec_idle_enable): pure_in(p) = 1 when a read of port p now has no side
+// effect and the same value as every read of it until the running nec_run_until returns (NULL: no port)
+void nec_idle_set_pure_in(nec_t *c, int (*pure_in)(uint32_t p));
 
 #ifdef __cplusplus
 }

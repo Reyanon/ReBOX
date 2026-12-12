@@ -13,6 +13,7 @@
 #include "../../cpu/z80/z80.h"
 #include "../../sound/rbx_ym.h"
 #include "../../sound/okim6295.h"
+#include "../video/fuukispr.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -74,29 +75,6 @@ static struct {
 	uint16_t pal[0x2000];
 } *s_snap;
 static uint8_t s_pri[VIS_W * VIS_H];
-
-// ---- graphics ----
-// layout_16x16x8 (planes { 0..3, 16..19 }, x { STEP4(0,4), STEP4(32,4), STEP4(64,4), STEP4(96,4) }, rows of 128 bits)
-// to one byte a pixel, 256 a tile
-static void decode_16x16x8(uint8_t *g, uint32_t size)
-{
-	static const int planes[8] = { 0, 1, 2, 3, 16, 17, 18, 19 };
-	uint8_t o[256];
-	for (uint32_t t = 0; t + 256 <= size; t += 256) {
-		for (int y = 0; y < 16; y++)
-			for (int x = 0; x < 16; x++) {
-				const int base = y * 128 + (x >> 2) * 32 + (x & 3) * 4;
-				uint8_t v = 0;
-				for (int p = 0; p < 8; p++) {
-					const int bit = base + planes[p];
-					if (g[t + (uint32_t)(bit >> 3)] & (0x80 >> (bit & 7)))
-						v |= (uint8_t)(0x80 >> p);
-				}
-				o[y * 16 + x] = v;
-			}
-		memcpy(g + t, o, 256);
-	}
-}
 
 // ---- the 68000 ----
 static void partial(int upto);
@@ -315,101 +293,6 @@ static void layers_line(const fg2_frame_t *f, const fg2_seg *sg, int y, uint16_t
 	layer_line(sg, vram, front, y, sx[front], sy[front], 4, d, pp);
 }
 
-// ---- the sprites (fuukispr_device::draw_sprites, with colpri_cb) ----
-// gfx prio_transpen / prio_zoom_transpen: pmask (with bit 31) against the priority bitmap, which becomes 0x1f
-static void spr_tile(uint32_t code, uint32_t colour, int flipx, int flipy, int sx, int sy, uint32_t scalex, uint32_t scaley,
-                     uint32_t pmask, int y0, int y1, int zoom)
-{
-	uint16_t *bm = rbx_video.bitmap;
-	const int pitch = rbx_video.pitch;
-	const uint8_t *g = s_spr + rbx_wrap(code, s_nspr) * 128;
-	pmask |= 1u << 31;
-	int dw = 16, dh = 16, dx = 1 << 16, dy = 1 << 16;
-	if (zoom) {
-		dw = (int)((scalex * 16 + 0x8000) >> 16);
-		dh = (int)((scaley * 16 + 0x8000) >> 16);
-		if (dw < 1 || dh < 1)
-			return;
-		dx = (16 << 16) / dw;
-		dy = (16 << 16) / dh;
-	}
-	int xbase = 0, yidx = 0;
-	if (flipx) {
-		xbase = (dw - 1) * dx;
-		dx = -dx;
-	}
-	if (flipy) {
-		yidx = (dh - 1) * dy;
-		dy = -dy;
-	}
-	int ex = sx + dw, ey = sy + dh;
-	if (sx < 0) {
-		xbase += -sx * dx;
-		sx = 0;
-	}
-	if (sy < y0) {
-		yidx += (y0 - sy) * dy;
-		sy = y0;
-	}
-	if (ex > VIS_W)
-		ex = VIS_W;
-	if (ey > y1)
-		ey = y1;
-	for (int y = sy; y < ey; y++, yidx += dy) {
-		const uint8_t *row = g + (yidx >> 16) * 8;
-		uint16_t *d = bm + y * pitch;
-		uint8_t *pp = s_pri + y * VIS_W;
-		int xidx = xbase;
-		for (int x = sx; x < ex; x++, xidx += dx) {
-			const int px = xidx >> 16;
-			const uint8_t v = row[px >> 1];
-			const uint8_t pen = (px & 1) ? (v & 15) : (v >> 4);
-			if (pen != 15) {
-				if (!((pmask >> (pp[x] & 0x1f)) & 1))
-					d[x] = (uint16_t)(0x800 + colour * 16 + pen);
-				pp[x] = 0x1f;
-			}
-		}
-	}
-}
-
-static void draw_sprites(int y0, int y1)
-{
-	const uint16_t *sp = s_snap->spr;
-	for (int offs = 0x1000 - 4; offs >= 0; offs -= 4) {
-		const uint16_t data0 = sp[offs + 0];
-		if ((data0 >> 10) & 1)
-			continue;
-		const uint16_t data1 = sp[offs + 1], attr = sp[offs + 2];
-		uint32_t code = sp[offs + 3];
-		const int flipx = (data0 >> 11) & 1, flipy = (data1 >> 11) & 1;
-		const int xnum = ((data0 >> 12) & 0xf) + 1, ynum = ((data1 >> 12) & 0xf) + 1;
-		const int xzoom = 16 * 8 - (8 * ((attr >> 12) & 0xf)) / 2;
-		const int yzoom = 16 * 8 - (8 * ((attr >> 8) & 0xf)) / 2;
-		uint32_t pmask;
-		switch ((attr >> 6) & 3) {
-		case 3: pmask = 0xf0 | 0xcc | 0xaa; break;   // behind all layers
-		case 2: pmask = 0xf0 | 0xcc; break;          // behind fg + middle layer
-		case 1: pmask = 0xf0; break;                 // behind fg layer
-		default: pmask = 0; break;
-		}
-		const uint32_t colour = attr & 0x3f;
-		const int sx = (data0 & 0x1ff) - (data0 & 0x200), sy = (data1 & 0x1ff) - (data1 & 0x200);
-		const int zoom = !(xzoom == 16 * 8 && yzoom == 16 * 8);
-		const uint32_t scalex = (uint32_t)((0x10000 / 0x10 / 8) * (xzoom + 8)), scaley = (uint32_t)((0x10000 / 0x10 / 8) * (yzoom + 8));
-		const int xs = flipx ? xnum - 1 : 0, xe = flipx ? -1 : xnum, xi = flipx ? -1 : 1;
-		const int ys = flipy ? ynum - 1 : 0, ye = flipy ? -1 : ynum, yi = flipy ? -1 : 1;
-		for (int y = ys; y != ye; y += yi)
-			for (int x = xs; x != xe; x += xi) {
-				const int px = zoom ? sx + (x * xzoom) / 8 : sx + x * 16;
-				const int py = zoom ? sy + (y * yzoom) / 8 : sy + y * 16;
-				if (py < y1 && py + 17 > y0)
-					spr_tile(code, colour, flipx, flipy, px, py, scalex, scaley, pmask, y0, y1, zoom);
-				code++;
-			}
-	}
-}
-
 #define BANDS 8
 static int s_band_next, s_band_left, s_band_active, s_band_helpers;
 static void run_band(int band)
@@ -425,7 +308,8 @@ static void run_band(int band)
 		if (k < f->nseg)
 			layers_line(f, &f->seg[k], y, bm + y * pitch, s_pri + y * VIS_W);
 	}
-	draw_sprites(y0, y1);
+	fuukispr_t sc = { s_spr, s_nspr, 0x800, 0, 0 };
+	fuukispr_draw(&sc, s_snap->spr, bm, pitch, s_pri, VIS_W, y0, y1);
 }
 
 static void fg2_render(void)
@@ -615,7 +499,7 @@ static int fg2_init(const rbx_game *g)
 	s_nt[1] = s_t_size[1] / 256;
 	s_nt[2] = s_t_size[2] / 32;
 	s_nspr = s_spr_size / 128;
-	decode_16x16x8(s_t[1], s_t_size[1]);
+	fuuki_decode_16x16x8(s_t[1], s_t_size[1]);
 	m68k_bus_swap16(s_rom, s_rom_size);
 	memset(&b, 0, sizeof(b));
 	m68k_init();

@@ -54,10 +54,12 @@
 #include "gen/thief.inc"
 #include "gen/oneshot.inc"
 #include "gen/gotcha.inc"
+#include "gen/cedmag.inc"
 
 extern const rbx_driver rbx_drv_cvs, rbx_drv_unico, rbx_drv_dreamwld, rbx_drv_tickee, rbx_drv_lethalj, rbx_drv_tugboat, rbx_drv_naughtyb, rbx_drv_lazercmd, rbx_drv_meadows, rbx_drv_realbrk, rbx_drv_fantland, rbx_drv_fitfight,
                          rbx_drv_killcom, rbx_drv_thief;
 extern const rbx_driver rbx_drv_oneshot, rbx_drv_gotcha;
+extern const rbx_driver rbx_drv_cedmag;
 extern const rbx_driver rbx_drv_flower, rbx_drv_mermaid;
 extern const rbx_driver rbx_drv_gotya, rbx_drv_spiders;
 extern const rbx_driver rbx_drv_epos, rbx_drv_phoenix, rbx_drv_bagman;
@@ -122,6 +124,7 @@ static const rbx_board_tab s_boards[] = {
 	{ thief_games, THIEF_GAME_COUNT, &rbx_drv_thief },
 	{ oneshot_games, ONESHOT_GAME_COUNT, &rbx_drv_oneshot },
 	{ gotcha_games, GOTCHA_GAME_COUNT, &rbx_drv_gotcha },
+	{ cedmag_games, CEDMAG_GAME_COUNT, &rbx_drv_cedmag },
 };
 
 static const char *const s_groups[] = { "Misc", "Phoenix", "Bagman", "Sun Electronics", "Hyperstone", "Gottlieb",

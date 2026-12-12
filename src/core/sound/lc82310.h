@@ -21,7 +21,10 @@
 extern "C" {
 #endif
 
+typedef struct lc82310_ahead lc82310_ahead;
+
 typedef struct {
+	lc82310_ahead *ahead;   // (not state: the frames decoded ahead on a worker, lc82310_ahead_start)
 	uint8_t state_begin;
 	uint8_t mp3data[0x1000];
 	int16_t samples[1152 * 2];
@@ -56,6 +59,18 @@ void lc82310_dimpg_w(lc82310_t *c, uint8_t data);
 
 // n stereo pairs at out_rate Hz, the gains applied, added into mix (32-bit sums, clamped by the caller)
 void lc82310_render(lc82310_t *c, int32_t *mix, int n, uint32_t out_rate);
+
+/*  Decoding ahead on the second worker (rbx_aux2): after each render, the frames already whole in the buffer that the
+    decoder will take next (its header matches, the next header follows: mp3_audio_next_frame) are copied out and
+    decoded on the worker from the decoder's state, in order. When the render later wants a frame, the decode is
+    taken only if that call would read the very same bytes from the very same state; otherwise all ahead is dropped and
+    the frame is decoded here. The samples, the decoder's state and the buffer are those of the plain decode.
+    The board sets rbx_aux2's job to lc82310_ahead_job (one chip at a time). */
+int lc82310_ahead_start(lc82310_t *c);   // 0: on
+void lc82310_ahead_stop(lc82310_t *c);   // (syncs first)
+void lc82310_ahead_job(void);
+void lc82310_ahead_drop(lc82310_t *c);   // the state was set otherwise (a state load)
+void lc82310_ahead_stats(const lc82310_t *c, uint32_t *taken, uint32_t *here, uint32_t *missed);   // (stats)
 
 #ifdef __cplusplus
 }

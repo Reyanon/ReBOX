@@ -1,6 +1,6 @@
 [package]
 name = "rebox-romcopy"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Copies the ROM sets ReBOX runs from a MAME ROM collection to a PS Vita card"

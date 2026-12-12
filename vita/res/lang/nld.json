@@ -569,6 +569,10 @@
   "Options": "Opties",
   "Update available: %s": "Update beschikbaar: %s",
   "Cheats are up to date (%s)": "Cheats zijn bijgewerkt (%s)",
-  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-cheats voor elk spel (cheat.zip, ca. 8 MB) naar cheats/: Cheats in het spelmenu"
+  "MAME cheats for every game (cheat.zip, about 8 MB) into cheats/: Cheats in the game's menu": "MAME-cheats voor elk spel (cheat.zip, ca. 8 MB) naar cheats/: Cheats in het spelmenu",
+  "Cheats (not supported)": "Cheats (niet ondersteund)",
+  "Cheats are not supported for %s": "Cheats worden niet ondersteund voor %s",
+  "Frame skip": "Frames overslaan",
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Frames draaien maar worden niet getekend. Auto: als het spel achterloopt. 1 / 2: alleen elke 2e / 3e frame getekend"
  }
 }

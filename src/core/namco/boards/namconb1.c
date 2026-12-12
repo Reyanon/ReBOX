@@ -175,8 +175,10 @@ static int s_c352_prof;
     68020's halt/reset writes, and frame start and end. The MCU is at most one run behind the 68020 and gives the
     same results, because the 68020's shared RAM accesses (its only path to the MCU, 12 a frame in nebulray) and the
     end of the frame (inputs, cheats, save states) wait for the queue to drain first. This runs the 68020 and the MCU
-    on two cores at once; the MCU took 4-4.5 ms of nebulray's 16.6 ms frame on the Vita. */
-enum { SQ_RUN, SQ_WRITE, SQ_MARK, SQ_MCU, SQ_MCUIRQ, SQ_MCUCTL, SQ_FBEGIN, SQ_FEND };
+    on two cores at once; the MCU took 4-4.5 ms of nebulray's 16.6 ms frame on the Vita. The 68020's shared RAM
+    writes do not wait: they are queued (SQ_SHW) and done by the job between the MCU's runs, where the MCU would
+    have seen them. Only its reads wait (1 to 5 a frame in play). */
+enum { SQ_RUN, SQ_WRITE, SQ_MARK, SQ_MCU, SQ_MCUIRQ, SQ_MCUCTL, SQ_FBEGIN, SQ_FEND, SQ_SHW };
 #define SQN 2048
 static struct { uint8_t kind; uint16_t off, data, mask; int32_t n; int64_t t; } s_sq[SQN];
 static unsigned s_sqh, s_sqt;       // (the job's / the host's: atomics)
@@ -185,6 +187,8 @@ static int s_mcujob_ok;             // MCU job allowed; s_mcujob says whether it
 static int s_mj_off;                // frames left with the MCU job off after too many shared RAM waits
 static int s_mj_offs;               // times it was turned off this game; the second time is permanent
 static int s_mj_flip;               // testing, NB1_MJFLIP=n: toggle it every n frames
+static unsigned s_mj_wsum;          // shared RAM waits in this block of 60 frames
+static int s_mj_wframes;            // frames counted in this block
 static int32_t (*s_smix)[2][SND_FRAME + 64];   // [frame & 1][left / right]
 static int s_wcur, s_wdone;         // (the job's: the frame's buffer, its samples made)
 static unsigned s_wmarks, s_hmarks; // (the frames' ends done by the job / queued by the host)
@@ -221,6 +225,7 @@ static void snd_job(void)
 			b.snd_done = 0;
 			break;
 		case SQ_FEND: snd_to(SND_FRAME); break;
+		case SQ_SHW: wr16(b.share, (uint32_t)s_sq[h].off << 1, s_sq[h].data, s_sq[h].mask); break;
 		}
 		__atomic_store_n(&s_sqh, (h + 1) % SQN, __ATOMIC_RELEASE);
 	}
@@ -394,7 +399,7 @@ static void mcu_timer_irqs(void)
 	m37710_set_input(&s_mcu, M37710_LINE_IRQ0, 1);
 	m37710_set_input(&s_mcu, M37710_LINE_IRQ2, 1);
 }
-// before a 68020 shared RAM access, wait for the MCU to finish its queued runs
+// before a 68020 shared RAM read, wait for the MCU to finish its queued runs (and the 68020's queued writes)
 static unsigned s_share_waits;   // for NB1_PROF
 static unsigned s_share_fwaits;  // waits in this frame
 static inline void share_wait(void)
@@ -551,8 +556,10 @@ static void bus_w16m(uint32_t a, uint16_t v, uint16_t mask)
 {
 	a &= 0xffffff;
 	if (a >= 0x200000 && a < 0x208000) {
-		share_wait();
-		wr16(b.share, a - 0x200000, v, mask);
+		if (s_mcujob)   // (queued: the MCU sees it after its runs up to now, as it would)
+			sq_put(SQ_SHW, (uint16_t)((a - 0x200000) >> 1), v, mask, 0);
+		else
+			wr16(b.share, a - 0x200000, v, mask);
 		return;
 	}
 	if (a >= 0x600000 && a < 0x620000) {
@@ -940,7 +947,11 @@ static void c169_tile(uint16_t code, int *tile, int *mask, int which)
 
 static const int s_adj[4] = { 4, 2, 1, 0 };
 
-static void draw_c123(const snap_t *sn, int i, int y, int x0, int x1, uint16_t *d, uint8_t *pri, int p)
+// a line of a layer whose tiles are all transparent in every row: the next lines of that tile row skip it (a band's,
+// for each layer; the copies do not change while they are drawn)
+typedef struct { const snap_t *sn; int tr, x0, x1; } c123_empty;
+
+static void draw_c123(const snap_t *sn, int i, int y, int x0, int x1, uint16_t *d, uint8_t *pri, int p, c123_empty *ec)
 {
 	const uint16_t cbase = (uint16_t)(0x1000 + (sn->c123ctl[0x18 + i] & 7) * 0x100);
 	const int flip = (sn->c123ctl[1] & 0x8000) != 0;
@@ -967,35 +978,54 @@ static void draw_c123(const snap_t *sn, int i, int y, int x0, int x1, uint16_t *
 		wmask = 0x3ff;
 	}
 	const int row = (ty >> 3) * cols, fy = ty & 7;
-	for (int x = x0; x < x1;) {
-		const int tx = flip ? (sx - x) & wmask : i < 4 ? (x + sx) & wmask : x;
-		const uint16_t code = rd16(sn->c123vram, ((uint32_t)(base + row + (tx >> 3)) & 0x7fff) * 2);
-		uint32_t tile, mk;
-		c123_tile(sn, code, &tile, &mk);
-		const uint8_t m = s_mask[rbx_wrap(mk, s_mask_count) * 8 + (uint32_t)fy];
-		const uint8_t *src = s_chr + rbx_wrap(tile, s_chr_count) * 64 + (uint32_t)fy * 8;
-		int fx = tx & 7;
-		if (flip) {
+	if (flip) {
+		for (int x = x0; x < x1;) {
+			const int tx = (sx - x) & wmask;
+			const uint16_t code = rd16(sn->c123vram, ((uint32_t)(base + row + (tx >> 3)) & 0x7fff) * 2);
+			uint32_t tile, mk;
+			c123_tile(sn, code, &tile, &mk);
+			const uint8_t m = s_mask[rbx_wrap(mk, s_mask_count) * 8 + (uint32_t)fy];
+			int fx = tx & 7;
 			if (!m) {
 				x += fx + 1;
 				continue;
 			}
+			const uint8_t *src = s_chr + rbx_wrap(tile, s_chr_count) * 64 + (uint32_t)fy * 8;
 			for (; fx >= 0 && x < x1; fx--, x++)
 				if (m & (0x80 >> fx)) {
 					d[x] = (uint16_t)(cbase + src[fx]);
 					pri[x] = (uint8_t)p;
 				}
-			continue;
 		}
+		return;
+	}
+	// (not flipped: tx = x + sx for the scrolling layers, x for the fixed ones)
+	c123_empty *e = &ec[i];
+	const int tr = ty >> 3;
+	if (e->sn == sn && e->tr == tr && e->x0 == x0 && e->x1 == x1)
+		return;
+	const int sxe = i < 4 ? sx : 0;
+	const uint32_t rb = (uint32_t)(base + row);
+	uint64_t any = 0;
+	for (int x = x0; x < x1;) {
+		const int tx = (x + sxe) & wmask;
+		const uint16_t code = rd16(sn->c123vram, ((rb + (uint32_t)(tx >> 3)) & 0x7fff) * 2);
+		uint32_t tile, mk;
+		c123_tile(sn, code, &tile, &mk);
+		const uint8_t *mt = s_mask + rbx_wrap(mk, s_mask_count) * 8;
+		if (!any)   // (until a tile with an opaque pixel)
+			memcpy(&any, mt, 8);
+		const uint8_t m = mt[fy];
+		int fx = tx & 7;
 		if (!m) {
 			x += 8 - fx;
 			continue;
 		}
+		const uint8_t *src = s_chr + rbx_wrap(tile, s_chr_count) * 64 + (uint32_t)fy * 8;
 		if (m == 0xff && fx == 0 && x + 8 <= x1) {   // (an opaque row of the tile)
-			for (int k = 0; k < 8; k++) {
+			for (int k = 0; k < 8; k++)
 				d[x + k] = (uint16_t)(cbase + src[k]);
-				pri[x + k] = (uint8_t)p;
-			}
+			memset(pri + x, p, 8);
 			x += 8;
 			continue;
 		}
@@ -1005,6 +1035,10 @@ static void draw_c123(const snap_t *sn, int i, int y, int x0, int x1, uint16_t *
 				pri[x] = (uint8_t)p;
 			}
 	}
+	e->sn = any ? NULL : sn;
+	e->tr = tr;
+	e->x0 = x0;
+	e->x1 = x1;
 }
 
 typedef struct {
@@ -1021,6 +1055,8 @@ static void run_band(int band)
 	const int r0 = VIS_H * band / BANDS, r1 = VIS_H * (band + 1) / BANDS - 1;
 	uint16_t *bm = rbx_video.bitmap;
 	const int pitch = rbx_video.pitch;
+	c123_empty ec[6];
+	memset(ec, 0, sizeof(ec));
 	for (int si = 0; si < s_rnsnap; si++) {
 		const seg_t *g = &s_seg[si];
 		const snap_t *sn = g->sn;
@@ -1044,7 +1080,7 @@ static void run_band(int band)
 					for (int i = 0; i < 6; i++) {
 						const uint16_t c = sn->c123ctl[0x10 + i];
 						if ((c & 7) == p && !(c & 8))
-							draw_c123(sn, i, y, g->cx0, g->cx1 + 1, d, pri, p);
+							draw_c123(sn, i, y, g->cx0, g->cx1 + 1, d, pri, p, ec);
 					}
 			} else {
 				c169roz_layer lp[2];
@@ -1055,7 +1091,7 @@ static void run_band(int band)
 						for (int i = 0; i < 6; i++) {
 							const uint16_t c = sn->c123ctl[0x10 + i];
 							if ((c & 7) == p / 2 && !(c & 8))
-								draw_c123(sn, i, y, g->cx0, g->cx1 + 1, d, pri, p);
+								draw_c123(sn, i, y, g->cx0, g->cx1 + 1, d, pri, p, ec);
 						}
 				}
 			}
@@ -1158,20 +1194,34 @@ static void mcu_run_until(int64_t t68)
 // false and no interrupt it would take, every turn to the slice's end is the same: one turn is run (its clocks
 // measured), the whole turns that fit before the slice's end are skipped, the rest run as usual: exact. The forms
 // (the games' main loops waiting for their interrupts):
-//   [NOP | MOVE.B / MOVE.W #i,abs.L | TST.x abs / (An) / d16(An)]...  BEQ / BNE (to the top)
-// (the reads: plain memory or the CPU registers, which read 0xff; the writes: plain memory, the same value each turn)
+//   [NOP | MOVE.B / MOVE.W #i,abs.L | CLR.B abs.L | TST.x abs / (An) / d16(An)]...  BEQ / BNE (to the top)
+// (the reads: plain memory or the CPU registers, which read 0xff; the writes: plain memory, the same value each turn,
+// or a CPU register byte no write changes: Super World Stadium '97's CLR.B $400016, 92% of its 68020's instructions)
 // and two loops that change their state each turn, done here as the CPU would (form_lcg16, form_rand). A slice that
 // starts inside a known loop (its body, its subroutine) or in code that goes back to one (an interrupt's handler: the
 // slices end at its sync points) steps there one instruction at a time first. 68020 instructions run (2500 frames
 // attract): nebulray 141 -> 38 M, ptblank 177 -> 56 M, outfxies 105 -> 28 M, hashes the same (user 12-01)
 static int s_noidle;
 
-static int plain_rd(uint32_t a) { return m68k_bus.rd[(a & 0xffffff) >> M68K_PAGE_BITS] != NULL; }
-static int plain_wr(uint32_t a) { return m68k_bus.wr[(a & 0xffffff) >> M68K_PAGE_BITS] != NULL; }
+// (with the MCU job the shared RAM is plain memory here too: its reads wait for the job, its writes are queued, and
+// the MCU gets nothing new within a slice. outfxies, ptblank, gslgr94u and sws97 write it in their wait loops)
+static int share_addr(uint32_t a) { a &= 0xffffff; return s_mcujob && a >= 0x200000 && a < 0x208000; }
+static int plain_rd(uint32_t a) { return m68k_bus.rd[(a & 0xffffff) >> M68K_PAGE_BITS] != NULL || share_addr(a); }
+static int plain_wr(uint32_t a) { return m68k_bus.wr[(a & 0xffffff) >> M68K_PAGE_BITS] != NULL || share_addr(a); }
 static int cpureg_rd(uint32_t a)
 {
 	a &= 0xffffff;
 	return s_nb2 ? (a >= 0xf00000 && a < 0xf00020) : (a >= 0x400000 && a < 0x400020);
+}
+// (a CPU register byte whose write does nothing: cpureg_w acts on the other offsets)
+static int cpureg_nop_w(uint32_t a)
+{
+	if (!cpureg_rd(a))
+		return 0;
+	const unsigned o = a & 0x1f;
+	if (!s_nb2)
+		return !(o == 0x01 || o == 0x02 || o == 0x04 || o == 0x06 || o == 0x07 || o == 0x09 || o == 0x18);
+	return !(o <= 0x02 || (o >= 0x04 && o <= 0x06) || o == 0x16);
 }
 static uint32_t areg(int r) { return m68k_get_reg(NULL, (m68k_register_t)(M68K_REG_A0 + r)); }
 
@@ -1209,6 +1259,14 @@ static int form_plain(uint32_t T, int check, loopf *L)
 		const uint16_t w = pw(o);
 		if (w == 0x4e71) {   // NOP
 			o += 2;
+			continue;
+		}
+		if (w == 0x4239) {   // CLR.B abs.L
+			const uint32_t a = pl(o + 2);
+			if (!plain_wr(a) && !cpureg_nop_w(a))
+				return 0;
+			z = 1;
+			o += 6;
 			continue;
 		}
 		if (w == 0x13fc || w == 0x33fc) {   // MOVE.B / MOVE.W #i,abs.L
@@ -1338,8 +1396,9 @@ static void skip_turns(const loopf *L, int64_t n)
 	} else if (L->kind == LF_RAND) {
 		const uint32_t ya = (a6 + (uint32_t)(int16_t)L->x) & 0xffffff, sp = areg(7);
 		uint32_t y = m68k_read_memory_32(ya), r = 0;
-		for (int64_t i = 0; i < n; i++) {
+		if (n > 0)   // (the same constant each turn: written once)
 			m68k_write_memory_8(L->wa, L->wv);
+		for (int64_t i = 0; i < n; i++) {
 			r = m68k_read_memory_32(L->r);
 			const uint32_t bb = m68k_read_memory_8(L->r) & 0xff;
 			const uint32_t d0 = y * 4u + (bb + y);
@@ -1556,9 +1615,10 @@ static void share_map(int on)
 			m68k_bus_cur->rd[pb >> M68K_PAGE_BITS] = m68k_bus_cur->wr[pb >> M68K_PAGE_BITS] = NULL;
 }
 // Turns the MCU job on or off between frames, when the queue is empty. Results are the same either way. The job is
-// turned off for 10 s after a frame where the 68020 waited for the MCU more than 16 times at the shared RAM, then
-// back on; the second time it stays off. outfxies, ptblank and sws97 wait about 100 times a frame, which made their
-// frames take 25 ms.
+// turned off for 10 s when the 68020 waited for the MCU more than 600 times at the shared RAM within a block of 60
+// frames, then back on; the second time it stays off. (outfxies, ptblank and sws97 waited about 100 times a frame
+// when their writes waited too, which made their frames take 25 ms. Now a game waits 1 to 5 times a frame, and up to
+// ~200 in a few frames of its boot or of a sound command.)
 static void mcujob_set(int on)
 {
 	if (on == s_mcujob)
@@ -1580,12 +1640,16 @@ static void mcujob_frame_end(void)
 			mcujob_set(!s_mcujob);
 		return;
 	}
-	if (s_mcujob && s_share_fwaits > 16) {
-		rbx_log("nb1: the MCU's job off%s (%u waits for it in frame %lld)", s_mj_offs ? "" : " for 10 s", s_share_fwaits, (long long)b.frames);
+	if (s_mcujob && (s_mj_wsum += s_share_fwaits) > 600) {
+		rbx_log("nb1: the MCU's job off%s (%u waits for it by frame %lld)", s_mj_offs ? "" : " for 10 s", s_mj_wsum, (long long)b.frames);
 		mcujob_set(0);
 		s_mj_off = ++s_mj_offs >= 2 ? 0 : 600;
+		s_mj_wsum = 0;
+		s_mj_wframes = 0;
 	} else if (!s_mcujob && s_mj_off > 0 && --s_mj_off == 0)
 		mcujob_set(1);
+	if (++s_mj_wframes >= 60)
+		s_mj_wsum = s_mj_wframes = 0;
 	s_share_fwaits = 0;
 }
 
@@ -1817,6 +1881,8 @@ static int nb_init(const rbx_game *g)
 	s_sndjob = !getenv("NB1_NOSNDJOB");
 	s_mcujob = s_mcujob_ok = s_sndjob && !getenv("NB1_NOMCUJOB");
 	s_mj_off = s_mj_offs = 0;
+	s_mj_wsum = 0;
+	s_mj_wframes = 0;
 	s_share_fwaits = 0;
 	s_mj_flip = getenv("NB1_MJFLIP") ? atoi(getenv("NB1_MJFLIP")) : 0;
 	s_shadow = s_sndjob && !s_mcujob && !getenv("NB1_NOSHADOW");

@@ -266,6 +266,7 @@ static void ari64_execute_until(psxRegisters *regs)
 	evprintf("+exec %08x, %u->%u (%d)\n", regs->pc, regs->cycle,
 		regs->next_interupt, regs->next_interupt - regs->cycle);
 
+	{ extern unsigned int ndrc_idle_epoch; ndrc_idle_epoch++; } // (idle_skip.c: a new entry)
 	new_dyna_start(drc_local);
 
 	evprintf("-exec %08x, %u->%u (%d) stop %d \n", regs->pc, regs->cycle,

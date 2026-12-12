@@ -193,6 +193,10 @@ void rbx_set_dual_stick(int on);
 // audio receives interleaved stereo int16 at the output rate; returns the number of stereo samples written
 // (about sample_rate / fps, at most max_samples)
 int rbx_run_frame(void *fb, int pitch, int16_t *audio, int max_samples);
+// frame skip: set before rbx_run_frame, 1 = the frame's picture is not drawn when the driver allows it (fb untouched,
+// nothing posted to the render thread; 2: whatever the driver says, testing). rbx_frame_drawn after it: 0 = not drawn
+void rbx_set_skip_draw(int skip);
+int rbx_frame_drawn(void);
 void rbx_reset(void);
 // the game paused (the frontend's menu opened): a driver's work that would stall a running frame done now
 void rbx_paused(void);
@@ -291,6 +295,7 @@ void rbx_poke(uint32_t addr, uint8_t v);
 int rbx_cheat_load_xml(const char *xml, size_t len);
 void rbx_cheat_clear(void);
 int rbx_cheat_count(void);
+int rbx_cheat_unsupported(void);   // (the game's cheat file has cheats this board cannot run)
 const char *rbx_cheat_name(int i);
 int rbx_cheat_options(int i);
 const char *rbx_cheat_option_name(int i, int o);

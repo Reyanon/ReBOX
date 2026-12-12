@@ -280,7 +280,7 @@ static void core_log(const char *msg)
 // "frames rounds warmup 1": from there player 1 also plays: a coin, start, then moves and buttons (sw_play); the
 // measurement starts at "switchtest: playing" (in the game)
 #define SW_MAX 1024
-static struct { char set[SW_MAX][24]; int n, frames, warmup, total, done, active, play, play_from; } s_sw;
+static struct { char set[SW_MAX][24]; int n, frames, warmup, total, done, active, play, play_from, fskip; } s_sw;
 
 static const char *s_play_set = "";
 int rbx_sw_gun[2] = { -1, -1 };   // play 3: player 1's gun aim, read by input.c
@@ -356,7 +356,7 @@ static void switchtest_load(void)
 		return;
 	int rounds = 0;
 	char line[64] = "";
-	if (fgets(line, sizeof(line), f) && sscanf(line, "%d %d %d %d %d", &s_sw.frames, &rounds, &s_sw.warmup, &s_sw.play, &s_sw.play_from) >= 2)
+	if (fgets(line, sizeof(line), f) && sscanf(line, "%d %d %d %d %d %d", &s_sw.frames, &rounds, &s_sw.warmup, &s_sw.play, &s_sw.play_from, &s_sw.fskip) >= 2)
 		while (s_sw.n < SW_MAX && fscanf(f, "%23s", s_sw.set[s_sw.n]) == 1)
 			s_sw.n++;
 	fclose(f);
@@ -477,6 +477,9 @@ static int core_init_shown(const fe_config *cfg)
 }
 
 static int s_ym_worker; // other boards: YM2151 synthesis worker thread in use
+static uint64_t s_drawn; // frames drawn (posted to the render thread): the rendered textures' numbers
+static int s_fs_row;     // frame skip: frames skipped since the last one drawn
+static int s_fs_none;    // frame skip: the board draws every frame (it does not allow skipping), no catching up
 
 // reset/load: stop sound and render threads, change core state, then restart them
 static int with_threads_stopped(const fe_config *cfg, uint64_t *emu_frames, const char *load_path)
@@ -498,6 +501,8 @@ static int with_threads_stopped(const fe_config *cfg, uint64_t *emu_frames, cons
 		rbx_core_reset();
 	}
 	*emu_frames = 0;
+	s_drawn = 0;
+	s_fs_row = 0;
 	if (cfg->render_threaded) {
 		rbx_video_reset_rendered();
 		rbx_video_start_render_thread();
@@ -514,14 +519,14 @@ static int with_threads_stopped(const fe_config *cfg, uint64_t *emu_frames, cons
 // it posts are the render thread's)
 // Take screenshot (issue #27): the menu away, the paused game alone a moment, its frame saved (the menu is not in it:
 // the game's own picture), then the menu back with the file's path, or the failure, in a toast
-static void take_screenshot(const fe_config *cfg, const char *set, uint64_t emu_frames)
+static void take_screenshot(const fe_config *cfg, const char *set, uint64_t drawn)
 {
 	rbx_menu_hide();
 	for (int i = 0; i < 8; i++) {
 		vita2d_start_drawing();
 		vita2d_clear_screen();
 		if (cfg->render_threaded)
-			rbx_video_draw_rendered(emu_frames);
+			rbx_video_draw_rendered(drawn);
 		else
 			rbx_video_redraw();
 		rbx_video_draw_layers();
@@ -605,8 +610,9 @@ static void pace_start(pace_t *p)
 	p->acc = p->disp_mhz;
 }
 
-// 1: a board frame is due at this vblank
-static int pace_run(pace_t *p)
+// the board frames due at this vblank: 0 or 1; with frame skip (max > 1) up to max, the ones owed since the last loop
+#define PACE_CATCHUP_VBLANKS 8   // (more vblanks since the last loop: the menu or a stall, no catching up)
+static int pace_run(pace_t *p, int max)
 {
 	const uint32_t fmhz = rbx_core_frame_mhz();
 	const int native = fmhz < p->disp_mhz / 100 * 95;
@@ -616,18 +622,26 @@ static int pace_run(pace_t *p)
 	p->vcount = vc;
 	if (!native) {
 		p->acc = p->disp_mhz;
-		return 1;
+		if (max <= 1 || d <= 1 || d > PACE_CATCHUP_VBLANKS)
+			return 1;
+		return d < (uint32_t)max ? (int)d : max;
 	}
 	if (d > 4)
 		d = 4;   // (after a long frame or the menu: no catching up)
 	p->acc += (int64_t)d * fmhz;
 	if (p->acc < (int64_t)p->disp_mhz)
 		return 0;
+	int n = 1;
 	p->acc -= p->disp_mhz;
+	for (; n < max && p->acc >= (int64_t)p->disp_mhz; n++)   // (frame skip: the frames the accumulator has due)
+		p->acc -= p->disp_mhz;
 	if (p->acc > (int64_t)p->disp_mhz)
 		p->acc = p->disp_mhz;   // (a board slower than its own rate here: one frame per loop, no debt)
-	return 1;
+	return n;
 }
+
+// Frame skip (Display > Frame skip): the most frames skipped in a row, and the frames one loop may run
+static int fskip_row_max(int mode) { return mode == RBX_FSKIP_1 ? 1 : 2; }
 
 static void power_tick(void)
 {
@@ -770,6 +784,8 @@ static int run_game(const rbx_game_found *game)
 	uint64_t prev_frame = rbx_time_us();
 	uint32_t frame = 0;
 	uint64_t emu_frames = 0;
+	s_drawn = 0;
+	s_fs_row = s_fs_none = 0;
 	int menu_open = 0, result = GAME_LIST;
 	pace_t pace;
 	pace_start(&pace);
@@ -802,7 +818,7 @@ static int run_game(const rbx_game_found *game)
 			vita2d_start_drawing();
 			vita2d_clear_screen();
 			if (cfg.render_threaded)
-				rbx_video_draw_rendered(emu_frames);
+				rbx_video_draw_rendered(s_drawn);
 			else
 				rbx_video_redraw();
 			rbx_video_draw_layers();
@@ -820,7 +836,7 @@ static int run_game(const rbx_game_found *game)
 			if (r == RBX_MENU_SAVE)
 				save_state(rbx_menu_state_slot());
 			if (r == RBX_MENU_SHOT)
-				take_screenshot(&cfg, set, emu_frames);
+				take_screenshot(&cfg, set, s_drawn);
 			if (r == RBX_MENU_LOAD)
 				load_state(&cfg, &emu_frames, rbx_menu_state_slot());
 			if (r != RBX_MENU_STAY)
@@ -893,14 +909,14 @@ static int run_game(const rbx_game_found *game)
 				}
 			}
 			if (shot_at > 0 && tframes == (uint64_t)s_sw.warmup + (uint64_t)shot_at)
-				take_screenshot(&cfg, set, emu_frames);
+				take_screenshot(&cfg, set, s_drawn);
 			// the play by the game's frames from the measuring point (a display frame without one, ADR-211, keeps the
 			// inputs: the harness's RBX_SWPLAY gives the same inputs to the same frames)
 			if (tframes == (uint64_t)s_sw.warmup + 1)
 				s_sw_gf = 0;
 			if (s_sw_shot) {   // play 3 screenshot, with the crosshair drawn
 				s_sw_shot = 0;
-				take_screenshot(&cfg, set, emu_frames);
+				take_screenshot(&cfg, set, s_drawn);
 			}
 			if (s_sw.play && tframes >= (uint64_t)s_sw.warmup)
 				sw_play(s_sw_gf + 1 + (uint64_t)s_sw.play_from);   // (a 5th number: the play's frame at
@@ -928,14 +944,21 @@ static int run_game(const rbx_game_found *game)
 		const int present = rbx_present_running();   // (ADR-195: the present thread draws and swaps)
 		if (!present)
 			rbx_video_kick_border();   // (ADR-181: the corridor's moving parts made on CPU1 while the frame runs)
-		const int ran = pace_run(&pace);
+		int fskip = s_fs_none ? RBX_FSKIP_OFF : g_settings.frame_skip;
 #ifdef RBX_ENABLE_LOG
-		s_sw_gf += ran != 0;   // (switchtest: the game's frames run, the play's clock)
+		if (s_sw.active && s_sw.fskip > 0 && s_sw.fskip < RBX_FSKIP_COUNT && !s_fs_none)
+			fskip = s_sw.fskip;   // (switchtest: a 6th number sets the frame skip, the settings left alone)
+#endif
+		const int fs_row_max = fskip_row_max(fskip);
+		const int due = pace_run(&pace, fskip ? 1 + fs_row_max : 1);
+		int ran = 0, drew = 0;
+#ifdef RBX_ENABLE_LOG
+		s_sw_gf += due;   // (switchtest: the game's frames run, the play's clock)
 		{	// (the game's frames per second against the display's)
 			static uint32_t n, nr;
 			static uint64_t t;
 			n++;
-			nr += ran;
+			nr += due;
 			if (!t)
 				t = t0;
 			if (n == 600) {
@@ -946,12 +969,24 @@ static int run_game(const rbx_game_found *game)
 			}
 		}
 #endif
-		if (!ran)
+		if (!due)
 			goto show;   // (ADR-211: no board frame due at this vblank, the last one is shown again)
 		int pitch = 0;
 		void *fb = cfg.render_threaded ? NULL : rbx_video_target(&pitch);
-		{
+		while (ran < due) {
+			// frame skip: all but the loop's last frame not drawn (the ones owed), and with 1 / 2 the last one too until
+			// that many were skipped in a row
+			const int skip = fskip && s_fs_row < fs_row_max && (ran < due - 1 || fskip != RBX_FSKIP_AUTO);
+			rbx_core_set_skip_draw(skip);
 			const int n = rbx_core_run_frame(fb, pitch, audio, alen);
+			ran++;
+			const int drawn = rbx_core_frame_drawn();
+			if (drawn) {
+				s_drawn++;
+				drew = 1;
+				s_fs_row = 0;
+			} else
+				s_fs_row++;
 			rbx_prof_set(RBX_PA_FE_AUDIO);
 #ifdef RBX_ENABLE_LOG
 			{   // (the push's own time: its share in the sampler's "fe audio" looked large for ~800 pairs)
@@ -982,8 +1017,13 @@ static int run_game(const rbx_game_found *game)
 				rbx_core_screen(&vw, &vh, &vf);
 				rbx_video_set_visible(vw, vh);
 			}
+			if (skip && drawn) {   // (a board that draws every frame: no frame skip for it)
+				s_fs_none = 1;
+				RBX_LOG("frame skip: not for this board");
+				break;
+			}
 		}
-		emu_frames++;
+		emu_frames += (uint64_t)ran;
 		if (cfg.render_threaded)
 			rbx_video_render_follow();   // (ADR-446: the board may move the render thread between CPU0 and CPU2)
 		{
@@ -1067,7 +1107,7 @@ static int run_game(const rbx_game_found *game)
 		rbx_touch_overlay_update(0);
 		// show the previous frame the renderer finished (depth 2, ADR-058: the one before, the renderer may still be
 		// drawing the previous one)
-		const uint64_t shown = emu_frames >= (uint64_t)rbx_video_depth() ? emu_frames - (uint64_t)rbx_video_depth() : 0;
+		const uint64_t shown = s_drawn >= (uint64_t)rbx_video_depth() ? s_drawn - (uint64_t)rbx_video_depth() : 0;
 		if (present) {
 			// (ADR-195) the present thread draws and swaps it; this thread waits only while the frame it posted last
 			// has not been taken yet (it is then a frame ahead of the display)
@@ -1078,6 +1118,8 @@ static int run_game(const rbx_game_found *game)
 			vita2d_clear_screen();
 			if (cfg.render_threaded)
 				rbx_video_draw_rendered(shown);
+			else if (ran && !drew)
+				rbx_video_redraw();   // (frame skip: none drawn in this loop, the last one shown again)
 			else
 				rbx_video_draw();
 			rbx_video_draw_layers();

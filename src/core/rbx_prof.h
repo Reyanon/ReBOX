@@ -36,6 +36,7 @@ enum {
 	RBX_PA_DRV = 32,    // 32..47: the driver's
 	RBX_PROF_IDS = 48
 };
+#define PSX_PA_GPU 47   // (the PS1 boards' GPU DMA: psxdma.c, the last driver id)
 
 extern volatile uint8_t rbx_prof_cur;
 // (testing) a CPU's JIT stores the guest address of the block it enters here when rbx_prof_pc_on (the sampler's

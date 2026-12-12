@@ -158,7 +158,7 @@ static int sampler_thread(SceSize args, void *argp)
 			if (s_jit_id == -2) {
 				s_jit_id = -1;
 				for (unsigned i = 0; i < RBX_PROF_IDS; i++)
-					if (!strcmp(rbx_prof_get_name(i), "sh3 jit"))
+					if (!strcmp(rbx_prof_get_name(i), "sh3 jit") || !strcmp(rbx_prof_get_name(i), "a7 jit"))
 						s_jit_id = (int)i;
 			}
 			if ((int)a == s_jit_id)
@@ -170,8 +170,10 @@ static int sampler_thread(SceSize args, void *argp)
 			if (t - t0 >= REPORT_US) {
 				report(n, total, t - t0);
 				watch_report(t - t0);
-				if (rbx_prof_pc_on)
+				if (rbx_prof_pc_on) {
 					pc_report(total);
+					s_jit_id = -2;   // (looked up again: the next game's CPU)
+				}
 				memset(n, 0, sizeof(n));
 				total = 0;
 				t0 = t;

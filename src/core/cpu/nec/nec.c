@@ -614,8 +614,18 @@ static uint16_t idle_r16(uint32_t a)
 		s_idle_fail = 1;
 	return s_idle_r16(a);
 }
-static uint8_t idle_in8(uint32_t p) { s_idle_fail = 1; return s_idle_in8(p); }
-static uint16_t idle_in16(uint32_t p) { s_idle_fail = 1; return s_idle_in16(p); }
+static uint8_t idle_in8(uint32_t p)
+{
+	if (!s_idle_c->idle_pure_in || !s_idle_c->idle_pure_in(p))
+		s_idle_fail = 1;
+	return s_idle_in8(p);
+}
+static uint16_t idle_in16(uint32_t p)
+{
+	if (!s_idle_c->idle_pure_in || !s_idle_c->idle_pure_in(p) || !s_idle_c->idle_pure_in(p + 1))
+		s_idle_fail = 1;
+	return s_idle_in16(p);
+}
 static void idle_out8(uint32_t p, uint8_t v) { s_idle_fail = 1; s_idle_out8(p, v); }
 static void idle_out16(uint32_t p, uint16_t v) { s_idle_fail = 1; s_idle_out16(p, v); }
 
@@ -757,7 +767,10 @@ void nec_idle_enable(nec_t *c, int (*pure)(uint32_t a))
 	c->idle_cnt = 0;
 	memset(c->idle_bad, 0xff, sizeof(c->idle_bad));
 	memset(c->idle_badn, 0, sizeof(c->idle_badn));
+	c->idle_pure_in = NULL;
 }
+
+void nec_idle_set_pure_in(nec_t *c, int (*pure_in)(uint32_t p)) { c->idle_pure_in = pure_in; }
 
 // ---- the outside ----
 static uint8_t def_r8(uint32_t a) { (void)a; return 0; }
