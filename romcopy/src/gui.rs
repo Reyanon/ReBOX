@@ -9,6 +9,7 @@
 use crate::art::{self, ArtDirs, ArtStats, Kind};
 use crate::config::{self, Config};
 use crate::engine::{self, FixStats, Options, Progress, Scan, Status};
+use crate::meta;
 use crate::romlist::{self, Loaded, Newer, RomList};
 use crate::update;
 use eframe::egui;
@@ -79,6 +80,8 @@ struct ItemsKey {
     search: String,
     shown: Vec<Status>,
     sys: Option<String>,
+    genres: Vec<String>,
+    recommended: bool,
     sort: (String, bool),
 }
 
@@ -183,6 +186,10 @@ struct App {
     scan_opts: Option<Options>,
     fixstats: Option<FixStats>,
     shown: HashSet<Status>,
+    /// The genres the set table is filtered to (empty: all).
+    genres: HashSet<String>,
+    /// Only the sets rated 4 or 5 stars.
+    recommended_only: bool,
     search: String,
     selected: Option<Item>,
     /// The rows picked in the table (click, Ctrl+click, Shift+click, Ctrl+A):
@@ -192,6 +199,8 @@ struct App {
     checked: HashSet<String>,
     /// The ticks changed since they were saved.
     checked_dirty: bool,
+    /// A rating changed since it was saved.
+    ratings_dirty: bool,
     /// The systems of the list: (name, indices into the list's games).
     groups: Vec<(String, Vec<usize>)>,
     /// A set's index in the list's games.
@@ -489,11 +498,14 @@ impl App {
             scan_opts: None,
             fixstats: None,
             shown: Status::ALL.into_iter().collect(),
+            genres: HashSet::new(),
+            recommended_only: false,
             search: String::new(),
             selected: None,
             picked: HashSet::new(),
             checked,
             checked_dirty: false,
+            ratings_dirty: false,
             groups: Vec::new(),
             game_ix: HashMap::new(),
             game_bytes: Vec::new(),
@@ -607,6 +619,7 @@ impl App {
         v.sort();
         self.cfg.checked = v;
         self.checked_dirty = false;
+        self.ratings_dirty = false;
         if !self.no_save {
             config::save(&self.cfg);
         }
@@ -639,6 +652,32 @@ impl App {
             .iter()
             .filter_map(|n| self.game_ix.get(n))
             .fold((0, 0), |(n, b), &i| (n + 1, b + self.game_bytes[i]))
+    }
+
+    /// Whether a row passes the genre filter: with no genre chosen every
+    /// row passes; otherwise the row has to be in a chosen genre.
+    fn genre_ok(&self, r: &engine::SetRow) -> bool {
+        if self.genres.is_empty() {
+            return true;
+        }
+        match r.genre {
+            Some(g) => self.genres.contains(g),
+            None => false,
+        }
+    }
+
+    /// The rating of a row: the user's rating if set, else the curated one.
+    fn rating_of(&self, r: &engine::SetRow) -> u8 {
+        if let Some(s) = self.cfg.ratings.get(&r.name) {
+            return *s;
+        }
+        r.rating
+    }
+
+    /// Sets the rating of a set (clicking a star in the details).
+    fn set_rating(&mut self, name: String, stars: u8) {
+        self.cfg.ratings.insert(name, stars);
+        self.ratings_dirty = true;
     }
 
     /// The sets of a system (only parents with No clones).
@@ -1045,6 +1084,8 @@ impl App {
             search: self.search.clone(),
             shown: Status::ALL.into_iter().filter(|s| self.shown.contains(s)).collect(),
             sys: self.sys.clone(),
+            genres: self.genres.iter().cloned().collect(),
+            recommended: self.recommended_only,
             sort: (self.cfg.sort_col.clone(), self.cfg.sort_desc),
         };
         if let Some((k, v)) = &self.items_cache {
@@ -1073,6 +1114,8 @@ impl App {
                 self.shown.contains(&r.status())
                     && self.sys.as_ref().is_none_or(|t| &r.tab == t)
                     && (hit(&r.name, &r.title) || hit(&r.maker, &r.board))
+                    && self.genre_ok(r)
+                    && (!self.recommended_only || self.rating_of(r) >= 4)
             })
             .map(|(i, _)| Item::Set(i))
             .collect();
@@ -1908,6 +1951,9 @@ impl App {
             ui.weak("The selected set's files and pictures show here after a scan.");
             return;
         };
+        // A rating set by clicking a star in the details, applied after the
+        // panel is drawn.
+        let mut pending_rating: Option<(String, u8)> = None;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -1924,6 +1970,7 @@ impl App {
                     Some(Item::Set(i)) => {
                         let Some(r) = s.rows.get(i) else { return };
                         let st = r.status();
+                        let rating = self.rating_of(r);
                         ui.horizontal_wrapped(|ui| {
                             ui.label(egui::RichText::new(&r.name).strong().size(15.0));
                             ui.label(&r.title);
@@ -1941,6 +1988,18 @@ impl App {
                             if !r.parent.is_empty() {
                                 row(ui, "Clone of", r.parent.clone());
                             }
+                            if let Some(g) = r.genre {
+                                row(ui, "Genre", g.to_string());
+                            }
+                            row(
+                                ui,
+                                "Rating",
+                                if rating > 0 {
+                                    format!("{rating} / 5")
+                                } else {
+                                    "not rated".to_string()
+                                },
+                            );
                             ui.label(egui::RichText::new("Zip").color(DIM));
                             let zip = r.dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                             ui.label(format!("{zip}  ({} files)", r.files))
@@ -1958,6 +2017,23 @@ impl App {
                                 );
                             }
                         });
+                        // The rating: five stars; click one to set it.
+                        let mut rate_click: Option<u8> = None;
+                        ui.horizontal(|ui| {
+                            for i in 1..=5 {
+                                let star = if i <= rating { "\u{2605}" } else { "\u{2606}" };
+                                if ui
+                                    .add(egui::Button::new(egui::RichText::new(star).size(16.0)))
+                                    .on_hover_text(format!("Rate {i}"))
+                                    .clicked()
+                                {
+                                    rate_click = Some(i);
+                                }
+                            }
+                        });
+                        if let Some(i) = rate_click {
+                            pending_rating = Some((r.name.clone(), i));
+                        }
                         if let Some(e) = &r.error {
                             ui.colored_label(status_color(Status::Failed), e);
                         }
@@ -1971,6 +2047,9 @@ impl App {
                     }
                 }
             });
+        if let Some((name, stars)) = pending_rating {
+            self.set_rating(name, stars);
+        }
     }
 
     /// The systems, drawn like the sets table: a tri-state box, the name
@@ -2197,6 +2276,56 @@ impl App {
                 self.shown = Status::ALL.into_iter().collect();
             }
         });
+        // The genre chips: filter the table by genre.
+        let mut gcounts: HashMap<&str, usize> = HashMap::new();
+        if let Some(s) = &self.scan {
+            for r in &s.rows {
+                if let Some(g) = r.genre {
+                    *gcounts.entry(g).or_insert(0) += 1;
+                }
+            }
+        }
+        if !gcounts.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new("Genre").color(DIM));
+                for g in meta::GENRES.iter() {
+                    let g = *g;
+                    if !gcounts.contains_key(g) {
+                        continue;
+                    }
+                    let on = self.genres.contains(g);
+                    if ui
+                        .selectable_label(on, egui::RichText::new(g))
+                        .on_hover_text("Show / hide this genre")
+                        .clicked()
+                    {
+                        if on {
+                            self.genres.remove(g);
+                        } else {
+                            self.genres.insert(g.to_string());
+                        }
+                    }
+                }
+            });
+        }
+        // The "Recommended" chip: only the sets rated 4 or 5 stars.
+        let n_rec = self
+            .scan
+            .as_ref()
+            .map(|s| s.rows.iter().filter(|r| self.rating_of(r) >= 4).count())
+            .unwrap_or(0);
+        if n_rec > 0 {
+            ui.horizontal_wrapped(|ui| {
+                let on = self.recommended_only;
+                if ui
+                    .selectable_label(on, egui::RichText::new(format!("Recommended {n_rec}")))
+                    .on_hover_text("Show only the sets rated 4 or 5 stars")
+                    .clicked()
+                {
+                    self.recommended_only = !on;
+                }
+            });
+        }
     }
 
     /// Before the first scan: what to do.
@@ -2810,7 +2939,7 @@ impl eframe::App for App {
         if self.viewer.is_some() {
             self.viewer_box(&ctx);
         }
-        if self.checked_dirty {
+        if self.checked_dirty || self.ratings_dirty {
             self.save_config();
         }
         self.shot_step(&ctx);

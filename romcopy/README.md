@@ -58,6 +58,14 @@ release's ROM list. The window reads top to bottom:
    see it large (a click, Esc or the close button closes it).
 5. The status bar: what the scan found or the progress, and how many sets are ticked.
 
+**Genres and ratings**: each set is classified by genre (Shoot 'em up, Fighting game,
+Beat 'em up, Racing game, Platformer, Run and gun, Classic arcade, Shooting game, Sports
+game) from its name, title and maker; the genre chips under the status chips filter the
+set table by genre. The details of a set show its genre and its rating: the curated
+ratings (The King of Fighters, Street Fighter, Marvel vs. Capcom, Tekken, Virtua
+Fighter) plus your own ratings, set by clicking the stars under the set's details.
+A **Recommended** chip shows only the sets rated 4 or 5 stars.
+
 Double-click a set to copy it with its artwork; if the set is complete already, only the
 missing pictures are fetched. Rows can be picked several at a time (Ctrl+click, Shift+click,
 Ctrl+A): **Space** ticks / clears them, **Enter** copies them.

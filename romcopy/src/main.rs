@@ -14,6 +14,7 @@ mod config;
 mod engine;
 mod fix;
 mod gui;
+mod meta;
 mod romlist;
 mod update;
 mod zipdir;

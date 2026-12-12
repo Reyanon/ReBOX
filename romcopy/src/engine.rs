@@ -6,6 +6,7 @@
 // build it from files found by CRC anywhere), and the fix carries the plans out.
 
 use crate::fix;
+use crate::meta;
 use crate::romlist::RomList;
 use crate::zipdir;
 use std::collections::{HashMap, HashSet};
@@ -129,6 +130,10 @@ pub struct SetRow {
     /// The system (the Vita app's list tab, or the manufacturer).
     pub tab: String,
     pub parent: String,
+    /// The genre of the game (meta::game_genre), if any.
+    pub genre: Option<&'static str>,
+    /// The curated rating of the game (meta::game_rating), 0 when unrated.
+    pub rating: u8,
     pub files: usize,
     pub state: TargetState,
     /// The files the target's zip lacks.
@@ -434,6 +439,8 @@ pub fn scan(list: &RomList, o: &Options, p: &dyn Progress) -> Result<Scan, Strin
                 board: g.board.clone(),
                 tab: g.group().to_string(),
                 parent: g.parent.clone(),
+                genre: meta::game_genre(g),
+                rating: meta::game_rating(g),
                 files: g.roms.len(),
                 state,
                 target_missing,

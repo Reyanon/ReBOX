@@ -3,6 +3,7 @@
 // The remembered folders and options (config.json in the OS config folder).
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -23,6 +24,9 @@ pub struct Config {
     /// The sets ticked in the window.
     #[serde(default)]
     pub checked: Vec<String>,
+    /// The user ratings of the sets (set name -> stars).
+    #[serde(default)]
+    pub ratings: HashMap<String, u8>,
     /// The artwork to get with the ROMs.
     #[serde(default)]
     pub art_snap: bool,
