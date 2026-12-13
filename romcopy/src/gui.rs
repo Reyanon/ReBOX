@@ -84,6 +84,7 @@ struct ItemsKey {
     shown: Vec<Status>,
     sys: Option<String>,
     genres: Vec<String>,
+    only_new: bool,
     sort: (String, bool),
 }
 
@@ -156,7 +157,7 @@ enum Act {
 /// RBX_ROMCOPY_SHOT_TARGET first. RBX_ROMCOPY_SHOT_VIEW=viewer|menu|sysmenu|
 /// settings|update opens that part. RBX_ROMCOPY_SHOT_SYS narrows the table to
 /// a system, RBX_ROMCOPY_SHOT_SELECT selects a set, RBX_ROMCOPY_SHOT_SORT
-/// sorts the table ("status:desc"), RBX_ROMCOPY_SHOT_NOCLONES ticks No clones after the scan. The config is
+/// sorts the table ("status:desc"), RBX_ROMCOPY_SHOT_NOCLONES ticks No clones after the scan, RBX_ROMCOPY_SHOT_NEW shows the new sets only. The config is
 /// not saved.
 struct Shot {
     path: PathBuf,
@@ -269,6 +270,11 @@ struct App {
     art_ver: u64,
     /// The filtered, sorted rows and what they were made from.
     items_cache: Option<(ItemsKey, Arc<Vec<Item>>)>,
+    /// The sets the latest ReBOX release added (drawn in NEW; see romlist::new_sets) and its worker.
+    new_sets: Option<romlist::NewSets>,
+    new_rx: Option<mpsc::Receiver<Option<romlist::NewSets>>>,
+    /// Only the new sets in the table.
+    only_new: bool,
     /// Do not write config.json (test hooks).
     no_save: bool,
 }
@@ -287,6 +293,8 @@ const EDGE: egui::Color32 = egui::Color32::from_rgb(0x90, 0x94, 0xa0);
 const TITLE_BG: egui::Color32 = egui::Color32::from_rgb(0x0c, 0x0d, 0x10);
 const GOLD: egui::Color32 = egui::Color32::from_rgb(0xff, 0xcc, 0x33);
 const WARN: egui::Color32 = egui::Color32::from_rgb(0xe0, 0x9a, 0x20);
+/// The sets the latest ReBOX release added.
+const NEW: egui::Color32 = egui::Color32::from_rgb(0xc8, 0x8c, 0xff);
 
 /// The theme editor's look: dark greys, light edges on hover, 6 px corners.
 fn theme(ctx: &egui::Context) {
@@ -656,6 +664,9 @@ impl App {
             art_marks: None,
             art_ver: 0,
             items_cache: None,
+            new_sets: None,
+            new_rx: None,
+            only_new: false,
         };
         theme(&cc.egui_ctx);
         let ic = icon();
@@ -1107,6 +1118,26 @@ impl App {
     }
 
     /// Takes in a new list: its systems and sizes.
+    fn is_new(&self, set: &str) -> bool {
+        self.new_sets.as_ref().is_some_and(|n| n.names.contains(set))
+    }
+
+    /// Finds the sets the list's release added (on its own thread: it may download older lists).
+    fn find_new_sets(&mut self, ctx: &egui::Context, offline: bool) {
+        let Some(l) = &self.list else { return };
+        let version = l.version.clone();
+        let cur: HashSet<String> = l.games.iter().map(|g| g.name.clone()).collect();
+        let (tx, rx) = mpsc::channel();
+        self.new_rx = Some(rx);
+        self.new_sets = None;
+        self.only_new = false;
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(romlist::new_sets(&version, &cur, offline));
+            ctx.request_repaint();
+        });
+    }
+
     fn set_list(&mut self, list: RomList) {
         self.groups = list.groups();
         self.game_ix = list
@@ -1388,6 +1419,13 @@ impl App {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
+        if let Some(Ok(n)) = self.new_rx.as_ref().map(|r| r.try_recv()) {
+            self.new_rx = None;
+            self.new_sets = n;
+            if self.new_sets.is_some() && std::env::var_os("RBX_ROMCOPY_SHOT_NEW").is_some() {
+                self.only_new = true;
+            }
+        }
         let Some(rx) = &self.rx else { return };
         let Ok(job) = rx.try_recv() else { return };
         let auto = self.autotest.clone();
@@ -1413,7 +1451,11 @@ impl App {
                 self.list_note = format!("ROM list: {}, {} sets", l.note, l.list.games.len());
                 self.list_offline = l.offline;
                 self.newer = update::test_newer().or(l.newer);
+                let offline = l.offline;
                 self.set_list(l.list);
+                if auto.is_none() {
+                    self.find_new_sets(ctx, offline);
+                }
                 if auto.is_some() {
                     // (REBOX_ROMCOPY_AUTOTEST_ONLY=a,b: the "Copy checked" path)
                     let only = std::env::var("REBOX_ROMCOPY_AUTOTEST_ONLY")
@@ -1520,6 +1562,7 @@ impl App {
                 g.sort();
                 g
             },
+            only_new: self.only_new,
             sort: (self.cfg.sort_col.clone(), self.cfg.sort_desc),
         };
         if let Some((k, v)) = &self.items_cache {
@@ -1549,6 +1592,7 @@ impl App {
                     && self.sys.as_ref().is_none_or(|t| &r.tab == t)
                     && (hit(&r.name, &r.title) || hit(&r.maker, &r.board))
                     && self.genre_ok(r)
+                    && (!self.only_new || self.is_new(&r.name))
             })
             .map(|(i, _)| Item::Set(i))
             .collect();
@@ -2708,7 +2752,7 @@ impl App {
                     continue;
                 }
                 let on = self.shown.contains(&s);
-                let t = egui::RichText::new(format!("{} {n}", s.label())).color(status_color(s));
+                let t = egui::RichText::new(format!("{} ({n})", s.label())).color(status_color(s));
                 if ui.selectable_label(on, t).on_hover_text("Show / hide these sets").clicked() {
                     if on {
                         self.shown.remove(&s);
@@ -2721,6 +2765,17 @@ impl App {
                 && ui.small_button("all").on_hover_text("Show every status").clicked()
             {
                 self.shown = Status::ALL.into_iter().collect();
+            }
+            // The sets the latest release added: drawn in NEW, this chip shows only them.
+            if let (Some(n), Some(s)) = (&self.new_sets, &self.scan) {
+                let k = s.rows.iter().filter(|r| n.names.contains(&r.name)).count();
+                if k > 0 {
+                    let t = egui::RichText::new(format!("new in {} ({k})", n.added_in)).color(NEW);
+                    let tip = format!("Only the sets ReBOX {} added (their names in this color)", n.added_in);
+                    if ui.selectable_label(self.only_new, t).on_hover_text(tip).clicked() {
+                        self.only_new = !self.only_new;
+                    }
+                }
             }
         });
         // The genre drop-down.
@@ -2906,11 +2961,20 @@ impl App {
                                     toggles.push((r.name.clone(), on));
                                 }
                             });
+                            let new = self.is_new(&r.name);
                             row.col(|ui| {
-                                ui.label(&r.name);
+                                if new {
+                                    ui.colored_label(NEW, &r.name);
+                                } else {
+                                    ui.label(&r.name);
+                                }
                             });
                             row.col(|ui| {
-                                ui.label(&r.title);
+                                if new {
+                                    ui.colored_label(NEW, &r.title);
+                                } else {
+                                    ui.label(&r.title);
+                                }
                             });
                             row.col(|ui| {
                                 ui.label(&r.maker);
@@ -3200,6 +3264,10 @@ impl App {
         // (RBX_ROMCOPY_SHOT_NOCLONES=1: tick No clones after the scan, as in the Settings)
         if self.scan.is_some() && !self.cfg.no_clones && std::env::var_os("RBX_ROMCOPY_SHOT_NOCLONES").is_some() {
             self.cfg.no_clones = true;
+            return;
+        }
+        // (RBX_ROMCOPY_SHOT_NEW=1: wait for the new sets, then show only them)
+        if std::env::var_os("RBX_ROMCOPY_SHOT_NEW").is_some() && (self.new_rx.is_some() || self.scan.is_none()) {
             return;
         }
         let frame = self.frame;

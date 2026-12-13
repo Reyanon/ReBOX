@@ -312,3 +312,85 @@ impl RomList {
         v
     }
 }
+
+/// The sets a ReBOX release added: the latest list's sets missing from the
+/// newest older release whose list differs.
+pub struct NewSets {
+    /// The release that added them ("v1.1.5").
+    pub added_in: String,
+    pub names: std::collections::HashSet<String>,
+}
+
+#[derive(Deserialize)]
+struct NamesOnly {
+    games: Vec<NameOnly>,
+}
+#[derive(Deserialize)]
+struct NameOnly {
+    name: String,
+}
+
+fn names_of(path: &Path) -> Option<std::collections::HashSet<String>> {
+    let data = fs::read(path).ok()?;
+    let l: NamesOnly = serde_json::from_slice(&data).ok()?;
+    Some(l.games.into_iter().map(|g| g.name).collect())
+}
+
+/// Compares the list of `version` (its set names `cur`) with the older ReBOX
+/// releases' lists, newest first (each kept in the cache once downloaded; at
+/// most six looked at). Offline: the cached older lists only.
+pub fn new_sets(
+    version: &str,
+    cur: &std::collections::HashSet<String>,
+    offline: bool,
+) -> Option<NewSets> {
+    let mine = version_tuple(version);
+    let dir = cache_dir();
+    // (tag, download url) of the older releases, newest first
+    let mut older: Vec<(String, Option<String>)> = Vec::new();
+    let online = if offline { None } else { releases(&agent()).ok() };
+    if let Some(rels) = &online {
+        for r in rels {
+            if r.draft || r.prerelease || r.tag_name.starts_with("romcopy-") {
+                continue;
+            }
+            if let Some(a) = r.assets.iter().find(|a| a.name == ASSET) {
+                if version_tuple(&r.tag_name) < mine {
+                    older.push((r.tag_name.clone(), Some(a.browser_download_url.clone())));
+                }
+            }
+        }
+    } else if let Ok(rd) = fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if let Some(tag) = n.strip_prefix("romlist_").and_then(|t| t.strip_suffix(".json")) {
+                if tag.starts_with('v') && version_tuple(tag) < mine {
+                    older.push((tag.to_string(), None));
+                }
+            }
+        }
+    }
+    older.sort_by(|a, b| version_tuple(&b.0).cmp(&version_tuple(&a.0)));
+    let mut added_in = version.to_string();
+    for (tag, url) in older.into_iter().take(6) {
+        let path = dir.join(format!("romlist_{tag}.json"));
+        if !path.exists() {
+            let url = url?;
+            let r = agent().get(&url).call().ok()?;
+            let mut v = Vec::new();
+            std::io::Read::read_to_end(&mut r.into_reader(), &mut v).ok()?;
+            fs::create_dir_all(&dir).ok()?;
+            let tmp = dir.join(format!("romlist_{tag}.json.tmp"));
+            fs::write(&tmp, &v).ok()?;
+            names_of(&tmp)?;
+            fs::rename(&tmp, &path).ok()?;
+        }
+        let old = names_of(&path)?;
+        let names: std::collections::HashSet<String> = cur.difference(&old).cloned().collect();
+        if !names.is_empty() {
+            return Some(NewSets { added_in, names });
+        }
+        added_in = tag;
+    }
+    None
+}

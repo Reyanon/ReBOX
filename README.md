@@ -1075,7 +1075,8 @@ rebuilds the sets that are missing or incomplete.
 4. **Scan** (F5). On the left are the systems, the same tabs as in the Vita app (SNK, Psikyo, Taito ...); on the right
    the sets, with title, manufacturer, board, parent, files and status. Click a column header to sort. Click a system
    to show only its games; its box ticks all of them. The status buttons, the *Genre* dropdown and the search box
-   filter the table. *Rating* shows each game's half stars from bestgames.ini (click the stars in the details to give
+   filter the table. The games the latest ReBOX release added are in purple; the *new in vX.Y.Z* button shows only
+   them (found by comparing its ROM list with the older releases' lists). *Rating* shows each game's half stars from bestgames.ini (click the stars in the details to give
    your own; each copy writes the ratings to `data/rebox/ratings.txt`, where the Vita app reads them); *Art* shows S,
    B and M for the snap, box art and marquee: bright on the card, dim to fetch.
 5. **Pick what to copy.** Tick systems or single sets; the bar at the bottom shows how many are ticked and their size.
