@@ -14,7 +14,7 @@
   <a href="https://ko-fi.com/reyanon"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </div>
 
-Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/tag/romcopy-v1.1.0">ROM copy tool</a>
+Quick Link: <a href="https://reyanon.github.io/ReBOX/editor/">Theme editor</a> · <a href="https://github.com/Reyanon/ReBOX/releases/tag/romcopy-v1.2.3">ROM copy tool</a>
   
 ---
 
@@ -1028,10 +1028,10 @@ rebuilds the sets that are missing or incomplete.
 
 | System | File |
 |---|---|
-| Windows x64 | [rebox-romcopy-v1.1.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-windows-x64.zip) |
-| macOS (Apple silicon) | [rebox-romcopy-v1.1.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-arm64.tar.gz) |
-| macOS (Intel) | [rebox-romcopy-v1.1.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-x64.tar.gz) |
-| Linux x64 | [rebox-romcopy-v1.1.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-linux-x64.tar.gz) |
+| Windows x64 | [rebox-romcopy-v1.2.3-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-windows-x64.zip) |
+| macOS (Apple silicon) | [rebox-romcopy-v1.2.3-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-macos-arm64.tar.gz) |
+| macOS (Intel) | [rebox-romcopy-v1.2.3-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-macos-x64.tar.gz) |
+| Linux x64 | [rebox-romcopy-v1.2.3-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-linux-x64.tar.gz) |
 
 - **Windows**: unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time,
   Windows may warn about an unknown publisher: click *More info*, then *Run anyway*.

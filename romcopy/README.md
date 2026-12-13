@@ -24,10 +24,10 @@ snaps, box art and marquees for the games you copy.
 
 | System | File |
 |---|---|
-| Windows x64 | [rebox-romcopy-v1.1.0-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-windows-x64.zip) |
-| macOS (Apple silicon) | [rebox-romcopy-v1.1.0-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-arm64.tar.gz) |
-| macOS (Intel) | [rebox-romcopy-v1.1.0-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-macos-x64.tar.gz) |
-| Linux x64 | [rebox-romcopy-v1.1.0-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.1.0/rebox-romcopy-v1.1.0-linux-x64.tar.gz) |
+| Windows x64 | [rebox-romcopy-v1.2.3-windows-x64.zip](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-windows-x64.zip) |
+| macOS (Apple silicon) | [rebox-romcopy-v1.2.3-macos-arm64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-macos-arm64.tar.gz) |
+| macOS (Intel) | [rebox-romcopy-v1.2.3-macos-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-macos-x64.tar.gz) |
+| Linux x64 | [rebox-romcopy-v1.2.3-linux-x64.tar.gz](https://github.com/Reyanon/ReBOX/releases/download/romcopy-v1.2.3/rebox-romcopy-v1.2.3-linux-x64.tar.gz) |
 
 - **Windows**: unzip it anywhere and run `rebox-romcopy.exe`. No installer or runtime is needed. The first time,
   Windows may warn about an unknown publisher: click *More info*, then *Run anyway*.
