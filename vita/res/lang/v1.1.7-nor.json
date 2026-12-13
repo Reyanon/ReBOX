@@ -1,0 +1,8 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Ikke nok minne: spillet går kanskje ikke jevnt (0x%08x). Start ReBOX på nytt"
+ }
+}

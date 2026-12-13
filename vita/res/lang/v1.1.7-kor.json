@@ -1,0 +1,8 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "메모리가 부족하여 게임이 원활하지 않습니다(0x%08x). ReBOX를 다시 시작하세요"
+ }
+}

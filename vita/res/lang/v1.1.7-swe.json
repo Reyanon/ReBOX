@@ -1,0 +1,8 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Inte tillräckligt med minne: spelet kanske inte går smidigt (0x%08x). Starta om ReBOX"
+ }
+}

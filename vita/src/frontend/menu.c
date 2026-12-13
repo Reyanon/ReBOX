@@ -5905,6 +5905,7 @@ void rbx_loading_done(void)
 static uint64_t s_osd_until;
 static int s_osd_on;
 
+static void osd_draw(const char *msg, uint64_t us);
 void rbx_osd_show(const char *fmt, ...)
 {
 	char msg[128];
@@ -5912,18 +5913,35 @@ void rbx_osd_show(const char *fmt, ...)
 	va_start(ap, fmt);
 	vsnprintf(msg, sizeof(msg), fmt, ap);
 	va_end(ap);
+	osd_draw(msg, 2000000);
+}
+// the same notice held for seconds
+void rbx_osd_show_for(int seconds, const char *fmt, ...)
+{
+	char msg[160];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(msg, sizeof(msg), fmt, ap);
+	va_end(ap);
+	osd_draw(msg, (uint64_t)seconds * 1000000);
+}
+static void osd_draw(const char *msg, uint64_t us)
+{
 	RBX_LOG("notice: %s", msg);
 	ensure_canvases();
 	UiCanvas *c = s_osd_cv;
-	const int w = ui_text_width(1.0f, msg) + 40, h = 36;
+	// (a line wider than the screen drawn smaller)
+	const int tw = ui_text_width(1.0f, msg), room = SCREEN_W - 40 - 40;
+	const float sc = tw > room ? (float)room / tw : 1.0f;
+	const int w = (int)(tw * sc) + 40, h = 36;
 	const int x = (SCREEN_W - w) / 2;
 	ui_clear(c);
 	ui_rect(c, x, 0, w, h, UI_RGBA(0x00, 0x00, 0x00, 0xC8));
 	ui_rect(c, x, 0, w, 2, COL_SEL);
-	ui_text(c, x + 20, 26, COL_TEXT, 1.0f, msg);
+	ui_text(c, x + 20, 26, COL_TEXT, sc, msg);
 	ui_canvas_move(c, 0, SCREEN_H - h - 16);
 	ui_commit(c);
-	s_osd_until = rbx_time_us() + 2000000;
+	s_osd_until = rbx_time_us() + us;
 	s_osd_on = 1;
 }
 

@@ -1,0 +1,8 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Memoria insuficiente: el juego puede no ir fluido (0x%08x). Reinicia ReBOX"
+ }
+}

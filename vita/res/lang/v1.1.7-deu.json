@@ -1,0 +1,8 @@
+{
+ "code": "deu",
+ "name": "Deutsch",
+ "english": "German",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Nicht genug Speicher: das Spiel läuft eventuell nicht flüssig (0x%08x). ReBOX neu starten"
+ }
+}

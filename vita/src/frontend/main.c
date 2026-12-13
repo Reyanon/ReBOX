@@ -219,14 +219,25 @@ static void core_wait(void)
 static SceUID s_jit_block = -1;
 static void *s_jit_base;
 static unsigned s_jit_size;
+static unsigned s_jit_err;   // the last refusal's error code
+static int s_jit_failed;     // a request refused since the game started (the game runs its interpreters: a notice)
 static void *jit_alloc(unsigned size)
 {
 	size = (size + 0xfffff) & ~0xfffffu;
+#ifdef RBX_ENABLE_LOG
+	if (getenv("RBX_JIT_REFUSE")) {   // (tests: every request refused, the notice)
+		__atomic_store_n(&s_jit_err, 0x80020000u, __ATOMIC_RELEASE);
+		__atomic_store_n(&s_jit_failed, 1, __ATOMIC_RELEASE);
+		return NULL;
+	}
+#endif
 	if (s_jit_block >= 0)
 		return size <= s_jit_size ? s_jit_base : NULL;
 	SceUID b = sceKernelAllocMemBlockForVM("rbx_jit", size);
 	if (b < 0 || sceKernelGetMemBlockBase(b, &s_jit_base) < 0) {
 		RBX_LOG("jit: no executable memory (0x%08x)", (unsigned)b);
+		__atomic_store_n(&s_jit_err, b < 0 ? (unsigned)b : 1u, __ATOMIC_RELEASE);
+		__atomic_store_n(&s_jit_failed, 1, __ATOMIC_RELEASE);
 		return NULL;
 	}
 	s_jit_block = b;
@@ -699,6 +710,7 @@ static int run_game(const rbx_game_found *game)
 		.render_threaded = 1, // drawing on CPU2 (video.c render thread)
 	};
 	const uint64_t t_load = rbx_time_us();
+	__atomic_store_n(&s_jit_failed, 0, __ATOMIC_RELEASE);   // (only this game's refusals shown)
 	if (core_init_shown(&cfg) != 0) {
 		RBX_LOG("core: %s init failed: %s", set, rbx_core_error());
 		snprintf(s_notice, sizeof(s_notice), T("%s did not start\n%s"), set, rbx_core_error());
@@ -1155,6 +1167,8 @@ static int run_game(const rbx_game_found *game)
 		rbx_threads_tick();
 		rbx_medal_tick();
 		rbx_menu_shot_poll();
+		if (__atomic_exchange_n(&s_jit_failed, 0, __ATOMIC_ACQ_REL))
+			rbx_osd_show_for(10, T("Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX"), s_jit_err);
 		rbx_osd_tick();
 		rbx_prof_set(RBX_PA_FRONT);
 #ifdef RBX_ENABLE_LOG
@@ -1253,6 +1267,10 @@ int main(int argc, char *argv[])
 				fm.size_cdram >> 10, fm.size_phycont >> 10, _newlib_heap_size_user >> 10);
 	}
 #endif
+	// the executable memory taken first, before the list and the games use the memory (issue #50: taken at the first
+	// recompiling game, it failed after the memory had run low, and the game ran on its interpreter at a fifth of the speed)
+	if (!jit_alloc(16u << 20))
+		RBX_LOG("start: no executable memory (0x%08x)", s_jit_err);
 	rbx_testfiles_start();   // (log builds: the test files looked for off the frame loop, ADR-161)
 	rbx_threads_pin_main();
 	s_main_tid = sceKernelGetThreadId();

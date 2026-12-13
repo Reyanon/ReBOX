@@ -1,0 +1,8 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "メモリが不足しているため、ゲームが滑らかに動きません（0x%08x）。ReBOXを再起動してください"
+ }
+}

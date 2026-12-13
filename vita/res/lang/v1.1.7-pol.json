@@ -1,0 +1,8 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Za mało pamięci: gra może nie działać płynnie (0x%08x). Uruchom ReBOX ponownie"
+ }
+}

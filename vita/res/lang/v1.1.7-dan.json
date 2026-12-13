@@ -1,0 +1,8 @@
+{
+ "code": "dan",
+ "name": "Dansk",
+ "english": "Danish",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Ikke nok hukommelse: spillet kører muligvis ikke jævnt (0x%08x). Genstart ReBOX"
+ }
+}

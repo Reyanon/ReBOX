@@ -1,0 +1,8 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Muisti ei riitä: peli ei ehkä toimi sujuvasti (0x%08x). Käynnistä ReBOX uudelleen"
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Not enough memory: the game may not run smoothly (0x%08x). Restart ReBOX": "Onvoldoende geheugen: het spel loopt mogelijk niet soepel (0x%08x). Start ReBOX opnieuw"
+ }
+}

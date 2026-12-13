@@ -59,6 +59,7 @@ void rbx_menu_states_changed(void); // a state was saved: read the slots again
 
 // Status message at bottom center (~2s). Shown on top even while the menu is open
 void rbx_osd_show(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void rbx_osd_show_for(int seconds, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void rbx_osd_tick(void); // every frame (hides it after 2 s)
 
 // FPS box in the game picture's top-right corner (when the setting is on): once per presented game frame
