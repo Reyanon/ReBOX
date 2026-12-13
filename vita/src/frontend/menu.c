@@ -1527,7 +1527,17 @@ static int s_cpu3_hooked;   // (rbx_kctrl_cpu3: the kernel helper's CPU3 unlock 
 static int s_ps_locked;     // the system's PS button handling locked by the app
 static unsigned s_ps_one, s_ps_two; // helper counts already acted on (single, double presses)
 static uint64_t s_ps_home_t; // when a double press sent the app home (lock taken again a while later)
+static volatile int s_ps_mx;     // (ps_lock from the frame loop and from the watch thread)
+static volatile uint64_t s_ps_beat; // the frame loop's last ps_poll
+static void ps_lock_do(int on);
 static void ps_lock(int on)
+{
+	while (__atomic_exchange_n(&s_ps_mx, 1, __ATOMIC_ACQUIRE))
+		sceKernelDelayThread(100);
+	ps_lock_do(on);
+	__atomic_store_n(&s_ps_mx, 0, __ATOMIC_RELEASE);
+}
+static void ps_lock_do(int on)
 {
 	if (s_kctrl < 0 || on == s_ps_locked)
 		return;
@@ -1583,6 +1593,40 @@ void rbx_kctrl_cpu3_undo(void)
 	s_cpu3_hooked = 0;
 	RBX_LOG("cpu3: unlock released (CPU3 still closed after it)");
 }
+// The home screen also when the frame loop does not run (a game stopped at a black screen, a load that does not end):
+// a double PS press goes home from this thread, and so does a single one once the frame loop has not looked at the
+// button for 2 s
+static int ps_watch(SceSize args, void *argp)
+{
+	(void)args; (void)argp;
+	unsigned one0 = 0, two0 = 0;
+	int seen = 0;
+	for (;;) {
+		sceKernelDelayThread(30000);
+		if (!__atomic_load_n(&s_ps_locked, __ATOMIC_ACQUIRE)) {
+			seen = 0;   // (presses made while unlocked are not acted on)
+			continue;
+		}
+		const unsigned st = reiKCtrlPsState(), one = st & 0x7FFF, two = (st >> 15) & 0x7FFF;
+		if (!seen) {
+			one0 = one;
+			two0 = two;
+			seen = 1;
+			continue;
+		}
+		const int stale = rbx_time_us() - s_ps_beat > 2000000;
+		if (two != two0 || (stale && one != one0 && !(st & (1u << 30)))) {
+			RBX_LOG("menu: PS %s, home", two != two0 ? "double press" : "press with the frame loop stopped");
+			s_ps_home_t = rbx_time_us();   // (first: the frame loop takes the lock again only 1.5 s after it)
+			ps_lock(0);
+			reiKCtrlGoHome();
+			seen = 0;
+			continue;
+		}
+		one0 = one;
+	}
+	return 0;
+}
 // Load the kernel helper at start (module/rbx_kctrl.skprx in the VPK). Its syscall is linked into this app only if the module was loaded before the app
 // started (a call right after a first load crashed on the device), so a first load since boot restarts the app once
 // (argument "kctrl"); the module then stays loaded until the Vita reboots
@@ -1599,6 +1643,11 @@ void rbx_kctrl_init(int restarted)
 	if (s_kctrl > 0) {
 		sceShellUtilInitEvents(0);
 		ps_lock(1);
+		s_ps_beat = rbx_time_us();
+		const SceUID t = sceKernelCreateThread("rbx_pswatch", ps_watch, 0x10000100 - 10, 0x2000, 0,
+		                                     SCE_KERNEL_CPU_MASK_USER_ALL, NULL);   // (any core: the stopped thread may hold one)
+		if (t >= 0)
+			sceKernelStartThread(t, 0, NULL);
 	}
 }
 int rbx_kctrl_ready(void) { return s_kctrl > 0; } // (the update installs through it)
@@ -1609,19 +1658,17 @@ static int ps_poll(void)
 {
 	if (s_kctrl < 0)
 		return 0;
+	s_ps_beat = rbx_time_us();
 	if (!s_ps_locked) {
 		if (rbx_time_us() - s_ps_home_t > 1500000)
 			ps_lock(1); // (back from the home screen)
 		return 0;
 	}
 	const unsigned st = reiKCtrlPsState(), one = st & 0x7FFF, two = (st >> 15) & 0x7FFF;
-	if (two != s_ps_two) {
+	if (two != s_ps_two) {   // (a double press: home from ps_watch)
 		s_ps_two = two;
 		s_ps_one = one;
 		s_ps_pending = 0;
-		ps_lock(0);
-		reiKCtrlGoHome();
-		s_ps_home_t = rbx_time_us();
 		return 0;
 	}
 	if (one != s_ps_one) {

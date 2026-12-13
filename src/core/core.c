@@ -731,12 +731,20 @@ void *rbx_jit_alloc(unsigned size)
 	while (__atomic_exchange_n(&lock, 1, __ATOMIC_ACQUIRE))
 		;
 	void *r = NULL;
-	if (!base && !none) {
-		base = s_cfg.jit_alloc ? (uint8_t *)s_cfg.jit_alloc(RBX_JIT_BLOCK) : NULL;
+	static unsigned cap;
+	size = (size + 63) & ~63u;
+	if (!base && !none && s_cfg.jit_alloc) {
+		base = (uint8_t *)s_cfg.jit_alloc(RBX_JIT_BLOCK);
+		cap = RBX_JIT_BLOCK;
+		if (!base && size < RBX_JIT_BLOCK) {
+			// (a Vita without the enlarged memory mode has too little left for the whole block: this part alone, in
+			// 1 MB units; the later parts of this game that do not fit run their interpreters)
+			cap = (size + 0xfffff) & ~0xfffffu;
+			base = (uint8_t *)s_cfg.jit_alloc(cap);
+		}
 		none = !base;
 	}
-	size = (size + 63) & ~63u;
-	if (base && size <= RBX_JIT_BLOCK - used) {
+	if (base && size <= cap - used) {
 		used += size;
 		r = base + used - size;
 	}

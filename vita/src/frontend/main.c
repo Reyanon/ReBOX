@@ -231,8 +231,25 @@ static void *jit_alloc(unsigned size)
 		return NULL;
 	}
 #endif
-	if (s_jit_block >= 0)
-		return size <= s_jit_size ? s_jit_base : NULL;
+	if (s_jit_block >= 0) {
+		if (size <= s_jit_size) {
+			__atomic_store_n(&s_jit_failed, 0, __ATOMIC_RELEASE);   // (the core's smaller second try)
+			return s_jit_base;
+		}
+		__atomic_store_n(&s_jit_failed, 1, __ATOMIC_RELEASE);   // (a smaller block held from an earlier game)
+		return NULL;
+	}
+	{   // (one try per run: a refused block is not given later, even a smaller one; so not tried when the memory left
+		// after it would be under the reserve the games need, and the core's smaller second try still has its chance)
+		SceKernelFreeMemorySizeInfo fm;
+		fm.size = sizeof(fm);
+		if (sceKernelGetFreeMemorySize(&fm) >= 0 && fm.size_user < size + BIG_RESERVE) {
+			RBX_LOG("jit: %u KB not taken, free user %u KB", size >> 10, fm.size_user >> 10);
+			__atomic_store_n(&s_jit_err, 0x80024302u, __ATOMIC_RELEASE);
+			__atomic_store_n(&s_jit_failed, 1, __ATOMIC_RELEASE);
+			return NULL;
+		}
+	}
 	SceUID b = sceKernelAllocMemBlockForVM("rbx_jit", size);
 	if (b < 0 || sceKernelGetMemBlockBase(b, &s_jit_base) < 0) {
 		RBX_LOG("jit: no executable memory (0x%08x)", (unsigned)b);
@@ -242,6 +259,7 @@ static void *jit_alloc(unsigned size)
 	}
 	s_jit_block = b;
 	s_jit_size = size;
+	__atomic_store_n(&s_jit_failed, 0, __ATOMIC_RELEASE);   // (the core's smaller second try)
 	return s_jit_base;
 }
 // (ReST-V ADR-043: the VM domain opened once by a thread and left open; only the written bytes synced. Each thread
@@ -1268,9 +1286,30 @@ int main(int argc, char *argv[])
 	}
 #endif
 	// the executable memory taken first, before the list and the games use the memory (issue #50: taken at the first
-	// recompiling game, it failed after the memory had run low, and the game ran on its interpreter at a fifth of the speed)
-	if (!jit_alloc(16u << 20))
-		RBX_LOG("start: no executable memory (0x%08x)", s_jit_err);
+	// recompiling game, it failed after the memory had run low, and the game ran on its interpreter at a fifth of the speed).
+	// Only with the enlarged memory mode's room: without it (about 109 MB less) the 16 MB held from the start left the
+	// other games too little and they stopped at a black screen; there it is taken by the first game that asks, as before
+	{
+#ifdef RBX_ENABLE_LOG
+		{   // (tests: RBX_DATA_DIR "memeat" = MB of main memory held from here, a Vita without the enlarged mode)
+			FILE *mf = fopen(RBX_DATA_DIR "memeat", "r");
+			int mb = 0;
+			if (mf && fscanf(mf, "%d", &mb) == 1 && mb > 0) {
+				const SceUID e = sceKernelAllocMemBlock("rbx_memeat", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, (unsigned)mb << 20, NULL);
+				RBX_LOG("start: memeat %d MB (0x%08x)", mb, (unsigned)e);
+			}
+			if (mf)
+				fclose(mf);
+		}
+#endif
+		SceKernelFreeMemorySizeInfo fm;
+		fm.size = sizeof(fm);
+		const int room = sceKernelGetFreeMemorySize(&fm) >= 0 && fm.size_user >= (80u << 20);
+		if (!room)
+			RBX_LOG("start: free user %u KB, the executable memory left to the games that ask", fm.size_user >> 10);
+		else if (!jit_alloc(16u << 20))
+			RBX_LOG("start: no executable memory (0x%08x)", s_jit_err);
+	}
 	rbx_testfiles_start();   // (log builds: the test files looked for off the frame loop, ADR-161)
 	rbx_threads_pin_main();
 	s_main_tid = sceKernelGetThreadId();
