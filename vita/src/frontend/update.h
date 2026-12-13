@@ -24,6 +24,9 @@ const char *rbx_http_download(const char *url, const char *path, const char *mag
                               void (*progress)(const char *stage, int percent));
 // GET url (https, redirects followed) into memory: *out malloc'd and NUL-ended (free it), *len its size; 1 when done
 int rbx_http_fetch(const char *url, char **out, size_t *len, long timeout_s);
+// 1 when the app started without the enlarged memory mode (set in main before the check starts): an install made from
+// an older VPK. Only a VPK install changes it, so the list asks for one and the in-app update stays off
+extern int rbx_mem_reinstall;
 // called just before the install exits the app (the PS button back to the system)
 extern void (*rbx_update_before_exit)(void);
 

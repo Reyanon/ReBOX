@@ -219,6 +219,7 @@ static void core_wait(void)
 static SceUID s_jit_block = -1;
 static void *s_jit_base;
 static unsigned s_jit_size;
+int rbx_mem_reinstall;       // the app started without the enlarged memory mode (update.h)
 static unsigned s_jit_err;   // the last refusal's error code
 static int s_jit_failed;     // a request refused since the game started (the game runs its interpreters: a notice)
 static void *jit_alloc(unsigned size)
@@ -1304,7 +1305,13 @@ int main(int argc, char *argv[])
 #endif
 		SceKernelFreeMemorySizeInfo fm;
 		fm.size = sizeof(fm);
-		const int room = sceKernelGetFreeMemorySize(&fm) >= 0 && fm.size_user >= (80u << 20);
+		const int got = sceKernelGetFreeMemorySize(&fm) >= 0;
+		const int room = got && fm.size_user >= (80u << 20);
+		// the enlarged memory mode is fixed when the VPK is installed; an older install updated in the app keeps the
+		// normal budget (about 24 MB free here instead of about 136 MB): the list asks for a reinstall, no update
+		rbx_mem_reinstall = got && fm.size_user < (64u << 20);
+		if (rbx_mem_reinstall)
+			RBX_LOG("start: free user %u KB, the enlarged memory mode missing: reinstall asked", fm.size_user >> 10);
 		if (!room)
 			RBX_LOG("start: free user %u KB, the executable memory left to the games that ask", fm.size_user >> 10);
 		else if (!jit_alloc(16u << 20))

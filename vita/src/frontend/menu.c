@@ -392,6 +392,57 @@ static void window_box(UiCanvas *c, int x, int y, int w, int h, uint32_t edge, u
 	rrect_outline(c, x - 1, y - 1, w + 2, h + 2, 7, 1, edge);
 	rrect(c, x, y, w, h, 6, fill);
 }
+// s drawn in lines of at most w pixels (broken at the last space, or anywhere for text without spaces), '\n' a new
+// line; returns the y under the last line
+static int wrap_text(UiCanvas *c, int x, int y, int w, int lh, uint32_t col, float sc, const char *s)
+{
+	char line[256];
+	while (*s) {
+		int n = 0, sp = -1;
+		const char *p = s;
+		while (*p && *p != '\n') {
+			const unsigned char ch = (unsigned char)*p;
+			const int cl = ch >= 0xF0 ? 4 : ch >= 0xE0 ? 3 : ch >= 0xC0 ? 2 : 1;
+			if (n + cl >= (int)sizeof(line))
+				break;
+			memcpy(line + n, p, (size_t)cl);
+			line[n + cl] = 0;
+			if (n > 0 && ui_text_width(sc, line) > w)
+				break;
+			if (*p == ' ')
+				sp = n;
+			n += cl;
+			p += cl;
+		}
+		if (*p && *p != '\n' && sp > 0) {
+			n = sp;
+			p = s + sp + 1;
+		}
+		line[n] = 0;
+		ui_text(c, x, y, col, sc, line);
+		y += lh;
+		s = *p == '\n' ? p + 1 : p;
+	}
+	return y;
+}
+// the reinstall window over the list (the enlarged memory mode missing, update.h): red title band, the steps, and
+// "Press any button" once it can close (ready)
+static void memwarn_draw(UiCanvas *c, int ready)
+{
+	const uint32_t red = UI_RGBA(0xE0, 0x30, 0x30, 0xFF);
+	const int mw = 880, mh = 330, mx = (SCREEN_W - mw) / 2, my = (SCREEN_H - mh) / 2;
+	ui_rect(c, 0, 0, SCREEN_W, SCREEN_H, COL_BG);
+	window_box(c, mx, my, mw, mh, red, COL_PANEL);
+	rrect_outline(c, mx - 4, my - 4, mw + 8, mh + 8, 10, 3, red);
+	rrect(c, mx, my, mw, 64, 6, red);
+	ui_text_clip(c, mx + 28, my + 44, COL_TEXT, 1.25f, T("Reinstall ReBOX"), mx + 28, mx + mw - 20);
+	int y = wrap_text(c, mx + 28, my + 108, mw - 56, 32, COL_WARN, 0.9f,
+		T("ReBOX started without its full memory: some games run slowly."));
+	wrap_text(c, mx + 28, y + 10, mw - 56, 32, COL_TEXT, 0.85f,
+		T("Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then."));
+	if (ready)
+		ui_text(c, mx + 28, my + mh - 22, COL_DIM, 0.8f, T("Press any button"));
+}
 // the menu background: one colour per row (vertical gradient; the list also gets its header and footer bands). Filled
 // row by row: copying a whole-screen image took 8 ms on the device
 static uint32_t blend_px(uint32_t d, uint32_t c)
@@ -8566,6 +8617,14 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 	char msg[256] = { 0 };
 	if (notice)
 		snprintf(msg, sizeof(msg), "%s", notice);
+	// the reinstall window (the enlarged memory mode missing, update.h): once per run, over the list in msg's place
+	// (msg holds a mark so everything that waits for a notice waits for it too); closes after 1.5 s at the earliest
+	static int memwarn_done;
+	int memwarn = 0, memwarn_t = 0;
+	if (rbx_mem_reinstall && !memwarn_done && !msg[0]) {
+		memwarn = memwarn_done = 1;
+		snprintf(msg, sizeof(msg), "!");
+	}
 	uint32_t prev = 0xffffffffu; // ignore until released once, so the press that launched the app does not pick right away
 	int pend_refresh = 0;   // (Refresh: the scan after the list is shown again)
 #ifdef RBX_ENABLE_LOG
@@ -8758,6 +8817,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		if (pad.rx > 128 + 64) b |= RBX_LT_K_RS_RIGHT;
 		if (!s_list_mode && ps_poll() && !upd) { // the PS button opens the options here too (rbx_menu_update closes them)
 			msg[0] = 0;
+			memwarn = 0;
 			rbx_settings_use_global();
 			s_list_mode = 1;
 			list_options_open();
@@ -9254,8 +9314,13 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				dirty = 1;
 			}
 		} else if (msg[0]) { // notice box: any button closes it
-			if (pressed & (ok | back | SCE_CTRL_START | SCE_CTRL_TRIANGLE))
+			if (memwarn && memwarn_t < 90) {   // (the reinstall window: read first)
+				if (++memwarn_t == 90)
+					dirty = 1;   // (its "Press any button" appears)
+			} else if (pressed & (ok | back | SCE_CTRL_START | SCE_CTRL_TRIANGLE)) {
 				msg[0] = 0;
+				memwarn = 0;
+			}
 		} else {
 			if (pressed) {
 				drag = s_sys_drag = 0;   // (the buttons take the lists back from a touch scroll)
@@ -9872,7 +9937,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						gear(c, (float)GEAR_CX, (float)GEAR_CY, (float)GEAR_R - 2, COL_TEXT);
 					}
 				}
-				if (msg[0]) { // notice box (over the list)
+				if (msg[0] && memwarn)
+					memwarn_draw(c, memwarn_t >= 90);
+				else if (msg[0]) { // notice box (over the list)
 					const int mw = 760, mh = 150, mx = (SCREEN_W - mw) / 2, my = (SCREEN_H - mh) / 2;
 					window_box(c, mx, my, mw, mh, COL_EDGE, COL_PANEL);
 					char line[256];
@@ -9883,7 +9950,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 					ui_text_clip(c, mx + 24, my + 44, COL_WARN, 1.0f, line, mx + 24, mx + mw - 16);
 					if (nl)
 						ui_text_clip(c, mx + 24, my + 84, COL_TEXT, 0.9f, nl + 1, mx + 24, mx + mw - 16);
-					ui_text(c, mx + 24, my + mh - 20, COL_DIM, 0.8f, "Press any button");
+					ui_text(c, mx + 24, my + mh - 20, COL_DIM, 0.8f, T("Press any button"));
 				}
 				if (upd == 2) {
 					ui_rect(c, 0, 0, SCREEN_W, SCREEN_H, COL_BG);   // (the list dimmed under it, as the options do: user 12-03)

@@ -1,0 +1,10 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Reinstall ReBOX": "Reinstala ReBOX",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOX se inició sin toda su memoria: algunos juegos van lentos.",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "Instala el VPK más reciente con VitaShell encima de este y reinicia la Vita. Los ajustes, partidas y ROM se conservan. Las actualizaciones dentro de ReBOX están desactivadas hasta entonces."
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Reinstall ReBOX": "Installer ReBOX på nytt",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOX startet uten alt minnet sitt: noen spill går tregt.",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "Installer den nyeste VPK-en med VitaShell over denne, og start deretter Vita på nytt. Innstillinger, lagringer og ROM-er beholdes. Oppdateringer i ReBOX er av til da."
+ }
+}

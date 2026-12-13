@@ -1,0 +1,10 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Reinstall ReBOX": "ReBOXを再インストールしてください",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOXが本来のメモリなしで起動しました。一部のゲームが遅くなります。",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "最新のVPKをVitaShellでこの上にインストールし、Vitaを再起動してください。設定・セーブ・ROMはそのまま残ります。それまでReBOX内のアップデートは無効です。"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Reinstall ReBOX": "Asenna ReBOX uudelleen",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOX käynnistyi ilman koko muistiaan: osa peleistä toimii hitaasti.",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "Asenna uusin VPK VitaShellillä tämän päälle ja käynnistä Vita sitten uudelleen. Asetukset, tallennukset ja ROMit säilyvät. ReBOXin sisäiset päivitykset ovat pois päältä siihen asti."
+ }
+}

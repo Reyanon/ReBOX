@@ -1,0 +1,10 @@
+{
+ "code": "nld",
+ "name": "Nederlands",
+ "english": "Dutch",
+ "strings": {
+  "Reinstall ReBOX": "Installeer ReBOX opnieuw",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOX is gestart zonder al zijn geheugen: sommige spellen lopen traag.",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "Installeer de nieuwste VPK met VitaShell over deze heen en start de Vita daarna opnieuw. Instellingen, saves en ROM's blijven bewaard. Updates in ReBOX staan tot dan uit."
+ }
+}

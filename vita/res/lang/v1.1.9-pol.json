@@ -1,0 +1,10 @@
+{
+ "code": "pol",
+ "name": "Polski",
+ "english": "Polish",
+ "strings": {
+  "Reinstall ReBOX": "Zainstaluj ReBOX ponownie",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOX uruchomił się bez pełnej pamięci: niektóre gry działają wolno.",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "Zainstaluj najnowszy VPK przez VitaShell na tę wersję, a potem uruchom Vitę ponownie. Ustawienia, zapisy i ROM-y zostaną. Do tego czasu aktualizacje w ReBOX są wyłączone."
+ }
+}

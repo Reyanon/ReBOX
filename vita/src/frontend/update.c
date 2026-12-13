@@ -468,6 +468,10 @@ void rbx_update_check_start(void)
 	}
 	if (sceIoGetstat(UPD_DIR, &st) >= 0)
 		rmtree(UPD_DIR); // (an install done or given up)
+	if (rbx_mem_reinstall) {
+		RBX_LOG("update: no check (the VPK must be installed again)");
+		return;
+	}
 	const int test = sceIoGetstat(DATA_DIR "/updtest", &st) >= 0;
 	if ((!test && sceIoGetstat(DATA_DIR "/rbx_game", &st) >= 0) || sceIoGetstat(DATA_DIR "/noupdate", &st) >= 0)
 		return; // (the dev loop's autostart, except a test; ux0:data/rebox/noupdate turns the check off)
@@ -701,6 +705,8 @@ const char *rbx_http_download(const char *url, const char *path, const char *mag
 const char *rbx_update_install(void (*progress)(const char *stage, int percent))
 {
 	SceIoStat st;
+	if (rbx_mem_reinstall)
+		return "Install the VPK with VitaShell";
 	if (!rbx_kctrl_ready())
 		return "The kernel helper is not loaded: install the VPK by hand";
 	rmtree(UPD_DIR);

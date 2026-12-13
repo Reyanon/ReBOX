@@ -1,0 +1,10 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Reinstall ReBOX": "ReBOX를 다시 설치하세요",
+  "ReBOX started without its full memory: some games run slowly.": "ReBOX가 전체 메모리를 받지 못하고 시작했습니다. 일부 게임이 느리게 돌아갑니다.",
+  "Install the latest VPK with VitaShell over this one, then restart the Vita. Settings, saves and ROMs are kept. Updates inside ReBOX are off until then.": "최신 VPK를 VitaShell로 지금 ReBOX 위에 설치한 뒤 Vita를 다시 시작하세요. 설정·세이브·롬은 그대로 남습니다. 그때까지 ReBOX 안의 업데이트는 꺼집니다."
+ }
+}
