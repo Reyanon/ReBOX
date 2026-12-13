@@ -1,0 +1,20 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Rear touch": "Takakosketus",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "Takakosketuslevyn alueet painavat niille annettuja näppäimiä (Muokkaa kosketusasettelua, SELECT: takana)",
+  "REAR TOUCH   (%d area%s)": "TAKAKOSKETUS   (%d alue%s)",
+  "Rear": "Takana",
+  "Front": "Edessä",
+  ": key of the selected one   SELECT: front / rear   START: done": ": valitun näppäin   SELECT: edessä / takana   START: valmis",
+  "Test": "Testi",
+  "Touch the rear pad": "Kosketa takapaneelia",
+  "No area here": "Ei aluetta tässä",
+  "Pressed:": "Painettu:",
+  "Test: the touched areas light up and their keys show": "Testi: kosketetut alueet syttyvät ja niiden näppäimet näkyvät",
+  "Test or any button: back to editing   SELECT: front": "Testi tai mikä tahansa painike: takaisin muokkaukseen   SELECT: edessä",
+  "Combo keys (2 or more)": "Yhdistelmänäppäimet (2 tai useampi)"
+ }
+}

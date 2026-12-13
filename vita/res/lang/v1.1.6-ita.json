@@ -1,0 +1,20 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Rear touch": "Touch posteriore",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "Le aree del touchpad posteriore premono i loro tasti (Modifica layout touch, SELECT: posteriore)",
+  "REAR TOUCH   (%d area%s)": "TOUCH POSTERIORE   (%d area%s)",
+  "Rear": "Posteriore",
+  "Front": "Anteriore",
+  ": key of the selected one   SELECT: front / rear   START: done": ": tasto di quello scelto   SELECT: anteriore / posteriore   START: fine",
+  "Test": "Test",
+  "Touch the rear pad": "Tocca il pannello posteriore",
+  "No area here": "Nessuna area qui",
+  "Pressed:": "Premuto:",
+  "Test: the touched areas light up and their keys show": "Test: le aree toccate si illuminano e mostrano i loro tasti",
+  "Test or any button: back to editing   SELECT: front": "Test o un tasto qualsiasi: torna alla modifica   SELECT: anteriore",
+  "Combo keys (2 or more)": "Tasti combo (2 o più)"
+ }
+}

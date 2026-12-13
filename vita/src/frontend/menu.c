@@ -708,7 +708,10 @@ enum { CK_ACT, CK_TURBO_KEY, CK_TURBO_BTN, CK_TURBO_SPEED, CK_TURBO, CK_STICK, C
 	CK_TOUCH, CK_T_ON, CK_T_SHOW, CK_T_EDIT, CK_T_CLEAR, CK_PORT1, CK_PORT2, CK_DEVICE, CK_BIND_ALL, CK_RESET_PORT, CK_ENGINE,
 	CK_SMAP_SET, CK_SMAP_DIR, CK_ACT2, CK_GENERAL, CK_GLOBAL,
 	// (the Gun / Wheel / Lever page, ADR-425: only for a game that has one)
-	CK_AIM, CK_G_TOUCH, CK_G_FIRE, CK_G_RELOAD, CK_G_STICK, CK_G_MODE, CK_G_SENS, CK_G_CROSS, CK_W_STICK, CK_L_STICK };
+	CK_AIM, CK_G_TOUCH, CK_G_FIRE, CK_G_RELOAD, CK_G_STICK, CK_G_MODE, CK_G_SENS, CK_G_CROSS, CK_W_STICK, CK_L_STICK,
+	// (the Touch page's rear touch pad on / off; its areas are edited in the touch layout editor)
+	CK_R_ON };
+#define TOUCH_ROWS 6
 // Analog sticks page: per stick its row and the four directions; act = the row (stick = act / STICK_ROWS)
 #define STICK_ROWS (1 + RBX_SDIR_COUNT)
 #define STICK_PAGE_ROWS (2 * STICK_ROWS + 1)
@@ -926,8 +929,8 @@ static int row_kind(int i, int *act)
 		return i >= 0 && i < n ? k[i] : CK_BACK;
 	}
 	if (s_page == PAGE_TOUCH) {
-		static const int k[5] = { CK_T_ON, CK_T_SHOW, CK_T_EDIT, CK_T_CLEAR, CK_BACK };
-		return i >= 0 && i < 5 ? k[i] : CK_BACK;
+		static const int k[TOUCH_ROWS] = { CK_T_ON, CK_T_SHOW, CK_T_EDIT, CK_T_CLEAR, CK_R_ON, CK_BACK };
+		return i >= 0 && i < TOUCH_ROWS ? k[i] : CK_BACK;
 	}
 	int k[CTRL_ROWS];
 	const int n = ctrl_list(k);
@@ -1178,6 +1181,7 @@ static const char *row_help(int kind)
 	case CK_T_SHOW: return "The touch buttons are drawn over the game";
 	case CK_T_EDIT: return "Add, move and resize touch buttons and give them keys";
 	case CK_T_CLEAR: return "Remove every touch button (press twice)";
+	case CK_R_ON: return "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)";
 	case CK_AIM: return "Light gun, wheel and lever controls";
 	case CK_G_TOUCH: return "Touch the screen to aim and fire";
 	case CK_G_FIRE: return "The key that fires the gun (None: off). Confirm, then press the key. Square: None";
@@ -1671,7 +1675,7 @@ static int page_items(void)
 	case PAGE_CONTROLS: return ctrl_rows();
 	case PAGE_TURBO: return 4;
 	case PAGE_STICK: return STICK_PAGE_ROWS;
-	case PAGE_TOUCH: return 5;
+	case PAGE_TOUCH: return TOUCH_ROWS;
 	case PAGE_AIM: { int k[AIM_ROWS]; return aim_list(k); }
 	case PAGE_PORT: return port_rows();
 	case PAGE_TEDIT: return 1;
@@ -2416,6 +2420,8 @@ static void change(int dir)
 			g_settings.touch_keys = !g_settings.touch_keys;
 		else if (k == CK_T_SHOW)
 			g_settings.touch_show = !g_settings.touch_show;
+		else if (k == CK_R_ON)
+			g_settings.rear.on = !g_settings.rear.on;
 		else if (k == CK_CONFIRM)
 			g_settings.menu_confirm = wrap(g_settings.menu_confirm + dir, RBX_CONFIRM_COUNT);
 		else if (k == CK_G_TOUCH) {   // (one screen: one player's touch gun at a time)
@@ -2561,23 +2567,69 @@ static void change(int dir)
 #define TE_MIN 42    // smallest button side (sizes go in TE_STEP steps)
 #define TE_STEP 6
 #define TE_GRAB 22   // an edge or corner is grabbed this far from it, inside or outside the button
-#define TE_POP_N (RBX_TKEY_COUNT + 3) // the keys, Combo >, Duplicate, then Delete
+// the key window: the keys in two columns (TE_GRID_ROWS rows), then Combo >, Duplicate and Delete across. An item is a
+// key (RBX_TKEY_*) or one of TE_ROW_*; te_pop_sel is the item
 #define TE_ROW_COMBO RBX_TKEY_COUNT
 #define TE_ROW_DUP (RBX_TKEY_COUNT + 1)
 #define TE_ROW_DEL (RBX_TKEY_COUNT + 2)
-#define TE_CPOP_N (te_cpop == 2 ? RBX_COMBO_SRC - 1 : RBX_COMBO_SRC) // a pair: its first key, then its second (e.g. L, R)
+#define TE_GRID_ROWS 9
+#define TE_POP_N (TE_GRID_ROWS + 3) // rows of the window
+static const int te_grid[2][TE_GRID_ROWS] = {
+	{ RBX_KEY_CROSS, RBX_KEY_CIRCLE, RBX_KEY_SQUARE, RBX_KEY_TRIANGLE, RBX_TKEY_UP, RBX_TKEY_DOWN, RBX_TKEY_LEFT, RBX_TKEY_RIGHT,
+	  RBX_TKEY_MENU },
+	{ RBX_KEY_L, RBX_KEY_R, RBX_TKEY_L2, RBX_TKEY_R2, RBX_TKEY_L3, RBX_TKEY_R3, RBX_KEY_SELECT, RBX_KEY_START, -1 } };
+static int te_item_at(int col, int row) // the item at a column and row (-1: none)
+{
+	if (row < 0 || row >= TE_POP_N)
+		return -1;
+	return row < TE_GRID_ROWS ? te_grid[col & 1][row] : TE_ROW_COMBO + (row - TE_GRID_ROWS);
+}
+static void te_item_pos(int item, int *col, int *row)
+{
+	*col = 0;
+	*row = 0;
+	if (item >= TE_ROW_COMBO) {
+		*row = TE_GRID_ROWS + (item - TE_ROW_COMBO);
+		return;
+	}
+	for (int c = 0; c < 2; c++)
+		for (int r = 0; r < TE_GRID_ROWS; r++)
+			if (te_grid[c][r] == item) {
+				*col = c;
+				*row = r;
+				return;
+			}
+}
+// the key window's selection moved by the d-pad (dc: column, dr: row)
+static int te_item_step(int item, int dc, int dr)
+{
+	int col, row;
+	te_item_pos(item, &col, &row);
+	if (dr) {
+		row = (row + dr + TE_POP_N) % TE_POP_N;
+		int it = te_item_at(col, row);
+		return it >= 0 ? it : te_item_at(0, row);
+	}
+	if (dc && row < TE_GRID_ROWS) {
+		const int it = te_item_at(col ^ 1, row);
+		return it >= 0 ? it : item;
+	}
+	return item;
+}
+#define TE_CPOP_N (RBX_COMBO_SRC + 1) // the combo list: its keys (ticked: pressed together), then Done
 #define TE_CPOP_RH 26
-#define TE_POP_RH 28 // (with Duplicate and Menu the window still fits the screen: 16 rows)
+#define TE_POP_RH 28 // (12 rows: the keys in two columns, then Combo, Duplicate, Delete)
 enum { TE_IDLE, TE_NEW, TE_MOVE, TE_SIZE };
 enum { TE_L = 1, TE_R = 2, TE_T = 4, TE_B = 8 }; // edges being dragged (TE_SIZE)
 static int te_sel = -1, te_mode, te_prev_n, te_sx, te_sy, te_ox, te_oy, te_ow, te_oh, te_moved, te_pop = -1, te_pop_sel;
-static int te_cpop, te_cpop_sel, te_cfirst; // the pair lists (from the key window's Combo row): 1 its first key, 2 its second
-static int te_ckey(int i) // the pair list's key at row i (the second list leaves the first key out)
+static int te_cpop, te_cpop_sel, te_cmask; // the combo list (from the key window's Combo row) and the keys ticked there
+static int te_ckey(int i) { return i >= 0 && i < RBX_COMBO_SRC ? s_combo_order[i] : -1; } // (-1: the Done row)
+static int te_ccount(void)
 {
-	for (int k = 0, n = 0; k < RBX_COMBO_SRC; k++)
-		if ((te_cpop == 1 || s_combo_order[k] != te_cfirst) && n++ == i)
-			return s_combo_order[k];
-	return -1;
+	int n = 0;
+	for (int k = 0; k < RBX_KEY_COUNT; k++)
+		n += (te_cmask >> k) & 1;
+	return n;
 }
 static int te_edges;
 static int te_snap(int v) // a size in TE_STEP steps, at least TE_MIN
@@ -2604,23 +2656,53 @@ static int te_edges_at(const ReiTouchArea *a, int x, int y)
 	return e;
 }
 static int te_nx, te_ny, te_nw, te_nh; // the button being drawn (TE_NEW)
+static int te_test; // rear: the test view (touched areas lit, their keys shown; no editing)
 static void tedit_open(void)
 {
+	rbx_touch_edit_layout(0);   // (the screen's buttons first; SELECT or the header switches to the rear pad's)
 	te_sel = -1;
 	te_mode = TE_IDLE;
 	te_prev_n = 1; // (a finger already down does nothing until it is lifted)
 	te_pop = -1;
+	te_test = 0;
 	s_drawn_h = 0;
 	s_dirty = 1;
 }
 static void te_pop_rect(int *x, int *y, int *w, int *h)
 {
-	*w = 320;
+	*w = 380;
 	*h = 64 + (te_cpop ? TE_CPOP_N * TE_CPOP_RH : TE_POP_N * TE_POP_RH) + 12;
 	*x = (SCREEN_W - *w) / 2;
 	*y = (SCREEN_H - *h) / 2;
 }
 static int te_done_hit(int x, int y) { return x >= SCREEN_W - 130 && y < 46; }
+// the header's Front / Rear switch: the layout a tap there shows (-1: not on it)
+#define TE_SW_X (SCREEN_W - 350)
+#define TE_SW_W 100
+static int te_switch_hit(int x, int y)
+{
+	if (y >= 46 || x < TE_SW_X || x >= TE_SW_X + 2 * TE_SW_W + 4)
+		return -1;
+	return x >= TE_SW_X + TE_SW_W + 2;
+}
+// the header's Test button (rear only)
+#define TE_TEST_X (TE_SW_X - TE_SW_W - 16)
+static int te_test_hit(int x, int y) { return rbx_touch_editing_rear() && y < 46 && x >= TE_TEST_X && x < TE_TEST_X + TE_SW_W; }
+// the screen's or the rear pad's layout to edit (the one left is saved)
+static int te_rear_n = -1; // (rear: the touches drawn last, to draw again when they change)
+static void te_show_layout(int rear)
+{
+	if (rear == rbx_touch_editing_rear())
+		return;
+	rbx_touch_save();
+	rbx_touch_edit_layout(rear);
+	te_sel = -1;
+	te_mode = TE_IDLE;
+	te_pop = -1;
+	te_rear_n = -1;
+	te_test = 0;
+	s_dirty = 1;
+}
 static void te_pop_open(int i)
 {
 	const ReiTouchArea *a = rbx_touch_area(i);
@@ -2633,28 +2715,26 @@ static void te_pop_open(int i)
 static void te_pop_apply(int row)
 {
 	ReiTouchArea *a = rbx_touch_area(te_pop);
-	if (te_cpop) { // a key pair: the first key, then the second
-		const int key = row >= 0 && row < TE_CPOP_N ? te_ckey(row) : -1;
-		if (te_cpop == 1 && key >= 0) {
-			te_cfirst = key;
-			te_cpop = 2;
-			te_cpop_sel = 0;
+	if (te_cpop) { // the combo list: a key row ticks or unticks it; Done (two keys or more) sets them
+		const int key = te_ckey(row);
+		if (key >= 0) {
+			te_cmask ^= 1 << key;
 			return;
 		}
-		if (a && key >= 0) {
-			a->key = (int16_t)(RBX_TKEY_COMBO + (1 << te_cfirst) + (1 << key));
+		if (row != RBX_COMBO_SRC || te_ccount() < 2)
+			return;
+		if (a) {
+			a->key = (int16_t)(RBX_TKEY_COMBO + te_cmask);
 			rbx_touch_changed();
 		}
 		te_cpop = 0;
 		te_pop = -1;
 		return;
 	}
-	if (row == TE_ROW_COMBO) { // the pair lists (entered from the key window)
+	if (row == TE_ROW_COMBO) { // the combo list (entered from the key window), the button's keys ticked if it has a combo
 		te_cpop = 1;
 		te_cpop_sel = 0;
-		for (int i = RBX_COMBO_SRC - 1; i >= 0; i--) // (on the button's first key, if it has a pair)
-			if (a && RBX_TKEY_IS_COMBO(a->key) && ((a->key - RBX_TKEY_COMBO) & (1 << s_combo_order[i])))
-				te_cpop_sel = i;
+		te_cmask = a && RBX_TKEY_IS_COMBO(a->key) ? a->key - RBX_TKEY_COMBO : 0;
 		return;
 	}
 	if (row == TE_ROW_DUP) { // a copy beside it (same size and key), then the copy's key
@@ -2687,6 +2767,7 @@ static void te_pop_apply(int row)
 static void tedit_leave(void)
 {
 	rbx_touch_save();
+	rbx_touch_edit_layout(0);
 	te_pop = -1;
 	page_back();
 	s_drawn_h = 0;
@@ -2703,21 +2784,28 @@ static void tedit_update(uint32_t pressed)
 	if (te_pop >= 0) { // key window: touch a row, or up/down and confirm; back or a touch outside closes it
 		int *sel = te_cpop ? &te_cpop_sel : &te_pop_sel;
 		const int rows = te_cpop ? TE_CPOP_N : TE_POP_N, rh = te_cpop ? TE_CPOP_RH : TE_POP_RH;
-		if (pressed & SCE_CTRL_UP) *sel = wrap(*sel - 1, rows);
-		if (pressed & SCE_CTRL_DOWN) *sel = wrap(*sel + 1, rows);
+		if (te_cpop) {
+			if (pressed & SCE_CTRL_UP) *sel = wrap(*sel - 1, rows);
+			if (pressed & SCE_CTRL_DOWN) *sel = wrap(*sel + 1, rows);
+		} else {
+			if (pressed & SCE_CTRL_UP) *sel = te_item_step(*sel, 0, -1);
+			if (pressed & SCE_CTRL_DOWN) *sel = te_item_step(*sel, 0, 1);
+			if (pressed & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT)) *sel = te_item_step(*sel, 1, 0);
+		}
 		if (pressed & ok)
 			te_pop_apply(*sel);
 		else if (pressed & (back | SCE_CTRL_START)) {
 			if (te_cpop)
-				te_cpop--; // (back to the first key, or to the key window)
+				te_cpop = 0; // (back to the key window)
 			else
 				te_pop = -1;
 		} else if (down) {
 			int wx, wy, ww, wh;
 			te_pop_rect(&wx, &wy, &ww, &wh);
 			const int row = (y[0] - wy - 60) / rh;
-			if (x[0] >= wx && x[0] < wx + ww && y[0] >= wy + 60 && row >= 0 && row < rows)
-				te_pop_apply(row);
+			const int it = te_cpop ? row : te_item_at(x[0] >= wx + ww / 2, row);
+			if (x[0] >= wx && x[0] < wx + ww && y[0] >= wy + 60 && row >= 0 && row < rows && it >= 0)
+				te_pop_apply(it);
 			else if (!(x[0] >= wx && x[0] < wx + ww && y[0] >= wy && y[0] < wy + wh)) {
 				te_cpop = 0;
 				te_pop = -1;
@@ -2727,8 +2815,51 @@ static void tedit_update(uint32_t pressed)
 			s_dirty = 1;
 		return;
 	}
-	if (pressed & (back | SCE_CTRL_START)) {
+	if (te_test) { // the test view: only the header works; any key but SELECT ends the test
+		if (down && te_done_hit(x[0], y[0]))
+			tedit_leave();
+		else if (down && te_switch_hit(x[0], y[0]) >= 0)
+			te_show_layout(te_switch_hit(x[0], y[0]));
+		else if ((down && te_test_hit(x[0], y[0])) || (pressed & ~SCE_CTRL_SELECT)) {
+			te_test = 0;
+			te_rear_n = -1;
+			s_dirty = 1;
+		} else if (pressed & SCE_CTRL_SELECT)
+			te_show_layout(0);
+		if (!te_test)
+			return;
+	}
+	if (!te_test && (pressed & (back | SCE_CTRL_START))) {
 		tedit_leave();
+		return;
+	}
+	if (!te_test && (pressed & SCE_CTRL_SELECT)) {
+		te_show_layout(!rbx_touch_editing_rear());
+		return;
+	}
+	if (rbx_touch_editing_rear()) { // (the rear pad's touches are drawn: again when they change)
+		int rx[4], ry[4];
+		const int rn = rbx_touch_rear_read(rx, ry);
+		static int lx, ly;
+		if (rn != te_rear_n || (rn && (rx[0] != lx || ry[0] != ly))) {
+			te_rear_n = rn;
+			lx = rn ? rx[0] : 0;
+			ly = rn ? ry[0] : 0;
+			s_dirty = 1;
+		}
+	}
+	if (te_test)
+		return;
+	if (down && te_test_hit(x[0], y[0])) {
+		te_test = 1;
+		te_sel = -1;
+		te_mode = TE_IDLE;
+		te_rear_n = -1;
+		s_dirty = 1;
+		return;
+	}
+	if (down && te_switch_hit(x[0], y[0]) >= 0) {
+		te_show_layout(te_switch_hit(x[0], y[0]));
 		return;
 	}
 	if (pressed & SCE_CTRL_SQUARE) { // a new button in the middle, then its key
@@ -3438,7 +3569,8 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 			SceCtrlData pd;
 			if (re_pad_port(pl) < 0 || !re_pad_read(pl, &pd))
 				continue;
-			const uint32_t k = rbx_keys_of((pd.buttons & ~RBX_STICK_BITS) | rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry));
+			const uint32_t k = rbx_keys_of((pd.buttons & ~RBX_STICK_BITS) | rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry) |
+				(re_pad_port(pl) == 0 ? rbx_touch_rear_peek() : 0));   // (the Vita's own: its rear touch quarters too)
 			const int prof = re_pad_player_profile(pl);
 			any |= k;
 			dpad |= pd.buttons & REPEAT_KEYS;
@@ -3525,11 +3657,13 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		if (s_page == PAGE_PORT || s_page == PAGE_TURBO || s_page == PAGE_AIM) {
 			re_pad_read(s_kp, &pd);
 			bb = (pd.buttons & ~RBX_STICK_BITS) | rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry);
+			if (re_pad_port(s_kp) == 0)   // (the Vita's own: its rear touch quarters too)
+				bb |= rbx_touch_rear_peek();
 			bp = bb & ~s_bind_prev;
 			s_bind_prev = bb;
 		} else {
 			re_pad_read(0, &pd);
-			const uint32_t sb = rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry);
+			const uint32_t sb = rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry) | rbx_touch_rear_peek();
 			bb = buttons | sb;
 			bp = pressed | (sb & ~s_bind_prev);
 			s_bind_prev = sb;
@@ -3980,7 +4114,7 @@ static float s_keys_sc = 0.8f;   // (the footer's button text: the UI theme's si
 #define KEY_BOX_PAD 5   // (a boxed key name: the space each side inside its outline)
 static int keys_width(const char *s)
 {
-	char run[128];
+	char run[512]; // (as text_keys)
 	int k = 0, w = 0;
 	for (const char *p = s;; p++) {
 		const unsigned char ch = (unsigned char)*p;
@@ -4010,7 +4144,7 @@ static void foot_button(UiCanvas *c, int x, int y, int w, int h)
 }
 static int text_keys(UiCanvas *c, int x, int ty, uint32_t col, const char *s) // (the x after it)
 {
-	char run[128];
+	char run[512]; // (a run is looked up whole: longer than this, it would be split and stay untranslated)
 	int k = 0;
 	for (const char *p = s;; p++) {
 		const unsigned char ch = (unsigned char)*p;
@@ -4751,6 +4885,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Touch buttons", g_settings.touch_keys ? VAL_ON : VAL_OFF);
 			else if (k == CK_T_SHOW)
 				item(c, px, ty, i, s_sel, "Show touch buttons", g_settings.touch_show ? VAL_ON : VAL_OFF);
+			else if (k == CK_R_ON)
+				item(c, px, ty, i, s_sel, "Rear touch", g_settings.rear.on ? VAL_ON : VAL_OFF);
 			else if (k == CK_T_EDIT) {
 				char eb[48];
 				snprintf(eb, sizeof(eb), T("Edit touch layout  >   (%d)"), rbx_touch_count());
@@ -5213,26 +5349,99 @@ static void tedit_paint(UiCanvas *c)
 	s_paint_y1 = SCREEN_H;
 	s_drawn_h = 0;
 	focus_off();
-	for (int i = 0; i < rbx_touch_count(); i++)
-		tarea(c, rbx_touch_area(i), i == te_sel, 1);
+	const int rear = rbx_touch_editing_rear();
+	if (rear) // (the rear pad's areas: a darker screen, as seen from the front)
+		ui_fill(c, 0, 0, SCREEN_W, SCREEN_H, UI_RGBA(0x00, 0x00, 0x00, 0x90));
+	int rx[4], ry[4], rn = rear ? rbx_touch_rear_read(rx, ry) : 0;
+	char keys[96] = "";
+	for (int i = 0; i < rbx_touch_count(); i++) {
+		const ReiTouchArea *a = rbx_touch_area(i);
+		int on = 0;
+		for (int k = 0; k < rn && te_test; k++)
+			on |= rx[k] >= a->x && rx[k] < a->x + a->w && ry[k] >= a->y && ry[k] < a->y + a->h;
+		if (on) { // (a touched area: lit, with a thick outline)
+			const int r = a->w < a->h ? a->w / 5 : a->h / 5;
+			rrect(c, a->x, a->y, a->w, a->h, r, UI_RGBA(0xFF, 0xFF, 0xFF, 0x60));
+			tarea(c, a, 0, 0);
+			rrect_outline(c, a->x, a->y, a->w, a->h, r, 4, COL_SEL);
+		} else
+			tarea(c, a, !te_test && i == te_sel, !te_test);
+		if (on) { // (the keys of the touched areas, each once)
+			int seen = 0;
+			for (int j = 0; j < i && !seen; j++) {
+				const ReiTouchArea *b = rbx_touch_area(j);
+				if (b->key != a->key)
+					continue;
+				for (int k = 0; k < rn; k++)
+					seen |= rx[k] >= b->x && rx[k] < b->x + b->w && ry[k] >= b->y && ry[k] < b->y + b->h;
+			}
+			if (!seen)
+				snprintf(keys + strlen(keys), sizeof(keys) - strlen(keys), "%s%s", keys[0] ? " + " : "", rbx_touch_key_name(a->key));
+		}
+	}
+	for (int k = 0; k < rn; k++) { // the fingers on the rear pad now
+		ui_circle(c, (float)rx[k], (float)ry[k], 22.0f, UI_RGBA(0xFF, 0xFF, 0xFF, 0x50));
+		ui_circle(c, (float)rx[k], (float)ry[k], 8.0f, COL_SEL);
+		if (te_test) {
+			char pt[16];
+			snprintf(pt, sizeof(pt), "%d,%d", rx[k], ry[k]);
+			ui_text(c, rx[k] + 26, ry[k] - 14, COL_TEXT, 0.6f, pt);
+		}
+	}
+	if (te_test) { // what the touches press now
+		char t[128];
+		if (!rn)
+			snprintf(t, sizeof(t), "%s", T("Touch the rear pad"));
+		else if (!keys[0])
+			snprintf(t, sizeof(t), "%s", T("No area here"));
+		else
+			snprintf(t, sizeof(t), "%s %s", T("Pressed:"), keys);
+		const int tw = ui_text_width(1.1f, t) + 40, ty = SCREEN_H - 52 - 64;
+		rrect(c, (SCREEN_W - tw) / 2, ty, tw, 48, 8, UI_RGBA(0x00, 0x00, 0x00, 0xC0));
+		ui_text(c, (SCREEN_W - tw) / 2 + 20, ty + 33, keys[0] ? COL_SEL : COL_TEXT, 1.1f, t);
+	}
 	if (te_mode == TE_NEW && te_nw > 2 && te_nh > 2)
 		rrect_outline(c, te_nx, te_ny, te_nw, te_nh, 6, 2, te_nw >= TE_MIN && te_nh >= TE_MIN ? COL_SEL : COL_DIM);
 	// header with Done, footer with the help
 	ui_rect(c, 0, 0, SCREEN_W, 46, UI_RGBA(0x00, 0x00, 0x00, 0xA8));
 	char t[64];
-	snprintf(t, sizeof(t), T("TOUCH LAYOUT   (%d button%s)"), rbx_touch_count(), rbx_touch_count() == 1 || !rbx_lang_english() ? "" : "s");
+	if (rear)
+		snprintf(t, sizeof(t), T("REAR TOUCH   (%d area%s)"), rbx_touch_count(), rbx_touch_count() == 1 || !rbx_lang_english() ? "" : "s");
+	else
+		snprintf(t, sizeof(t), T("TOUCH LAYOUT   (%d button%s)"), rbx_touch_count(), rbx_touch_count() == 1 || !rbx_lang_english() ? "" : "s");
 	ui_text(c, 20, 31, COL_TEXT, 1.0f, t);
+	if (rear) { // the Test button
+		if (te_test)
+			rrect(c, TE_TEST_X, 7, TE_SW_W, 32, 6, COL_SEL);
+		else
+			rrect_outline(c, TE_TEST_X, 7, TE_SW_W, 32, 6, 2, COL_DIM);
+		ui_text(c, TE_TEST_X + (TE_SW_W - ui_text_width(0.9f, "Test")) / 2, 29, te_test ? COL_PANEL : COL_TEXT, 0.9f, "Test");
+	}
+	for (int k = 0; k < 2; k++) { // the Front / Rear switch
+		const int sx = TE_SW_X + k * (TE_SW_W + 4), on = k == rear;
+		const char *nm = k ? "Rear" : "Front";
+		if (on)
+			rrect(c, sx, 7, TE_SW_W, 32, 6, COL_SEL);
+		else
+			rrect_outline(c, sx, 7, TE_SW_W, 32, 6, 2, COL_DIM);
+		ui_text(c, sx + (TE_SW_W - ui_text_width(0.9f, nm)) / 2, 29, on ? COL_PANEL : COL_TEXT, 0.9f, nm);
+	}
 	rrect(c, SCREEN_W - 120, 7, 108, 32, 6, COL_SEL);
 	ui_text(c, SCREEN_W - 120 + (108 - ui_text_width(0.9f, "Done")) / 2, 29, COL_PANEL, 0.9f, "Done");
 	ui_rect(c, 0, SCREEN_H - 52, SCREEN_W, 52, UI_RGBA(0x00, 0x00, 0x00, 0xA8));
-	text_keys(c, 20, SCREEN_H - 30, COL_DIM, "Drag on an empty spot: new button   Tap a button: its key, Duplicate or Delete   Drag it: move   Drag an edge or corner: size (6px steps)");
-	text_keys(c, 20, SCREEN_H - 10, COL_DIM, G_SQU ": new button   " G_TRI ": key of the selected one   START: done");
+	if (te_test) {
+		text_keys(c, 20, SCREEN_H - 30, COL_DIM, "Test: the touched areas light up and their keys show");
+		text_keys(c, 20, SCREEN_H - 10, COL_DIM, "Test or any button: back to editing   SELECT: front");
+	} else {
+		text_keys(c, 20, SCREEN_H - 30, COL_DIM, "Drag on an empty spot: new button   Tap a button: its key, Duplicate or Delete   Drag it: move   Drag an edge or corner: size (6px steps)");
+		text_keys(c, 20, SCREEN_H - 10, COL_DIM, G_SQU ": new button   " G_TRI ": key of the selected one   SELECT: front / rear   START: done");
+	}
 	if (te_pop >= 0) {
 		int wx, wy, ww, wh;
 		te_pop_rect(&wx, &wy, &ww, &wh);
 		const ReiTouchArea *a = rbx_touch_area(te_pop);
 		window_box(c, wx, wy, ww, wh, COL_SEL, COL_PANEL);
-		ui_text(c, wx + 24, wy + 38, COL_TEXT, 1.0f, te_cpop == 1 ? "Combo: first key" : te_cpop ? "Combo: second key" : "Button key");
+		ui_text(c, wx + 24, wy + 38, COL_TEXT, 1.0f, te_cpop ? "Combo keys (2 or more)" : "Button key");
 		ui_rect(c, wx + 20, wy + 50, ww - 40, 1, COL_DIM);
 		for (int i = 0; te_cpop && i < TE_CPOP_N; i++) {
 			const int ty = wy + 60 + i * TE_CPOP_RH + TE_CPOP_RH / 2 + 7, by = ty - 7 - (TE_CPOP_RH - 4) / 2;
@@ -5242,35 +5451,46 @@ static void tedit_paint(UiCanvas *c)
 				rrect_outline(c, wx + 12, by, ww - 24, TE_CPOP_RH - 4, 6, 2, COL_FOCUS_STILL);
 			}
 			const int key = te_ckey(i);
+			if (key < 0) { // Done: dim until two keys are ticked
+				ui_text(c, wx + 44, ty, te_ccount() >= 2 ? col : COL_DIM, 1.0f, "Done");
+				continue;
+			}
 			draw_key(c, wx + 44, ty - 7, ty, key, col);
-			if (a && RBX_TKEY_IS_COMBO(a->key) && ((a->key - RBX_TKEY_COMBO) & (1 << key)) &&
-				(te_cpop == 1 || ((a->key - RBX_TKEY_COMBO) & (1 << te_cfirst))))
-				ui_circle(c, (float)(wx + 28), (float)(ty - 7), 5.0f, col);
+			rrect_outline(c, wx + 22, ty - 13, 13, 13, 3, 2, col); // (its tick box)
+			if (te_cmask & (1 << key))
+				rrect(c, wx + 25, ty - 10, 7, 7, 2, col);
 		}
-		for (int i = 0; !te_cpop && i < TE_POP_N; i++) {
-			const int ty = wy + 60 + i * TE_POP_RH + TE_POP_RH / 2 + 7, by = ty - 7 - (TE_POP_RH - 6) / 2;
+		for (int j = 0; !te_cpop && j < TE_POP_N * 2; j++) {
+			const int cl = j & 1, r = j / 2, i = te_item_at(cl, r);
+			if (i < 0 || (cl && r >= TE_GRID_ROWS))
+				continue;
+			// (the keys: half the width each; the rows below them: the whole width)
+			const int bx = r < TE_GRID_ROWS ? wx + 12 + cl * (ww - 24) / 2 : wx + 12;
+			const int bw = r < TE_GRID_ROWS ? (ww - 24) / 2 - (cl ? 0 : 4) : ww - 24;
+			const int tx = bx + 32;
+			const int ty = wy + 60 + r * TE_POP_RH + TE_POP_RH / 2 + 7, by = ty - 7 - (TE_POP_RH - 6) / 2;
 			const uint32_t col = i == te_pop_sel ? COL_SEL : COL_TEXT;
 			if (i == te_pop_sel) {
-				rrect(c, wx + 12, by, ww - 24, TE_POP_RH - 6, 6, COL_HILITE);
-				rrect_outline(c, wx + 12, by, ww - 24, TE_POP_RH - 6, 6, 2, COL_FOCUS_STILL);
+				rrect(c, bx, by, bw, TE_POP_RH - 6, 6, COL_HILITE);
+				rrect_outline(c, bx, by, bw, TE_POP_RH - 6, 6, 2, COL_FOCUS_STILL);
 			}
 			if (i == TE_ROW_DEL)
-				ui_text(c, wx + 44, ty, COL_WARN, 1.0f, "Delete");
+				ui_text(c, tx, ty, COL_WARN, 1.0f, "Delete");
 			else if (i == TE_ROW_DUP)
-				ui_text(c, wx + 44, ty, col, 1.0f, "Duplicate");
+				ui_text(c, tx, ty, col, 1.0f, "Duplicate");
 			else if (i == TE_ROW_COMBO) { // the button's pair, if it has one
-				int x = wx + 44;
+				int x = tx;
 				ui_text(c, x, ty, col, 1.0f, "Combo  >");
 				x += ui_text_width(1.0f, "Combo  >  ");
 				if (a && RBX_TKEY_IS_COMBO(a->key))
 					draw_combo(c, x, ty, a->key - RBX_TKEY_COMBO, col);
 			}
 			else if (i <= RBX_KEY_TRIANGLE)
-				draw_key(c, wx + 44, ty - 7, ty, i, col);
+				draw_key(c, tx, ty - 7, ty, i, col);
 			else
-				ui_text(c, wx + 44, ty, col, 1.0f, rbx_touch_key_name(i));
+				ui_text(c, tx, ty, col, 1.0f, rbx_touch_key_name(i));
 			if (a && (i == a->key || (i == TE_ROW_COMBO && RBX_TKEY_IS_COMBO(a->key))))
-				ui_circle(c, (float)(wx + 28), (float)(ty - 7), 5.0f, col);
+				ui_circle(c, (float)(bx + 16), (float)(ty - 7), 5.0f, col);
 		}
 	}
 }

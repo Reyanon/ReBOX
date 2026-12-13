@@ -1,0 +1,20 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Rear touch": "背面タッチ",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "背面タッチパッドの領域が割り当てたキーを押します（タッチ配置の編集、SELECT: 背面）",
+  "REAR TOUCH   (%d area%s)": "背面タッチ   （領域 %d個%s）",
+  "Rear": "背面",
+  "Front": "前面",
+  ": key of the selected one   SELECT: front / rear   START: done": ": 選んだボタンのキー   SELECT: 前面 / 背面   START: 完了",
+  "Test": "テスト",
+  "Touch the rear pad": "背面をタッチしてください",
+  "No area here": "エリアなし",
+  "Pressed:": "押下:",
+  "Test: the touched areas light up and their keys show": "テスト: タッチしたエリアが光り、そのキーが表示されます",
+  "Test or any button: back to editing   SELECT: front": "テストまたは任意のボタン: 編集に戻る   SELECT: 前面",
+  "Combo keys (2 or more)": "コンボキー (2つ以上)"
+ }
+}

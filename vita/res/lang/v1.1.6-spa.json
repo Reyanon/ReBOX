@@ -1,0 +1,20 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Rear touch": "Táctil trasero",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "Las zonas del panel táctil trasero pulsan sus teclas (Editar disposición táctil, SELECT: trasero)",
+  "REAR TOUCH   (%d area%s)": "TÁCTIL TRASERO   (%d zona%s)",
+  "Rear": "Trasero",
+  "Front": "Frontal",
+  ": key of the selected one   SELECT: front / rear   START: done": ": tecla del elegido   SELECT: frontal / trasero   START: listo",
+  "Test": "Prueba",
+  "Touch the rear pad": "Toca el panel trasero",
+  "No area here": "Ninguna zona aquí",
+  "Pressed:": "Pulsado:",
+  "Test: the touched areas light up and their keys show": "Prueba: las zonas tocadas se iluminan y se muestran sus teclas",
+  "Test or any button: back to editing   SELECT: front": "Prueba o cualquier botón: volver a editar   SELECT: frontal",
+  "Combo keys (2 or more)": "Teclas combo (2 o más)"
+ }
+}

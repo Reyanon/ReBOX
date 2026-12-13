@@ -21,7 +21,7 @@ typedef struct { uint32_t buttons; int frames, gap; int touch, x0, y0, x1, y1; }
 static Step s_step[MAX_STEPS];
 static int s_n, s_i, s_t;   // steps, current step, frame within it
 static unsigned s_poll;     // frames since the file was last looked for
-static int s_tx, s_ty, s_ton;
+static int s_tx, s_ty, s_ton, s_ron; // (s_ron: the touch is on the rear pad)
 
 static uint32_t key_bits(const char *name)
 {
@@ -57,6 +57,11 @@ static void load(void)
 			st.gap = a;
 		} else if (sscanf(tok, "touch:%d:%d:%d", &a, &b, &c) == 3) {
 			st.touch = 1;
+			st.x0 = st.x1 = a;
+			st.y0 = st.y1 = b;
+			st.frames = c;
+		} else if (sscanf(tok, "back:%d:%d:%d", &a, &b, &c) == 3) {
+			st.touch = 2;
 			st.x0 = st.x1 = a;
 			st.y0 = st.y1 = b;
 			st.frames = c;
@@ -145,7 +150,7 @@ uint32_t rbx_testpad_last(void) { return s_last; }
 
 uint32_t rbx_testpad_step(void)
 {
-	s_ton = 0;
+	s_ton = s_ron = 0;
 	s_last = 0;
 	if (s_i >= s_n) {
 		if (++s_poll % 30 == 0 && rbx_testfile_seen(KEYS_PATH)) {
@@ -163,7 +168,10 @@ uint32_t rbx_testpad_step(void)
 			const int k = st->frames > 1 ? st->frames - 1 : 1;
 			s_tx = st->x0 + (st->x1 - st->x0) * s_t / k;
 			s_ty = st->y0 + (st->y1 - st->y0) * s_t / k;
-			s_ton = 1;
+			if (st->touch == 2)
+				s_ron = 1;
+			else
+				s_ton = 1;
 		}
 	}
 	if (++s_t >= st->frames + st->gap) {
@@ -174,6 +182,15 @@ uint32_t rbx_testpad_step(void)
 	}
 	s_last = b;
 	return b;
+}
+
+int rbx_testpad_rear(int *x, int *y)
+{
+	if (!s_ron)
+		return 0;
+	*x = s_tx;
+	*y = s_ty;
+	return 1;
 }
 
 int rbx_testpad_touch(int *x, int *y)

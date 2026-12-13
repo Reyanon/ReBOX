@@ -1,0 +1,20 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Rear touch": "Toque traseiro",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "As áreas do touchpad traseiro pressionam suas teclas (Editar layout de toque, SELECT: traseiro)",
+  "REAR TOUCH   (%d area%s)": "TOQUE TRASEIRO   (%d área%s)",
+  "Rear": "Traseiro",
+  "Front": "Frente",
+  ": key of the selected one   SELECT: front / rear   START: done": ": tecla do selecionado   SELECT: frente / traseiro   START: concluir",
+  "Test": "Teste",
+  "Touch the rear pad": "Toque no painel traseiro",
+  "No area here": "Nenhuma área aqui",
+  "Pressed:": "Premido:",
+  "Test: the touched areas light up and their keys show": "Teste: as áreas tocadas acendem e mostram as suas teclas",
+  "Test or any button: back to editing   SELECT: front": "Teste ou qualquer botão: voltar à edição   SELECT: frente",
+  "Combo keys (2 or more)": "Teclas combo (2 ou mais)"
+ }
+}

@@ -341,6 +341,7 @@ void rbx_lang_use(const char *code)
 	nbufs = 0;
 	memset(s_map, 0, sizeof(s_map));
 	s_on = 0;
+	ui_font_han_cn(code && (!strcmp(code, "chs") || !strcmp(code, "cht")));
 	if (!code || !code[0] || !strcmp(code, "eng"))
 		return;
 	// the base file, then the releases' files of this language in version order (a later one replaces or adds)

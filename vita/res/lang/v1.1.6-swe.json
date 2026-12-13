@@ -1,0 +1,20 @@
+{
+ "code": "swe",
+ "name": "Svenska",
+ "english": "Swedish",
+ "strings": {
+  "Rear touch": "Bakre touch",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "Den bakre pekplattans områden trycker på sina knappar (Redigera touchlayout, SELECT: bak)",
+  "REAR TOUCH   (%d area%s)": "BAKRE TOUCH   (%d område%s)",
+  "Rear": "Bak",
+  "Front": "Fram",
+  ": key of the selected one   SELECT: front / rear   START: done": ": tangent för den valda   SELECT: fram / bak   START: klar",
+  "Test": "Test",
+  "Touch the rear pad": "Rör vid baksidan",
+  "No area here": "Inget område här",
+  "Pressed:": "Nedtryckt:",
+  "Test: the touched areas light up and their keys show": "Test: rörda områden lyser upp och visar sina tangenter",
+  "Test or any button: back to editing   SELECT: front": "Test eller valfri knapp: tillbaka till redigering   SELECT: fram",
+  "Combo keys (2 or more)": "Kombotangenter (2 eller fler)"
+ }
+}

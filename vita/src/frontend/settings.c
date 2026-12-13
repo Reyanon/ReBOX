@@ -45,6 +45,7 @@ rbx_settings g_settings = {
 	.rotate = RBX_ROT_AUTO,
 	.touch_keys = 1,
 	.touch_show = 1,
+	.rear = { 0 },
 	.aim = { { RBX_AIM_LEFT, RBX_AIM_POSITION, 5, 1, 0, RBX_KEY_R, RBX_KEY_L, RBX_AIM_LEFT, RBX_AIM_RIGHT },   // (ReSys12's)
 		{ RBX_AIM_LEFT, RBX_AIM_POSITION, 5, 1, 0, RBX_KEY_R, RBX_KEY_L, RBX_AIM_LEFT, RBX_AIM_RIGHT } },
 	.theme = RBX_THEME_GRAPHITE,   // (the owner's choice, 2026-11-23)
@@ -125,6 +126,7 @@ void rbx_settings_default_keys(void)
 		rbx_settings_default_port(i);
 	g_settings.touch_keys = 1;
 	g_settings.touch_show = 1;
+	g_settings.rear.on = 0;
 	rbx_settings_default_aim(&g_settings.aim[0]);
 	rbx_settings_default_aim(&g_settings.aim[1]);
 }
@@ -342,6 +344,7 @@ typedef struct {
 	int show_fps, aspect, filter, scan_type, scan_strength, border, border_color, rotate, art_opacity;
 	rbx_port port[RBX_PROFILES];
 	int touch_keys, touch_show;
+	rbx_rear_cfg rear;
 	rbx_aim_cfg aim[2];
 	int frame_buffer;
 	int frame_skip;
@@ -357,6 +360,7 @@ static void part_get(game_part *g)
 	memcpy(g->port, g_settings.port, sizeof(g->port));
 	g->rotate = g_settings.rotate;
 	g->touch_keys = g_settings.touch_keys; g->touch_show = g_settings.touch_show; memcpy(g->aim, g_settings.aim, sizeof(g->aim));
+	g->rear = g_settings.rear;
 	g->frame_buffer = g_settings.frame_buffer;
 	g->frame_skip = g_settings.frame_skip;
 }
@@ -368,6 +372,7 @@ static void part_set(const game_part *g)
 	memcpy(g_settings.port, g->port, sizeof(g->port));
 	g_settings.rotate = g->rotate;
 	g_settings.touch_keys = g->touch_keys; g_settings.touch_show = g->touch_show; memcpy(g_settings.aim, g->aim, sizeof(g->aim));
+	g_settings.rear = g->rear;
 	g_settings.frame_buffer = g->frame_buffer;
 	g_settings.frame_skip = g->frame_skip;
 }
@@ -383,6 +388,7 @@ static int keys_differ(void)
 {
 	return memcmp(g_settings.port, s_global.port, sizeof(s_global.port)) != 0 ||
 		g_settings.touch_keys != s_global.touch_keys || g_settings.touch_show != s_global.touch_show ||
+		memcmp(&g_settings.rear, &s_global.rear, sizeof(s_global.rear)) != 0 ||
 		memcmp(g_settings.aim, s_global.aim, sizeof(s_global.aim)) != 0;
 }
 // the global controls back in use
@@ -391,6 +397,7 @@ static void keys_restore(void)
 	memcpy(g_settings.port, s_global.port, sizeof(s_global.port));
 	g_settings.touch_keys = s_global.touch_keys;
 	g_settings.touch_show = s_global.touch_show;
+	g_settings.rear = s_global.rear;
 	memcpy(g_settings.aim, s_global.aim, sizeof(s_global.aim));
 }
 // the values in use become the global ones (not while the game has its own settings; in a game not the controls: those
@@ -405,6 +412,7 @@ static void global_take(void)
 		memcpy(g.port, s_global.port, sizeof(g.port));
 		g.touch_keys = s_global.touch_keys;
 		g.touch_show = s_global.touch_show;
+		g.rear = s_global.rear;
 		memcpy(g.aim, s_global.aim, sizeof(g.aim));
 	}
 	s_global = g;
@@ -560,10 +568,19 @@ static void write_aim(FILE *f, const rbx_aim_cfg *aim)
 			a->gun_reload, n, a->wheel_stick, n, a->lever_stick);
 	}
 }
+// the rear touch pad's line (rear_touch=<on>). 1 if recognized
+static int read_rear(const char *key, int val)
+{
+	if (!strcmp(key, "rear_touch")) {
+		g_settings.rear.on = val != 0;
+		return 1;
+	}
+	return 0;
+}
 // One overridable line (shared by global and per-game files). Returns 1 if recognized
 static int read_part(const char *key, int val)
 {
-	if (read_aim(key, val)) return 1;
+	if (read_aim(key, val) || read_rear(key, val)) return 1;
 	if (!strcmp(key, "keyver")) s_keyver = val;
 	else if (!strcmp(key, "show_fps")) g_settings.show_fps = val != 0;
 	else if (!strcmp(key, "aspect")) g_settings.aspect = clampi(val, 0, RBX_ASPECT_COUNT - 1);
@@ -585,7 +602,8 @@ static int read_part(const char *key, int val)
 	return 1;
 }
 // the controls' lines: every device's profile, then the touch buttons on / shown
-static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch_show, const rbx_aim_cfg *aim)
+static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch_show, const rbx_rear_cfg *rear,
+	const rbx_aim_cfg *aim)
 {
 	write_aim(f, aim);
 	for (int i = 0; i < RBX_PROFILES; i++) {
@@ -608,6 +626,7 @@ static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch
 				fprintf(f, "%scombo_%s=%d\n", pre, s_combo_keys[k], p->combo[k]);
 	}
 	fprintf(f, "touch_keys=%d\ntouch_show=%d\n", touch_keys, touch_show);
+	fprintf(f, "rear_touch=%d\n", rear->on);
 }
 // ports = 0: without the controls (a game's <set>_game.cfg: its controls are in <set>_keys.cfg)
 static void write_part(FILE *f, const game_part *g, int ports)
@@ -617,7 +636,7 @@ static void write_part(FILE *f, const game_part *g, int ports)
 	fprintf(f, "scan_type=%d\nscan_strength=%d\n", g->scan_type, g->scan_strength);
 	fprintf(f, "border=%d\nborder_color=%d\nart_opacity=%d\n", g->border, g->border_color, g->art_opacity);
 	if (ports)
-		write_ports(f, g->port, g->touch_keys, g->touch_show, g->aim);
+		write_ports(f, g->port, g->touch_keys, g->touch_show, &g->rear, g->aim);
 	fprintf(f, "rotate=%d\n", g->rotate);
 	fprintf(f, "frame_buffer=%d\n", g->frame_buffer);
 	fprintf(f, "frame_skip=%d\n", g->frame_skip);
@@ -800,7 +819,7 @@ static int keys_load(void)
 		if (!strcmp(key, "keyver")) s_keyver = val;
 		else if (!strcmp(key, "touch_keys")) g_settings.touch_keys = val != 0;
 		else if (!strcmp(key, "touch_show")) g_settings.touch_show = val != 0;
-		else if (!read_aim(key, val)) read_port(key, val);
+		else if (!read_aim(key, val) && !read_rear(key, val)) read_port(key, val);
 	}
 	fclose(f);
 	parse_end();
@@ -820,7 +839,7 @@ static void keys_save(int force)
 		return;
 	}
 	fprintf(f, "keyver=5\n");
-	write_ports(f, g_settings.port, g_settings.touch_keys, g_settings.touch_show, g_settings.aim);
+	write_ports(f, g_settings.port, g_settings.touch_keys, g_settings.touch_show, &g_settings.rear, g_settings.aim);
 	fclose(f);
 	s_keys_on = 1;
 }

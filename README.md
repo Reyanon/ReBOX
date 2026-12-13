@@ -78,6 +78,7 @@ and no errors that affect play. Every frame is emulated and drawn.
 - Button mapping with turbo and combo keys, two players, external controllers. Bluetooth pads the Vita does not
   accept by itself work through the bundled [RePad](https://github.com/Reyanon/RePad) plugin.
 - Touch buttons and touch in the game list and the menus.
+- Rear touch pad areas as keys (four quarters with L2 / R2 / L3 / R3 at first; move, resize and remap them): for grips with rear buttons.
 - Display options:
   - screen size, rotation, filter;
   - scanlines (CRT soft / sharp, every 2 / 3 / 4 px);
@@ -975,6 +976,7 @@ Files written by the emulator:
 | Settings and favorites | `ux0:data/rebox/settings.cfg`, `ux0:data/rebox/favorites.cfg` |
 | Per-game settings | `ux0:data/rebox/cfg/` |
 | Touch button layout | `ux0:data/rebox/touch.cfg` |
+| Rear touch layout | `ux0:data/rebox/rear.cfg` |
 | NVRAM and EEPROM (high scores, test mode settings) | `ux0:data/rebox/nvram/` |
 | Save states | `ux0:data/rebox/states/<set>_<slot>.sav` |
 
@@ -1013,6 +1015,8 @@ the controllers the system supports), RePad (Bluetooth pads such as the Switch P
 handheld Vita) or VitaControl (when that plugin is installed).
 
 **Touch buttons.** Controls > Touch controls: place on-screen buttons, move and resize them, pick their keys.
+
+**Rear touch.** Controls > Touch controls > Edit touch layout, then SELECT (or Rear at the top): the rear pad's areas, drawn as seen from the front with your fingers on the pad shown. At first its four quarters press L2, R2, L3 and R3; add, move, resize and delete areas and give them any key, as touch buttons. Test (at the top) lights the areas your fingers touch and shows their keys. Map L2 to R3 to game buttons like any other key. Turn it on in Controls > Touch controls (off at first). Touch buttons can press L2 to R3 too.
 
 ## 7. ROM Copy Tool (rebox-romcopy)
 

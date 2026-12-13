@@ -1,0 +1,20 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Rear touch": "뒷면 터치",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "뒷면 터치 패드의 영역이 지정한 키를 누릅니다 (터치 배치 편집, SELECT: 뒷면)",
+  "REAR TOUCH   (%d area%s)": "뒷면 터치   (영역 %d개%s)",
+  "Rear": "뒷면",
+  "Front": "앞면",
+  ": key of the selected one   SELECT: front / rear   START: done": ": 선택한 버튼의 키   SELECT: 앞면 / 뒷면   START: 완료",
+  "Test": "테스트",
+  "Touch the rear pad": "뒷면을 터치해 보세요",
+  "No area here": "영역 없음",
+  "Pressed:": "눌림:",
+  "Test: the touched areas light up and their keys show": "테스트: 터치한 영역이 밝아지고 그 키가 표시됩니다",
+  "Test or any button: back to editing   SELECT: front": "테스트 또는 아무 버튼: 편집으로   SELECT: 앞면",
+  "Combo keys (2 or more)": "콤보 키 (2개 이상)"
+ }
+}

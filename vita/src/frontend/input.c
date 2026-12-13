@@ -469,8 +469,9 @@ uint32_t rbx_input_poll(void)
 	uint32_t b = p1.buttons, b2 = p2.buttons;
 	// touch buttons press their Vita keys (in the game only: the value returned is the pads alone), for the player on the
 	// Vita's own controls (as ReST-V: 1P on a controller, 2P on the Vita: the touch is 2P's); 1P's when nobody reads it
-	if (g_settings.touch_keys) {
-		const uint32_t tb = rbx_touch_buttons();
+	// (the rear touch pad's quarters, issue #47: the same player's)
+	{
+		const uint32_t tb = (g_settings.touch_keys ? rbx_touch_buttons() : 0) | rbx_touch_rear_buttons();
 		if (re_pad_port(0) != 0 && re_pad_port(1) == 0)
 			b2 |= tb;
 		else

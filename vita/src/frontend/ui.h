@@ -15,6 +15,7 @@ void ui_fini(void);
 // the UI's letters from a TTF / OTF file (a UI theme's), its size times scale, moved down by dy px; NULL or "": the
 // system's font. Letters the file lacks come from the system's. 1 when it changed (what was drawn should be drawn again)
 int ui_font_set(const char *path, float scale, int dy);
+void ui_font_han_cn(int on); // Han letters drawn from the system's Chinese font first (a Chinese menu language)
 
 // canvas: w×h at screen position x,y (overlay layer slot 0..3, higher number on top)
 UiCanvas *ui_canvas(int slot, int x, int y, int w, int h);

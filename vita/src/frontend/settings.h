@@ -119,6 +119,11 @@ typedef struct {
 	int combo[RBX_KEY_COUNT];          // combo keys (see RBX_COMBO_KEYS)
 } rbx_port;
 
+// Rear touch pad (Controls > Touch controls): on or off (its areas: touch.h, edited in the touch layout editor)
+typedef struct {
+	int on;
+} rbx_rear_cfg;
+
 // General Key Mapping (MAME's general inputs: the cabinet's test / service switches, tilt, throttle ..., rbx_core.h
 // RBX_GEN_*): a key, or two keys pressed together, of one device (re_pad profile: the Vita, a kind of controller).
 // Global only (settings.cfg gen_<rbx_general_id>=<profile key>:<key>[+<key>], its more keys gen_<id>.<n>=...)
@@ -194,6 +199,7 @@ typedef struct {
 	int rotate;                         // RBX_ROT_*
 	int touch_keys;                     // the touch screen buttons press their keys
 	int touch_show;                     // the touch buttons are drawn over the game
+	rbx_rear_cfg rear;                  // the rear touch pad's quarters (with the touch buttons: global or the game's)
 	rbx_aim_cfg aim[2];                 // each player's gun / wheel / lever controls (with the controls: global or the
 	                                    // game's; 1P / 2P Controller > Gun, ADR-426)
 	int theme;                          // RBX_THEME_* (global only)

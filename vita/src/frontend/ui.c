@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <psp2/pgf.h>
+#include <psp2/pvf.h>
 #include <psp2/sysmodule.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,7 +34,11 @@ static SceFontHandle s_font;
 // (user 11-22, the menus in 14 languages: any letter, UTF-8. ASCII stays in s_glyph; the others are made from the
 // system's Latin, Japanese or Korean font when first drawn and kept in a table)
 static SceFontHandle s_font_jp, s_font_kr;
-static int s_jp_tried, s_kr_tried;
+static int s_jp_tried, s_kr_tried, s_cn_tried;
+// (Chinese: the system has no Chinese PGF; its Chinese vector font is a PVF, opened when first needed)
+static ScePvfLibId s_pvf_lib;
+static ScePvfFontId s_font_cn;
+static int s_han_cn; // Han letters from the Chinese font first (a Chinese menu language)
 #define SC_MAX 16   // (sizes of letters kept; one more takes the oldest slot over: a theme may use many)
 #define SC_PH 4
 typedef struct { uint8_t *px; int w, h, dx, dy; } SGlyph;
@@ -140,6 +145,81 @@ static int glyph_tt(uint32_t cp, Glyph *g)
 		g->w = g->h = 0;
 	return 1;
 }
+static int glyph_from(SceFontHandle f, uint32_t cp, Glyph *g);
+static void *pvf_alloc(void *u, unsigned int n) { (void)u; return malloc(n); }
+static void *pvf_realloc(void *u, void *p, unsigned int n) { (void)u; return realloc(p, n); }
+static void pvf_free(void *u, void *p) { (void)u; free(p); }
+// the system's Chinese font, sized as the Japanese one (the same advance for a Han letter)
+static void open_cn(void)
+{
+	ScePvfInitRec ir;
+	memset(&ir, 0, sizeof(ir));
+	ir.maxNumFonts = 2;
+	ir.allocFunc = pvf_alloc;
+	ir.reallocFunc = pvf_realloc;
+	ir.freeFunc = pvf_free;
+	ScePvfError err = 0;
+	s_pvf_lib = scePvfNewLib(&ir, &err);
+	if (!s_pvf_lib) {
+		RBX_LOG("ui: scePvfNewLib failed %08x", (unsigned)err);
+		return;
+	}
+	scePvfSetResolution(s_pvf_lib, 72.0f, 72.0f);
+	ScePvfFontStyleInfo st;
+	memset(&st, 0, sizeof(st));
+	st.languageCode = SCE_PVF_LANGUAGE_C;
+	const ScePvfFontIndex idx = scePvfFindOptimumFont(s_pvf_lib, &st, &err);
+	s_font_cn = idx >= 0 ? scePvfOpen(s_pvf_lib, idx, 0, &err) : 0;
+	if (!s_font_cn) {
+		RBX_LOG("ui: Chinese font: none (%08x)", (unsigned)err);
+		return;
+	}
+	float size = 10.0f;
+	scePvfSetCharSize(s_font_cn, size, size);
+	ScePvfCharInfo ci;
+	Glyph jg;
+	memset(&jg, 0, sizeof(jg));
+	if (!s_jp_tried) { s_jp_tried = 1; s_font_jp = open_lang(SCE_FONT_LANGUAGE_JAPANESE); }
+	if (scePvfGetCharInfo(s_font_cn, 0x4E2D, &ci) >= 0 && ci.glyphMetrics.horizontalAdvance64 > 0 &&
+		glyph_from(s_font_jp, 0x4E2D, &jg) && jg.adv > 0.0f) {
+		size *= jg.adv * 64.0f / (float)ci.glyphMetrics.horizontalAdvance64;
+		scePvfSetCharSize(s_font_cn, size, size);
+	}
+	free(jg.px);
+	RBX_LOG("ui: Chinese font open (size %.2f)", size);
+}
+static int glyph_cn(uint32_t cp, Glyph *g)
+{
+	ScePvfCharInfo ci;
+	if (!s_font_cn || scePvfGetCharInfo(s_font_cn, cp, &ci) < 0)
+		return 0;
+	// (the PVF leaves the bitmap fields empty: the box from the outline's metrics, in 1/64 pixels)
+	const ScePvfIGlyphMetricsInfo *m = &ci.glyphMetrics;
+	const int bx = m->horizontalBearingX64, by = m->horizontalBearingY64;
+	g->left = bx >> 6;
+	g->top = (by + 63) >> 6;
+	g->w = ((bx + (int)m->width64 + 63) >> 6) - g->left;
+	g->h = g->top - ((by - (int)m->height64) >> 6);
+	g->adv = (float)m->horizontalAdvance64 / 64.0f;
+	if (g->adv <= 0.0f && (g->w <= 0 || g->h <= 0))
+		return 0;
+	g->px = NULL;
+	if (g->w > 0 && g->h > 0) {
+		if (!(g->px = (uint8_t *)calloc((size_t)g->w * g->h, 1)))
+			return 0;
+		ScePvfUserImageBufferRec im;
+		memset(&im, 0, sizeof(im));
+		im.pixelFormat = SCE_PVF_USERIMAGE_DIRECT8;
+		im.xPos64 = -g->left * 64;
+		im.yPos64 = g->top * 64;
+		im.rect.width = (ScePvfU16)g->w;
+		im.rect.height = (ScePvfU16)g->h;
+		im.bytesPerLine = (ScePvfU16)g->w;
+		im.buffer = g->px;
+		scePvfGetCharGlyphImage(s_font_cn, cp, &im);
+	}
+	return 1;
+}
 static int glyph_from(SceFontHandle f, uint32_t cp, Glyph *g)
 {
 	SceFontCharInfo ci;
@@ -192,14 +272,19 @@ static DGlyph *dglyph(uint32_t cp)
 		d->cp = cp;   // (a free slot: made now; a letter no font has stays as an empty entry)
 		if (is_hangul(cp) && !s_kr_tried) { s_kr_tried = 1; s_font_kr = open_lang(SCE_FONT_LANGUAGE_KOREAN); }
 		if ((is_cjk(cp) || is_hangul(cp)) && !s_jp_tried) { s_jp_tried = 1; s_font_jp = open_lang(SCE_FONT_LANGUAGE_JAPANESE); }
+		if (is_cjk(cp) && s_han_cn && !s_cn_tried) { s_cn_tried = 1; open_cn(); }
 		SceFontHandle order[3] = { s_font, s_font_jp, s_font_kr };
 		if (is_hangul(cp)) { order[0] = s_font_kr; order[1] = s_font_jp; order[2] = s_font; }
 		else if (is_cjk(cp)) { order[0] = s_font_jp; order[1] = s_font_kr; order[2] = s_font; }
 		if (s_tt_on && glyph_tt(cp, &d->g))
 			return d;
+		if (is_cjk(cp) && s_han_cn && glyph_cn(cp, &d->g)) // (a Chinese menu: Han letters in their Chinese forms)
+			return d;
 		for (int k = 0; k < 3; k++)
 			if (glyph_from(order[k], cp, &d->g))
 				return d;
+		if (is_cjk(cp) && glyph_cn(cp, &d->g))
+			return d;
 		memset(&d->g, 0, sizeof(d->g));
 		return NULL;
 	}
@@ -845,6 +930,14 @@ static void glyph_cache_drop(void)   // (every letter made again: from the theme
 			continue;
 		glyph_from(s_font, (uint32_t)ch, g);
 	}
+}
+void ui_font_han_cn(int on)
+{
+	if (!on == !s_han_cn)
+		return;
+	s_han_cn = on;
+	if (s_lib)
+		glyph_cache_drop();
 }
 int ui_font_set(const char *path, float scale, int dy)
 {

@@ -1,0 +1,20 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Rear touch": "Tactile arrière",
+  "The rear touch pad's areas press their keys (Edit touch layout, SELECT: rear)": "Les zones du pavé tactile arrière appuient sur leurs touches (Modifier la disposition tactile, SELECT : arrière)",
+  "REAR TOUCH   (%d area%s)": "TACTILE ARRIÈRE   (%d zone%s)",
+  "Rear": "Arrière",
+  "Front": "Avant",
+  ": key of the selected one   SELECT: front / rear   START: done": ": touche du bouton choisi   SELECT : avant / arrière   START : terminé",
+  "Test": "Test",
+  "Touch the rear pad": "Touchez le pavé arrière",
+  "No area here": "Aucune zone ici",
+  "Pressed:": "Appuyé :",
+  "Test: the touched areas light up and their keys show": "Test : les zones touchées s'allument et leurs touches s'affichent",
+  "Test or any button: back to editing   SELECT: front": "Test ou une touche : retour à l'édition   SELECT : avant",
+  "Combo keys (2 or more)": "Touches combo (2 ou plus)"
+ }
+}
