@@ -12,6 +12,7 @@
 #include "frontend/touch.h"
 #include "frontend/video.h"
 #include "frontend/core_api.h"
+#include "platform/log.h"
 
 #define STICK_DEAD 48 // distance from center (128) required to count as a direction
 #define ANALOG_DEAD 24 // the same for the analog controls
@@ -249,6 +250,9 @@ static int trigger_act(void)
 // one player: its controller (re_pad) with its own port settings (keys, stick, turbo, combo keys). raw = the
 // controller's buttons (system combos), b = with the touch buttons (1P)
 // gmask = the keys a General Key Mapping key of two keys holds now (kept from the player's own keys)
+// command touch areas touched now, by player (rbx_touch_cmds: command ids)
+#define TCMD_MAX 8
+static int s_tcmd[2][TCMD_MAX], s_tcmd_n[2];
 static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b, uint32_t gmask)
 {
 	// a gun, wheel or lever: its stick only aims / steers (no directions, no keys), the trigger and reload keys only fire
@@ -271,6 +275,23 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 		b &= ~(rbx_key_mask(g_settings.aim[pl].gun_fire) | rbx_key_mask(g_settings.aim[pl].gun_reload));
 	// this player's buttons, stick, turbo and combo keys: those of the device it reads (they go with the device)
 	const rbx_port *pr = &g_settings.port[re_pad_player_profile(pl)];
+	// macro keys (issue #51) press nothing else; combo keys press their keys instead (the d-pad's and sticks'
+	// directions among them move the player as the pad's do)
+	const uint32_t bk = b;
+	uint32_t cmd_keys = 0, csrc = 0, cadd = 0;
+	for (int k = 0; k < RBX_KEY_COUNT; k++) {
+		const uint32_t m = rbx_key_mask(k);
+		if (pr->cmdk[k] && rbx_cmd_by_id(pr->cmdk[k]))
+			cmd_keys |= m;
+		else if (pr->combo[k]) {
+			csrc |= m;
+			if (b & m)
+				for (int j = 0; j < RBX_KEY_ALL; j++)
+					if (pr->combo[k] & (1 << j))
+						cadd |= rbx_key_mask(j);
+		}
+	}
+	b = (b & ~(cmd_keys | csrc)) | cadd;
 	int up = (b & SCE_CTRL_UP) != 0, down = (b & SCE_CTRL_DOWN) != 0;
 	int left = (b & SCE_CTRL_LEFT) != 0, right = (b & SCE_CTRL_RIGHT) != 0;
 	// analog sticks, each on its own: tilting past STICK_DEAD gives that direction (diagonals included) and each direction
@@ -286,13 +307,15 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	for (int a = 0; a < RBX_ACT_COUNT; a++)
 		if (ACT_ON(a))
 			keyed |= rbx_act_bits(pr, a);
+	const uint32_t own = keyed | cmd_keys | csrc;   // (stick directions that are keys of their own)
 	for (int st = 0; st < 2; st++) {
 		if (st == ast)   // (the aim / wheel / lever stick)
 			continue;
 		const int x = st ? pad->rx : pad->lx, y = st ? pad->ry : pad->ly;
 		const int on[RBX_SDIR_COUNT] = { y < 128 - STICK_DEAD, y > 128 + STICK_DEAD, x < 128 - STICK_DEAD, x > 128 + STICK_DEAD };
 		for (int d = 0; d < RBX_SDIR_COUNT; d++) {
-			const int t = on[d] && !(keyed & rbx_key_mask(RBX_KEY_LUP + st * RBX_SDIR_COUNT + d)) ? pr->smap[st][d] : RBX_STGT_NONE;
+			const uint32_t sm = rbx_key_mask(RBX_KEY_LUP + st * RBX_SDIR_COUNT + d);
+			const int t = ((on[d] && !(own & sm)) || ((cadd & sm) && !(keyed & sm))) ? pr->smap[st][d] : RBX_STGT_NONE;
 			if (t == RBX_STGT_UP) up = 1;
 			else if (t == RBX_STGT_DOWN) down = 1;
 			else if (t == RBX_STGT_LEFT) left = 1;
@@ -339,6 +362,46 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 		}
 	}
 	rbx_set_rstick(pl, rx, ry);
+	// command keys (issue #51): a press plays the key's command once (Controls > Commands), its directions over the
+	// player's while it runs, its buttons with the player's; written facing right, mirrored when left is held at the press
+	static rbx_cmd_run cmd_run[2];
+	static uint32_t cmd_prev[2];
+	int cmd_btns = 0;
+	for (int k = 0; k < RBX_KEY_COUNT; k++) {
+		const rbx_cmd *cm = pr->cmdk[k] ? rbx_cmd_by_id(pr->cmdk[k]) : NULL;
+		if (!cm)
+			continue;
+		const uint32_t m = rbx_key_mask(k);
+		if ((bk & m) && !(cmd_prev[pl] & m) && cm->seq[0]) {
+			rbx_cmd_start(&cmd_run[pl], cm, k, left && !right);
+			RBX_LOG("cmd: %dP key %d plays command %d (%d steps, mirrored %d)", pl + 1, k, cm->id, cmd_run[pl].n,
+				cmd_run[pl].mirror);
+		}
+	}
+	cmd_prev[pl] = bk & cmd_keys;
+	{   // command touch areas (front, rear): a new touch plays the area's command
+		static int tprev[2][TCMD_MAX], tprev_n[2];
+		for (int i = 0; i < s_tcmd_n[pl]; i++) {
+			int was = 0;
+			for (int j = 0; j < tprev_n[pl]; j++)
+				was |= tprev[pl][j] == s_tcmd[pl][i];
+			const rbx_cmd *cm = was ? NULL : rbx_cmd_by_id(s_tcmd[pl][i]);
+			if (cm && cm->seq[0]) {
+				rbx_cmd_start(&cmd_run[pl], cm, -1, left && !right);
+				RBX_LOG("cmd: %dP touch plays command %d (%d steps, mirrored %d)", pl + 1, cm->id, cmd_run[pl].n,
+					cmd_run[pl].mirror);
+			}
+		}
+		memcpy(tprev[pl], s_tcmd[pl], sizeof(tprev[pl]));
+		tprev_n[pl] = s_tcmd_n[pl];
+	}
+	int cmd_dirs;
+	if (rbx_cmd_tick(&cmd_run[pl], &cmd_dirs, &cmd_btns)) {
+		up = (cmd_dirs & RBX_CMD_UP) != 0;
+		down = (cmd_dirs & RBX_CMD_DOWN) != 0;
+		left = (cmd_dirs & RBX_CMD_LEFT) != 0;
+		right = (cmd_dirs & RBX_CMD_RIGHT) != 0;
+	}
 	rbx_core_set_input(s_dir_input[pl][0], up);
 	rbx_core_set_input(s_dir_input[pl][1], down);
 	rbx_core_set_input(s_dir_input[pl][2], left);
@@ -352,18 +415,7 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 		blocked |= SCE_CTRL_SELECT | SCE_CTRL_LTRIGGER;
 	if ((raw & SCE_CTRL_SELECT) && (raw & SCE_CTRL_RTRIGGER))
 		blocked |= SCE_CTRL_SELECT | SCE_CTRL_RTRIGGER;
-	uint32_t game = b & ~blocked;
-
-	// combo keys: a key with a combo acts as its two keys pressed together (instead of its own mapping)
-	uint32_t add = 0;
-	for (int k = 0; k < RBX_KEY_COUNT; k++)
-		if (pr->combo[k] && (game & rbx_key_mask(k))) {
-			game &= ~rbx_key_mask(k);
-			for (int j = 0; j < RBX_KEY_COUNT; j++)
-				if (pr->combo[k] & (1 << j))
-					add |= rbx_key_mask(j);
-		}
-	game |= add;
+	uint32_t game = b & ~(blocked & ~cadd);   // (combo keys and macro keys: above)
 
 	// turbo: while the turbo key is held, the chosen game button is pressed only during the first half of each period.
 	// counting starts at the press frame, so the first press registers immediately
@@ -399,6 +451,13 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 			on = 1;
 		on_act[a] = on;
 	}
+	for (int i = 0; i < RBX_TURBO_BUTTONS; i++)   // (a running macro's game buttons, Coin, Start)
+		if (cmd_btns & (1 << i))
+			on_act[s_btn_act[i]] = 1;
+	if (cmd_btns & RBX_CMD_COIN)
+		on_act[RBX_ACT_COIN] = 1;
+	if (cmd_btns & RBX_CMD_START)
+		on_act[RBX_ACT_START] = 1;
 	if (rbx_input_rot && re_pad_port(pl) == 0 && !re_pad_is_tv() && !spin) {
 		// the second joystick turned like the first (Rotate Vertical L / R; a rotary's or dial's left / right are turns,
 		// not screen directions)
@@ -472,10 +531,13 @@ uint32_t rbx_input_poll(void)
 	// (the rear touch pad's quarters, issue #47: the same player's)
 	{
 		const uint32_t tb = (g_settings.touch_keys ? rbx_touch_buttons() : 0) | rbx_touch_rear_buttons();
-		if (re_pad_port(0) != 0 && re_pad_port(1) == 0)
+		const int tp = re_pad_port(0) != 0 && re_pad_port(1) == 0;
+		if (tp)
 			b2 |= tb;
 		else
 			b |= tb;
+		s_tcmd_n[!tp] = 0;   // (command touch areas: the same player's)
+		s_tcmd_n[tp] = rbx_touch_cmds(s_tcmd[tp], TCMD_MAX, g_settings.touch_keys);
 	}
 	// General Key Mapping: every player's device (3P / 4P read for these alone)
 	SceCtrlData p3, p4;

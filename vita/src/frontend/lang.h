@@ -20,5 +20,7 @@ int rbx_lang_index(const char *code);    // -1: none
 
 const char *ui_tr(const char *s);        // the text in the language in use (itself when it has no translation)
 #define T(s) ui_tr(s)
+// put before text that is never translated (a name the player gave): ui_tr gives the text after it as it is
+#define RBX_NO_TR "\x02"
 
 #endif

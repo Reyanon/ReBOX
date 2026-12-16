@@ -2,6 +2,7 @@
 #define RBX_FRONTEND_SETTINGS_H
 
 #include <stdint.h>
+#include "frontend/command.h"
 
 // User settings (changed in the options screen, saved to ux0:data/rebox/settings.cfg; per-game DIP in <set>.cfg)
 
@@ -99,8 +100,16 @@ enum {
 // Combo keys: a Vita button (Cross, Circle, Square, Triangle, L, R = RBX_KEY_CROSS..RBX_KEY_R) can act as two other Vita
 // buttons pressed together. combo[key] = bit mask (1 << RBX_KEY_*) of those two, 0 = normal
 #define RBX_COMBO_KEYS 6
-// keys that can be combo keys: those six, then a controller's L2 / R2 / L3 / R3 (the pairs stay of the six)
-#define RBX_COMBO_SRC 10
+// keys that can be combo keys and macro keys: those six, a controller's L2 / R2 / L3 / R3, Select, Start and the sticks'
+// directions (issue #51)
+#define RBX_COMBO_SRC 20
+// the d-pad's directions as keys a combo presses (not keys an action is mapped to: no settings value, past RBX_KEY_NONE;
+// rbx_key_mask gives their SCE_CTRL_* bits)
+enum { RBX_KEY_DUP = RBX_KEY_COUNT + 1, RBX_KEY_DDOWN, RBX_KEY_DLEFT, RBX_KEY_DRIGHT, RBX_KEY_ALL };
+// the d-pad's diagonals in the key lists: two of those directions (rbx_key_bits), never a bit of their own
+enum { RBX_KEY_DUL = RBX_KEY_ALL, RBX_KEY_DUR, RBX_KEY_DDL, RBX_KEY_DDR, RBX_KEY_PICKS };
+// keys a combo can press: the combo keys, then the d-pad
+#define RBX_COMBO_TGT (RBX_COMBO_SRC + 4)
 #define RBX_TURBO_BUTTONS 6
 enum { RBX_TURBO_FAST, RBX_TURBO_MEDIUM, RBX_TURBO_SLOW, RBX_TURBO_SPEED_COUNT };
 
@@ -117,6 +126,7 @@ typedef struct {
 	int turbo_btn;                      // game button fired by turbo, 1..RBX_TURBO_BUTTONS
 	int turbo_speed;                    // RBX_TURBO_FAST..SLOW
 	int combo[RBX_KEY_COUNT];          // combo keys (see RBX_COMBO_KEYS)
+	int cmdk[RBX_KEY_COUNT];           // command keys (issue #51): a key's command by its id (command.h), 0 none
 } rbx_port;
 
 // Rear touch pad (Controls > Touch controls): on or off (its areas: touch.h, edited in the touch layout editor)
@@ -164,6 +174,7 @@ enum { RBX_GROUP_MACHINE, RBX_GROUP_YEAR, RBX_GROUP_GENRE, RBX_GROUP_PUBLISHER, 
 // (user 12-05: Hardware was the machines without the maker tabs, the same groups as Machine: no longer offered; a saved
 // Hardware, or a theme's, reads as Machine. Its number kept for the settings files)
 enum { RBX_SORT_AZ, RBX_SORT_ZA, RBX_SORT_RATING, RBX_SORT_COUNT };   // (list_sort; the saved numbers stay)
+enum { RBX_LR_PAGE, RBX_LR_LETTER, RBX_LR_COUNT };   // (list_lr: L/R in the game list)
 #define RBX_GROUP_SHOWN 7   // (the groupings offered, in the options' order: menu.c s_group_order)
 // Game list filter (SELECT cycles in this order)
 enum { RBX_LIST_PLAYABLE, RBX_LIST_ALL, RBX_LIST_FAVORITES, RBX_LIST_FILTER_COUNT };
@@ -193,6 +204,7 @@ typedef struct {
 	int list_group;                     // game list grouping: RBX_GROUP_*
 	int list_group_own;                 // the user's grouping while a UI theme's is in use (-1: none; menu.c lt_apply_group)
 	int list_sort;                      // RBX_SORT_*: the games by name A to Z, Z to A, or by rating                     // the groups not shown (Settings > Group tabs: every game in one list)
+	int list_lr;                        // RBX_LR_*: L/R in the game list move a page, or to the previous / next letter
 	int list_clones;                    // the clone sets (a parent in the list): 0 shown, 1 hidden (the search too)
 	int clone_pick;                     // clones hidden: playing a parent with clones opens the clone picker (1, user 12-03)
 	int show_list;                      // show the list next start even with one game (options screen Select game)
@@ -212,6 +224,9 @@ typedef struct {
 	int snd_normalize;                  // Sound > Normalize: the output follows the game's level (global only)
 	int snd_volume;                     // Sound > Volume, percent: 0..RBX_VOLUME_MAX step RBX_VOLUME_STEP (global only)
 	rbx_gen_key gen[RBX_GEN_MAX][RBX_GEN_KEYS]; // General Key Mapping, by RBX_GEN_* and key (global only)
+	rbx_cmd *cmd;                      // Controls > Commands (command.h; global only): the player's commands, ncmd of them,
+	int ncmd;                          // played by the ports' command keys (rbx_cmd_add / rbx_cmd_remove / rbx_cmd_by_id)
+	int cmd_next_id;
 	// Settings > Theme (user 11-29; global only): the UI theme's music on / off and its volume (percent, step 10; -1 the
 	// theme's music_volume), its cursor sound on / off, the focused title's scrolling (RBX_MARQUEE_*)
 	int theme_music;
@@ -270,6 +285,10 @@ void rbx_fav_toggle(const char *set); // add or remove, then save
 void rbx_settings_default_keys(void);
 // one port's default buttons, stick, turbo and combo keys
 void rbx_settings_default_port(int port);
+// Controls > Commands: a new empty command at the end (NULL: no memory), command i taken away, a command by its id (NULL)
+rbx_cmd *rbx_cmd_add(void);
+void rbx_cmd_remove(int i);
+rbx_cmd *rbx_cmd_by_id(int id);
 
 // Frames per turbo cycle (half pressed, half released)
 int rbx_turbo_period(int port);
@@ -279,6 +298,7 @@ int rbx_turbo_act(int port);
 // RBX_KEY_* -> SCE_CTRL_* bit, display name (RBX_KEY_NONE is 0, "None")
 uint32_t rbx_key_mask(int key);
 uint32_t rbx_act_bits(const rbx_port *p, int act);   // the keys of an action, the more keys too
+int rbx_key_bits(int key);   // a key in a combo mask (1 << key; a d-pad diagonal: its two directions)
 uint32_t rbx_stick_bits(int lx, int ly, int rx, int ry);   // the sticks' directions as RBX_KEY_* bits
 void rbx_stick_preset(rbx_port *p, int st, int dpad);   // a stick as the d-pad, or pressing nothing
 const char *rbx_key_name(int key);

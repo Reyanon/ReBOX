@@ -69,6 +69,7 @@ add_executable(${PROJECT_NAME}
   src/frontend/audio.c
   src/frontend/resample.c
   src/frontend/input.c
+  src/frontend/command.c
   src/frontend/threads.c
   src/frontend/psx_threads.c
   src/frontend/settings.c

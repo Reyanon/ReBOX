@@ -394,6 +394,8 @@ const char *ui_tr(const char *s)
 {
 	if (!s || !s[0])
 		return s;
+	if (s[0] == RBX_NO_TR[0])   // (a name the player gave: as it is)
+		return s + 1;
 	const char *lt = rbx_lt_label(s);   // (the UI theme's own label first, as it is: not translated)
 	if (lt)
 		return lt;

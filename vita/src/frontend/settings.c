@@ -105,6 +105,7 @@ void rbx_settings_default_port(int port)
 		for (int x = 0; x < RBX_KEY_EXTRA; x++)
 			p->keyx[a][x] = RBX_KEY_NONE;
 	memset(p->combo, 0, sizeof(p->combo));
+	memset(p->cmdk, 0, sizeof(p->cmdk));
 }
 
 void rbx_settings_default_aim(rbx_aim_cfg *a)
@@ -156,7 +157,19 @@ uint32_t rbx_key_mask(int key)
 		0x00020000u, 0x00040000u, 0x00400000u, 0x00800000u, 0x10000000u, 0x20000000u, 0x40000000u, 0x80000000u,
 		RBX_STICK_BITS_L, RBX_STICK_BITS_R,
 	};
+	static const uint32_t d[4] = { SCE_CTRL_UP, SCE_CTRL_DOWN, SCE_CTRL_LEFT, SCE_CTRL_RIGHT };
+	if (key >= RBX_KEY_DUP && key < RBX_KEY_ALL)
+		return d[key - RBX_KEY_DUP];
 	return (key >= 0 && key < RBX_KEY_COUNT) ? m[key] : 0;
+}
+
+int rbx_key_bits(int key)
+{
+	static const int dg[4][2] = { { RBX_KEY_DUP, RBX_KEY_DLEFT }, { RBX_KEY_DUP, RBX_KEY_DRIGHT },
+		{ RBX_KEY_DDOWN, RBX_KEY_DLEFT }, { RBX_KEY_DDOWN, RBX_KEY_DRIGHT } };
+	if (key >= RBX_KEY_DUL && key < RBX_KEY_PICKS)
+		return (1 << dg[key - RBX_KEY_DUL][0]) | (1 << dg[key - RBX_KEY_DUL][1]);
+	return key >= 0 && key < RBX_KEY_ALL ? 1 << key : 0;
 }
 
 uint32_t rbx_act_bits(const rbx_port *p, int act)
@@ -188,6 +201,9 @@ const char *rbx_key_name(int key)
 		"L-Stick Up", "L-Stick Down", "L-Stick Left", "L-Stick Right", "R-Stick Up", "R-Stick Down", "R-Stick Left",
 		"R-Stick Right", "L-Stick", "R-Stick",
 	};
+	static const char *const d[8] = { "Up", "Down", "Left", "Right", "Up-Left", "Up-Right", "Down-Left", "Down-Right" };
+	if (key >= RBX_KEY_DUP && key < RBX_KEY_PICKS)
+		return d[key - RBX_KEY_DUP];
 	return (key >= 0 && key < RBX_KEY_COUNT) ? n[key] : "None";
 }
 
@@ -293,15 +309,15 @@ static int clampi(int v, int lo, int hi)
 static int s_keyver;
 static int key_val(int v, int hi) { return clampi((s_keyver < 2 && v == 8) || (s_keyver < 4 && v == 12) || (s_keyver < 5 && v == 20) ? RBX_KEY_NONE : v, 0, hi); }
 
-static const char *const s_combo_keys[RBX_KEY_COUNT] = { "cross", "circle", "square", "triangle", "l", "r", NULL, NULL,
-	"l2", "r2", "l3", "r3" };
-// a combo value is two or more different keys from Cross..R and L2/R2/L3/R3
+static const char *const s_combo_keys[RBX_KEY_COUNT] = { "cross", "circle", "square", "triangle", "l", "r", "select",
+	"start", "l2", "r2", "l3", "r3", "lup", "ldown", "lleft", "lright", "rup", "rdown", "rleft", "rright" };
+// a combo value is two or more different keys: any key but a whole stick, the d-pad's directions too
 static int combo_ok(int v)
 {
 	int n = 0;
-	for (int k = 0; k < RBX_KEY_COUNT; k++)
+	for (int k = 0; k < 31; k++)
 		if (v & (1 << k)) {
-			if (k == RBX_KEY_SELECT || k == RBX_KEY_START) // (pairs of Cross..R, L2 / R2 / L3 / R3)
+			if (k == RBX_KEY_LANY || k == RBX_KEY_RANY || k == RBX_KEY_NONE || k >= RBX_KEY_ALL)
 				return 0;
 			n++;
 		}
@@ -311,7 +327,7 @@ static int combo_ok(int v)
 // Parse one "key=value" line (integer values, only last_game is text). Returns 1 on success
 static int read_kv(FILE *f, char *key, int klen, char *val, int vlen)
 {
-	char line[96];
+	char line[RBX_CMD_SEQ + 64];   // (a command's steps are the longest value)
 	if (!fgets(line, sizeof(line), f))
 		return 0;
 	char *eq = strchr(line, '=');
@@ -502,7 +518,14 @@ static int read_port(const char *key, int val)
 		p->smap[key[5] - '0'][key[6] - '0'] = clampi(val, 0, RBX_STGT_COUNT - 1);
 	else if (!strncmp(key, "keyx_", 5) && keyx_name(key + 5, &xa, &xx))   // keyx_<action>_<which more key>
 		p->keyx[xa][xx] = key_val(val, RBX_KEY_NONE);
-	else if (!strncmp(key, "combo_", 6)) { // combo_<key>=<mask of two keys>
+	else if (!strncmp(key, "cmd_", 4)) { // cmd_<key>=<command 1..RBX_CMDS> (command keys, issue #51)
+		for (int k = 0; k < RBX_KEY_COUNT; k++)
+			if (s_combo_keys[k] && !strcmp(key + 4, s_combo_keys[k])) {
+				p->cmdk[k] = clampi(val, 0, 1 << 30);
+				return 1;
+			}
+		return 0;
+	} else if (!strncmp(key, "combo_", 6)) { // combo_<key>=<mask of two keys>
 		for (int k = 0; k < RBX_KEY_COUNT; k++)
 			if (s_combo_keys[k] && !strcmp(key + 6, s_combo_keys[k])) {
 				p->combo[k] = combo_ok(val) ? val : 0;
@@ -622,8 +645,11 @@ static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch
 		fprintf(f, "%sturbo_key=%d\n%sturbo_btn=%d\n%sturbo_speed=%d\n", pre, p->turbo_key, pre, p->turbo_btn, pre,
 			p->turbo_speed);
 		for (int k = 0; k < RBX_KEY_COUNT; k++)
-			if (s_combo_keys[k])
+			if (s_combo_keys[k] && (k < RBX_KEY_LUP || p->combo[k]))
 				fprintf(f, "%scombo_%s=%d\n", pre, s_combo_keys[k], p->combo[k]);
+		for (int k = 0; k < RBX_KEY_COUNT; k++)
+			if (s_combo_keys[k] && p->cmdk[k])
+				fprintf(f, "%scmd_%s=%d\n", pre, s_combo_keys[k], p->cmdk[k]);
 	}
 	fprintf(f, "touch_keys=%d\ntouch_show=%d\n", touch_keys, touch_show);
 	fprintf(f, "rear_touch=%d\n", rear->on);
@@ -720,6 +746,87 @@ void rbx_settings_move_game_files(void)
 		RBX_LOG("settings: %d game files moved to cfg/", n);
 }
 
+// Controls > Commands (issue #51): cmdid<i>=, cmdname<i>=, cmdseq<i>=, cmdfr<i>= (global only)
+static rbx_cmd *cmd_grow(int n)   // the list at least n long (new ones empty, without an id yet)
+{
+	if (n > RBX_CMDS_MAX)
+		return NULL;
+	if (n > g_settings.ncmd) {
+		rbx_cmd *c = realloc(g_settings.cmd, (size_t)n * sizeof(*c));
+		if (!c)
+			return NULL;
+		memset(c + g_settings.ncmd, 0, (size_t)(n - g_settings.ncmd) * sizeof(*c));
+		for (int i = g_settings.ncmd; i < n; i++)
+			c[i].frames = RBX_CMD_FRAMES_DEF;
+		g_settings.cmd = c;
+		g_settings.ncmd = n;
+	}
+	return g_settings.cmd;
+}
+rbx_cmd *rbx_cmd_add(void)
+{
+	if (g_settings.cmd_next_id < 1)
+		g_settings.cmd_next_id = 1;
+	if (!cmd_grow(g_settings.ncmd + 1))
+		return NULL;
+	rbx_cmd *c = &g_settings.cmd[g_settings.ncmd - 1];
+	c->id = g_settings.cmd_next_id++;
+	return c;
+}
+void rbx_cmd_remove(int i)
+{
+	if (i < 0 || i >= g_settings.ncmd)
+		return;
+	memmove(&g_settings.cmd[i], &g_settings.cmd[i + 1], (size_t)(g_settings.ncmd - i - 1) * sizeof(rbx_cmd));
+	g_settings.ncmd--;
+}
+rbx_cmd *rbx_cmd_by_id(int id)
+{
+	for (int i = 0; id > 0 && i < g_settings.ncmd; i++)
+		if (g_settings.cmd[i].id == id)
+			return &g_settings.cmd[i];
+	return NULL;
+}
+static int read_cmd(const char *key, const char *val)
+{
+	const char *num = !strncmp(key, "cmdname", 7) ? key + 7 : !strncmp(key, "cmdseq", 6) ? key + 6 :
+		!strncmp(key, "cmdfr", 5) ? key + 5 : !strncmp(key, "cmdid", 5) ? key + 5 : NULL;
+	if (!num || num[0] < '0' || num[0] > '9')
+		return 0;
+	const int i = atoi(num);
+	if (!cmd_grow(i + 1))
+		return 1;
+	rbx_cmd *c = &g_settings.cmd[i];
+	if (key[3] == 'n')
+		snprintf(c->name, sizeof(c->name), "%s", val);
+	else if (key[3] == 's')
+		snprintf(c->seq, sizeof(c->seq), "%s", val);
+	else if (key[3] == 'i')
+		c->id = clampi(atoi(val), 0, 1 << 30);
+	else
+		c->frames = clampi(atoi(val), 1, RBX_CMD_FRAMES_MAX);
+	return 1;
+}
+static void cmd_loaded(void)   // (ids: the largest + 1 next; one without an id given a new one; each step's ticks)
+{
+	for (int i = 0; i < g_settings.ncmd; i++)
+		rbx_cmd_fill_hold(&g_settings.cmd[i]);
+	g_settings.cmd_next_id = 1;
+	for (int i = 0; i < g_settings.ncmd; i++)
+		if (g_settings.cmd[i].id >= g_settings.cmd_next_id)
+			g_settings.cmd_next_id = g_settings.cmd[i].id + 1;
+	for (int i = 0; i < g_settings.ncmd; i++)
+		if (!g_settings.cmd[i].id)
+			g_settings.cmd[i].id = g_settings.cmd_next_id++;
+}
+static void write_cmds(FILE *f)
+{
+	for (int i = 0; i < g_settings.ncmd; i++) {
+		const rbx_cmd *c = &g_settings.cmd[i];
+		fprintf(f, "cmdid%d=%d\ncmdname%d=%s\ncmdseq%d=%s\ncmdfr%d=%d\n", i, c->id, i, c->name, i, c->seq, i, c->frames);
+	}
+}
+
 void rbx_settings_load(void)
 {
 	for (int i = 0; i < RBX_PROFILES; i++) // (every device's profile from the defaults first)
@@ -731,11 +838,12 @@ void rbx_settings_load(void)
 		f = fopen(RBX_OLD_DATA_DIR "settings.cfg", "r");
 	if (!f)
 		return;
-	char key[32], sval[32];
+	char key[32], sval[RBX_CMD_SEQ + 8];
 	parse_begin();
 	while (read_kv(f, key, sizeof(key), sval, sizeof(sval))) {
 		const int val = atoi(sval);
 		if (read_part(key, val)) continue;
+		else if (read_cmd(key, sval)) continue;
 		else if (!strcmp(key, "menu_confirm")) g_settings.menu_confirm = clampi(val, 0, RBX_CONFIRM_COUNT - 1);
 		else if (!strcmp(key, "last_game")) snprintf(g_settings.last_game, sizeof(g_settings.last_game), "%s", sval);
 		else if (!strcmp(key, "language")) snprintf(g_settings.language, sizeof(g_settings.language), "%s", sval);
@@ -763,6 +871,7 @@ void rbx_settings_load(void)
 				g_settings.list_group_own = RBX_GROUP_MAKER;
 		}
 		else if (!strcmp(key, "list_sort")) g_settings.list_sort = clampi(val, 0, RBX_SORT_COUNT - 1);
+		else if (!strcmp(key, "list_lr")) g_settings.list_lr = clampi(val, 0, RBX_LR_COUNT - 1);
 		else if (!strcmp(key, "list_clones")) g_settings.list_clones = clampi(val, 0, 1);
 		else if (!strcmp(key, "clone_pick")) g_settings.clone_pick = clampi(val, 0, 1);
 		else if (!strcmp(key, "list_all")) g_settings.list_filter = val ? RBX_LIST_ALL : RBX_LIST_PLAYABLE; // (old two-state filter)
@@ -785,6 +894,7 @@ void rbx_settings_load(void)
 	}
 	fclose(f);
 	parse_end();
+	cmd_loaded();
 	part_get(&s_global);
 	g_settings.input_engine = re_pad_engine_fit(g_settings.input_engine); // (as the Vita is: VitaControl when a list loads it)
 	RBX_LOG("settings: fps %d aspect %d filter %d scan %d keys %d/%d/%d/%d last %s",
@@ -918,6 +1028,8 @@ void rbx_settings_save(void)
 	        g_settings.list_group_own, g_settings.theme);
 	if (g_settings.list_sort)
 		fprintf(f, "list_sort=%d\n", g_settings.list_sort);
+	if (g_settings.list_lr)
+		fprintf(f, "list_lr=%d\n", g_settings.list_lr);
 	if (g_settings.list_clones)
 		fprintf(f, "list_clones=1\n");
 	if (!g_settings.clone_pick)
@@ -931,6 +1043,7 @@ void rbx_settings_save(void)
 	fprintf(f, "neon_list_gap=%d\n", g_settings.neon_list_gap);
 #endif
 	fprintf(f, "language=%s\n", g_settings.language);
+	write_cmds(f);
 	if (g_settings.bios_neogeo[0])
 		fprintf(f, "bios_neogeo=%s\n", g_settings.bios_neogeo);
 	if (g_settings.layout[0])

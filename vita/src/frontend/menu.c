@@ -595,7 +595,8 @@ enum { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_CONTROLS, PAGE_DIPS, PAGE_CHEA
 	PAGE_FOLDER_LIST,
 	PAGE_GENERAL,   // (General Key Mapping: MAME's general inputs, Controls' first row)
 	PAGE_THEME,
-	PAGE_AIM };     // (Controls > Gun / Wheel / Lever: the running game's, ADR-425)   // (Settings > Theme: the UI theme and its own settings, user 11-29)
+	PAGE_AIM,
+	PAGE_CMDS, PAGE_CMDEDIT, PAGE_CMDKEYS, PAGE_CMDSTEPS };   // (Controls > Macro input, a macro, 1P / 2P Controller > Macro keys, a macro's steps from lists)     // (Controls > Gun / Wheel / Lever: the running game's)   // (Settings > Theme: the UI theme and its own settings, user 11-29)
 // Sound (user 11-26, issue #3): the level-following gain on or off, the volume
 enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // the Settings page (user 11-22) and its sub-pages (user 11-25): Folders (ROM, snap, marquee: 11-24), BIOS (Neo Geo: its
@@ -603,7 +604,7 @@ enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // (SET_THEME: the UI theme, user 11-29. Group, Sort, Clones: the game list's, in its options only, moved here from the
 // options' first page, user 12-01; set_list)
 // (SET_CLONE_PICK: with Clones Hide, playing a parent with clones opens the clone picker, user 12-03)
-enum { SET_LANG, SET_THEME, SET_GROUP, SET_SORT, SET_CLONES, SET_CLONE_PICK, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
+enum { SET_LANG, SET_THEME, SET_GROUP, SET_SORT, SET_LR, SET_CLONES, SET_CLONE_PICK, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
 // Settings > Theme (user 11-29: a page of its own): the theme, its music on / off and volume, its cursor sound, the
 // focused title's scrolling, the Theme Store
 enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_SNAPFIT, TH_STORE, TH_BACK, TH_COUNT };
@@ -681,6 +682,7 @@ static int set_list(int *k)
 		if (!LT->grp_lock)
 			k[n++] = SET_GROUP;
 		k[n++] = SET_SORT;
+		k[n++] = SET_LR;
 		k[n++] = SET_CLONES;
 		if (g_settings.list_clones)
 			k[n++] = SET_CLONE_PICK;
@@ -761,7 +763,8 @@ enum { CK_ACT, CK_TURBO_KEY, CK_TURBO_BTN, CK_TURBO_SPEED, CK_TURBO, CK_STICK, C
 	// (the Gun / Wheel / Lever page, ADR-425: only for a game that has one)
 	CK_AIM, CK_G_TOUCH, CK_G_FIRE, CK_G_RELOAD, CK_G_STICK, CK_G_MODE, CK_G_SENS, CK_G_CROSS, CK_W_STICK, CK_L_STICK,
 	// (the Touch page's rear touch pad on / off; its areas are edited in the touch layout editor)
-	CK_R_ON };
+	CK_R_ON,
+	CK_CMDS, CK_CMDKEYS };   // (Controls > Commands, 1P / 2P Controller > Command keys: issue #51)
 #define TOUCH_ROWS 6
 // Analog sticks page: per stick its row and the four directions; act = the row (stick = act / STICK_ROWS)
 #define STICK_ROWS (1 + RBX_SDIR_COUNT)
@@ -783,8 +786,8 @@ static uint64_t s_bind_t;   // when the wait began: 5 s without a button cancels
 static int button_act(int i) { return i < 2 ? i : RBX_ACT_B3 + (i - 2); }
 // Controls page rows
 // (CK_GLOBAL, Use global controls: in a game only, whose controls are its own: issue #25)
-static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK_TOUCH, CK_CONFIRM, CK_GLOBAL, CK_DEFAULTS,
-	CK_BACK };
+static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK_TOUCH, CK_CMDS, CK_CONFIRM, CK_GLOBAL,
+	CK_DEFAULTS, CK_BACK };
 #define CTRL_ROWS ((int)(sizeof(s_ctrl_list) / sizeof(s_ctrl_list[0])))
 // the 2P Controller row: there with a second device to play with (re_pad_devices), or added by hand (Add on the 1P row,
 // its device None until one is picked); only a hand-added one without a controller can be deleted (Delete on its row)
@@ -843,7 +846,7 @@ static int ctrl_list(int *k)
 static int ctrl_rows(void) { return ctrl_list(NULL); }
 // Port page: rows before the buttons, and after the buttons, coin and start
 static const int s_port_head[] = { CK_DEVICE, CK_STICK, CK_BIND_ALL };
-static const int s_port_tail[] = { CK_AIM, CK_TURBO, CK_COMBO, CK_RESET_PORT, CK_BACK };
+static const int s_port_tail[] = { CK_AIM, CK_TURBO, CK_COMBO, CK_CMDKEYS, CK_RESET_PORT, CK_BACK };
 #define PORT_HEAD ((int)(sizeof(s_port_head) / sizeof(s_port_head[0])))
 #define PORT_TAIL_ALL ((int)(sizeof(s_port_tail) / sizeof(s_port_tail[0])))
 // (CK_AIM, Gun / Wheel / Lever: only while the running game has one for this player)
@@ -1074,16 +1077,27 @@ static void gen_remove(int g, int s)
 static int bits_n(uint32_t v) { int n = 0; for (; v; v &= v - 1) n++; return n; }
 
 // combo keys in screen order (Square, Triangle, Cross, Circle, L, R) and the choices for one key: None, then every pair
-static const int s_combo_order[RBX_COMBO_SRC] = { RBX_KEY_SQUARE, RBX_KEY_TRIANGLE, RBX_KEY_CROSS, RBX_KEY_CIRCLE,
-	RBX_KEY_L, RBX_KEY_R, RBX_KEY_L2, RBX_KEY_R2, RBX_KEY_L3, RBX_KEY_R3 };
-#define COMBO_CHOICES (1 + RBX_COMBO_SRC * (RBX_COMBO_SRC - 1) / 2)
+// (then Select, Start, the sticks' directions: keys too; the d-pad's directions only as keys a combo presses)
+static const int s_combo_order[RBX_COMBO_TGT] = { RBX_KEY_SQUARE, RBX_KEY_TRIANGLE, RBX_KEY_CROSS, RBX_KEY_CIRCLE,
+	RBX_KEY_L, RBX_KEY_R, RBX_KEY_L2, RBX_KEY_R2, RBX_KEY_L3, RBX_KEY_R3, RBX_KEY_SELECT, RBX_KEY_START,
+	RBX_KEY_LUP, RBX_KEY_LDOWN, RBX_KEY_LLEFT, RBX_KEY_LRIGHT, RBX_KEY_RUP, RBX_KEY_RDOWN, RBX_KEY_RLEFT, RBX_KEY_RRIGHT,
+	RBX_KEY_DUP, RBX_KEY_DDOWN, RBX_KEY_DLEFT, RBX_KEY_DRIGHT };
+// the keys the combo windows list (the d-pad's eight directions together)
+#define COMBO_PICKS 28
+static const int s_combo_pick[COMBO_PICKS] = { RBX_KEY_SQUARE, RBX_KEY_TRIANGLE, RBX_KEY_CROSS, RBX_KEY_CIRCLE,
+	RBX_KEY_L, RBX_KEY_R, RBX_KEY_L2, RBX_KEY_R2, RBX_KEY_L3, RBX_KEY_R3, RBX_KEY_DUP, RBX_KEY_DDOWN, RBX_KEY_DLEFT,
+	RBX_KEY_DRIGHT, RBX_KEY_DUL, RBX_KEY_DUR, RBX_KEY_DDL, RBX_KEY_DDR, RBX_KEY_SELECT, RBX_KEY_START, RBX_KEY_LUP,
+	RBX_KEY_LDOWN, RBX_KEY_LLEFT, RBX_KEY_LRIGHT, RBX_KEY_RUP, RBX_KEY_RDOWN, RBX_KEY_RLEFT, RBX_KEY_RRIGHT };
+static int has_keys(int mask, int key) { const int b = rbx_key_bits(key); return b && (mask & b) == b; }
+#define COMBO_PAIR_KEYS 10   // (left / right steps through the pairs of the buttons; the combo window picks any keys)
+#define COMBO_CHOICES (1 + COMBO_PAIR_KEYS * (COMBO_PAIR_KEYS - 1) / 2)
 #define COMBO_ROWS (RBX_COMBO_SRC + 1)
 static int combo_choice(int i) // choice index -> key mask
 {
 	if (i <= 0)
 		return 0;
-	for (int a = 0, n = 1; a < RBX_COMBO_SRC; a++)
-		for (int b = a + 1; b < RBX_COMBO_SRC; b++, n++)
+	for (int a = 0, n = 1; a < COMBO_PAIR_KEYS; a++)
+		for (int b = a + 1; b < COMBO_PAIR_KEYS; b++, n++)
 			if (n == i)
 				return (1 << s_combo_order[a]) | (1 << s_combo_order[b]);
 	return 0;
@@ -1097,9 +1111,186 @@ static int combo_index(int mask) // key mask -> choice index (0 if not a pair)
 }
 
 
+// ---- commands (issue #51): Controls > Commands edits them (PAGE_CMDS, PAGE_CMDEDIT), a controller's Command keys page
+// gives keys one (PAGE_CMDKEYS, rows as the combo page's)
+enum { CE_NAME, CE_RECORD, CE_PICK, CE_TEXT, CE_DELETE, CE_BACK, CE_COUNT };
+static int s_cmd_i;   // the command the edit page shows (its index)
+static rbx_cmd *cmd_at(int i) { return i >= 0 && i < g_settings.ncmd ? &g_settings.cmd[i] : NULL; }
+static const char *cmd_label(const rbx_cmd *c, char *buf, int n)
+{
+	if (c && c->name[0])
+		snprintf(buf, (size_t)n, RBX_NO_TR "%s", c->name);
+	else
+		snprintf(buf, (size_t)n, T("Macro %d"), c ? c->id : 0);
+	return buf;
+}
+static int cmd_index(int id)   // a command's index by its id, -1 none
+{
+	for (int i = 0; id > 0 && i < g_settings.ncmd; i++)
+		if (g_settings.cmd[i].id == id)
+			return i;
+	return -1;
+}
+// a macro's steps from lists (PAGE_CMDSTEPS): each step a direction (left / right: the eight and none) and buttons
+static const int s_dir_cycle[9] = { 0, RBX_CMD_UP, RBX_CMD_UP | RBX_CMD_RIGHT, RBX_CMD_RIGHT, RBX_CMD_DOWN | RBX_CMD_RIGHT,
+	RBX_CMD_DOWN, RBX_CMD_DOWN | RBX_CMD_LEFT, RBX_CMD_LEFT, RBX_CMD_UP | RBX_CMD_LEFT };
+static const char *const s_dir_name[9] = { "Neutral", "Up", "Up-Right", "Right", "Down-Right", "Down", "Down-Left", "Left",
+	"Up-Left" };
+static const char *const s_step_btn[RBX_CMD_BTNS] = { "Button 1", "Button 2", "Button 3", "Button 4",
+	"Button 5", "Button 6", "Coin", "Start" };
+#define STEP_DIRS 8   // (the step window's directions: the eight, none when none is set)
+#define STEP_PAD 1   // (the step window's first row: the step pressed on the pad)
+static int page_items(void);
+static int dir_pos(int dirs)
+{
+	for (int i = 0; i < 9; i++)
+		if (s_dir_cycle[i] == dirs)
+			return i;
+	return 0;
+}
+static int steps_get(rbx_cmd_step *st)
+{
+	const rbx_cmd *c = cmd_at(s_cmd_i);
+	return c ? rbx_cmd_parse(c->seq, st, RBX_CMD_STEPS) : 0;
+}
+static int steps_set(const rbx_cmd_step *st, int n)   // 0: too long to keep
+{
+	rbx_cmd *c = cmd_at(s_cmd_i);
+	char t[RBX_CMD_SEQ * 4];
+	if (!c)
+		return 0;
+	rbx_cmd_text(st, n, t, sizeof(t));
+	if (strlen(t) >= sizeof(c->seq)) {
+		rbx_osd_show("%s", T("No more steps fit"));
+		return 0;
+	}
+	memcpy(c->seq, t, strlen(t) + 1);
+	return 1;
+}
+static int step_ticks(const rbx_cmd_step *st) { return st->hold ? st->hold : RBX_CMD_FRAMES_DEF; }
+// "Down-Right + Button 1 + Coin", "Button 1" (no direction), "Wait" (no keys)
+static const char *step_text(const rbx_cmd_step *st, char *buf, int n)
+{
+	int o = snprintf(buf, (size_t)n, RBX_NO_TR "%s", st->dirs ? T(s_dir_name[dir_pos(st->dirs)]) : "");
+	if (!st->dirs && !st->btns)
+		snprintf(buf + o, (size_t)(n - o), "%s", T("Wait"));
+	for (int k = 0; k < RBX_CMD_BTNS && o < n; k++)
+		if (st->btns & (1 << k))
+			o += snprintf(buf + o, (size_t)(n - o), "%s%s", o > 1 ? " + " : "", T(s_step_btn[k]));
+	return buf;
+}
+// recording a command (the edit page's Record): the player presses the keys on the pad as in the game. Each state of
+// the keys is a step held for the ticks it lasted; no keys between two steps is a wait of its ticks (before the first
+// key and after the last: not kept). START: done, SELECT: the last step taken away
+static int s_dirty, s_drawn_h, s_sel;   // (defined below: the panel redrawn, the row)
+static int s_rec, s_rec_ready, s_rec_n, s_rec_closed;
+static rbx_cmd_step s_rec_st[RBX_CMD_STEPS];
+static rbx_cmd_step s_rec_prev;
+static uint64_t s_rec_t0;   // (the present state of the keys since)
+static void rec_add(rbx_cmd_step st, uint64_t us)   // the state held us microseconds: a step (or more, past the most ticks)
+{
+	int t = (int)((us + 8333) / 16667);
+	if (t < 1)
+		t = 1;
+	while (t > 0 && s_rec_n < RBX_CMD_STEPS) {
+		st.hold = (uint8_t)(t > RBX_CMD_HOLD_MAX ? RBX_CMD_HOLD_MAX : t);
+		s_rec_st[s_rec_n++] = st;
+		t -= st.hold;
+	}
+}
+static void cmd_type(rbx_cmd *cm)   // the steps written as text (the keyboard)
+{
+	char t[RBX_CMD_SEQ];
+	if (cm && rbx_ime_input("Macro: 1-9 directions, a-h keys, *N ticks, 5*N a wait", cm->seq, t, sizeof(t))) {
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		if (!t[0] || rbx_cmd_parse(t, st, RBX_CMD_STEPS) > 0) {
+			snprintf(cm->seq, sizeof(cm->seq), "%s", t);
+			rbx_cmd_fill_hold(cm);   // (a step without *N: the default ticks, written out)
+			s_changed = 1;
+		} else
+			rbx_osd_show("%s", T("Not a macro: use 1-9, a-h and spaces"));
+	}
+	s_drawn_h = 0;
+}
+static void rec_begin(void)
+{
+	s_rec = 1;
+	s_rec_ready = s_rec_n = 0;
+	s_rec_closed = 1;
+	memset(&s_rec_prev, 0, sizeof(s_rec_prev));
+}
+// the pad now as a step: directions (d-pad, left stick), game buttons by 1P's keys
+static rbx_cmd_step rec_read(uint32_t bb)
+{
+	rbx_cmd_step st = { 0, 0, 0 };
+	const rbx_port *pr = &g_settings.port[re_pad_player_profile(0)];
+	if (bb & (SCE_CTRL_UP | rbx_key_mask(RBX_KEY_LUP))) st.dirs |= RBX_CMD_UP;
+	if (bb & (SCE_CTRL_DOWN | rbx_key_mask(RBX_KEY_LUP + 1))) st.dirs |= RBX_CMD_DOWN;
+	if (bb & (SCE_CTRL_LEFT | rbx_key_mask(RBX_KEY_LUP + 2))) st.dirs |= RBX_CMD_LEFT;
+	if (bb & (SCE_CTRL_RIGHT | rbx_key_mask(RBX_KEY_LUP + 3))) st.dirs |= RBX_CMD_RIGHT;
+	if ((st.dirs & (RBX_CMD_UP | RBX_CMD_DOWN)) == (RBX_CMD_UP | RBX_CMD_DOWN))
+		st.dirs &= ~(RBX_CMD_UP | RBX_CMD_DOWN);
+	if ((st.dirs & (RBX_CMD_LEFT | RBX_CMD_RIGHT)) == (RBX_CMD_LEFT | RBX_CMD_RIGHT))
+		st.dirs &= ~(RBX_CMD_LEFT | RBX_CMD_RIGHT);
+	for (int i = 0; i < RBX_TURBO_BUTTONS; i++)
+		if (bb & rbx_act_bits(pr, button_act(i)) & ~(SCE_CTRL_START | SCE_CTRL_SELECT | RBX_STICK_BITS_L))
+			st.btns |= (uint8_t)(1 << i);
+	return st;
+}
+static void rec_step(uint32_t bb)   // one frame of recording
+{
+	const rbx_cmd_step st = rec_read(bb);
+	const uint64_t now = rbx_time_us();
+	if (!s_rec_ready) {   // (the confirm press let go first)
+		if (!st.dirs && !st.btns) {
+			s_rec_ready = 1;
+			s_rec_prev = st;
+			s_rec_t0 = now;
+		}
+		return;
+	}
+	if (st.dirs == s_rec_prev.dirs && st.btns == s_rec_prev.btns)
+		return;
+	if (s_rec_prev.dirs || s_rec_prev.btns || s_rec_n)   // (no keys before the first: not a wait)
+		rec_add(s_rec_prev, now - s_rec_t0);
+	s_rec_prev = st;
+	s_rec_t0 = now;
+	s_dirty = 1;
+}
+static void rec_end(int keep)
+{
+	rbx_cmd *c = cmd_at(s_cmd_i);
+	if (s_rec == 2) {   // one step of the steps page: the keys held together, its hold kept
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		const int n = steps_get(st);
+		if (keep && s_rec_n && s_sel < n) {
+			st[s_sel] = s_rec_st[0];
+			steps_set(st, n);
+			s_changed = 1;
+		}
+	} else {
+		if (keep && s_rec_ready && (s_rec_prev.dirs || s_rec_prev.btns))   // (keys still held at START: their step)
+			rec_add(s_rec_prev, rbx_time_us() - s_rec_t0);
+		while (s_rec_n && !s_rec_st[s_rec_n - 1].dirs && !s_rec_st[s_rec_n - 1].btns)
+			s_rec_n--;   // (a wait at the end: none)
+		if (keep && c && s_rec_n) {
+			char t[RBX_CMD_SEQ * 2];
+			rbx_cmd_text(s_rec_st, s_rec_n, t, sizeof(t));
+			if (strlen(t) < sizeof(c->seq)) {
+				memcpy(c->seq, t, strlen(t) + 1);
+				s_changed = 1;
+			} else
+				rbx_osd_show("%s", T("No more steps fit"));
+		}
+	}
+	s_rec = 0;
+	s_drawn_h = 0;
+	s_dirty = 1;
+}
+
 // ---- duplicate keys: one Vita key that drives two different things in the running game (list options: the 6-button
 // layout). func = what the key presses
-enum { KF_TURBO = 16, KF_COMBO = 32, KF_GUN = 128 };   // (KF_GUN, + 1: a gun's trigger, reload key)
+enum { KF_TURBO = 16, KF_COMBO = 32, KF_CMD = 64, KF_GUN = 128 };   // (KF_GUN, + 1: a gun's trigger, reload key)
 typedef struct { int key, func; const char *what; } KeyUse;
 static int key_uses(KeyUse *u)
 {
@@ -1120,12 +1311,15 @@ static int key_uses(KeyUse *u)
 	for (int k = 0; k < RBX_KEY_COUNT; k++)
 		if (prt()->combo[k])
 			u[n++] = (KeyUse){ k, KF_COMBO + k, "a combo key" };
+	for (int k = 0; k < RBX_KEY_COUNT; k++)
+		if (prt()->cmdk[k])
+			u[n++] = (KeyUse){ k, KF_CMD + k, "a macro key" };
 	return n;
 }
 // another use of key that presses something else, or NULL
 static const char *key_clash(int key, int func)
 {
-	KeyUse u[64];
+	KeyUse u[160];
 	// (a gun's trigger and reload keys take their key from the player's other uses in a gun game: no duplicate)
 	const int n = key >= 0 && key < RBX_KEY_COUNT && func < KF_GUN ? key_uses(u) : 0;
 	for (int j = 0; j < n; j++)
@@ -1224,6 +1418,8 @@ static const char *row_help(int kind)
 	case CK_ACT2: return "One more key for this action. Confirm: press another. Left / Right: all keys";
 	case CK_TURBO: return "A key that repeats a game button while it is held";
 	case CK_COMBO: return "Keys that press two keys together";
+	case CK_CMDS: return "Macro input: input sequences, as a dash or a special move, that a macro key plays";
+	case CK_CMDKEYS: return "Keys that play a macro (Controls > Macro input)";
 	case CK_RESET_PORT: return "This player's buttons, analog stick, turbo and combo keys back to the defaults";
 	case CK_TURBO_KEY: return "The key that repeats the turbo button while held (None: off). Confirm, then press the key. Square: None";
 	case CK_TURBO_BTN: return "The game button the turbo key repeats";
@@ -1306,6 +1502,7 @@ static const char *page_row_help(void)
 		case SET_LANG: return "The language of the menus and messages";
 		case SET_GROUP: return "How the game list is grouped: machine, board maker, year, genre, rating, publisher, or all the games";
 		case SET_SORT: return "The games' order: by name, A to Z or Z to A, or by rating (best first)";
+		case SET_LR: return "L/R in the game list: a page up or down, or the first game of the letter before or after";
 		case SET_CLONES: return "Hide: only the parent sets are listed (and searched), not their clones";
 		case SET_CLONE_PICK: return "On: playing a game with clones first shows the parent and its clones to choose from";
 		}
@@ -1364,6 +1561,23 @@ static const char *page_row_help(void)
 		return NULL;
 	case PAGE_COMBO:
 		return s_sel < RBX_COMBO_SRC ? "This key presses the keys picked here together (None: it is itself). Back: done. Square: None" : NULL;
+	case PAGE_CMDS:
+		return s_sel < g_settings.ncmd ? "Confirm: edit this macro" : s_sel == g_settings.ncmd ? "Make a new macro" : NULL;
+	case PAGE_CMDEDIT:
+		switch (s_sel) {
+		case CE_NAME: return "The macro's name";
+		case CE_RECORD: return "Press the keys on the pad as in the game (facing right): how long each is held, in ticks. START: done";
+		case CE_PICK: return "Each step from lists: a direction (diagonals too) and buttons, Coin, Start";
+		case CE_TEXT: return "Write it: 1-9 directions as a keypad (6 forward, 2 down, 3 down-forward), a-f buttons 1-6, g Coin, h Start, *N held N ticks, 5*N a wait, spaces between steps";
+		case CE_DELETE: return "Delete this macro";
+		}
+		return NULL;
+	case PAGE_CMDSTEPS:
+		return s_sel < page_items() - 3 ? "Left/Right: ticks held. Confirm: the pad, direction and buttons. Square: delete the step"
+			: s_sel == page_items() - 3 ? "One more step at the end"
+			: s_sel == page_items() - 2 ? "A wait at the end: no keys for its ticks (Left/Right)" : NULL;
+	case PAGE_CMDKEYS:
+		return s_sel < RBX_COMBO_SRC ? "A press plays the macro once (held left: mirrored). Square: None" : NULL;
 	case PAGE_DIPS:
 		if (s_sel < rbx_core_dip_count())
 			return "A DIP switch of the board, as on the cabinet. Some settings take effect after Reset game";
@@ -1778,6 +1992,13 @@ static int page_items(void)
 	case PAGE_PORT: return port_rows();
 	case PAGE_TEDIT: return 1;
 	case PAGE_COMBO: return COMBO_ROWS;
+	case PAGE_CMDS: return g_settings.ncmd + 2;   // (the commands, New command, Back)
+	case PAGE_CMDEDIT: return CE_COUNT;
+	case PAGE_CMDSTEPS: {   // (the steps, Add step, Add wait, Back)
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		return steps_get(st) + 3;
+	}
+	case PAGE_CMDKEYS: return COMBO_ROWS;
 	case PAGE_DIPS: return dip_items();
 	case PAGE_CHEATS: return cheat_rows();
 	case PAGE_STATES: return S_COUNT;
@@ -1849,6 +2070,26 @@ static void page_back(void)
 	if (from == PAGE_TURBO || from == PAGE_COMBO || from == PAGE_STICK) {
 		go_page(PAGE_PORT);
 		s_sel = port_row_of(from == PAGE_TURBO ? CK_TURBO : from == PAGE_COMBO ? CK_COMBO : CK_STICK);
+		return;
+	}
+	if (from == PAGE_CMDKEYS) {
+		go_page(PAGE_PORT);
+		s_sel = port_row_of(CK_CMDKEYS);
+		return;
+	}
+	if (from == PAGE_CMDSTEPS) {
+		go_page(PAGE_CMDEDIT);
+		s_sel = CE_PICK;
+		return;
+	}
+	if (from == PAGE_CMDEDIT) {
+		go_page(PAGE_CMDS);
+		s_sel = s_cmd_i;
+		return;
+	}
+	if (from == PAGE_CMDS) {
+		go_page(PAGE_CONTROLS);
+		s_sel = ctrl_row_of(CK_CMDS);
 		return;
 	}
 	if (from == PAGE_AIM) {   // (a player's Gun page: back to its controller page)
@@ -1993,38 +2234,40 @@ static int group_pos(int g)
 // (Rating, issue #45: best first, the same rating by name A-Z; RBX_SORT_RATING)
 static const char *const s_sort_name[RBX_SORT_COUNT] = { "Name A-Z", "Name Z-A", "Rating" };
 static const char *const s_clones_name[2] = { "Show", "Hide" };
+static const char *const s_lr_name[RBX_LR_COUNT] = { "Page scroll", "Letter scroll" };
 static void engine_pick(int engine);
 static int engine_list(int *e);
 // an item with several values opens a window listing them all on the confirm button. The values of the selected item:
 // names, count (0 = not such an item), current index
-#define MAX_CHOICES 64   // (the choice window scrolls: POP_VIS rows on screen)
+#define MAX_CHOICES 256   // (the choice window scrolls: POP_VIS rows on screen)
 #define POP_VIS 9
-enum { CH_TEXT, CH_KEYS, CH_COMBO }; // how the choice window draws the values: names, button icons, key pairs
+enum { CH_TEXT, CH_KEYS, CH_COMBO, CH_CMD, CH_TICK }; // how the choice window draws the values: names, button icons, key pairs,
+                                             // commands with their steps
 // Combo page window: s_combo_mask holds the keys picked so far (0 on the first step, which offers None or a first
 // key). Each confirm adds a key until all are picked. Back closes the window and keeps the keys if two or more.
 static int s_combo_mask, s_pop_keep;
 static int combo_left(void) // number of keys not picked yet
 {
 	int n = 0;
-	for (int k = 0; k < RBX_COMBO_SRC; k++)
-		n += !(s_combo_mask & (1 << s_combo_order[k]));
+	for (int k = 0; k < COMBO_PICKS; k++)
+		n += !has_keys(s_combo_mask, s_combo_pick[k]);
 	return n;
 }
 // key at row i of that window: None (-1) and the ten keys on the first step, then only the keys not picked yet
 static int combo_pick(int i)
 {
 	if (!s_combo_mask)
-		return i <= 0 ? -1 : s_combo_order[i - 1];
-	for (int k = 0, n = 0; k < RBX_COMBO_SRC; k++)
-		if (!(s_combo_mask & (1 << s_combo_order[k])) && n++ == i)
-			return s_combo_order[k];
+		return i <= 0 ? -1 : s_combo_pick[i - 1];
+	for (int k = 0, n = 0; k < COMBO_PICKS; k++)
+		if (!has_keys(s_combo_mask, s_combo_pick[k]) && n++ == i)
+			return s_combo_pick[k];
 	return -1;
 }
 // called when the combo window closes: two or more picked keys become the key's combo
 static void combo_done(void)
 {
 	int n = 0;
-	for (int k = 0; k < RBX_KEY_COUNT; k++)
+	for (int k = 0; k < RBX_KEY_ALL; k++)
 		n += (s_combo_mask >> k) & 1;
 	if (n >= 2) {
 		prt()->combo[s_combo_order[s_sel]] = s_combo_mask;
@@ -2081,6 +2324,13 @@ static int item_choices(const char **out, int *cur, const char **title)
 		*cur = g_settings.list_sort;
 		*title = "Sort games";
 		return RBX_SORT_COUNT;
+	}
+	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_LR) {
+		for (int k = 0; k < RBX_LR_COUNT; k++)
+			out[k] = s_lr_name[k];
+		*cur = g_settings.list_lr;
+		*title = "L/R in the list";
+		return RBX_LR_COUNT;
 	}
 	if (s_page == PAGE_SETTINGS && set_kind(s_sel) == SET_CLONES) {
 		out[0] = s_clones_name[0];
@@ -2278,15 +2528,49 @@ static int item_choices(const char **out, int *cur, const char **title)
 		const int li = rbx_lang_index(g_settings.language);
 		*cur = li >= 0 && li < n ? li : 0;
 		*title = "Language";
+	} else if (s_page == PAGE_CMDKEYS && s_sel < RBX_COMBO_SRC) {   // None, then the commands (their steps beside)
+		static char nb[MAX_CHOICES][RBX_CMD_NAME + 16];
+		n = 1 + (g_settings.ncmd < MAX_CHOICES - 1 ? g_settings.ncmd : MAX_CHOICES - 1);
+		out[0] = "None";
+		for (int i = 1; i < n; i++)
+			out[i] = cmd_label(&g_settings.cmd[i - 1], nb[i], sizeof(nb[i]));
+		*cur = 1 + cmd_index(prt()->cmdk[s_combo_order[s_sel]]);
+		if (*cur >= n)
+			*cur = 0;
+		s_choice_kind = CH_CMD;
+		*title = "Macro for";
+	} else if (s_page == PAGE_CMDS && s_sel == g_settings.ncmd) {   // a new macro: how its keys are put in
+		static const char *const m[3] = { "Press the keys on the pad", "Pick the keys from lists", "Type the steps" };
+		n = 3;
+		for (int i = 0; i < n; i++)
+			out[i] = m[i];
+		*cur = 0;
+		*title = "Input method";
+	} else if (s_page == PAGE_CMDSTEPS && s_sel < page_items() - 3) {   // a step: its direction (one or none), buttons, Done
+		static char tb[40];
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		const int sn = steps_get(st);
+		n = STEP_PAD + STEP_DIRS + RBX_CMD_BTNS + 1;
+		out[0] = "Press the keys on the pad";
+		for (int i = 0; i < STEP_DIRS; i++)
+			out[STEP_PAD + i] = s_dir_name[i + 1];
+		for (int i = 0; i < RBX_CMD_BTNS; i++)
+			out[STEP_PAD + STEP_DIRS + i] = s_step_btn[i];
+		out[n - 1] = "Done";
+		*cur = s_sel < sn && st[s_sel].dirs ? STEP_PAD + dir_pos(st[s_sel].dirs) - 1 : 0;   // (no direction: no dot)
+		s_choice_kind = CH_TICK;
+		const int to = snprintf(tb, sizeof(tb), RBX_NO_TR);
+		snprintf(tb + to, sizeof(tb) - (size_t)to, T("Step %d"), s_sel + 1);
+		*title = tb;
 	} else if (s_page == PAGE_COMBO && s_sel < RBX_COMBO_SRC) {
 		// one key per step, since every combination would not fit in one list: None or a first key, then the others
 		const int v = prt()->combo[s_combo_order[s_sel]];
-		n = s_combo_mask ? combo_left() : 1 + RBX_COMBO_SRC;
+		n = s_combo_mask ? combo_left() : 1 + COMBO_PICKS;
 		*cur = 0;
 		for (int i = 0, found = 0; i < n; i++) {
 			const int key = combo_pick(i);
 			out[i] = key < 0 ? "None" : rbx_key_name(key);
-			if (key >= 0 && (v & (1 << key)) && !found && !s_combo_mask) {
+			if (key >= 0 && has_keys(v, key) && !found && !s_combo_mask) {
 				*cur = i;
 				found = 1;
 			}
@@ -2336,12 +2620,50 @@ static void set_choice(int idx)
 			s_combo_mask = 0;
 			return;
 		}
-		s_combo_mask |= 1 << key;
+		s_combo_mask |= rbx_key_bits(key);
 		if (combo_left() > 0) {
 			s_pop_keep = 1; // keep the window open for the next key
 			return;
 		}
 		combo_done(); // all keys picked
+		return;
+	}
+	if (s_page == PAGE_CMDKEYS && s_sel < RBX_COMBO_SRC) {
+		if (idx >= 0 && idx <= g_settings.ncmd)
+			prt()->cmdk[s_combo_order[s_sel]] = idx ? g_settings.cmd[idx - 1].id : 0;
+		return;
+	}
+	if (s_page == PAGE_CMDS && s_sel == g_settings.ncmd) {   // a new macro, then its keys the way picked
+		if (idx < 0 || idx > 2 || !rbx_cmd_add())
+			return;
+		s_cmd_i = g_settings.ncmd - 1;
+		go_page(idx == 1 ? PAGE_CMDSTEPS : PAGE_CMDEDIT);
+		if (idx == 0) {
+			s_sel = CE_RECORD;
+			rec_begin();
+		} else if (idx == 2) {
+			s_sel = CE_TEXT;
+			cmd_type(cmd_at(s_cmd_i));
+		}
+		return;
+	}
+	if (s_page == PAGE_CMDSTEPS) {   // the step from the pad, its direction, or a button on or off; the window stays until Done
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		const int n = steps_get(st);
+		if (idx == 0) {
+			rec_begin();
+			s_rec = 2;
+			return;
+		}
+		idx -= STEP_PAD;
+		if (s_sel < n && idx >= 0 && idx < STEP_DIRS + RBX_CMD_BTNS) {
+			if (idx < STEP_DIRS)   // (the one set again: none)
+				st[s_sel].dirs = st[s_sel].dirs == s_dir_cycle[idx + 1] ? 0 : (uint8_t)s_dir_cycle[idx + 1];
+			else
+				st[s_sel].btns ^= (uint8_t)(1 << (idx - STEP_DIRS));
+			steps_set(st, n);
+			s_pop_keep = 1;
+		}
 		return;
 	}
 	if (CTRL_PAGE && row_kind(s_sel, &eact) == CK_DEVICE) { // the source picked, set even when it is the one shown
@@ -2602,6 +2924,10 @@ static void change(int dir)
 			g_settings.list_sort = wrap(g_settings.list_sort + dir, RBX_SORT_COUNT);
 			s_changed = 1;
 		}
+		if (set_kind(s_sel) == SET_LR) {
+			g_settings.list_lr = wrap(g_settings.list_lr + dir, RBX_LR_COUNT);
+			s_changed = 1;
+		}
 		if (set_kind(s_sel) == SET_CLONES) {
 			g_settings.list_clones = !g_settings.list_clones;
 			s_changed = 1;
@@ -2622,6 +2948,27 @@ static void change(int dir)
 		if (s_changed)   // (the Settings page's choices saved at once, user 12-07: the grouping came back as Machine after
 			rbx_settings_save();   // a restart, the app closed before the menu was and its save on close never ran)
 		break;
+	case PAGE_CMDKEYS:
+		if (s_sel >= RBX_COMBO_SRC)
+			return;
+	{
+		int *v = &prt()->cmdk[s_combo_order[s_sel]];
+		const int i = wrap(1 + cmd_index(*v) + dir, g_settings.ncmd + 1);
+		*v = i ? g_settings.cmd[i - 1].id : 0;
+		s_changed = 1;
+		break;
+	}
+	case PAGE_CMDSTEPS: {   // a step's ticks (1 .. the most)
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		const int n = steps_get(st);
+		if (s_sel >= n)
+			return;
+		const int t = step_ticks(&st[s_sel]) + dir;
+		st[s_sel].hold = (uint8_t)(t < 1 ? 1 : t > RBX_CMD_HOLD_MAX ? RBX_CMD_HOLD_MAX : t);
+		steps_set(st, n);
+		s_changed = 1;
+		break;
+	}
 	case PAGE_COMBO: {
 		if (s_sel >= RBX_COMBO_SRC)
 			return;
@@ -2668,10 +3015,11 @@ static void change(int dir)
 // the key window: the keys in two columns (TE_GRID_ROWS rows), then Combo >, Duplicate and Delete across. An item is a
 // key (RBX_TKEY_*) or one of TE_ROW_*; te_pop_sel is the item
 #define TE_ROW_COMBO RBX_TKEY_COUNT
-#define TE_ROW_DUP (RBX_TKEY_COUNT + 1)
-#define TE_ROW_DEL (RBX_TKEY_COUNT + 2)
+#define TE_ROW_CMD (RBX_TKEY_COUNT + 1)
+#define TE_ROW_DUP (RBX_TKEY_COUNT + 2)
+#define TE_ROW_DEL (RBX_TKEY_COUNT + 3)
 #define TE_GRID_ROWS 9
-#define TE_POP_N (TE_GRID_ROWS + 3) // rows of the window
+#define TE_POP_N (TE_GRID_ROWS + 4) // rows of the window
 static const int te_grid[2][TE_GRID_ROWS] = {
 	{ RBX_KEY_CROSS, RBX_KEY_CIRCLE, RBX_KEY_SQUARE, RBX_KEY_TRIANGLE, RBX_TKEY_UP, RBX_TKEY_DOWN, RBX_TKEY_LEFT, RBX_TKEY_RIGHT,
 	  RBX_TKEY_MENU },
@@ -2714,18 +3062,28 @@ static int te_item_step(int item, int dc, int dr)
 	}
 	return item;
 }
-#define TE_CPOP_N (RBX_COMBO_SRC + 1) // the combo list: its keys (ticked: pressed together), then Done
+#define TE_CPOP_N (COMBO_PICKS + 1) // the combo list: its keys (ticked: pressed together), then Done
 #define TE_CPOP_RH 26
 #define TE_POP_RH 28 // (12 rows: the keys in two columns, then Combo, Duplicate, Delete)
 enum { TE_IDLE, TE_NEW, TE_MOVE, TE_SIZE };
 enum { TE_L = 1, TE_R = 2, TE_T = 4, TE_B = 8 }; // edges being dragged (TE_SIZE)
 static int te_sel = -1, te_mode, te_prev_n, te_sx, te_sy, te_ox, te_oy, te_ow, te_oh, te_moved, te_pop = -1, te_pop_sel;
-static int te_cpop, te_cpop_sel, te_cmask; // the combo list (from the key window's Combo row) and the keys ticked there
-static int te_ckey(int i) { return i >= 0 && i < RBX_COMBO_SRC ? s_combo_order[i] : -1; } // (-1: the Done row)
+static int te_cpop, te_cpop_sel, te_cmask; // the combo list (1, from the key window's Combo row) and the keys ticked there,
+                                           // or the command list (2, its Command row)
+#define TE_CMD_VIS 12   // (the command and combo lists' rows on screen: they scroll)
+static int te_cmd_rows(void) { return g_settings.ncmd > 0 ? g_settings.ncmd : 1; }   // (none: one "no commands" row)
+static int te_cpop_rows(void) { return te_cpop == 2 ? te_cmd_rows() : TE_CPOP_N; }
+static int te_cmd_top(void)   // the first command row shown (the selected one kept in view)
+{
+	const int n = te_cpop_rows(), vis = n < TE_CMD_VIS ? n : TE_CMD_VIS;
+	int t = te_cpop_sel - vis / 2;
+	return t < 0 ? 0 : t > n - vis ? n - vis : t;
+}
+static int te_ckey(int i) { return i >= 0 && i < COMBO_PICKS ? s_combo_pick[i] : -1; } // (-1: the Done row)
 static int te_ccount(void)
 {
 	int n = 0;
-	for (int k = 0; k < RBX_KEY_COUNT; k++)
+	for (int k = 0; k < RBX_KEY_ALL; k++)
 		n += (te_cmask >> k) & 1;
 	return n;
 }
@@ -2768,8 +3126,9 @@ static void tedit_open(void)
 }
 static void te_pop_rect(int *x, int *y, int *w, int *h)
 {
-	*w = 380;
-	*h = 64 + (te_cpop ? TE_CPOP_N * TE_CPOP_RH : TE_POP_N * TE_POP_RH) + 12;
+	const int cr = te_cpop_rows() < TE_CMD_VIS ? te_cpop_rows() : TE_CMD_VIS;
+	*w = te_cpop == 2 ? 520 : 380;
+	*h = 64 + (te_cpop ? cr * TE_CPOP_RH : TE_POP_N * TE_POP_RH) + 12;
 	*x = (SCREEN_W - *w) / 2;
 	*y = (SCREEN_H - *h) / 2;
 }
@@ -2808,21 +3167,30 @@ static void te_pop_open(int i)
 		return;
 	te_pop = i;
 	te_cpop = 0;
-	te_pop_sel = RBX_TKEY_IS_COMBO(a->key) ? TE_ROW_COMBO : a->key;
+	te_pop_sel = RBX_TKEY_IS_COMBO(a->key) ? TE_ROW_COMBO : RBX_TKEY_IS_CMD(a->key) ? TE_ROW_CMD : a->key;
 }
 static void te_pop_apply(int row)
 {
 	ReiTouchArea *a = rbx_touch_area(te_pop);
+	if (te_cpop == 2) {   // the command list: a command sets it (no commands: back to the key window)
+		if (row >= 0 && row < g_settings.ncmd && a) {
+			a->key = RBX_TKEY_CMD + g_settings.cmd[row].id;
+			rbx_touch_changed();
+			te_pop = -1;
+		}
+		te_cpop = 0;
+		return;
+	}
 	if (te_cpop) { // the combo list: a key row ticks or unticks it; Done (two keys or more) sets them
 		const int key = te_ckey(row);
 		if (key >= 0) {
-			te_cmask ^= 1 << key;
+			te_cmask = has_keys(te_cmask, key) ? te_cmask & ~rbx_key_bits(key) : te_cmask | rbx_key_bits(key);
 			return;
 		}
-		if (row != RBX_COMBO_SRC || te_ccount() < 2)
+		if (row != COMBO_PICKS || te_ccount() < 2)
 			return;
 		if (a) {
-			a->key = (int16_t)(RBX_TKEY_COMBO + te_cmask);
+			a->key = RBX_TKEY_OF_COMBO(te_cmask);
 			rbx_touch_changed();
 		}
 		te_cpop = 0;
@@ -2832,7 +3200,15 @@ static void te_pop_apply(int row)
 	if (row == TE_ROW_COMBO) { // the combo list (entered from the key window), the button's keys ticked if it has a combo
 		te_cpop = 1;
 		te_cpop_sel = 0;
-		te_cmask = a && RBX_TKEY_IS_COMBO(a->key) ? a->key - RBX_TKEY_COMBO : 0;
+		te_cmask = a && RBX_TKEY_IS_COMBO(a->key) ? RBX_TKEY_COMBO_MASK(a->key) : 0;
+		return;
+	}
+	if (row == TE_ROW_CMD) {   // the command list, at the button's command if it has one
+		te_cpop = 2;
+		te_cpop_sel = 0;
+		for (int i = 0; a && RBX_TKEY_IS_CMD(a->key) && i < g_settings.ncmd; i++)
+			if (g_settings.cmd[i].id == a->key - RBX_TKEY_CMD)
+				te_cpop_sel = i;
 		return;
 	}
 	if (row == TE_ROW_DUP) { // a copy beside it (same size and key), then the copy's key
@@ -2881,7 +3257,7 @@ static void tedit_update(uint32_t pressed)
 	te_prev_n = n;
 	if (te_pop >= 0) { // key window: touch a row, or up/down and confirm; back or a touch outside closes it
 		int *sel = te_cpop ? &te_cpop_sel : &te_pop_sel;
-		const int rows = te_cpop ? TE_CPOP_N : TE_POP_N, rh = te_cpop ? TE_CPOP_RH : TE_POP_RH;
+		const int rows = te_cpop ? te_cpop_rows() : TE_POP_N, rh = te_cpop ? TE_CPOP_RH : TE_POP_RH;
 		if (te_cpop) {
 			if (pressed & SCE_CTRL_UP) *sel = wrap(*sel - 1, rows);
 			if (pressed & SCE_CTRL_DOWN) *sel = wrap(*sel + 1, rows);
@@ -2900,7 +3276,7 @@ static void tedit_update(uint32_t pressed)
 		} else if (down) {
 			int wx, wy, ww, wh;
 			te_pop_rect(&wx, &wy, &ww, &wh);
-			const int row = (y[0] - wy - 60) / rh;
+			const int row = (y[0] - wy - 60) / rh + (te_cpop ? te_cmd_top() : 0);
 			const int it = te_cpop ? row : te_item_at(x[0] >= wx + ww / 2, row);
 			if (x[0] >= wx && x[0] < wx + ww && y[0] >= wy + 60 && row >= 0 && row < rows && it >= 0)
 				te_pop_apply(it);
@@ -3189,6 +3565,8 @@ static rbx_menu_result confirm(void)
 		else if (k == CK_TURBO) go_page(PAGE_TURBO);
 		else if (k == CK_STICK) go_page(PAGE_STICK);
 		else if (k == CK_COMBO) go_page(PAGE_COMBO);
+		else if (k == CK_CMDKEYS) go_page(PAGE_CMDKEYS);
+		else if (k == CK_CMDS) go_page(PAGE_CMDS);
 		else if (k == CK_DEFAULTS) {
 			rbx_settings_default_keys();
 			s_changed = 1;
@@ -3239,6 +3617,70 @@ static rbx_menu_result confirm(void)
 		if (s_sel == COMBO_ROWS - 1) page_back();
 		else change(+1);
 		break;
+	case PAGE_CMDKEYS:
+		if (s_sel == COMBO_ROWS - 1) page_back();
+		else change(+1);
+		break;
+	case PAGE_CMDS:
+		if (s_sel < g_settings.ncmd) {
+			s_cmd_i = s_sel;
+			go_page(PAGE_CMDEDIT);
+		} else if (s_sel == g_settings.ncmd)   // (New macro: its window)
+			change(+1);
+		else
+			page_back();
+		break;
+	case PAGE_CMDSTEPS: {   // Add step (its window at once: the pad or lists), Add wait, Back
+		rbx_cmd_step st[RBX_CMD_STEPS];
+		const int n = steps_get(st);
+		if (s_sel > n + 1)
+			page_back();
+		else if (s_sel >= n && n < RBX_CMD_STEPS) {
+			st[n] = (rbx_cmd_step){ 0, 0, RBX_CMD_FRAMES_DEF };
+			if (steps_set(st, n + 1)) {
+				s_changed = 1;
+				s_drawn_h = 0;
+				if (s_sel == n) {
+					s_pop = 1;
+					s_pop_sel = 0;
+					s_pop_top = -1;
+				} else
+					s_sel = n;   // (the wait: its ticks next)
+			}
+		}
+		break;
+	}
+	case PAGE_CMDEDIT: {
+		rbx_cmd *cm = cmd_at(s_cmd_i);
+		char t[RBX_CMD_SEQ];
+		if (!cm || s_sel == CE_BACK)
+			page_back();
+		else if (s_sel == CE_NAME) {
+			char lb[RBX_CMD_NAME + 16];
+			if (rbx_ime_input("Macro name", cm->name[0] ? cm->name : cmd_label(cm, lb, sizeof(lb)), t, RBX_CMD_NAME)) {
+				snprintf(cm->name, sizeof(cm->name), "%s", t);
+				s_changed = 1;
+			}
+			s_drawn_h = 0;
+		} else if (s_sel == CE_RECORD)
+			rec_begin();
+		else if (s_sel == CE_PICK)
+			go_page(PAGE_CMDSTEPS);
+		else if (s_sel == CE_TEXT)
+			cmd_type(cm);
+		else if (s_sel == CE_DELETE) {   // (press again to delete)
+			if (!s_reset_armed)
+				s_reset_armed = 1;
+			else {
+				rbx_cmd_remove(s_cmd_i);
+				s_changed = 1;
+				page_back();
+				s_drawn_h = 0;
+			}
+		} else
+			change(+1);
+		break;
+	}
 	case PAGE_SETTINGS:
 		if (set_kind(s_sel) == SET_BACK) go_page(PAGE_MAIN);
 		else if (set_kind(s_sel) == SET_FOLDERS) go_page(PAGE_FOLDERS);
@@ -3583,6 +4025,52 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		s_prev_buttons = buttons;
 		return RBX_MENU_STAY;
 	}
+	static uint32_t rec_held;   // (keys held when a recording ended: not menu keys until let go, nor their repeats)
+	if (s_rec) {   // recording a command (rec_step): every key is a step; START done, SELECT the last step away
+		const uint32_t edge = buttons & ~s_prev_buttons;
+		s_prev_buttons = buttons;
+		rec_held = buttons;
+		if (ps_closed || s_page != (s_rec == 2 ? PAGE_CMDSTEPS : PAGE_CMDEDIT))
+			rec_end(0);
+		else if (edge & SCE_CTRL_START)
+			rec_end(s_rec != 2);
+		else if (s_rec == 2) {   // one step: the keys held together, done when all are let go
+			SceCtrlData pd;
+			re_pad_read(0, &pd);
+			const rbx_cmd_step st = rec_read(buttons | rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry));
+			rbx_cmd_step *a = &s_rec_st[0];
+			if (!s_rec_ready)
+				s_rec_ready = !st.dirs && !st.btns;   // (the confirm press let go first)
+			else if (st.dirs || st.btns) {
+				if (!s_rec_n) {
+					memset(a, 0, sizeof(*a));
+					s_rec_t0 = rbx_time_us();
+				}
+				// (a diagonal let go one direction first: kept)
+				if (__builtin_popcount(st.dirs) >= __builtin_popcount(a->dirs))
+					a->dirs = st.dirs;
+				a->btns |= st.btns;
+				s_rec_n = 1;
+				s_dirty = 1;
+			} else if (s_rec_n) {   // (let go: held this many ticks)
+				const int t = (int)((rbx_time_us() - s_rec_t0 + 8333) / 16667);
+				a->hold = (uint8_t)(t < 1 ? 1 : t > RBX_CMD_HOLD_MAX ? RBX_CMD_HOLD_MAX : t);
+				rec_end(1);
+			}
+		} else if (edge & SCE_CTRL_SELECT) {
+			if (s_rec_n)
+				s_rec_n--;
+			s_rec_t0 = rbx_time_us();   // (the keys held now: from here)
+			s_dirty = 1;
+		} else {
+			SceCtrlData pd;
+			re_pad_read(0, &pd);
+			rec_step(buttons | rbx_stick_bits(pd.lx, pd.ly, pd.rx, pd.ry));
+		}
+		return RBX_MENU_STAY;
+	}
+	rec_held &= buttons;
+	buttons &= ~rec_held;
 	static uint64_t rep_next;
 	uint32_t pressed = key_repeat(buttons, buttons & ~s_prev_buttons, &rep_next);
 	s_prev_buttons = buttons;
@@ -3612,7 +4100,7 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 	if (re_pad_changed()) { // a controller came or went: the Port pages and the Device list show them, the whole panel again
 		s_dirty = 1;
 		s_drawn_h = 0;
-		if (s_kp && !p2_shown() && (s_page == PAGE_PORT || s_page == PAGE_TURBO || s_page == PAGE_COMBO ||
+		if (s_kp && !p2_shown() && (s_page == PAGE_PORT || s_page == PAGE_TURBO || s_page == PAGE_COMBO || s_page == PAGE_CMDKEYS ||
 			s_page == PAGE_STICK)) {
 			// the device of this port went away (its row is gone): back to Controls
 			s_pop = s_bind = 0;
@@ -3823,9 +4311,12 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 				s_pop_sel = wrap(s_pop_sel + 1, nc);
 			else if (pressed & ok) {
 				set_choice(s_pop_sel);
-				if (s_pop_keep) { // (the combo window's second key next)
+				if (s_rec)
+					s_pop_keep = 0, s_pop = 0;
+				else if (s_pop_keep) { // (the combo window's second key next; a step's buttons: the same row)
 					s_pop_keep = 0;
-					s_pop_sel = 0;
+					if (s_page == PAGE_COMBO)
+						s_pop_sel = 0;
 				} else
 					s_pop = 0;
 				if (s_page != PAGE_CHEATS) // (cheats are not saved)
@@ -3848,6 +4339,22 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 			s_changed = 1;
 			s_dirty = 1;
 			s_drawn_h = 0;   // (a row less: the panel shorter)
+			return RBX_MENU_STAY;
+		}
+		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_CMDKEYS && s_sel < RBX_COMBO_SRC && !ps_closed) { // Square: none
+			prt()->cmdk[s_combo_order[s_sel]] = 0;
+			s_changed = 1;
+			s_dirty = 1;
+			return RBX_MENU_STAY;
+		}
+		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_CMDSTEPS && s_sel < page_items() - 3 && !ps_closed) { // Square: deleted
+			rbx_cmd_step st[RBX_CMD_STEPS];
+			const int n = steps_get(st);
+			memmove(st + s_sel, st + s_sel + 1, (size_t)(n - s_sel - 1) * sizeof(st[0]));
+			steps_set(st, n - 1);
+			s_changed = 1;
+			s_dirty = 1;
+			s_drawn_h = 0;
 			return RBX_MENU_STAY;
 		}
 		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_COMBO && s_sel < RBX_COMBO_SRC && !ps_closed) { // Square: no combo
@@ -4006,7 +4513,7 @@ static void sel_bar(UiCanvas *c, int x, int by, int w, int h)
 {
 	rrect(c, x, by + 3, w, h, 6, theme()->shade);
 	rrect(c, x, by, w, h, 6, COL_HILITE);
-	if (s_pop) // the choice window is over it
+	if (s_pop || s_rec) // the choice window or the recording is over it
 		rrect_outline(c, x, by, w, h, 6, 2, COL_FOCUS_STILL);
 	else
 		focus_at(c, x, by, w, h);
@@ -4064,6 +4571,79 @@ static void thick_line(UiCanvas *c, float x0, float y0, float x1, float y1, uint
 	ui_line(c, x0, y0, x1, y1, 2.4f, col);
 }
 
+// a direction as an arrow centred on (cx, cy) (none: a dot)
+static void draw_dir(UiCanvas *c, int cx, int cy, int dirs, uint32_t col)
+{
+	const float dx = (dirs & RBX_CMD_RIGHT) ? 1.0f : (dirs & RBX_CMD_LEFT) ? -1.0f : 0.0f;
+	const float dy = (dirs & RBX_CMD_DOWN) ? 1.0f : (dirs & RBX_CMD_UP) ? -1.0f : 0.0f;
+	if (dx == 0.0f && dy == 0.0f) {
+		ui_circle(c, (float)cx, (float)cy, 4.0f, col);
+		return;
+	}
+	const float l = (dx != 0.0f && dy != 0.0f) ? 0.7071f : 1.0f, ux = dx * l, uy = dy * l, r = 9.0f;
+	const float tx = cx + ux * r, ty = cy + uy * r;
+	thick_line(c, cx - ux * r, cy - uy * r, tx, ty, col);
+	// the head: back from the tip, turned 45 degrees each way
+	thick_line(c, tx, ty, tx + (-ux - uy) * 0.7071f * 6.0f, ty + (-uy + ux) * 0.7071f * 6.0f, col);
+	thick_line(c, tx, ty, tx + (-ux + uy) * 0.7071f * 6.0f, ty + (-uy - ux) * 0.7071f * 6.0f, col);
+}
+
+// a macro's steps for the eye: an arrow for each direction, the buttons by name ("<arrow>+Button 1"). Past x1 it stops
+// with "...", or with a line height (lh > 0) goes on below from x0. With c NULL it only measures: the first line's width
+static int s_seq_lines;   // (the lines the last draw_seq took)
+static int draw_seq(UiCanvas *c, int x0, int ty, uint32_t col, const char *seq, int x1, int lh)
+{
+	s_seq_lines = 1;
+	rbx_cmd_step st[RBX_CMD_STEPS];
+	const int n = rbx_cmd_parse(seq, st, RBX_CMD_STEPS);
+	int x = x0, w = 0, line0 = 1;
+	if (!n) {
+		if (c)
+			ui_text(c, x0, ty, col, 1.0f, "Empty");
+		return ui_text_width(1.0f, "Empty");
+	}
+	for (int i = 0; i < n; i++) {
+		char t[160];
+		int o = snprintf(t, sizeof(t), RBX_NO_TR);
+		const int arrow = st[i].dirs != 0;
+		if (!st[i].dirs && !st[i].btns)   // (no keys: a wait)
+			o += snprintf(t + o, sizeof(t) - (size_t)o, "%s", T("Wait"));
+		for (int k = 0; k < RBX_CMD_BTNS && o < (int)sizeof(t); k++)
+			if (st[i].btns & (1 << k))
+				o += snprintf(t + o, sizeof(t) - (size_t)o, "%s%s", o > 1 || arrow ? "+" : "", T(s_step_btn[k]));
+		char tk[32];   // (its ticks, as held: apart from the keys, dimmed)
+		const int to = snprintf(tk, sizeof(tk), RBX_NO_TR);
+		snprintf(tk + to, sizeof(tk) - (size_t)to, T("%d ticks"), st[i].hold ? st[i].hold : RBX_CMD_FRAMES_DEF);
+		const int kw = o > 1 ? ui_text_width(1.0f, t) + 5 : 0;
+		const int gap = i ? 18 : 0, sw = (arrow ? 22 : 0) + kw + ui_text_width(1.0f, tk);
+		if (x + gap + sw > x1) {
+			if (lh > 0 && x > x0) {
+				x = x0;
+				ty += lh;
+				line0 = 0;
+				s_seq_lines++;
+			} else {
+				if (c)
+					ui_text(c, x + gap, ty, col, 1.0f, RBX_NO_TR "...");
+				if (line0)
+					w = x + gap + ui_text_width(1.0f, RBX_NO_TR "...") - x0;
+				break;
+			}
+		} else
+			x += gap;
+		if (c && arrow)
+			draw_dir(c, x + 10, ty - 7, st[i].dirs, col);
+		if (c && o > 1)
+			ui_text(c, x + (arrow ? 22 : 0), ty, col, 1.0f, t);
+		if (c)
+			ui_text(c, x + (arrow ? 22 : 0) + kw, ty, COL_DIM, 1.0f, tk);
+		x += sw;
+		if (line0)
+			w = x - x0;
+	}
+	return w;
+}
+
 // Draw a button symbol starting at (x, cy), vertically centered on cy, and return the width used. L, R, Select, Start, None as text
 static int draw_key(UiCanvas *c, int x, int cy, int ty, int key, uint32_t text_col)
 {
@@ -4106,16 +4686,25 @@ static int draw_key(UiCanvas *c, int x, int cy, int ty, int key, uint32_t text_c
 }
 
 // a combo value: "None" or the key glyphs joined by "+". Returns the width
+static int combo_key_at(int *m, int *i)   // the next key of a combo mask to show (the d-pad's diagonals first); -1 done
+{
+	for (; *i < 4 + RBX_COMBO_TGT; (*i)++) {
+		const int key = *i < 4 ? RBX_KEY_DUL + *i : s_combo_order[*i - 4];
+		if (has_keys(*m, key)) {
+			*m &= ~rbx_key_bits(key);
+			(*i)++;
+			return key;
+		}
+	}
+	return -1;
+}
 static int draw_combo(UiCanvas *c, int x, int ty, int mask, uint32_t col)
 {
 	if (!mask)
 		return ui_text(c, x, ty, col, 1.0f, "None");
 	const int x0 = x;
-	int first = 1;
-	for (int k = 0; k < RBX_COMBO_SRC; k++) {
-		const int key = s_combo_order[k];
-		if (!(mask & (1 << key)))
-			continue;
+	int first = 1, m = mask, i = 0, key;
+	while ((key = combo_key_at(&m, &i)) >= 0) {
 		if (!first)
 			x += ui_text(c, x + 4, ty, col, 1.0f, "+") + 10;
 		x += draw_key(c, x, ty - 7, ty, key, col);
@@ -4125,12 +4714,11 @@ static int draw_combo(UiCanvas *c, int x, int ty, int mask, uint32_t col)
 }
 static int combo_width(int mask) // (draw_combo's width without drawing)
 {
-	int w = 0, n = 0;
-	for (int k = 0; k < RBX_KEY_COUNT; k++)
-		if (mask & (1 << k)) {
-			w += k <= RBX_KEY_TRIANGLE ? 20 : ui_text_width(1.0f, rbx_key_name(k));
-			n++;
-		}
+	int w = 0, n = 0, m = mask, i = 0, k;
+	while ((k = combo_key_at(&m, &i)) >= 0) {
+		w += k <= RBX_KEY_TRIANGLE ? 20 : ui_text_width(1.0f, rbx_key_name(k));
+		n++;
+	}
 	return w + (n > 1 ? (n - 1) * (ui_text_width(1.0f, "+") + 10) : 0);
 }
 
@@ -4722,9 +5310,23 @@ static void menu_paint(UiCanvas *c, int overlay)
 		foot = gen_rows() > 1 ? "The cabinet's switches and controls: a key, or two together, of any controller   (every game)"
 			: "This game has no general inputs";
 		break;
+	case PAGE_CMDS:
+		title = "MACRO INPUT";
+		foot = "A macro key plays its macro: set the keys in 1P / 2P Controller > Macro keys";
+		break;
+	case PAGE_CMDEDIT:
+		title = "MACRO";
+		break;
+	case PAGE_CMDSTEPS:
+		title = "MACRO STEPS";
+		break;
+	case PAGE_CMDKEYS:
+		title = s_kp ? "2P MACRO KEYS" : "1P MACRO KEYS";
+		snprintf(foot_buf, sizeof(foot_buf), "A key plays a macro   Left/Right: change   %s: list   " G_SQU ": none", ok_name);
+		break;
 	case PAGE_COMBO:
 		title = s_kp ? "2P COMBO KEYS" : "1P COMBO KEYS";
-		snprintf(foot_buf, sizeof(foot_buf), "A key acts as two keys pressed together   Left/Right: change   %s: list   " G_SQU ": none",
+		snprintf(foot_buf, sizeof(foot_buf), "A key presses several keys together   Left/Right: change   %s: list   " G_SQU ": none",
 			ok_name);
 		break;
 	case PAGE_DIPS:
@@ -5015,6 +5617,10 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item_key(c, px, ty, i, s_sel, "Menu confirm button", o_ok ? RBX_KEY_CIRCLE : RBX_KEY_CROSS);
 			else if (k == CK_COMBO)
 				item(c, px, ty, i, s_sel, "Combo keys  >", NULL);
+			else if (k == CK_CMDKEYS)
+				item(c, px, ty, i, s_sel, "Macro keys  >", NULL);
+			else if (k == CK_CMDS)
+				item(c, px, ty, i, s_sel, "Macro input  >", NULL);
 			else if (k == CK_GLOBAL)
 				item(c, px, ty, i, s_sel, s_reset_armed && i == s_sel ? "Use global controls - press again" :
 					"Use global controls", NULL);
@@ -5022,6 +5628,83 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, k == CK_DEFAULTS ? "Restore defaults (every player)" : "Back", NULL);
 			break;
 		}
+		case PAGE_CMDS:
+			if (i == g_settings.ncmd)
+				item(c, px, ty, i, s_sel, "+ New macro", NULL);
+			else if (i > g_settings.ncmd)
+				item(c, px, ty, i, s_sel, "Back", NULL);
+			else {
+				char lb[RBX_CMD_NAME + 16];
+				item(c, px, ty, i, s_sel, cmd_label(&g_settings.cmd[i], lb, sizeof(lb)), NULL);   // (its steps beside)
+				draw_seq(c, px + VALUE_X, ty, i == s_sel ? COL_SEL : COL_TEXT, g_settings.cmd[i].seq, px + PANEL_W - 44, 0);
+			}
+			break;
+		case PAGE_CMDSTEPS: {   // Step N: its direction (an arrow) and buttons; Add step; Back
+			rbx_cmd_step st[RBX_CMD_STEPS];
+			const int n = steps_get(st);
+			if (i > n + 1) {
+				item(c, px, ty, i, s_sel, "Back", NULL);
+				break;
+			}
+			if (i >= n) {
+				item(c, px, ty, i, s_sel, i == n ? "+ Add step" : "+ Add wait", NULL);
+				break;
+			}
+			char nb[32], sb[160], tb[32];
+			snprintf(nb, sizeof(nb), T("Step %d"), i + 1);
+			item(c, px, ty, i, s_sel, nb, NULL);
+			const uint32_t vc = i == s_sel ? COL_SEL : COL_TEXT;
+			int vx = px + VALUE_X - 90;   // (the arrow when a direction, the keys, then the ticks to change)
+			if (st[i].dirs) {
+				draw_dir(c, vx + 10, ty - 7, st[i].dirs, vc);
+				vx += 30;
+			}
+			ui_text_clip(c, vx, ty, vc, 1.0f, step_text(&st[i], sb, sizeof(sb)), vx, px + PANEL_W - 150);
+			const int to = snprintf(tb, sizeof(tb), RBX_NO_TR "< ");
+			snprintf(tb + to, sizeof(tb) - (size_t)to, T("%d ticks"), step_ticks(&st[i]));
+			strncat(tb, " >", sizeof(tb) - strlen(tb) - 1);
+			ui_text(c, px + PANEL_W - 40 - ui_text_width(1.0f, tb), ty, vc, 1.0f, tb);
+			break;
+		}
+		case PAGE_CMDEDIT: {
+			const rbx_cmd *cm = cmd_at(s_cmd_i);
+			char lb[RBX_CMD_NAME + 16];
+			const uint32_t vc = i == s_sel ? COL_SEL : COL_TEXT;
+			if (!cm) {
+				item(c, px, ty, i, s_sel, "Back", NULL);
+				break;
+			}
+			switch (i) {
+			case CE_NAME:   // (Name, Steps: confirm opens the keyboard, no arrows)
+				item(c, px, ty, i, s_sel, "Name", NULL);
+				ui_text(c, px + VALUE_X, ty, vc, 1.0f, cmd_label(cm, lb, sizeof(lb)));
+				break;
+			case CE_RECORD: item(c, px, ty, i, s_sel, "Record keys", NULL); break;
+			case CE_PICK: item(c, px, ty, i, s_sel, "Pick keys from lists  >", NULL); break;
+			case CE_TEXT:
+				item(c, px, ty, i, s_sel, "Steps", NULL);
+				draw_seq(c, px + VALUE_X, ty, vc, cm->seq, px + PANEL_W - 44, 0);
+				break;
+			case CE_DELETE:
+				item(c, px, ty, i, s_sel, s_reset_armed && i == s_sel ? "Delete - press again" : "Delete", NULL);
+				break;
+			default: item(c, px, ty, i, s_sel, "Back", NULL); break;
+			}
+			break;
+		}
+		case PAGE_CMDKEYS:
+			if (i == COMBO_ROWS - 1)
+				item(c, px, ty, i, s_sel, "Back", NULL);
+			else {
+				const int key = s_combo_order[i], ci = cmd_index(prt()->cmdk[key]);
+				char lb[RBX_CMD_NAME + 16], vb[RBX_CMD_NAME + 24];
+				item(c, px, ty, i, s_sel, "", NULL);
+				draw_key(c, px + 40, ty - 7, ty, key, i == s_sel ? COL_TEXT : COL_ITEM);
+				const char *nm = ci >= 0 ? cmd_label(&g_settings.cmd[ci], lb, sizeof(lb)) : T("None");
+				snprintf(vb, sizeof(vb), RBX_NO_TR "< %s >", nm + (nm[0] == RBX_NO_TR[0]));   // (already in its language)
+				ui_text(c, px + VALUE_X, ty, i == s_sel ? COL_SEL : COL_TEXT, 1.0f, vb);
+			}
+			break;
 		case PAGE_COMBO:
 			if (i == COMBO_ROWS - 1) {
 				item(c, px, ty, i, s_sel, "Back", NULL);
@@ -5103,6 +5786,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Group games by", s_group_name[g_settings.list_group]);
 			else if (sk == SET_SORT)
 				item(c, px, ty, i, s_sel, "Sort games", s_sort_name[g_settings.list_sort]);
+			else if (sk == SET_LR)
+				item(c, px, ty, i, s_sel, "L/R in the list", s_lr_name[g_settings.list_lr]);
 			else if (sk == SET_CLONES)
 				item(c, px, ty, i, s_sel, "Clones", s_clones_name[g_settings.list_clones]);
 			else if (sk == SET_CLONE_PICK)
@@ -5250,7 +5935,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		// the footer: the selected row's help (it scrolls left when longer than the line: 1 s,
 		// then 60 px/s to its end, 1 s, from the start), else the page's own line
 		int act;
-		const char *help = s_bind || s_pop || s_vc_ask || s_page == PAGE_ABOUT ? NULL : CTRL_PAGE ?
+		const char *help = s_bind || s_pop || s_rec || s_vc_ask || s_page == PAGE_ABOUT ? NULL : CTRL_PAGE ?
 			row_help(row_kind(s_sel, &act)) : page_row_help();
 		s_help_scroll = 0;
 		if (help) {
@@ -5348,6 +6033,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 				memcpy(tb + tl - 3, "...", 4);
 			}
 			const int tw = ui_text(c, wx + 24, wy + 38, COL_TEXT, 1.0f, tb);
+			if (s_choice_kind == CH_CMD)   // "Macro for" the key
+				draw_key(c, wx + 24 + tw + 8, wy + 31, wy + 38, s_combo_order[s_sel], COL_TEXT);
 			if (s_choice_kind == CH_COMBO) // "Combo for" the key
 			{
 				int x = wx + 24 + tw + 8;
@@ -5382,6 +6069,24 @@ static void menu_paint(UiCanvas *c, int overlay)
 				}
 				if (s_choice_kind == CH_KEYS) // button icons as in the item, not their names
 					draw_key(c, wx + 44, ty - 7, ty, i, col);
+				else if (s_choice_kind == CH_CMD && i > 0) {   // a command: its name, its steps on the right
+					const char *sq = g_settings.cmd[i - 1].seq;
+					const int pw = draw_seq(NULL, 0, 0, 0, sq, ww / 2, 0), rx = wx + ww - 24 - pw;
+					ui_text_clip(c, wx + 44, ty, col, ts, names[i] ? names[i] : "?", wx + 44, rx - 12);
+					draw_seq(c, rx, ty, i == s_pop_sel ? col : COL_DIM, sq, rx + pw + 1, 0);
+				}
+				else if (s_choice_kind == CH_TICK && i >= STEP_PAD && i < STEP_PAD + STEP_DIRS) {   // a direction: its arrow
+					draw_dir(c, wx + 54, ty - 7, s_dir_cycle[i - STEP_PAD + 1], col);
+					ui_text(c, wx + 76, ty, col, ts, names[i]);
+				}
+				else if (s_choice_kind == CH_TICK && i >= STEP_PAD + STEP_DIRS && i < STEP_PAD + STEP_DIRS + RBX_CMD_BTNS) {
+					rbx_cmd_step st[RBX_CMD_STEPS];   // (a step's button: its tick box)
+					const int sn = steps_get(st);
+					rrect_outline(c, wx + 22, ty - 13, 13, 13, 3, 2, col);
+					if (s_sel < sn && (st[s_sel].btns & (1 << (i - STEP_PAD - STEP_DIRS))))
+						rrect(c, wx + 25, ty - 10, 7, 7, 2, col);
+					ui_text(c, wx + 44, ty, col, ts, names[i]);
+				}
 				else if (s_choice_kind == CH_COMBO) {
 					const int key = combo_pick(i);
 					if (key < 0)
@@ -5391,11 +6096,33 @@ static void menu_paint(UiCanvas *c, int overlay)
 				}
 				else
 					ui_text_clip(c, wx + 44, ty, col, ts, names[i] ? names[i] : "?", wx + 44, wx + ww - 16);
-				if (i == cur)
+				if (i == cur && (s_choice_kind != CH_TICK || (s_page == PAGE_CMDSTEPS && i >= STEP_PAD)))
 					ui_circle(c, (float)(wx + 28), (float)(ty - 7), 5.0f, col);
 			}
 			ui_clip_y(c, 0, SCREEN_H);
 		}
+	}
+	if (s_rec) {   // recording a command: the steps so far
+		const int ww = PANEL_W - 60, wh = 230, wx = (SCREEN_W - ww) / 2, wy = (SCREEN_H - wh) / 2;
+		if (wy - 8 < s_paint_y0) s_paint_y0 = wy - 8;
+		if (wy + wh + 16 > s_paint_y1) s_paint_y1 = wy + wh + 16;
+		ui_rect(c, px, py, PANEL_W, h, UI_RGBA(0x00, 0x00, 0x00, 0x80));
+		window_box(c, wx, wy, ww, wh, COL_SEL, COL_PANEL);
+		ui_text(c, wx + 24, wy + 38, COL_TEXT, 1.0f, s_rec == 2 ? "Press the step's keys together" : "Press the keys in order");
+		ui_rect(c, wx + 20, wy + 50, ww - 40, 1, COL_DIM);
+		char tb[RBX_CMD_SEQ * 2];
+		int first = 0;   // (more than the window holds: the last steps, "..." before them)
+		do {
+			rbx_cmd_text(s_rec_st + first, s_rec_n - first, tb, sizeof(tb));
+			draw_seq(NULL, wx + 24, wy + 96, COL_SEL, tb, wx + ww - 24, 30);
+		} while (s_seq_lines > 3 && ++first < s_rec_n);
+		if (first)
+			ui_text(c, wx + 24, wy + 72, COL_DIM, 1.0f, RBX_NO_TR "...");
+		if (s_rec_ready)
+			draw_seq(c, wx + 24, wy + 96, COL_SEL, tb, wx + ww - 24, 30);
+		else
+			ui_text(c, wx + 24, wy + 96, COL_SEL, 1.0f, RBX_NO_TR "...");
+		text_keys(c, wx + 24, wy + wh - 22, COL_DIM, s_rec == 2 ? "START: cancel" : "START: done   SELECT: erase the last step");
 	}
 }
 
@@ -5405,7 +6132,7 @@ static void tkey_label(UiCanvas *c, int cx, int cy, int key, uint32_t col)
 	if (key >= RBX_KEY_CROSS && key <= RBX_KEY_TRIANGLE)
 		draw_key(c, cx - 10, cy, cy + 7, key, col);
 	else if (RBX_TKEY_IS_COMBO(key))
-		draw_combo(c, cx - combo_width(key - RBX_TKEY_COMBO) / 2, cy + 7, key - RBX_TKEY_COMBO, col);
+		draw_combo(c, cx - combo_width(RBX_TKEY_COMBO_MASK(key)) / 2, cy + 7, RBX_TKEY_COMBO_MASK(key), col);
 	else {
 		const char *nm = rbx_touch_key_name(key);
 		ui_text(c, cx - ui_text_width(1.0f, nm) / 2, cy + 7, col, 1.0f, nm);
@@ -5539,10 +6266,30 @@ static void tedit_paint(UiCanvas *c)
 		te_pop_rect(&wx, &wy, &ww, &wh);
 		const ReiTouchArea *a = rbx_touch_area(te_pop);
 		window_box(c, wx, wy, ww, wh, COL_SEL, COL_PANEL);
-		ui_text(c, wx + 24, wy + 38, COL_TEXT, 1.0f, te_cpop ? "Combo keys (2 or more)" : "Button key");
+		ui_text(c, wx + 24, wy + 38, COL_TEXT, 1.0f, te_cpop == 2 ? "Macro" : te_cpop ? "Combo keys (2 or more)" : "Button key");
 		ui_rect(c, wx + 20, wy + 50, ww - 40, 1, COL_DIM);
-		for (int i = 0; te_cpop && i < TE_CPOP_N; i++) {
-			const int ty = wy + 60 + i * TE_CPOP_RH + TE_CPOP_RH / 2 + 7, by = ty - 7 - (TE_CPOP_RH - 4) / 2;
+		for (int r = 0, top = te_cmd_top(); te_cpop == 2 && r < TE_CMD_VIS && top + r < te_cmd_rows(); r++) {
+			const int i = top + r;   // (a command: its name, its steps on the right)
+			const int ty = wy + 60 + r * TE_CPOP_RH + TE_CPOP_RH / 2 + 7, by = ty - 7 - (TE_CPOP_RH - 4) / 2;
+			const uint32_t col = i == te_cpop_sel ? COL_SEL : COL_TEXT;
+			if (i == te_cpop_sel) {
+				rrect(c, wx + 12, by, ww - 24, TE_CPOP_RH - 4, 6, COL_HILITE);
+				rrect_outline(c, wx + 12, by, ww - 24, TE_CPOP_RH - 4, 6, 2, COL_FOCUS_STILL);
+			}
+			if (!g_settings.ncmd) {
+				ui_text(c, wx + 44, ty, COL_DIM, 1.0f, "No macros: make them in Controls > Macro input");
+				continue;
+			}
+			char lb[RBX_CMD_NAME + 16];
+			const char *sq = g_settings.cmd[i].seq;
+			const int pw = draw_seq(NULL, 0, 0, 0, sq, ww / 2, 0), rx = wx + ww - 24 - pw;
+			ui_text_clip(c, wx + 44, ty, col, 1.0f, cmd_label(&g_settings.cmd[i], lb, sizeof(lb)), wx + 44, rx - 12);
+			draw_seq(c, rx, ty, i == te_cpop_sel ? col : COL_DIM, sq, rx + pw + 1, 0);
+			if (a && a->key == RBX_TKEY_CMD + g_settings.cmd[i].id)
+				ui_circle(c, (float)(wx + 28), (float)(ty - 7), 5.0f, col);
+		}
+		for (int r = 0, top = te_cmd_top(); te_cpop == 1 && r < TE_CMD_VIS && top + r < TE_CPOP_N; r++) {
+			const int i = top + r, ty = wy + 60 + r * TE_CPOP_RH + TE_CPOP_RH / 2 + 7, by = ty - 7 - (TE_CPOP_RH - 4) / 2;
 			const uint32_t col = i == te_cpop_sel ? COL_SEL : COL_TEXT;
 			if (i == te_cpop_sel) {
 				rrect(c, wx + 12, by, ww - 24, TE_CPOP_RH - 4, 6, COL_HILITE);
@@ -5555,7 +6302,7 @@ static void tedit_paint(UiCanvas *c)
 			}
 			draw_key(c, wx + 44, ty - 7, ty, key, col);
 			rrect_outline(c, wx + 22, ty - 13, 13, 13, 3, 2, col); // (its tick box)
-			if (te_cmask & (1 << key))
+			if (has_keys(te_cmask, key))
 				rrect(c, wx + 25, ty - 10, 7, 7, 2, col);
 		}
 		for (int j = 0; !te_cpop && j < TE_POP_N * 2; j++) {
@@ -5576,18 +6323,24 @@ static void tedit_paint(UiCanvas *c)
 				ui_text(c, tx, ty, COL_WARN, 1.0f, "Delete");
 			else if (i == TE_ROW_DUP)
 				ui_text(c, tx, ty, col, 1.0f, "Duplicate");
+			else if (i == TE_ROW_CMD) {   // the button's command, if it has one
+				ui_text(c, tx, ty, col, 1.0f, "Macro  >");
+				if (a && RBX_TKEY_IS_CMD(a->key))
+					ui_text_clip(c, tx + ui_text_width(1.0f, "Macro  >  "), ty, col, 1.0f, rbx_touch_key_name(a->key), tx,
+						bx + bw - 8);
+			}
 			else if (i == TE_ROW_COMBO) { // the button's pair, if it has one
 				int x = tx;
 				ui_text(c, x, ty, col, 1.0f, "Combo  >");
 				x += ui_text_width(1.0f, "Combo  >  ");
 				if (a && RBX_TKEY_IS_COMBO(a->key))
-					draw_combo(c, x, ty, a->key - RBX_TKEY_COMBO, col);
+					draw_combo(c, x, ty, RBX_TKEY_COMBO_MASK(a->key), col);
 			}
 			else if (i <= RBX_KEY_TRIANGLE)
 				draw_key(c, tx, ty - 7, ty, i, col);
 			else
 				ui_text(c, tx, ty, col, 1.0f, rbx_touch_key_name(i));
-			if (a && (i == a->key || (i == TE_ROW_COMBO && RBX_TKEY_IS_COMBO(a->key))))
+			if (a && (i == a->key || (i == TE_ROW_COMBO && RBX_TKEY_IS_COMBO(a->key)) || (i == TE_ROW_CMD && RBX_TKEY_IS_CMD(a->key))))
 				ui_circle(c, (float)(bx + 16), (float)(ty - 7), 5.0f, col);
 		}
 	}
@@ -7330,6 +8083,25 @@ static int idx_class(const char *t)
 	return ch >= '0' && ch <= '9' ? ch - '0' + 1 : ch >= 'A' && ch <= 'Z' ? ch - 'A' + 11 : 0;
 }
 static char idx_char(int k) { return (char)(k == 0 ? '#' : k <= 10 ? '0' + k - 1 : 'A' + k - 11); }
+// L/R by letter: the first game of the next letter (dir 1), or of the cursor's letter, else the one before (dir -1)
+static int letter_step(const int *idx, int n, int sel, int dir)
+{
+	const int k = idx_class(gl_title(idx[sel]));
+	int j = sel;
+	if (dir > 0) {
+		while (j < n && idx_class(gl_title(idx[j])) == k)
+			j++;
+		return j < n ? j : sel;
+	}
+	while (j > 0 && idx_class(gl_title(idx[j - 1])) == k)
+		j--;
+	if (j == sel && j > 0) {   // (at the letter's first game: the letter before, at its first game)
+		const int p = idx_class(gl_title(idx[--j]));
+		while (j > 0 && idx_class(gl_title(idx[j - 1])) == p)
+			j--;
+	}
+	return j;
+}
 // the characters' first rows (again when the list changed) and the cursor's character
 static void idx_update(const int *idx, int n, int sel)
 {
@@ -9384,7 +10156,9 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 						n = gl_goto(idx, &sel, s_gl_mkc, t);
 						scr = -1;
 					}
-				} else if (n)
+				} else if (n && g_settings.list_lr == RBX_LR_LETTER && g_settings.list_sort != RBX_SORT_RATING)
+					sel = letter_step(idx, n, sel, up ? -1 : 1);   // (Settings > L/R in the list; by rating: no letters)
+				else if (n)
 					sel = up ? (sel >= 9 ? sel - 9 : 0) : (sel + 9 < n ? sel + 9 : n - 1);
 			} else if (pressed & SCE_CTRL_SELECT) { // filter: Playable -> All -> Favorites (current game kept if visible)
 				g_settings.list_filter = wrap(g_settings.list_filter + 1, RBX_LIST_FILTER_COUNT);

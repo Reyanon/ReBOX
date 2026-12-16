@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "frontend/lang.h"
 #include "frontend/settings.h"
 #include "frontend/testpad.h"
 #include "platform/log.h"
@@ -39,8 +40,8 @@ static int lay_add(Layout *l, int x, int y, int w, int h, int key)
 	a->y = (int16_t)y;
 	a->w = (int16_t)w;
 	a->h = (int16_t)h;
-	a->key = (int16_t)((key >= 0 && key < RBX_TKEY_COUNT) || (key > RBX_TKEY_COMBO && key < RBX_TKEY_COMBO + (1 << RBX_KEY_COUNT))
-		? key : RBX_KEY_CROSS);
+	a->key = (key >= 0 && key < RBX_TKEY_COUNT) || (RBX_TKEY_IS_COMBO(key) && RBX_TKEY_COMBO_MASK(key) > 0 &&
+		RBX_TKEY_COMBO_MASK(key) < (1 << RBX_KEY_ALL)) || (key > RBX_TKEY_CMD && key <= RBX_TKEY_CMD_MAX) ? key : RBX_KEY_CROSS;
 	s_gen++;
 	return l->n++;
 }
@@ -157,20 +158,39 @@ void rbx_touch_save(void) { lay_save(&s_lay[s_ed]); }
 
 static int s_menu_hit, s_menu_held; // a menu touch button (RBX_TKEY_MENU): touched since the last take, still held
 static uint64_t s_pressed;           // (the overlay shows these pressed)
+#define TCMDS 8
+static int s_cmd_ids[2][TCMDS], s_cmd_n[2];   // command areas touched now: the screen's, the rear's (rbx_touch_cmds)
+static void cmd_touched(int side, int key)
+{
+	if (!RBX_TKEY_IS_CMD(key) || s_cmd_n[side] >= TCMDS)
+		return;
+	for (int i = 0; i < s_cmd_n[side]; i++)
+		if (s_cmd_ids[side][i] == key - RBX_TKEY_CMD)
+			return;
+	s_cmd_ids[side][s_cmd_n[side]++] = key - RBX_TKEY_CMD;
+}
+int rbx_touch_cmds(int *ids, int max, int front)
+{
+	int n = 0;
+	for (int side = front ? 0 : 1; side < 2; side++)
+		for (int i = 0; i < s_cmd_n[side] && n < max; i++)
+			ids[n++] = s_cmd_ids[side][i];
+	return n;
+}
 
 uint32_t rbx_touch_key_code(int key)
 {
 	static const uint32_t dirs[4] = { SCE_CTRL_UP, SCE_CTRL_DOWN, SCE_CTRL_LEFT, SCE_CTRL_RIGHT };
-	if (key == RBX_TKEY_MENU || key == RBX_TKEY_NONE)
-		return 0; // (rbx_touch_menu_take; none)
+	if (key == RBX_TKEY_MENU || key == RBX_TKEY_NONE || RBX_TKEY_IS_CMD(key))
+		return 0; // (rbx_touch_menu_take; none; a command: rbx_touch_cmds)
 	if (key >= RBX_TKEY_L2 && key <= RBX_TKEY_R3)
 		return rbx_key_mask(RBX_KEY_L2 + (key - RBX_TKEY_L2));
 	if (key >= RBX_TKEY_UP && key < RBX_TKEY_COUNT)
 		return dirs[key - RBX_TKEY_UP];
 	if (RBX_TKEY_IS_COMBO(key)) {
 		uint32_t b = 0;
-		for (int k = 0; k < RBX_KEY_COUNT; k++)
-			if ((key - RBX_TKEY_COMBO) & (1 << k))
+		for (int k = 0; k < RBX_KEY_ALL; k++)
+			if (RBX_TKEY_COMBO_MASK(key) & (1 << k))
 				b |= rbx_key_mask(k);
 		return b;
 	}
@@ -184,6 +204,15 @@ const char *rbx_touch_key_name(int key)
 		return "Menu";
 	if (key == RBX_TKEY_NONE)
 		return "None";
+	if (RBX_TKEY_IS_CMD(key)) {   // (the command's name, or "Command <id>")
+		static char cn[RBX_CMD_NAME + 16];
+		const rbx_cmd *c = rbx_cmd_by_id(key - RBX_TKEY_CMD);
+		if (c && c->name[0])
+			snprintf(cn, sizeof(cn), RBX_NO_TR "%s", c->name);
+		else
+			snprintf(cn, sizeof(cn), T("Macro %d"), key - RBX_TKEY_CMD);
+		return cn;
+	}
 	if (key >= RBX_TKEY_L2 && key <= RBX_TKEY_R3)
 		return rbx_key_name(RBX_KEY_L2 + (key - RBX_TKEY_L2));
 	if (key >= RBX_TKEY_UP && key < RBX_TKEY_COUNT)
@@ -191,8 +220,8 @@ const char *rbx_touch_key_name(int key)
 	if (RBX_TKEY_IS_COMBO(key)) {
 		static char nm[96];
 		nm[0] = 0;
-		for (int k = 0; k < RBX_KEY_COUNT; k++)
-			if ((key - RBX_TKEY_COMBO) & (1 << k))
+		for (int k = 0; k < RBX_KEY_ALL; k++)
+			if (RBX_TKEY_COMBO_MASK(key) & (1 << k))
 				snprintf(nm + strlen(nm), sizeof(nm) - strlen(nm), "%s%s", nm[0] ? "+" : "", rbx_key_name(k));
 		return nm;
 	}
@@ -240,6 +269,7 @@ uint32_t rbx_touch_buttons(void)
 	if (now - last > 100000)
 		hold = 1;
 	last = now;
+	s_cmd_n[0] = 0;
 	if (hold) {
 		if (n == 0)
 			hold = 0;
@@ -256,6 +286,7 @@ uint32_t rbx_touch_buttons(void)
 			if (x[k] >= a->x && x[k] < a->x + a->w && y[k] >= a->y && y[k] < a->y + a->h) {
 				b |= rbx_touch_key_code(a->key);
 				menu |= a->key == RBX_TKEY_MENU;
+				cmd_touched(0, a->key);
 				if (i < 64)
 					pm |= 1ull << i;
 			}
@@ -292,6 +323,7 @@ static uint32_t rear_bits(int *menu, int *n)
 	int x[4], y[4];
 	*n = rbx_touch_rear_read(x, y);
 	*menu = 0;
+	s_cmd_n[1] = 0;
 	uint32_t b = 0;
 	const Layout *l = &s_lay[1];
 	for (int k = 0; k < *n; k++)
@@ -300,6 +332,7 @@ static uint32_t rear_bits(int *menu, int *n)
 			if (x[k] >= a->x && x[k] < a->x + a->w && y[k] >= a->y && y[k] < a->y + a->h) {
 				b |= rbx_touch_key_code(a->key);
 				*menu |= a->key == RBX_TKEY_MENU;
+				cmd_touched(1, a->key);
 			}
 		}
 	return b;
@@ -315,8 +348,10 @@ uint32_t rbx_touch_rear_buttons(void)
 {
 	static uint64_t last;
 	static int hold, menu_held;
-	if (!g_settings.rear.on)
+	if (!g_settings.rear.on) {
+		s_cmd_n[1] = 0;
 		return 0;
+	}
 	int menu, n;
 	const uint32_t b = rear_bits(&menu, &n);
 	// (as the touch buttons: after a pause in these calls, a game start or a closed menu, wait until no finger is down)
@@ -328,6 +363,7 @@ uint32_t rbx_touch_rear_buttons(void)
 		if (n == 0)
 			hold = 0;
 		menu_held = n > 0;
+		s_cmd_n[1] = 0;
 		return 0;
 	}
 	if (menu && !menu_held)

@@ -11,11 +11,19 @@ enum { RBX_TKEY_UP = 8, RBX_TKEY_DOWN, RBX_TKEY_LEFT, RBX_TKEY_RIGHT, RBX_TKEY_M
 	RBX_TKEY_R3, RBX_TKEY_COUNT };
 #define RBX_TKEY_NONE RBX_TKEY_COUNT // (no key)
 // a touch button can also press two keys together (its own, apart from Controls > Combo keys):
-// key = RBX_TKEY_COMBO + bit mask (1 << RBX_KEY_*) of its keys, two or more (as in ReST-V)
+// key = RBX_TKEY_COMBO + bit mask (1 << RBX_KEY_*) of its keys, two or more (as in ReST-V); masks with keys past R3
+// (Select, Start, the sticks' and the d-pad's directions): RBX_TKEY_COMBOX | mask
 #define RBX_TKEY_COMBO 256
-#define RBX_TKEY_IS_COMBO(k) ((k) >= RBX_TKEY_COMBO)
+#define RBX_TKEY_COMBOX (1 << 28)
+#define RBX_TKEY_IS_COMBO(k) (((k) >= RBX_TKEY_COMBO && (k) < RBX_TKEY_CMD) || ((k) & RBX_TKEY_COMBOX))
+#define RBX_TKEY_COMBO_MASK(k) (((k) & RBX_TKEY_COMBOX) ? (k) & ~RBX_TKEY_COMBOX : (k) - RBX_TKEY_COMBO)
+#define RBX_TKEY_OF_COMBO(m) ((m) < RBX_TKEY_CMD - RBX_TKEY_COMBO ? RBX_TKEY_COMBO + (m) : RBX_TKEY_COMBOX | (m))
+// or play a command (Controls > Commands, issue #51): key = RBX_TKEY_CMD + the command's id
+#define RBX_TKEY_CMD 8192
+#define RBX_TKEY_CMD_MAX 32767
+#define RBX_TKEY_IS_CMD(k) ((k) >= RBX_TKEY_CMD && (k) <= RBX_TKEY_CMD_MAX)
 
-typedef struct { int16_t x, y, w, h, key; } ReiTouchArea; // screen pixels (960x544)
+typedef struct { int16_t x, y, w, h; int32_t key; } ReiTouchArea; // screen pixels (960x544)
 #define RBX_TOUCH_W 960
 #define RBX_TOUCH_H 544
 
@@ -52,6 +60,8 @@ int rbx_touch_rear_read(int *x, int *y);
 uint32_t rbx_touch_rear_buttons(void);
 // the same bits now, without the wait after a pause and without Menu (the menus' key capture)
 uint32_t rbx_touch_rear_peek(void);
+// the command ids (RBX_TKEY_CMD areas) touched in the last rbx_touch_buttons (with front) and rbx_touch_rear_buttons
+int rbx_touch_cmds(int *ids, int max, int front);
 // 1 once when a menu touch button was touched (in rbx_touch_buttons since the last call)
 int rbx_touch_menu_take(void);
 // the areas touched in the last rbx_touch_buttons (bit i = area i, the first 64); 0 while the buttons wait for a release
