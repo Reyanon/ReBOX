@@ -1573,7 +1573,7 @@ static const char *page_row_help(void)
 		}
 		return NULL;
 	case PAGE_CMDSTEPS:
-		return s_sel < page_items() - 3 ? "Left/Right: ticks held. Confirm: the pad, direction and buttons. Square: delete the step"
+		return s_sel < page_items() - 3 ? "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step"
 			: s_sel == page_items() - 3 ? "One more step at the end"
 			: s_sel == page_items() - 2 ? "A wait at the end: no keys for its ticks (Left/Right)" : NULL;
 	case PAGE_CMDKEYS:
@@ -2550,12 +2550,14 @@ static int item_choices(const char **out, int *cur, const char **title)
 		static char tb[40];
 		rbx_cmd_step st[RBX_CMD_STEPS];
 		const int sn = steps_get(st);
-		n = STEP_PAD + STEP_DIRS + RBX_CMD_BTNS + 1;
+		n = STEP_PAD + STEP_DIRS + RBX_CMD_BTNS + 3;
 		out[0] = "Press the keys on the pad";
 		for (int i = 0; i < STEP_DIRS; i++)
 			out[STEP_PAD + i] = s_dir_name[i + 1];
 		for (int i = 0; i < RBX_CMD_BTNS; i++)
 			out[STEP_PAD + STEP_DIRS + i] = s_step_btn[i];
+		out[n - 3] = "Move up";
+		out[n - 2] = "Move down";
 		out[n - 1] = "Done";
 		*cur = s_sel < sn && st[s_sel].dirs ? STEP_PAD + dir_pos(st[s_sel].dirs) - 1 : 0;   // (no direction: no dot)
 		s_choice_kind = CH_TICK;
@@ -2656,6 +2658,19 @@ static void set_choice(int idx)
 			return;
 		}
 		idx -= STEP_PAD;
+		if (s_sel < n && (idx == STEP_DIRS + RBX_CMD_BTNS || idx == STEP_DIRS + RBX_CMD_BTNS + 1)) {
+			const int to = s_sel + (idx == STEP_DIRS + RBX_CMD_BTNS ? -1 : 1);   // (Move up / Move down: swapped with the next)
+			if (to >= 0 && to < n) {
+				const rbx_cmd_step t = st[s_sel];
+				st[s_sel] = st[to];
+				st[to] = t;
+				steps_set(st, n);
+				s_sel = to;
+				s_dirty = 1;
+			}
+			s_pop_keep = 1;
+			return;
+		}
 		if (s_sel < n && idx >= 0 && idx < STEP_DIRS + RBX_CMD_BTNS) {
 			if (idx < STEP_DIRS)   // (the one set again: none)
 				st[s_sel].dirs = st[s_sel].dirs == s_dir_cycle[idx + 1] ? 0 : (uint8_t)s_dir_cycle[idx + 1];

@@ -1,0 +1,10 @@
+{
+ "code": "ita",
+ "name": "Italiano",
+ "english": "Italian",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Sinistra/Destra: tick premuto. Conferma: pad, direzione, pulsanti e posizione. Quadrato: elimina il passo",
+  "Move up": "Sposta su",
+  "Move down": "Sposta giù"
+ }
+}

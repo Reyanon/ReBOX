@@ -101,7 +101,7 @@ static char *json_str(char *p)
 	return more ? p + 1 : p;
 }
 
-// the set of a ROM path: its file name without ".zip" (a copy)
+// the set of a ROM path: its file name without ".zip" or ".7z" (a copy)
 static const char *set_of(const char *path)
 {
 	const char *b = path;
@@ -111,6 +111,8 @@ static const char *set_of(const char *path)
 	size_t l = strlen(b);
 	if (l > 4 && !strcasecmp(b + l - 4, ".zip"))
 		l -= 4;
+	else if (l > 3 && !strcasecmp(b + l - 3, ".7z"))
+		l -= 3;
 	char *r = (char *)malloc(l + 1);
 	if (r) {
 		memcpy(r, b, l);

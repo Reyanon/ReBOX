@@ -184,6 +184,22 @@ include(${RBX_CORE_DIR}/sony/sony.cmake)
 include(${RBX_CORE_DIR}/psx/psx.cmake)   # (after the modules: their PS1 boards, ADR-464)
 
 add_library(rbx_core STATIC ${RBX_CORE_SOURCES})
+# .7z ROM sets: the LZMA SDK's 7z decoder (Igor Pavlov, public domain), a library of its own (its static data is no
+# game's state: outside the range fresh_core puts back)
+set(RBX_LZMA_DIR ${RBX_CORE_DIR}/lzma)
+add_library(rbx_lzma STATIC
+  ${RBX_LZMA_DIR}/7zArcIn.c ${RBX_LZMA_DIR}/7zBuf.c ${RBX_LZMA_DIR}/7zCrc.c ${RBX_LZMA_DIR}/7zCrcOpt.c
+  ${RBX_LZMA_DIR}/7zDec.c ${RBX_LZMA_DIR}/7zStream.c ${RBX_LZMA_DIR}/Bcj2.c
+  ${RBX_LZMA_DIR}/Bra.c ${RBX_LZMA_DIR}/Bra86.c ${RBX_LZMA_DIR}/BraIA64.c
+  ${RBX_LZMA_DIR}/Delta.c ${RBX_LZMA_DIR}/LzmaDec.c ${RBX_LZMA_DIR}/Lzma2Dec.c ${RBX_LZMA_DIR}/Ppmd7.c
+  ${RBX_LZMA_DIR}/Ppmd7Dec.c)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Generic")   # (the CPU feature probes: the PC's CRC code; Linux / Apple only, not the Vita)
+  target_sources(rbx_lzma PRIVATE ${RBX_LZMA_DIR}/CpuArch.c)
+endif()
+target_compile_definitions(rbx_lzma PRIVATE Z7_PPMD_SUPPORT)
+target_compile_options(rbx_lzma PRIVATE -w)   # (third-party code kept as it is)
+set_target_properties(rbx_lzma PROPERTIES C_STANDARD 99)
+target_link_libraries(rbx_core PUBLIC rbx_lzma)
 target_compile_definitions(rbx_core PRIVATE ${RBX_CORE_MODULE_DEFS})
 target_include_directories(rbx_core PUBLIC ${RBX_CORE_DIR})
 set_target_properties(rbx_core PROPERTIES C_STANDARD 99 CXX_STANDARD 17)

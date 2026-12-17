@@ -1,0 +1,10 @@
+{
+ "code": "fin",
+ "name": "Suomi",
+ "english": "Finnish",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Vasen/Oikea: painettu aika tikkeinä. Vahvista: ohjain, suunta, painikkeet ja paikka. Neliö: poista vaihe",
+  "Move up": "Siirrä ylös",
+  "Move down": "Siirrä alas"
+ }
+}

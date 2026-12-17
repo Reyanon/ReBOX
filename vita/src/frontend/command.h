@@ -46,15 +46,17 @@ int rbx_cmd_parse(const char *seq, rbx_cmd_step *steps, int max);
 char *rbx_cmd_text(const rbx_cmd_step *steps, int n, char *out, int size);
 
 // a command key running (input.c, each frame): starts on the key's press, plays its steps once. Returns the
-// directions and game buttons to press this frame (*dirs, *btns) while it runs, 0 when idle
+// directions and game buttons to press this frame (*dirs, *btns) while it runs, 0 when idle. back: left held (and not
+// right) this frame; until the first step with left or right plays, it turns the command around (facing left), so
+// left pressed a little after the key still counts
 typedef struct {
 	rbx_cmd_step steps[RBX_CMD_STEPS];
-	int n, step, t, frames, mirror, key;
+	int n, step, t, frames, mirror, key, fixed;
 } rbx_cmd_run;
 // the text written again from its steps: a step without its own ticks given the command's step time (older
 // texts), ticks past the most cut to it
 void rbx_cmd_fill_hold(rbx_cmd *c);
 void rbx_cmd_start(rbx_cmd_run *r, const rbx_cmd *c, int key, int mirror);
-int rbx_cmd_tick(rbx_cmd_run *r, int *dirs, int *btns);
+int rbx_cmd_tick(rbx_cmd_run *r, int *dirs, int *btns, int back);
 
 #endif

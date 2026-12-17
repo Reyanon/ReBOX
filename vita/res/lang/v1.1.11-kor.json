@@ -1,0 +1,10 @@
+{
+ "code": "kor",
+ "name": "한국어",
+ "english": "Korean",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "좌/우: 누르는 시간(틱). 확인: 패드 입력, 방향, 버튼과 순서. 네모: 단계 지우기",
+  "Move up": "위로 이동",
+  "Move down": "아래로 이동"
+ }
+}

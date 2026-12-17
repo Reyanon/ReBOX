@@ -25,6 +25,8 @@ egui_extras = { version = "0.38", default-features = false }
 egui = { version = "0.38", default-features = false, features = ["monochrome_emoji_fonts"] }
 rfd = "0.18"
 image = { version = "0.25", default-features = false, features = ["png"] }
+# 7z sources and 7z output (LZMA2).
+sevenz-rust2 = { version = "0.28", default-features = false, features = ["compress", "ppmd"] }
 
 [profile.release]
 opt-level = 3

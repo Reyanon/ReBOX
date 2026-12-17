@@ -1,0 +1,10 @@
+{
+ "code": "por",
+ "name": "Português",
+ "english": "Portuguese",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Esquerda/Direita: ticks pressionado. Confirmar: controle, direção, botões e posição. Quadrado: apagar o passo",
+  "Move up": "Mover para cima",
+  "Move down": "Mover para baixo"
+ }
+}

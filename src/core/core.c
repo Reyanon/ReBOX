@@ -1661,12 +1661,22 @@ static rbx_zip *open_set_zip(const char *set)
 {
 	char path[512];
 	for (int d = 0; d < s_cfg.rom_dir_count; d++) {
-		snprintf(path, sizeof(path), "%s%s.zip", s_cfg.rom_dirs[d], set);
-		rbx_zip *z = rbx_zip_open(path);
-		if (z)
-			return z;
+		for (int x = 0; x < 2; x++) {   // (a .zip first, then a .7z)
+			snprintf(path, sizeof(path), "%s%s%s", s_cfg.rom_dirs[d], set, x ? ".7z" : ".zip");
+			rbx_zip *z = rbx_zip_open(path);
+			if (z)
+				return z;
+		}
 	}
 	return NULL;
+}
+
+// a .7z's extraction shown as the first part of the loading bar
+static void unpack_progress(int permille, void *user)
+{
+	(void)user;
+	if (s_cfg.progress)
+		s_cfg.progress(permille * 900 / 1000, s_cfg.progress_user);
 }
 
 static const rbx_game *find_game(const char *set)
@@ -2057,6 +2067,18 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 		if (z)
 			s_zips[s_nzips++] = z;
 	}
+	// a .7z set extracted now, before the game's memory is taken (once: into the cache folder, read from there after)
+	rbx_zip_set_progress(unpack_progress, NULL);
+	for (int z = 0; z < s_nzips; z++)
+		if (rbx_zip_prepare(s_zips[z])) {
+			rbx_zip_set_progress(NULL, NULL);
+			rbx_fail("%s.7z: cannot extract (%s)", rbx_zip_7z_name(s_zips[z]), rbx_zip_error(s_zips[z]));
+			for (int k = 0; k < s_nzips; k++)
+				rbx_zip_close(s_zips[k]);
+			s_nzips = 0;
+			return -1;
+		}
+	rbx_zip_set_progress(NULL, NULL);
 	uint8_t heap_want[MAX_REGIONS];   // (the plain regions: malloc'd after the loop below)
 	memset(heap_want, 0, sizeof(heap_want));
 	s_nreg = 0;
@@ -3902,6 +3924,7 @@ int rbx_init(const rbx_config *cfg)
 	rbx_bios_set(cfg->neogeo_bios);   // (after fresh_core: the choice is the frontend's, not the first game's)
 	rbx_cheat_cpu_reset();   // (the CPUs the driver sets up offer their spaces again: the first is the main one)
 	s_cfg = *cfg;
+	rbx_zip_set_cache_dir(s_cfg.cache_dir);   // (.7z sets extracted there)
 	for (unsigned i = RBX_PA_CPU; i < RBX_PROF_IDS; i++)   // (the last game's CPU and driver names gone)
 		s_prof_names[i] = NULL;
 	if (s_cfg.bytes_per_pixel != 2)

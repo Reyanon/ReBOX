@@ -1,0 +1,10 @@
+{
+ "code": "spa",
+ "name": "Español",
+ "english": "Spanish",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Izquierda/Derecha: ticks pulsado. Confirmar: mando, dirección, botones y posición. Cuadrado: borrar el paso",
+  "Move up": "Subir",
+  "Move down": "Bajar"
+ }
+}

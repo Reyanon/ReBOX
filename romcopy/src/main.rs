@@ -17,6 +17,7 @@ mod fix;
 mod gui;
 mod meta;
 mod romlist;
+mod sevenz;
 mod update;
 mod zipdir;
 

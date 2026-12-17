@@ -1,0 +1,10 @@
+{
+ "code": "jpn",
+ "name": "日本語",
+ "english": "Japanese",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "左右：押す時間（ティック）。決定：パッド入力・方向・ボタン・順番。□：段階を削除",
+  "Move up": "上へ移動",
+  "Move down": "下へ移動"
+ }
+}

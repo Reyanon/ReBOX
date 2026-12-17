@@ -364,6 +364,7 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	rbx_set_rstick(pl, rx, ry);
 	// command keys (issue #51): a press plays the key's command once (Controls > Commands), its directions over the
 	// player's while it runs, its buttons with the player's; written facing right, mirrored when left is held at the press
+	// or before the command first plays left or right
 	static rbx_cmd_run cmd_run[2];
 	static uint32_t cmd_prev[2];
 	int cmd_btns = 0;
@@ -395,13 +396,26 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 		memcpy(tprev[pl], s_tcmd[pl], sizeof(tprev[pl]));
 		tprev_n[pl] = s_tcmd_n[pl];
 	}
+	// left held to turn a command around is not the game's until it is let go (no walking back or guarding after it)
+	static int face_hold[2];
+	const int back = left && !right;
+	if (!left && face_hold[pl]) {
+		face_hold[pl] = 0;
+		RBX_LOG("cmd: %dP left let go", pl + 1);
+	}
 	int cmd_dirs;
-	if (rbx_cmd_tick(&cmd_run[pl], &cmd_dirs, &cmd_btns)) {
+	const int was_mirror = cmd_run[pl].mirror;
+	if (rbx_cmd_tick(&cmd_run[pl], &cmd_dirs, &cmd_btns, back)) {
+		if (cmd_run[pl].mirror && !was_mirror)
+			RBX_LOG("cmd: %dP turned around at step %d", pl + 1, cmd_run[pl].step);
+		if (cmd_run[pl].mirror && back)
+			face_hold[pl] = 1;
 		up = (cmd_dirs & RBX_CMD_UP) != 0;
 		down = (cmd_dirs & RBX_CMD_DOWN) != 0;
 		left = (cmd_dirs & RBX_CMD_LEFT) != 0;
 		right = (cmd_dirs & RBX_CMD_RIGHT) != 0;
-	}
+	} else if (face_hold[pl])
+		left = 0;
 	rbx_core_set_input(s_dir_input[pl][0], up);
 	rbx_core_set_input(s_dir_input[pl][1], down);
 	rbx_core_set_input(s_dir_input[pl][2], left);

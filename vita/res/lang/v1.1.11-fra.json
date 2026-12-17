@@ -1,0 +1,10 @@
+{
+ "code": "fra",
+ "name": "Français",
+ "english": "French",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Gauche/Droite : ticks maintenus. Confirmer : manette, direction, boutons et position. Carré : supprimer l'étape",
+  "Move up": "Monter",
+  "Move down": "Descendre"
+ }
+}

@@ -8,16 +8,21 @@ snaps, box art and marquees for the games you copy.
   when it is newer than the cached one. It also tells you when a newer rebox-romcopy is out.
   Offline, the list cached by the last online start is used; on a first start without a
   network, *Open list file...* (or `--romlist`) takes a `rebox_romlist.json` from a release.
-- Sources: any MAME ROM folders: non-merged, split or merged sets (BIOS zips such as
-  `neogeo.zip` and device zips are used too). Subfolders are searched; broken zips are skipped
-  with a warning.
-- It scans the target like clrmamepro: every set is complete, incomplete (missing files listed)
-  or missing; zips that are no ReBOX set are reported as unknown (never deleted).
-- Fixing: a source zip with exactly the set's files is copied as it is; otherwise
-  `<set>.zip` is built from the files found anywhere in the sources (matched by CRC and size),
-  copying the compressed data without recompressing, under the names ReBOX expects. Every
-  zip is written under a temporary name and renamed when complete.
-- The ReBOX zips are non-merged: each holds all the files its game needs (parent and BIOS
+- Sources: any MAME ROM folders of `.zip` or `.7z` archives: non-merged, split or merged sets
+  (BIOS archives such as `neogeo.zip` and device archives are used too). Subfolders are searched;
+  broken archives are skipped with a warning.
+- It scans the target like clrmamepro: every set (`<set>.zip` or `<set>.7z`) is complete,
+  incomplete (missing files listed) or missing; files that are no ReBOX set are reported as
+  unknown (never deleted). When a set has both, ReBOX uses the `.zip`; the `.7z` is reported.
+- Output: sets are written as `.zip` (the default) or `.7z` (*Write sets as* in Settings,
+  `--format 7z`). The 7z files are solid LZMA2 with a dictionary of at most 16 MB.
+- Fixing: a source archive of the same kind with exactly the set's files is copied as it is;
+  otherwise the set is built from the files found anywhere in the sources (matched by CRC and
+  size), under the names ReBOX expects. Zip entries go into a zip without recompressing; files
+  from 7z archives are unpacked and packed again. An incomplete set in the other format is
+  rebuilt in the chosen one and its old file removed. Every file is written under a temporary
+  name and renamed when complete.
+- The ReBOX sets are non-merged: each holds all the files its game needs (parent and BIOS
   files included).
 
 ## Download
@@ -50,7 +55,7 @@ release's ROM list. The window reads top to bottom:
 3. The systems on the left (the tabs of the Vita app: SNK, Psikyo, Taito and so on) and the
    sets on the right. A system's box ticks all its games; a click on its name shows only that
    system. The set table shows title, manufacturer, board, parent, files and status
-   (complete / will copy / will build / cannot complete / unknown zip), with status filters
+   (complete / will copy / will build / cannot complete / unknown file), with status filters
    above it. Click a column header to sort, click again to reverse; the table starts sorted by
    system, then set name. Both tables remember their order.
 4. The selected set: its missing files and its snap, box art and marquee. Click a picture to
@@ -85,7 +90,7 @@ Right-click menus:
 - a system: Check all, Uncheck all, Show only this system, Copy this system
 - a picture: View large, Open the image file, Open its folder
 
-**Settings** (top right) holds the rest: No clones, Partial, Verify, the
+**Settings** (top right) holds the rest: No clones, Partial, Verify, *Write sets as* (ZIP / 7z), the
 artwork kinds and their folders, the ROM list (*Reload latest*, *Open list file...*),
 *Save report...* and *Check for updates*. The ticks, options and folders are remembered.
 
@@ -119,9 +124,10 @@ rebox-romcopy -s D:\mame\roms -t F:\data\rebox\roms --tabs snk,psikyo --art snap
 | `--no-clones` | parent sets only |
 | `--report FILE` | the full lists (every set, the missing file names) in a text file |
 | `--partial` | also write sets that stay incomplete, when they gain some of their own files (not only BIOS files) |
-| `--verify` | unpack every written zip and check the CRCs |
+| `--verify` | unpack every written file and check the CRCs |
+| `--format zip\|7z` | write sets as zip or 7z (default: the window's setting, zip at first) |
 | `--romlist FILE` | use this `rebox_romlist.json` (or work offline with `--offline`) |
-| `-j, --jobs N` | zips read at once while scanning (default 4) |
+| `-j, --jobs N` | archives read at once while scanning (default 4) |
 
 ## Artwork
 

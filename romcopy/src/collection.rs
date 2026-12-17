@@ -41,6 +41,8 @@ pub struct Setup {
     pub partial: bool,
     #[serde(default)]
     pub verify: bool,
+    #[serde(default)]
+    pub format: crate::engine::Format,
 }
 
 #[derive(Serialize, Deserialize)]

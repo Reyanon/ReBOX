@@ -19,6 +19,9 @@ pub struct Config {
     pub partial: bool,
     #[serde(default)]
     pub verify: bool,
+    /// What sets are written as (zip or 7z).
+    #[serde(default)]
+    pub format: crate::engine::Format,
     /// The sets ticked in the window.
     #[serde(default)]
     pub checked: Vec<String>,

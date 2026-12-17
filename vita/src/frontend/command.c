@@ -98,15 +98,22 @@ void rbx_cmd_start(rbx_cmd_run *r, const rbx_cmd *c, int key, int mirror)
 	r->step = r->t = 0;
 	r->frames = c->frames < 1 ? RBX_CMD_FRAMES_DEF : c->frames > RBX_CMD_FRAMES_MAX ? RBX_CMD_FRAMES_MAX : c->frames;
 	r->mirror = mirror;
+	r->fixed = 0;
 	r->key = key;
 }
 
-int rbx_cmd_tick(rbx_cmd_run *r, int *dirs, int *btns)
+int rbx_cmd_tick(rbx_cmd_run *r, int *dirs, int *btns, int back)
 {
 	if (r->step >= r->n)
 		return 0;
 	const rbx_cmd_step *s = &r->steps[r->step];
 	int d = s->dirs;
+	if (!r->fixed) {   // (the facing stays open until left or right is first played)
+		if (back)
+			r->mirror = 1;
+		if (d & (RBX_CMD_LEFT | RBX_CMD_RIGHT))
+			r->fixed = 1;
+	}
 	if (r->mirror)   // (facing left: right and left swapped)
 		d = (d & (RBX_CMD_UP | RBX_CMD_DOWN)) | ((d & RBX_CMD_LEFT) ? RBX_CMD_RIGHT : 0) | ((d & RBX_CMD_RIGHT) ? RBX_CMD_LEFT : 0);
 	*dirs = d;

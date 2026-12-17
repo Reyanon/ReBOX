@@ -18,6 +18,7 @@
 #endif
 
 #define NAME_LEN 24
+#define NAME_7Z (NAME_LEN - 1)   // (a name's last byte, after its end: '7' for a set in a .7z archive, else 0)
 #define MAX_NAMES 262144   // (a whole MAME set in one folder: 40,848 zips read only the first 8192 at 8192, 280 games found)
 
 typedef struct {
@@ -214,10 +215,14 @@ static void list_dir(const char *path, dir_list *out, int gentle)
 				break;
 		}
 		const size_t len = strlen(n);
-		if (len < 5 || len - 4 >= NAME_LEN)
+		if (len < 4)
 			continue;
 		const char *ext = n + len - 4;
-		if (!(ext[0] == '.' && (ext[1] | 0x20) == 'z' && (ext[2] | 0x20) == 'i' && (ext[3] | 0x20) == 'p'))
+		const int is7z = ext[1] == '.' && ext[2] == '7' && (ext[3] | 0x20) == 'z';   // (set.7z as set.zip)
+		const size_t base = len - (is7z ? 3 : 4);
+		if (!is7z && !(ext[0] == '.' && (ext[1] | 0x20) == 'z' && (ext[2] | 0x20) == 'i' && (ext[3] | 0x20) == 'p'))
+			continue;
+		if (!base || base >= (size_t)(is7z ? NAME_7Z : NAME_LEN))
 			continue;
 		if (out->count == cap) {
 			if (cap >= MAX_NAMES)
@@ -230,8 +235,10 @@ static void list_dir(const char *path, dir_list *out, int gentle)
 		}
 		char *dst = out->names[out->count++];
 		memset(dst, 0, NAME_LEN);
-		for (size_t i = 0; i < len - 4; i++)
+		for (size_t i = 0; i < base; i++)
 			dst[i] = (n[i] >= 'A' && n[i] <= 'Z') ? (char)(n[i] | 0x20) : n[i];
+		if (is7z)
+			dst[NAME_7Z] = '7';
 	}
 #ifdef __vita__
 	sceIoDclose(d);
@@ -276,19 +283,48 @@ int rbx_games_check_dirs(const char *const *dirs, int ndirs)
 	return changed;
 }
 
-static int has(const dir_list *l, const char *set)
+// the set's name in the list: NULL when missing
+static const char *found(const dir_list *l, const char *set)
 {
 	char key[NAME_LEN];
 	snprintf(key, sizeof(key), "%s", set);
-	return l->count && bsearch(key, l->names, l->count, NAME_LEN, cmp_name) != NULL;
+	return l->count ? (const char *)bsearch(key, l->names, l->count, NAME_LEN, cmp_name) : NULL;
+}
+static int has(const dir_list *l, const char *set) { return found(l, set) != NULL; }
+
+// a name found in the list is there only as a .7z (set.zip and set.7z both there: the zip; the two sort together)
+static int only_7z(const dir_list *l, const char *f)
+{
+	const char (*e)[NAME_LEN] = (const char (*)[NAME_LEN])f;
+	while (e > l->names && !strcmp(e[-1], f))
+		e--;
+	for (; e < l->names + l->count && !strcmp(*e, f); e++)
+		if ((*e)[NAME_7Z] != '7')
+			return 0;
+	return 1;
+}
+
+// a set's archive in a folder: set.zip, or set.7z when only that is there (stat: rbx_games_find)
+static int archive_path(const char *dir, const char *set, char *out, int n)
+{
+	struct stat st;
+	snprintf(out, n, "%s%s.zip", dir, set);
+	if (stat(out, &st) == 0)
+		return 1;
+	snprintf(out, n, "%s%s.7z", dir, set);
+	if (stat(out, &st) == 0)
+		return 1;
+	out[0] = 0;
+	return 0;
 }
 
 static int find_zip(const char *const *dirs, const dir_list *lists, int ndirs, int first, const char *set, char *out, int n)
 {
 	for (int k = 0; k < ndirs; k++) {
 		const int i = (first + k) % ndirs;
-		if (has(&lists[i], set)) {
-			snprintf(out, n, "%s%s.zip", dirs[i], set);
+		const char *f = found(&lists[i], set);
+		if (f) {
+			snprintf(out, n, "%s%s.%s", dirs[i], set, only_7z(&lists[i], f) ? "7z" : "zip");
 			return i;
 		}
 	}
@@ -327,24 +363,17 @@ int rbx_games_find(const char *const *dirs, int ndirs, const char *set, rbx_game
 	out->game = g;
 	out->supported = !(rbx_game_flags(g) & RBX_GF_UNSUPPORTED);
 	const char *p = rbx_game_parent(g);
-	struct stat st;
 	for (int i = 0; i < ndirs; i++) {
-		snprintf(out->zip, sizeof(out->zip), "%s%s.zip", dirs[i], set);
-		if (stat(out->zip, &st) != 0)
+		if (!archive_path(dirs[i], set, out->zip, sizeof(out->zip)))
 			continue;
 		out->present = 1;
-		for (int k = 0; p && k < ndirs; k++) {
-			const int j = (i + k) % ndirs;
-			snprintf(out->parent, sizeof(out->parent), "%s%s.zip", dirs[j], p);
-			if (stat(out->parent, &st) == 0)
+		for (int k = 0; p && k < ndirs; k++)
+			if (archive_path(dirs[(i + k) % ndirs], p, out->parent, sizeof(out->parent)))
 				break;
-			out->parent[0] = 0;
-		}
 		return 0;
 	}
 	for (int i = 0; p && i < ndirs; i++) {   // (a merged set, issue #31: the clone's ROMs in its parent's zip)
-		snprintf(out->parent, sizeof(out->parent), "%s%s.zip", dirs[i], p);
-		if (stat(out->parent, &st) == 0 && rbx_game_in_merged_zip(g, out->parent)) {
+		if (archive_path(dirs[i], p, out->parent, sizeof(out->parent)) && rbx_game_in_merged_zip(g, out->parent)) {
 			snprintf(out->zip, sizeof(out->zip), "%s", out->parent);
 			out->present = 1;
 			return 0;

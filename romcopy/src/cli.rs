@@ -4,7 +4,7 @@
 
 use crate::art;
 use crate::config;
-use crate::engine::{self, Options, Progress};
+use crate::engine::{self, Format, Options, Progress};
 use crate::meta;
 use crate::romlist;
 use clap::Parser;
@@ -23,7 +23,7 @@ use std::sync::Mutex;
                   Example: rebox-romcopy -s D:\\mame\\roms -t F:\\data\\rebox\\roms --dry-run"
 )]
 struct Args {
-    /// A folder of MAME ROM zips (non-merged, split or merged); repeat for more. Searched with subfolders.
+    /// A folder of MAME ROM zips or 7z archives (non-merged, split or merged); repeat for more. Searched with subfolders.
     #[arg(short, long = "source", value_name = "DIR")]
     sources: Vec<PathBuf>,
     /// The ReBOX roms folder (e.g. the Vita card's data/rebox/roms mounted over USB).
@@ -59,16 +59,19 @@ struct Args {
     /// Also write sets that stay incomplete (when they gain files).
     #[arg(long)]
     partial: bool,
-    /// Unpack each written zip and check the CRCs.
+    /// Unpack each written zip or 7z and check the CRCs.
     #[arg(long)]
     verify: bool,
+    /// Write sets as zip or 7z (LZMA2, dictionary of 16 MB at most). Default: the window's setting (zip at first).
+    #[arg(long, value_name = "zip|7z", value_parser = ["zip", "7z"], ignore_case = true)]
+    format: Option<String>,
     /// Use this rebox_romlist.json instead of the latest release's.
     #[arg(long, value_name = "FILE")]
     romlist: Option<PathBuf>,
     /// Do not go online; use the cached ROM list.
     #[arg(long)]
     offline: bool,
-    /// Zips read at the same time while scanning.
+    /// Archives read at the same time while scanning.
     #[arg(short, long, default_value_t = 4)]
     jobs: usize,
     /// Accepted for older scripts; the command line never asks.
@@ -169,6 +172,11 @@ pub fn run() -> Result<(), String> {
         no_clones: args.no_clones,
         partial: args.partial,
         verify: args.verify,
+        format: match args.format.as_deref().map(str::to_ascii_lowercase).as_deref() {
+            Some("7z") => Format::SevenZ,
+            Some(_) => Format::Zip,
+            None => cfg.format,
+        },
         jobs: args.jobs,
     };
     for s in &o.sources {
@@ -210,7 +218,7 @@ pub fn run() -> Result<(), String> {
     };
     let mut scan = engine::scan(&l.list, &o, &bars)?;
     println!(
-        "Target: {} zips, sources: {} zips; scan took {:.1} s.",
+        "Target: {} archives, sources: {} archives; scan took {:.1} s.",
         scan.target_zips, scan.source_zips, scan.secs
     );
     let has_report = args.report.is_some();
@@ -246,7 +254,7 @@ pub fn run() -> Result<(), String> {
     };
     println!("{}", engine::summary(&scan, fixed.as_ref()));
     if !scan.warnings.is_empty() {
-        println!("{} warnings (broken zips skipped).", scan.warnings.len());
+        println!("{} warnings (broken archives skipped).", scan.warnings.len());
     }
     // The artwork of every set now complete in the target.
     let mut art_stats = None;

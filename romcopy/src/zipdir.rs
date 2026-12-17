@@ -32,6 +32,15 @@ fn bad(msg: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.to_string())
 }
 
+/// The entries of a zip (its central directory) or of a 7z (its header).
+pub fn read_any(path: &Path) -> io::Result<Vec<Entry>> {
+    if crate::sevenz::is_7z(path) {
+        crate::sevenz::read(path)
+    } else {
+        read(path)
+    }
+}
+
 /// Reads the central directory of a zip. Directory entries are left out.
 pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
     let mut f = File::open(path)?;

@@ -9,7 +9,7 @@
 use crate::art::{self, ArtDirs, ArtStats, Kind};
 use crate::collection;
 use crate::config::{self, Config};
-use crate::engine::{self, FixStats, Options, Progress, Scan, Status};
+use crate::engine::{self, FixStats, Format, Options, Progress, Scan, Status};
 use crate::romlist::{self, Loaded, Newer, RomList};
 use crate::meta;
 use crate::update;
@@ -773,6 +773,7 @@ impl App {
             no_clones: c.no_clones,
             partial: c.partial,
             verify: c.verify,
+            format: c.format,
         }
     }
 
@@ -790,6 +791,7 @@ impl App {
         c.no_clones = su.no_clones;
         c.partial = su.partial;
         c.verify = su.verify;
+        c.format = su.format;
         self.scan = None;
         self.scan_opts = None;
         self.selected = None;
@@ -904,6 +906,7 @@ impl App {
             no_clones: self.cfg.no_clones,
             partial: self.cfg.partial,
             verify: self.cfg.verify,
+            format: self.cfg.format,
             jobs: 4,
         })
     }
@@ -1240,8 +1243,8 @@ impl App {
         });
     }
 
-    /// Scans again when the table's scan was made with other folders, No clones or Partial (once per change: a
-    /// failed scan is not retried).
+    /// Scans again when the table's scan was made with other folders, No clones, Partial or format (once per
+    /// change: a failed scan is not retried).
     fn rescan_if_stale(&mut self, ctx: &egui::Context) {
         if self.busy.is_some() || self.scan.is_none() || self.list.is_none() {
             return;
@@ -1249,11 +1252,16 @@ impl App {
         let Some(s) = &self.scan_opts else { return };
         let c = &self.cfg;
         let saved = c.target.clone().unwrap_or_default();
-        if s.sources == c.sources && s.target == saved && s.no_clones == c.no_clones && s.partial == c.partial {
+        if s.sources == c.sources
+            && s.target == saved
+            && s.no_clones == c.no_clones
+            && s.partial == c.partial
+            && s.format == c.format
+        {
             self.stale_tried = None;
             return;
         }
-        let key = format!("{:?}|{:?}|{}|{}", c.sources, saved, c.no_clones, c.partial);
+        let key = format!("{:?}|{:?}|{}|{}|{:?}", c.sources, saved, c.no_clones, c.partial, c.format);
         if self.stale_tried.as_deref() == Some(key.as_str()) || self.options().is_none() {
             return;
         }
@@ -1290,6 +1298,7 @@ impl App {
                 && s.target == o.target
                 && s.no_clones == o.no_clones
                 && s.partial == o.partial
+                && s.format == o.format
         });
         let prev = if fresh { self.scan.take() } else { None };
         let name_of = |it: &Item| match (it, &self.scan.as_ref().or(prev.as_ref())) {
@@ -1486,7 +1495,7 @@ impl App {
             Job::Scan(Err(e), _) => self.message = format!("Scan: {e}"),
             Job::Fix(Ok((s, f, a)), o) => {
                 self.message = if f.stopped {
-                    "Stopped; the zip being written was removed.".into()
+                    "Stopped; the file being written was removed.".into()
                 } else {
                     format!("Done in {:.1} s.", f.secs)
                 };
@@ -1847,7 +1856,7 @@ impl App {
             if self.busy.is_some() && self.list.is_some() {
                 if ui
                     .add(egui::Button::new("Stop").min_size(size))
-                    .on_hover_text("Stop cleanly; the zip being written is removed (Esc)")
+                    .on_hover_text("Stop cleanly; the file being written is removed (Esc)")
                     .clicked()
                 {
                     self.shared.cancel.store(true, Ordering::Relaxed);
@@ -1943,7 +1952,20 @@ impl App {
                         };
                         row(ui, &mut self.cfg.no_clones, "No clones", "Parent sets only");
                         row(ui, &mut self.cfg.partial, "Partial", "Also write sets that stay incomplete, when they gain files");
-                        row(ui, &mut self.cfg.verify, "Verify", "Unpack every written zip and check the CRCs");
+                        row(ui, &mut self.cfg.verify, "Verify", "Unpack every written file and check the CRCs");
+                        ui.horizontal(|ui| {
+                            ui.label("Write sets as");
+                            changed |= ui.radio_value(&mut self.cfg.format, Format::Zip, "ZIP").changed();
+                            changed |= ui.radio_value(&mut self.cfg.format, Format::SevenZ, "7z").changed();
+                        });
+                        ui.label(
+                            egui::RichText::new(
+                                "7z: LZMA2 with a dictionary of at most 16 MB. A set fixed in the other format is \
+                                 written in this one, and its old file removed.",
+                            )
+                            .color(DIM),
+                        );
+                        ui.end_row();
                     });
                 });
 
@@ -2310,7 +2332,7 @@ impl App {
                         } else if stage == "artwork" {
                             format!("{done} / {total} pictures")
                         } else {
-                            format!("{done} / {total} zips")
+                            format!("{done} / {total} archives")
                         };
                         let stopping = if sh.cancelled() { " (stopping...)" } else { "" };
                         let now = if item.is_empty() { stage } else { item };
@@ -2325,7 +2347,7 @@ impl App {
                             .sum();
                         ui.add(
                             egui::Label::new(format!(
-                                "{}.  To write: {}.  Target {} zips, sources {} zips{}.",
+                                "{}.  To write: {}.  Target {} archives, sources {} archives{}.",
                                 engine::summary(s, self.fixstats.as_ref()),
                                 engine::human(pending),
                                 s.target_zips,
@@ -2333,7 +2355,7 @@ impl App {
                                 if s.warnings.is_empty() {
                                     String::new()
                                 } else {
-                                    format!(", {} broken zips skipped", s.warnings.len())
+                                    format!(", {} broken archives skipped", s.warnings.len())
                                 }
                             ))
                             .truncate(),
@@ -2463,7 +2485,10 @@ impl App {
                     }
                     Some(Item::Unknown(i)) => {
                         if let Some(p) = s.unknown.get(i) {
-                            ui.label(format!("{}: no ReBOX set has this name.", p.display()));
+                            match engine::unused_note(s, p) {
+                                Some(n) => ui.label(format!("{}: {n}.", p.display())),
+                                None => ui.label(format!("{}: no ReBOX set has this name.", p.display())),
+                            };
                         }
                     }
                     Some(Item::Set(i)) => {

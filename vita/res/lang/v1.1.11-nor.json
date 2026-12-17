@@ -1,0 +1,10 @@
+{
+ "code": "nor",
+ "name": "Norsk",
+ "english": "Norwegian",
+ "strings": {
+  "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Venstre/Høyre: tikk holdt. Bekreft: kontroll, retning, knapper og plassering. Firkant: slett trinnet",
+  "Move up": "Flytt opp",
+  "Move down": "Flytt ned"
+ }
+}
