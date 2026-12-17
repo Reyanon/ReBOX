@@ -3,6 +3,7 @@
 #include "common/re_pad.h"
 #include "rbx_core.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,8 +124,12 @@ void rbx_settings_default_aim(rbx_aim_cfg *a)
 
 void rbx_settings_default_keys(void)
 {
-	for (int i = 0; i < RBX_PROFILES; i++)
+	for (int i = 0; i < RBX_PROFILES; i++) {   // (the macro keys stay: the game family's, not the controls')
+		int keep[RBX_KEY_COUNT];
+		memcpy(keep, g_settings.port[i].cmdk, sizeof(keep));
 		rbx_settings_default_port(i);
+		memcpy(g_settings.port[i].cmdk, keep, sizeof(keep));
+	}
 	g_settings.touch_keys = 1;
 	g_settings.touch_show = 1;
 	g_settings.rear.on = 0;
@@ -395,32 +400,84 @@ static void part_set(const game_part *g)
 // A game's own controls (issue #25: controls changed in a game's menu are that game's): <set>_keys.cfg, the ports and the
 // touch buttons on / shown, read after <set>_game.cfg. While a game is loaded the global file keeps the global controls
 static int s_keys_on;        // the current game has its own controls file
+// A board's settings (cfg/board_<board>.cfg: a game's settings and its controls, for every game of that board), read
+// after the global ones and before the game's own files
+static int s_board_on;       // the current game's board has its settings file
+static char s_board[48];     // the board's name in its file name (rbx_game_board, lowercase, '_' for the rest)
+static const char *s_board_name = "";   // (rbx_game_board as it is: found once per game, the menu asks every row)
+static game_part s_base;     // the values before the game's own files: the global ones, then the board's (while s_board_on)
+// Macro keys (rbx_port.cmdk) belong to a game family, the parent set (a clone's parent when it is one of our games, else
+// the set itself): cfg/<family>_macro.cfg, its "<profile>.cmd_<key>=<id>" lines only. Not in any other file; 0 with no game
+static char s_family[16];
 static void keys_path(char *buf, int len)
 {
 	snprintf(buf, len, GAME_CFG_DIR "%s_keys.cfg", s_game);
 }
-// the controls in use differ from the global ones
+static void board_path(char *buf, int len)
+{
+	snprintf(buf, len, GAME_CFG_DIR "board_%s.cfg", s_board);
+}
+static void macro_path(char *buf, int len)
+{
+	snprintf(buf, len, GAME_CFG_DIR "%s_macro.cfg", s_family);
+}
+// the values the game's own files go over: the global ones, then the board's
+static const game_part *base_part(void)
+{
+	return s_board_on ? &s_base : &s_global;
+}
+// every port's macro keys off
+static void cmd_clear(void)
+{
+	for (int i = 0; i < RBX_PROFILES; i++)
+		memset(g_settings.port[i].cmdk, 0, sizeof(g_settings.port[i].cmdk));
+}
+// ports (all but their macro keys, the last member) differ / copied
+static int ports_differ(const rbx_port *a, const rbx_port *b)
+{
+	for (int i = 0; i < RBX_PROFILES; i++)
+		if (memcmp(&a[i], &b[i], offsetof(rbx_port, cmdk)) != 0)
+			return 1;
+	return 0;
+}
+static void ports_copy(rbx_port *dst, const rbx_port *src)
+{
+	for (int i = 0; i < RBX_PROFILES; i++)
+		memcpy(&dst[i], &src[i], offsetof(rbx_port, cmdk));
+}
+// part_set keeping the macro keys in use
+static void part_set_cmd(const game_part *g)
+{
+	static game_part t;
+	t = *g;
+	for (int i = 0; i < RBX_PROFILES; i++)
+		memcpy(t.port[i].cmdk, g_settings.port[i].cmdk, sizeof(t.port[i].cmdk));
+	part_set(&t);
+}
+// the controls in use differ from the ones before the game's own (global, then the board's; macro keys aside)
 static int keys_differ(void)
 {
-	return memcmp(g_settings.port, s_global.port, sizeof(s_global.port)) != 0 ||
-		g_settings.touch_keys != s_global.touch_keys || g_settings.touch_show != s_global.touch_show ||
-		memcmp(&g_settings.rear, &s_global.rear, sizeof(s_global.rear)) != 0 ||
-		memcmp(g_settings.aim, s_global.aim, sizeof(s_global.aim)) != 0;
+	const game_part *b = base_part();
+	return ports_differ(g_settings.port, b->port) ||
+		g_settings.touch_keys != b->touch_keys || g_settings.touch_show != b->touch_show ||
+		memcmp(&g_settings.rear, &b->rear, sizeof(b->rear)) != 0 ||
+		memcmp(g_settings.aim, b->aim, sizeof(b->aim)) != 0;
 }
-// the global controls back in use
+// the controls before the game's own back in use (the macro keys kept)
 static void keys_restore(void)
 {
-	memcpy(g_settings.port, s_global.port, sizeof(s_global.port));
-	g_settings.touch_keys = s_global.touch_keys;
-	g_settings.touch_show = s_global.touch_show;
-	g_settings.rear = s_global.rear;
-	memcpy(g_settings.aim, s_global.aim, sizeof(s_global.aim));
+	const game_part *b = base_part();
+	ports_copy(g_settings.port, b->port);
+	g_settings.touch_keys = b->touch_keys;
+	g_settings.touch_show = b->touch_show;
+	g_settings.rear = b->rear;
+	memcpy(g_settings.aim, b->aim, sizeof(b->aim));
 }
-// the values in use become the global ones (not while the game has its own settings; in a game not the controls: those
-// are the game's)
+// the values in use become the global ones (not while the game or its board has its own settings; in a game not the
+// controls: those are the game's)
 static void global_take(void)
 {
-	if (s_game_on)
+	if (s_game_on || s_board_on)
 		return;
 	game_part g;
 	part_get(&g);
@@ -431,6 +488,8 @@ static void global_take(void)
 		g.rear = s_global.rear;
 		memcpy(g.aim, s_global.aim, sizeof(g.aim));
 	}
+	for (int i = 0; i < RBX_PROFILES; i++)   // (macro keys: the family's file only)
+		memset(g.port[i].cmdk, 0, sizeof(g.port[i].cmdk));
 	s_global = g;
 }
 // Old turbo lines (turbo_attack / turbo_jump, one key per button) seen in the file being read. If the file has no turbo_key,
@@ -647,10 +706,7 @@ static void write_ports(FILE *f, const rbx_port *port, int touch_keys, int touch
 		for (int k = 0; k < RBX_KEY_COUNT; k++)
 			if (s_combo_keys[k] && (k < RBX_KEY_LUP || p->combo[k]))
 				fprintf(f, "%scombo_%s=%d\n", pre, s_combo_keys[k], p->combo[k]);
-		for (int k = 0; k < RBX_KEY_COUNT; k++)
-			if (s_combo_keys[k] && p->cmdk[k])
-				fprintf(f, "%scmd_%s=%d\n", pre, s_combo_keys[k], p->cmdk[k]);
-	}
+	}   // (macro keys: the family's file, macro_save)
 	fprintf(f, "touch_keys=%d\ntouch_show=%d\n", touch_keys, touch_show);
 	fprintf(f, "rear_touch=%d\n", rear->on);
 }
@@ -895,6 +951,7 @@ void rbx_settings_load(void)
 	fclose(f);
 	parse_end();
 	cmd_loaded();
+	cmd_clear();   // (macro keys of older files: not global any more, a game family's only)
 	part_get(&s_global);
 	g_settings.input_engine = re_pad_engine_fit(g_settings.input_engine); // (as the Vita is: VitaControl when a list loads it)
 	RBX_LOG("settings: fps %d aspect %d filter %d scan %d keys %d/%d/%d/%d last %s",
@@ -936,7 +993,8 @@ static int keys_load(void)
 	RBX_LOG("settings: game controls %s", p);
 	return 1;
 }
-// a game's controls to <set>_keys.cfg: once it has its own, or they differ from the global ones (force: always)
+// a game's controls to <set>_keys.cfg: once it has its own, or they differ from the global ones and its board's
+// (force: always)
 static void keys_save(int force)
 {
 	if (!s_game[0] || !(force || s_keys_on || keys_differ()))
@@ -954,16 +1012,135 @@ static void keys_save(int force)
 	s_keys_on = 1;
 }
 
+// the game family's set (macro keys): up the clones' parents while the parent is one of our games (a BIOS is not)
+static void family_find(const char *set)
+{
+	snprintf(s_family, sizeof(s_family), "%s", set);
+	for (int d = 0; d < 4; d++) {
+		const int i = rbx_game_find(s_family);
+		const char *par = i >= 0 ? rbx_game_parent(i) : NULL;
+		if (!par || !par[0] || strlen(par) >= sizeof(s_family) || rbx_game_find(par) < 0 || !strcmp(par, s_family))
+			break;
+		snprintf(s_family, sizeof(s_family), "%s", par);
+	}
+}
+// the board's name for its file: rbx_game_board lowercase, letters and digits kept, '_' for each run of the rest
+static void board_find(const char *set)
+{
+	s_board[0] = 0;
+	s_board_name = "";
+	const int i = rbx_game_find(set);
+	const char *b = i >= 0 ? rbx_game_board(i) : NULL;
+	if (!b)
+		return;
+	s_board_name = b;
+	int n = 0;
+	for (; *b && n < (int)sizeof(s_board) - 1; b++) {
+		char c = *b;
+		if (c >= 'A' && c <= 'Z')
+			c += 'a' - 'A';
+		if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+			s_board[n++] = c;
+		else if (n && s_board[n - 1] != '_')
+			s_board[n++] = '_';
+	}
+	while (n && s_board[n - 1] == '_')
+		n--;
+	s_board[n] = 0;
+}
+// a settings file over the values in use (a game's or a board's: read_part lines). 1 if present
+static int part_load(const char *path)
+{
+	FILE *f = fopen(path, "r");
+	if (!f)
+		return 0;
+	char key[32], sval[32];
+	parse_begin();
+	while (read_kv(f, key, sizeof(key), sval, sizeof(sval)))
+		read_part(key, atoi(sval));
+	fclose(f);
+	parse_end();
+	RBX_LOG("settings: %s", path);
+	return 1;
+}
+// the family's macro keys. Without its file the ones in use stay (an older <set>_keys.cfg's: written to the family's
+// file at the next save)
+static void macro_load(void)
+{
+	if (!s_family[0])
+		return;
+	char p[96], key[32], sval[32];
+	macro_path(p, sizeof(p));
+	FILE *f = fopen(p, "r");
+	if (!f)
+		return;
+	cmd_clear();
+	while (read_kv(f, key, sizeof(key), sval, sizeof(sval))) {
+		const char *dot = strchr(key, '.');
+		if (!strncmp(dot ? dot + 1 : key, "cmd_", 4))
+			read_port(key, atoi(sval));
+	}
+	fclose(f);
+	RBX_LOG("settings: macro keys %s", p);
+}
+// the family's macro keys to its file (removed when there are none)
+static void macro_save(void)
+{
+	if (!s_game[0] || !s_family[0])
+		return;
+	char p[96];
+	macro_path(p, sizeof(p));
+	int any = 0;
+	for (int i = 0; i < RBX_PROFILES && !any; i++)
+		for (int k = 0; k < RBX_KEY_COUNT && !any; k++)
+			any = s_combo_keys[k] && g_settings.port[i].cmdk[k];
+	if (!any) {
+		sceIoRemove(p);
+		return;
+	}
+	sceIoMkdir(GAME_CFG_DIR, 0777);
+	FILE *f = fopen(p, "w");
+	if (!f) {
+		RBX_LOG("settings: macro keys save failed %s", p);
+		return;
+	}
+	for (int i = 0; i < RBX_PROFILES; i++)
+		for (int k = 0; k < RBX_KEY_COUNT; k++)
+			if (s_combo_keys[k] && g_settings.port[i].cmdk[k])
+				fprintf(f, "%s.cmd_%s=%d\n", re_pad_profile_key(i), s_combo_keys[k], g_settings.port[i].cmdk[k]);
+	fclose(f);
+}
+// the values of the current game: global, its board's, its own settings, its own controls, then its family's macro keys
+static void game_apply(void)
+{
+	char p[128];
+	part_set(&s_global);   // (no macro keys)
+	s_game_on = s_keys_on = 0;
+	board_path(p, sizeof(p));
+	s_board_on = s_board[0] && part_load(p);
+	if (s_board_on) {
+		cmd_clear();
+		part_get(&s_base);
+	}
+	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_game.cfg", s_game);
+	s_game_on = part_load(p);
+	cmd_clear();   // (macro keys: from the game's controls file only, the old place)
+	// its own controls over them (a <set>_game.cfg from before <set>_keys.cfg keeps its controls: written to
+	// <set>_keys.cfg at the next save)
+	s_keys_on = keys_load();
+	macro_load();
+}
+
 void rbx_settings_load_game(const char *set)
 {
 	char p[96];
 	// Per-game settings and controls: back to the global values first (the previous game's own ones dropped), then
-	// this game's if present
-	if (!s_game_on)
+	// this game's board's and its own if present
+	if (!s_game_on && !s_board_on)
 		global_take();   // (the display values in use are the global ones; the controls kept from s_global)
-	part_set(&s_global);
-	s_game_on = s_keys_on = 0;
 	snprintf(s_game, sizeof(s_game), "%s", set);
+	family_find(set);
+	board_find(set);
 	snprintf(g_settings.last_game, sizeof(g_settings.last_game), "%s", set);
 	g_settings.screen_sel = g_settings.crop = 0;   // (the game's view: its own file only)
 	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_view.cfg", s_game);
@@ -976,24 +1153,12 @@ void rbx_settings_load_game(const char *set)
 		}
 		fclose(vf);
 	}
-	snprintf(p, sizeof(p), GAME_CFG_DIR "%s_game.cfg", s_game);
-	FILE *f = fopen(p, "r");
-	if (f) {
-		char key[32], sval[32];
-		parse_begin();
-		while (read_kv(f, key, sizeof(key), sval, sizeof(sval)))
-			read_part(key, atoi(sval));
-		fclose(f);
-		parse_end();
-		s_game_on = 1;
-		RBX_LOG("settings: game settings %s", p);
-	}
-	// its own controls over them (a <set>_game.cfg from before <set>_keys.cfg keeps its controls: written to
-	// <set>_keys.cfg at the next save)
-	s_keys_on = keys_load();
+	game_apply();
+	RBX_LOG("settings: game %s family %s board %s (%d) own %d keys %d", s_game, s_family, s_board, s_board_on,
+		s_game_on, s_keys_on);
 	rbx_settings_touch_follow(0); // (the game's touch layout with its settings, else the global one)
 	game_path(p, sizeof(p));
-	f = fopen(p, "r");
+	FILE *f = fopen(p, "r");
 	if (!f) {
 		// No per-game file: nbbatman family keeps current values (default 157/247 or from the old settings file), other games use driver defaults
 		if (strncmp(set, "nbbatman", 8) != 0)
@@ -1005,6 +1170,35 @@ void rbx_settings_load_game(const char *set)
 	while (read_kv(f, key, sizeof(key), sval, sizeof(sval)))
 		read_dips(key, atoi(sval));
 	fclose(f);
+}
+
+// the board's settings: the values in use (controls: the board's own, ctrl = 0, or the ones in use)
+static int board_write(int ctrl)
+{
+	char p[128];
+	board_path(p, sizeof(p));
+	sceIoMkdir(GAME_CFG_DIR, 0777);
+	FILE *f = fopen(p, "w");
+	if (!f) {
+		RBX_LOG("settings: board save failed %s", p);
+		return 0;
+	}
+	game_part *g = &s_base;
+	static game_part keep;
+	keep = *g;
+	part_get(g);
+	if (!ctrl) {
+		memcpy(g->port, keep.port, sizeof(g->port));
+		g->touch_keys = keep.touch_keys;
+		g->touch_show = keep.touch_show;
+		g->rear = keep.rear;
+		memcpy(g->aim, keep.aim, sizeof(g->aim));
+	}
+	for (int i = 0; i < RBX_PROFILES; i++)
+		memset(g->port[i].cmdk, 0, sizeof(g->port[i].cmdk));
+	write_part(f, g, 1);
+	fclose(f);
+	return 1;
 }
 
 void rbx_settings_save(void)
@@ -1056,8 +1250,12 @@ void rbx_settings_save(void)
 		return;
 	if (s_game_on)
 		rbx_settings_save_game();   // (its controls too)
-	else
+	else {
+		if (s_board_on)
+			board_write(0);   // (the board's settings in use: kept there, as a game's are in its own file)
 		keys_save(0);
+	}
+	macro_save();
 	char p[96];
 	game_path(p, sizeof(p));
 	f = fopen(p, "w");
@@ -1101,9 +1299,10 @@ void rbx_settings_use_global(void)
 {
 	if (!s_game_on)
 		global_take();   // (display values in use kept as the global ones; a game's own controls are not)
-	part_set(&s_global); // (the global controls back, the game's own ones or not)
-	s_game_on = s_keys_on = 0;
-	s_game[0] = 0; // (no per-game files written until the next rbx_settings_load_game)
+	part_set(&s_global); // (the global controls back, the game's own ones or not; no macro keys)
+	s_game_on = s_keys_on = s_board_on = 0;
+	s_game[0] = s_family[0] = s_board[0] = 0;
+	s_board_name = ""; // (no per-game files written until the next rbx_settings_load_game)
 	rbx_settings_touch_follow(0);
 }
 
@@ -1137,6 +1336,7 @@ int rbx_settings_save_game(void)
 	write_part(f, &g, 0);   // (its controls: <set>_keys.cfg)
 	fclose(f);
 	keys_save(0);
+	macro_save();
 	if (!s_game_on) {
 		s_game_on = 1;
 		rbx_settings_touch_follow(1); // (the touch layout now is the game's too)
@@ -1159,7 +1359,46 @@ int rbx_settings_delete_game(void)
 	remove(p);
 	keys_path(p, sizeof(p));
 	remove(p);
-	part_set(&s_global); // (straight to global values, the controls too)
+	part_set_cmd(base_part()); // (straight to the global values and the board's, the controls too; macro keys kept)
 	rbx_settings_touch_follow(0);
 	return 1;
+}
+
+int rbx_settings_has_board(void)
+{
+	return s_game[0] && s_board_on;
+}
+
+int rbx_settings_save_board(void)
+{
+	if (!s_game[0] || !s_board[0] || !board_write(1))
+		return 0;
+	s_board_on = 1;
+	return 1;
+}
+
+int rbx_settings_delete_board(void)
+{
+	if (!s_game[0] || !s_board_on)
+		return 0;
+	// the game's own files first (they stay over the global values)
+	if (s_game_on)
+		rbx_settings_save_game();
+	else
+		keys_save(0);
+	macro_save();
+	char p[128];
+	board_path(p, sizeof(p));
+	if (remove(p) != 0) {
+		RBX_LOG("settings: board delete failed %s", p);
+		return 0;
+	}
+	s_board_on = 0;
+	game_apply();
+	return 1;
+}
+
+const char *rbx_settings_board_name(void)
+{
+	return s_game[0] ? s_board_name : "";
 }

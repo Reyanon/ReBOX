@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Links/Rechts: ingedrukte ticks. Bevestigen: pad, richting, knoppen en plaats. Vierkant: stap verwijderen",
   "Move up": "Omhoog",
-  "Move down": "Omlaag"
+  "Move down": "Omlaag",
+  "Save board settings": "Bordinstellingen opslaan",
+  "Delete board settings": "Bordinstellingen verwijderen",
+  "Keep the display and control settings as they are now for every game of this board": "De huidige weergave- en besturingsinstellingen bewaren voor alle spellen van dit bord",
+  "The games of this board use the global settings again (a game's own settings stay)": "De spellen van dit bord gebruiken weer de algemene instellingen (eigen spelinstellingen blijven)",
+  "Saved board settings for %s": "Bordinstellingen voor %s opgeslagen",
+  "Deleted board settings for %s": "Bordinstellingen voor %s verwijderd",
+  "Could not save board settings": "Kan bordinstellingen niet opslaan",
+  "Could not delete board settings": "Kan bordinstellingen niet verwijderen",
+  "This board's games use its settings (Delete board settings to undo)": "De spellen van dit bord gebruiken de bordinstellingen (Bordinstellingen verwijderen om terug te gaan)"
  }
 }

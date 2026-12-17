@@ -500,8 +500,10 @@ static int core_init_shown(const fe_config *cfg)
 		RBX_LOG("load: no loader thread (0x%08x)", (unsigned)th);
 		return rbx_init(&cfg->c);
 	}
-	while (!__atomic_load_n(&s_ld.done, __ATOMIC_ACQUIRE))
+	while (!__atomic_load_n(&s_ld.done, __ATOMIC_ACQUIRE)) {
 		rbx_loading_frame();
+		rbx_lang_warm(4000);
+	}
 	sceKernelWaitThreadEnd(th, NULL, NULL);
 	return s_ld.rc;
 }
@@ -835,7 +837,13 @@ static int run_game(const rbx_game_found *game)
 			rbx_medal_touch();
 
 		// options screen: the game is paused while open and the menu is drawn over the last frame
+#ifdef RBX_ENABLE_LOG
+		static uint64_t mt_open;   // (log builds: the menu's open time and its frames' parts)
+#endif
 		if (!menu_open && rbx_menu_should_open(buttons | (rbx_touch_menu_take() ? (SCE_CTRL_SELECT | SCE_CTRL_START) : 0))) {
+#ifdef RBX_ENABLE_LOG
+			mt_open = rbx_time_us();
+#endif
 			rbx_present_drain();   // (ADR-195: the frames posted shown; the menu draws on this thread)
 			rbx_core_paused();     // (ADR-574: a driver's file writes that would stall play)
 			menu_open = 1;
@@ -844,8 +852,17 @@ static int run_game(const rbx_game_found *game)
 			rbx_touch_overlay_update(1);
 		}
 		if (menu_open) {
+#ifdef RBX_ENABLE_LOG
+			const uint64_t m0 = rbx_time_us();
+#endif
 			rbx_menu_result r = rbx_menu_update(buttons);
+#ifdef RBX_ENABLE_LOG
+			const uint64_t m1 = rbx_time_us();
+#endif
 			rbx_menu_draw();
+#ifdef RBX_ENABLE_LOG
+			const uint64_t m2 = rbx_time_us();
+#endif
 			vita2d_start_drawing();
 			vita2d_clear_screen();
 			if (cfg.render_threaded)
@@ -855,6 +872,13 @@ static int run_game(const rbx_game_found *game)
 			rbx_video_draw_layers();
 			vita2d_end_drawing();
 			vita2d_swap_buffers();
+#ifdef RBX_ENABLE_LOG
+			if (mt_open) {
+				RBX_LOG("menu: first frame %.1f ms after the open (update %.1f draw %.1f)", (rbx_time_us() - mt_open) / 1000.0,
+					(m1 - m0) / 1000.0, (m2 - m1) / 1000.0);
+				mt_open = 0;
+			}
+#endif
 			rbx_osd_tick();
 			if (r == RBX_MENU_EXIT) {
 				result = GAME_EXIT;

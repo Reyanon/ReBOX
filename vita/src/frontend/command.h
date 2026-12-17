@@ -51,7 +51,7 @@ char *rbx_cmd_text(const rbx_cmd_step *steps, int n, char *out, int size);
 // left pressed a little after the key still counts
 typedef struct {
 	rbx_cmd_step steps[RBX_CMD_STEPS];
-	int n, step, t, frames, mirror, key, fixed;
+	int n, step, t, frames, mirror, key, fixed, id;   // (key: the pad key that started it, -1 a touch; id: the command)
 } rbx_cmd_run;
 // the text written again from its steps: a step without its own ticks given the command's step time (older
 // texts), ticks past the most cut to it

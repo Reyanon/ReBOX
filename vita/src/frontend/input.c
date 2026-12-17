@@ -414,8 +414,25 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 		down = (cmd_dirs & RBX_CMD_DOWN) != 0;
 		left = (cmd_dirs & RBX_CMD_LEFT) != 0;
 		right = (cmd_dirs & RBX_CMD_RIGHT) != 0;
-	} else if (face_hold[pl])
-		left = 0;
+	} else {
+		if (face_hold[pl])
+			left = 0;
+		// played to its end with its key or touch still held: the last step's buttons stay pressed until let go (a
+		// held attack after the motion)
+		rbx_cmd_run *cr = &cmd_run[pl];
+		int still = 0;
+		if (cr->n > 0 && cr->key >= 0)
+			still = (bk & rbx_key_mask(cr->key)) != 0;
+		else if (cr->n > 0)
+			for (int i = 0; i < s_tcmd_n[pl] && !still; i++)
+				still = s_tcmd[pl][i] == cr->id;
+		if (still)
+			cmd_btns = cr->steps[cr->n - 1].btns;
+		else if (cr->n > 0) {
+			RBX_LOG("cmd: %dP macro done, key let go", pl + 1);
+			cr->n = 0;
+		}
+	}
 	rbx_core_set_input(s_dir_input[pl][0], up);
 	rbx_core_set_input(s_dir_input[pl][1], down);
 	rbx_core_set_input(s_dir_input[pl][2], left);
@@ -485,6 +502,23 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	}
 	for (int a = 0; a < RBX_ACT_COUNT; a++)
 		rbx_core_set_input(s_act_input[pl][a], on_act[a]);
+#ifdef RBX_ENABLE_LOG
+	{   // (log builds: game buttons 1-6, how long each press was held, and a release of one frame inside a hold)
+		static int held[2][RBX_TURBO_BUTTONS], gap[2][RBX_TURBO_BUTTONS];
+		for (int i = 0; i < RBX_TURBO_BUTTONS; i++) {
+			const int on = on_act[s_btn_act[i]];
+			if (on) {
+				if (gap[pl][i] == 1 && held[pl][i] > 0)
+					RBX_LOG("pad: %dP button %d let go for one frame after %d", pl + 1, i + 1, held[pl][i]);
+				if (gap[pl][i])
+					held[pl][i] = 0;
+				gap[pl][i] = 0;
+				held[pl][i]++;
+			} else if (held[pl][i] && !gap[pl][i]++)
+				RBX_LOG("pad: %dP button %d held %d frames%s", pl + 1, i + 1, held[pl][i], cmd_btns ? " (macro)" : "");
+		}
+	}
+#endif
 }
 
 // General Key Mapping (MAME's general inputs): the general inputs held on the players' devices, 1 << RBX_GEN_*. A key of

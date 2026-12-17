@@ -6,6 +6,7 @@
 // data folder; files edited there are kept (see install_missing).
 #include "frontend/lang.h"
 #include "frontend/ltheme.h"
+#include "platform/timer.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -31,6 +32,8 @@ static rbx_lang s_langs[MAX_LANGS];
 static int s_nlangs;
 static struct { const char *k, *v; } s_map[MAP_N];
 static int s_on;   // a translation is in use (English: none)
+static int s_warm_i;           // rbx_lang_warm: the string and the place in it where it stopped
+static const char *s_warm_p;
 
 static char *read_all(const char *path)
 {
@@ -341,6 +344,8 @@ void rbx_lang_use(const char *code)
 	nbufs = 0;
 	memset(s_map, 0, sizeof(s_map));
 	s_on = 0;
+	s_warm_i = 0;
+	s_warm_p = NULL;
 	ui_font_han_cn(code && (!strcmp(code, "chs") || !strcmp(code, "cht")));
 	if (!code || !code[0] || !strcmp(code, "eng"))
 		return;
@@ -388,6 +393,29 @@ int rbx_lang_index(const char *code)
 		if (!strcmp(s_langs[i].code, code))
 			return i;
 	return -1;
+}
+
+int rbx_lang_warm(unsigned budget_us)
+{
+	if (!s_on)
+		return 1;
+	const uint64_t t0 = rbx_time_us();
+	for (; s_warm_i < MAP_N; s_warm_i++, s_warm_p = NULL) {
+		if (!s_map[s_warm_i].v)
+			continue;
+		if (!s_warm_p)
+			s_warm_p = s_map[s_warm_i].v;
+		while (*s_warm_p) {
+			const uint32_t ch = ui_utf8_next(&s_warm_p);
+			if (ch < 128)
+				continue;
+			ui_glyph_warm(ch, 1.0f);   // (the rows)
+			ui_glyph_warm(ch, 0.8f);   // (the help line)
+			if (rbx_time_us() - t0 >= budget_us)
+				return 0;
+		}
+	}
+	return 1;
 }
 
 const char *ui_tr(const char *s)

@@ -50,6 +50,9 @@ void ui_circle(UiCanvas *c, float cx, float cy, float r, uint32_t col);
 // text: y = baseline (same as vita2d_pgf_draw_text). Returns the drawn width
 int ui_text(UiCanvas *c, int x, int y, uint32_t col, float scale, const char *s);
 int ui_text_width(float scale, const char *s);
+// a letter made ahead at a size (its first draw would make it from the font, ~2 ms for a Hangul or Han letter)
+void ui_glyph_warm(uint32_t cp, float scale);
+uint32_t ui_utf8_next(const char **ps);   // the next letter of UTF-8 text
 // the text as the menus show it in the language chosen (lang.c; the text itself when there is no translation)
 const char *ui_tr(const char *s);
 // draw text only within horizontal [cx0, cx1) (scrolling title)

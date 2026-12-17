@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Esquerda/Direita: ticks pressionado. Confirmar: controle, direção, botões e posição. Quadrado: apagar o passo",
   "Move up": "Mover para cima",
-  "Move down": "Mover para baixo"
+  "Move down": "Mover para baixo",
+  "Save board settings": "Guardar definições da placa",
+  "Delete board settings": "Eliminar definições da placa",
+  "Keep the display and control settings as they are now for every game of this board": "Manter as definições de ecrã e controlos atuais para todos os jogos desta placa",
+  "The games of this board use the global settings again (a game's own settings stay)": "Os jogos desta placa voltam a usar as definições globais (as definições próprias de um jogo ficam)",
+  "Saved board settings for %s": "Definições da placa guardadas para %s",
+  "Deleted board settings for %s": "Definições da placa eliminadas para %s",
+  "Could not save board settings": "Não foi possível guardar as definições da placa",
+  "Could not delete board settings": "Não foi possível eliminar as definições da placa",
+  "This board's games use its settings (Delete board settings to undo)": "Os jogos desta placa usam as definições dela (Eliminar definições da placa para desfazer)"
  }
 }

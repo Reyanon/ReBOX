@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Vasen/Oikea: painettu aika tikkeinä. Vahvista: ohjain, suunta, painikkeet ja paikka. Neliö: poista vaihe",
   "Move up": "Siirrä ylös",
-  "Move down": "Siirrä alas"
+  "Move down": "Siirrä alas",
+  "Save board settings": "Tallenna piirilevyn asetukset",
+  "Delete board settings": "Poista piirilevyn asetukset",
+  "Keep the display and control settings as they are now for every game of this board": "Säilytä nykyiset näyttö- ja ohjausasetukset kaikille tämän piirilevyn peleille",
+  "The games of this board use the global settings again (a game's own settings stay)": "Tämän piirilevyn pelit käyttävät taas yleisiä asetuksia (pelin omat asetukset säilyvät)",
+  "Saved board settings for %s": "Piirilevyn asetukset tallennettu: %s",
+  "Deleted board settings for %s": "Piirilevyn asetukset poistettu: %s",
+  "Could not save board settings": "Piirilevyn asetuksia ei voitu tallentaa",
+  "Could not delete board settings": "Piirilevyn asetuksia ei voitu poistaa",
+  "This board's games use its settings (Delete board settings to undo)": "Tämän piirilevyn pelit käyttävät sen asetuksia (kumoa: Poista piirilevyn asetukset)"
  }
 }

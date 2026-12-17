@@ -272,6 +272,15 @@ void rbx_settings_use_global(void);
 // it overrides). Delete game settings removes it too
 int rbx_settings_has_keys(void);     // the current game has its own controls file
 int rbx_settings_keys_global(void);  // delete the game's controls file, the global controls back in use. 1 in a game
+// A board's settings (cfg/board_<board>.cfg, <board> from rbx_game_board: what a game's settings hold and the controls)
+// for every game of that board, read after the global settings and before the game's own files. While they apply and
+// the game has none of its own, rbx_settings_save writes the display values to it (the global file keeps the global ones)
+int rbx_settings_has_board(void);     // the current game's board has its settings file
+int rbx_settings_save_board(void);    // the values in use (with the controls) as the board's settings. 1 on success
+int rbx_settings_delete_board(void);  // delete the board's settings: the global values (and the game's own) back. 1 on success
+const char *rbx_settings_board_name(void);   // the current game's board ("SNK Neo Geo"), "" without one
+// Macro keys (rbx_port.cmdk) are a game family's (the parent set's): cfg/<family>_macro.cfg, read by
+// rbx_settings_load_game and written by rbx_settings_save. Not in settings.cfg, a board's or a game's file; 0 without a game
 
 // the touch button layout file that goes with the settings in use: the game's (<set>_touch.cfg, when it has its own settings)
 // or the global touch.cfg (keep = 1: the layout now is written to it; else it is read). Called by the settings functions

@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "左右：押す時間（ティック）。決定：パッド入力・方向・ボタン・順番。□：段階を削除",
   "Move up": "上へ移動",
-  "Move down": "下へ移動"
+  "Move down": "下へ移動",
+  "Save board settings": "基板設定を保存",
+  "Delete board settings": "基板設定を削除",
+  "Keep the display and control settings as they are now for every game of this board": "今の画面・操作の設定をこの基板の全ゲームで使います",
+  "The games of this board use the global settings again (a game's own settings stay)": "この基板のゲームは再び共通設定を使います (ゲーム専用の設定はそのまま)",
+  "Saved board settings for %s": "%s の基板設定を保存しました",
+  "Deleted board settings for %s": "%s の基板設定を削除しました",
+  "Could not save board settings": "基板設定を保存できませんでした",
+  "Could not delete board settings": "基板設定を削除できませんでした",
+  "This board's games use its settings (Delete board settings to undo)": "この基板のゲームは基板設定を使います (元に戻すには基板設定を削除)"
  }
 }

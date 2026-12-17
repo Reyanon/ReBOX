@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Venstre/Højre: tik holdt. Bekræft: pad, retning, knapper og placering. Firkant: slet trinnet",
   "Move up": "Flyt op",
-  "Move down": "Flyt ned"
+  "Move down": "Flyt ned",
+  "Save board settings": "Gem kortindstillinger",
+  "Delete board settings": "Slet kortindstillinger",
+  "Keep the display and control settings as they are now for every game of this board": "Behold de nuværende visnings- og styringsindstillinger for alle spil på dette kort",
+  "The games of this board use the global settings again (a game's own settings stay)": "Spillene på dette kort bruger igen de globale indstillinger (et spils egne indstillinger bevares)",
+  "Saved board settings for %s": "Kortindstillinger for %s gemt",
+  "Deleted board settings for %s": "Kortindstillinger for %s slettet",
+  "Could not save board settings": "Kunne ikke gemme kortindstillinger",
+  "Could not delete board settings": "Kunne ikke slette kortindstillinger",
+  "This board's games use its settings (Delete board settings to undo)": "Dette korts spil bruger dets indstillinger (Slet kortindstillinger for at fortryde)"
  }
 }

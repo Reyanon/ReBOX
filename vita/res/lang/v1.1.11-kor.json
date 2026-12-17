@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "좌/우: 누르는 시간(틱). 확인: 패드 입력, 방향, 버튼과 순서. 네모: 단계 지우기",
   "Move up": "위로 이동",
-  "Move down": "아래로 이동"
+  "Move down": "아래로 이동",
+  "Save board settings": "기판 설정 저장",
+  "Delete board settings": "기판 설정 삭제",
+  "Keep the display and control settings as they are now for every game of this board": "지금의 화면·조작 설정을 이 기판의 모든 게임에 저장합니다",
+  "The games of this board use the global settings again (a game's own settings stay)": "이 기판의 게임은 다시 전체 설정을 씁니다 (게임 전용 설정은 그대로)",
+  "Saved board settings for %s": "%s 기판 설정을 저장했습니다",
+  "Deleted board settings for %s": "%s 기판 설정을 삭제했습니다",
+  "Could not save board settings": "기판 설정을 저장하지 못했습니다",
+  "Could not delete board settings": "기판 설정을 삭제하지 못했습니다",
+  "This board's games use its settings (Delete board settings to undo)": "이 기판의 게임은 기판 설정을 씁니다 (되돌리려면 기판 설정 삭제)"
  }
 }

@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Links/Rechts: gedrückte Ticks. Bestätigen: Pad, Richtung, Tasten und Position. Quadrat: Schritt löschen",
   "Move up": "Nach oben",
-  "Move down": "Nach unten"
+  "Move down": "Nach unten",
+  "Save board settings": "Platineneinstellungen speichern",
+  "Delete board settings": "Platineneinstellungen löschen",
+  "Keep the display and control settings as they are now for every game of this board": "Die aktuellen Anzeige- und Steuerungseinstellungen für alle Spiele dieser Platine behalten",
+  "The games of this board use the global settings again (a game's own settings stay)": "Die Spiele dieser Platine nutzen wieder die globalen Einstellungen (eigene Spieleinstellungen bleiben)",
+  "Saved board settings for %s": "Platineneinstellungen für %s gespeichert",
+  "Deleted board settings for %s": "Platineneinstellungen für %s gelöscht",
+  "Could not save board settings": "Platineneinstellungen konnten nicht gespeichert werden",
+  "Could not delete board settings": "Platineneinstellungen konnten nicht gelöscht werden",
+  "This board's games use its settings (Delete board settings to undo)": "Die Spiele dieser Platine nutzen ihre Einstellungen (Platineneinstellungen löschen zum Rückgängigmachen)"
  }
 }

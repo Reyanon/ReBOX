@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Venstre/Høyre: tikk holdt. Bekreft: kontroll, retning, knapper og plassering. Firkant: slett trinnet",
   "Move up": "Flytt opp",
-  "Move down": "Flytt ned"
+  "Move down": "Flytt ned",
+  "Save board settings": "Lagre kortinnstillinger",
+  "Delete board settings": "Slett kortinnstillinger",
+  "Keep the display and control settings as they are now for every game of this board": "Behold skjerm- og kontrollinnstillingene slik de er nå, for alle spill på dette kortet",
+  "The games of this board use the global settings again (a game's own settings stay)": "Spillene på dette kortet bruker de globale innstillingene igjen (et spills egne innstillinger beholdes)",
+  "Saved board settings for %s": "Lagret kortinnstillinger for %s",
+  "Deleted board settings for %s": "Slettet kortinnstillinger for %s",
+  "Could not save board settings": "Kunne ikke lagre kortinnstillinger",
+  "Could not delete board settings": "Kunne ikke slette kortinnstillinger",
+  "This board's games use its settings (Delete board settings to undo)": "Spillene på dette kortet bruker kortets innstillinger (Slett kortinnstillinger for å angre)"
  }
 }

@@ -799,11 +799,9 @@ __attribute__((noipa)) static void cov_blit(UiCanvas *c, const uint8_t *cov, int
 }
 
 static int sc_recycle(float scale);
-int ui_text_clip(UiCanvas *c, int x, int y, uint32_t col, float scale, const char *s, int cx0, int cx1)
+// the slot of scaled letters for a size (-1 for 1.0: the font's own bitmaps)
+static int scale_slot(float scale)
 {
-	if (cx0 < 0) cx0 = 0;
-	if (cx1 > c->w) cx1 = c->w;
-	// every letter sits on one exact baseline; scale 1 is the font's own bitmap
 	int si = -1;
 	if (scale != 1.0f) {
 		for (int i = 0; i < s_nsc && si < 0; i++)
@@ -819,6 +817,33 @@ int ui_text_clip(UiCanvas *c, int x, int y, uint32_t col, float scale, const cha
 		if (si < 0)   // (every slot taken: the oldest one emptied and given this size; its copies were another size's)
 			si = sc_recycle(scale);
 	}
+	return si;
+}
+
+uint32_t ui_utf8_next(const char **ps) { return utf8_next(ps); }
+
+void ui_glyph_warm(uint32_t cp, float scale)
+{
+	if (cp < 128)
+		return;
+	DGlyph *d = dglyph(cp);
+	if (!d || !d->g.px || scale == 1.0f)
+		return;
+	const int si = scale_slot(scale);
+	if (si < 0)
+		return;
+	if (!d->sc[si] && !(d->sc[si] = (SGlyph *)calloc(SC_PH, sizeof(SGlyph))))
+		return;
+	for (int ph = 0; ph < SC_PH; ph++)
+		scaled_glyph_of(si, &d->g, &d->sc[si][ph], ph);
+}
+
+int ui_text_clip(UiCanvas *c, int x, int y, uint32_t col, float scale, const char *s, int cx0, int cx1)
+{
+	if (cx0 < 0) cx0 = 0;
+	if (cx1 > c->w) cx1 = c->w;
+	// every letter sits on one exact baseline; scale 1 is the font's own bitmap
+	const int si = scale_slot(scale);
 	s = ui_tr(s);
 	float pen = (float)x;
 	while (*s) {
@@ -884,6 +909,7 @@ static int sc_recycle(float scale)   // (a slot of scaled letters made free for 
 {
 	static int next;
 	const int si = next++ % SC_MAX;
+	RBX_LOG("ui: letter size %.3f takes the slot of %.3f", scale, s_sc[si]);
 	for (int k = 0; s_sg[si] && k < 96 * SC_PH; k++) {
 		free(s_sg[si][k].px);
 		memset(&s_sg[si][k], 0, sizeof(s_sg[si][k]));

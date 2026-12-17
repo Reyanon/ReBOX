@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Vänster/Höger: tick hållen. Bekräfta: handkontroll, riktning, knappar och plats. Fyrkant: radera steget",
   "Move up": "Flytta upp",
-  "Move down": "Flytta ned"
+  "Move down": "Flytta ned",
+  "Save board settings": "Spara kortinställningar",
+  "Delete board settings": "Radera kortinställningar",
+  "Keep the display and control settings as they are now for every game of this board": "Behåll nuvarande visnings- och kontrollinställningar för alla spel på detta kort",
+  "The games of this board use the global settings again (a game's own settings stay)": "Spelen på detta kort använder de globala inställningarna igen (ett spels egna inställningar finns kvar)",
+  "Saved board settings for %s": "Kortinställningar för %s sparade",
+  "Deleted board settings for %s": "Kortinställningar för %s raderade",
+  "Could not save board settings": "Kunde inte spara kortinställningar",
+  "Could not delete board settings": "Kunde inte radera kortinställningar",
+  "This board's games use its settings (Delete board settings to undo)": "Spelen på detta kort använder kortets inställningar (Radera kortinställningar för att ångra)"
  }
 }

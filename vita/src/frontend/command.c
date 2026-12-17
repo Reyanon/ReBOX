@@ -100,6 +100,7 @@ void rbx_cmd_start(rbx_cmd_run *r, const rbx_cmd *c, int key, int mirror)
 	r->mirror = mirror;
 	r->fixed = 0;
 	r->key = key;
+	r->id = c->id;
 }
 
 int rbx_cmd_tick(rbx_cmd_run *r, int *dirs, int *btns, int back)

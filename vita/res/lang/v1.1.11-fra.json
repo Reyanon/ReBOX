@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Gauche/Droite : ticks maintenus. Confirmer : manette, direction, boutons et position. Carré : supprimer l'étape",
   "Move up": "Monter",
-  "Move down": "Descendre"
+  "Move down": "Descendre",
+  "Save board settings": "Enregistrer les réglages de la carte",
+  "Delete board settings": "Supprimer les réglages de la carte",
+  "Keep the display and control settings as they are now for every game of this board": "Garder les réglages d'affichage et de commandes actuels pour tous les jeux de cette carte",
+  "The games of this board use the global settings again (a game's own settings stay)": "Les jeux de cette carte utilisent à nouveau les réglages globaux (les réglages propres d'un jeu restent)",
+  "Saved board settings for %s": "Réglages de la carte enregistrés pour %s",
+  "Deleted board settings for %s": "Réglages de la carte supprimés pour %s",
+  "Could not save board settings": "Impossible d'enregistrer les réglages de la carte",
+  "Could not delete board settings": "Impossible de supprimer les réglages de la carte",
+  "This board's games use its settings (Delete board settings to undo)": "Les jeux de cette carte utilisent ses réglages (Supprimer les réglages de la carte pour annuler)"
  }
 }

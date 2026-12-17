@@ -5,6 +5,15 @@
  "strings": {
   "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step": "Lewo/Prawo: tiki wciśnięcia. Potwierdź: pad, kierunek, przyciski i miejsce. Kwadrat: usuń krok",
   "Move up": "Przenieś w górę",
-  "Move down": "Przenieś w dół"
+  "Move down": "Przenieś w dół",
+  "Save board settings": "Zapisz ustawienia płyty",
+  "Delete board settings": "Usuń ustawienia płyty",
+  "Keep the display and control settings as they are now for every game of this board": "Zachowaj obecne ustawienia obrazu i sterowania dla wszystkich gier tej płyty",
+  "The games of this board use the global settings again (a game's own settings stay)": "Gry tej płyty znów używają ustawień globalnych (własne ustawienia gry zostają)",
+  "Saved board settings for %s": "Zapisano ustawienia płyty dla %s",
+  "Deleted board settings for %s": "Usunięto ustawienia płyty dla %s",
+  "Could not save board settings": "Nie udało się zapisać ustawień płyty",
+  "Could not delete board settings": "Nie udało się usunąć ustawień płyty",
+  "This board's games use its settings (Delete board settings to undo)": "Gry tej płyty używają jej ustawień (Usuń ustawienia płyty, aby cofnąć)"
  }
 }

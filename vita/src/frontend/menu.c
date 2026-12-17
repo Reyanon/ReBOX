@@ -633,7 +633,8 @@ static int s_page;
 static int s_mt_wait_up; // the finger that left the touch layout editor: not a tap on the page it came back to
 // rows in groups (a gap before M_STATES, M_DISPLAY and M_ABOUT): game, states, settings, about / leave.
 // M_REFRESH (read the ROM folders again) only in the game list options
-enum { M_RESUME, M_RESET, M_STATES, M_DISPLAY, M_CONTROLS, M_DIPS, M_CHEATS, M_GAME_SAVE, M_GAME_DEL, M_ABOUT, M_SELECT_GAME,
+enum { M_RESUME, M_RESET, M_STATES, M_DISPLAY, M_CONTROLS, M_DIPS, M_CHEATS, M_GAME_SAVE, M_GAME_DEL, M_BOARD_SAVE, M_BOARD_DEL,
+	M_ABOUT, M_SELECT_GAME,
 	M_EXIT, M_BACK, M_REFRESH, M_GROUP, M_SETTINGS, M_CONTENT, M_SOUND, M_SORT, M_CLONES, M_SHOT, M_COUNT };
 #define GROUP_GAP 10
 // game list options (START in the list): no game. Only Display / Controls / Refresh / Back, global settings only
@@ -661,6 +662,9 @@ static int main_list(int *k)
 		if (m == M_ABOUT)
 			k[n++] = M_SHOT;   // (under the game settings' row, issue #27)
 		if (m == (rbx_settings_has_game() ? M_GAME_SAVE : M_GAME_DEL))
+			continue;
+		if (m == (rbx_settings_has_board() ? M_BOARD_SAVE : M_BOARD_DEL) || ((m == M_BOARD_SAVE || m == M_BOARD_DEL) &&
+		    !rbx_settings_board_name()[0]))
 			continue;
 		k[n++] = m;
 		if (m == M_DISPLAY)
@@ -850,8 +854,24 @@ static const int s_port_tail[] = { CK_AIM, CK_TURBO, CK_COMBO, CK_CMDKEYS, CK_RE
 #define PORT_HEAD ((int)(sizeof(s_port_head) / sizeof(s_port_head[0])))
 #define PORT_TAIL_ALL ((int)(sizeof(s_port_tail) / sizeof(s_port_tail[0])))
 // (CK_AIM, Gun / Wheel / Lever: only while the running game has one for this player)
-#define PORT_TAIL (PORT_TAIL_ALL - (aim_shown() ? 0 : 1))
-#define PORT_TAIL_AT(j) s_port_tail[(j) + (aim_shown() ? 0 : 1)]
+// (CK_CMDKEYS, Macro keys: in a game only, they are its family's)
+static int port_tail_shown(int k) { return (k != CK_AIM || aim_shown()) && (k != CK_CMDKEYS || !s_list_mode); }
+static int port_tail_n(void)
+{
+	int n = 0;
+	for (int j = 0; j < PORT_TAIL_ALL; j++)
+		n += port_tail_shown(s_port_tail[j]);
+	return n;
+}
+static int port_tail_at(int i)
+{
+	for (int j = 0; j < PORT_TAIL_ALL; j++)
+		if (port_tail_shown(s_port_tail[j]) && i-- == 0)
+			return s_port_tail[j];
+	return CK_BACK;
+}
+#define PORT_TAIL port_tail_n()
+#define PORT_TAIL_AT(j) port_tail_at(j)
 // the player reads no device (Device None, or its controller away with nothing free): its page has only Device and Back
 // (the controls belong to a device: with none there is nothing to set)
 static int port_none(void) { return re_pad_port(s_kp) < 0; }
@@ -1460,6 +1480,8 @@ static const char *page_row_help(void)
 		case M_CHEATS: return "Start stage, infinite health and the cheats of cheats/<set>.xml";
 		case M_GAME_SAVE: return "Keep the display and control settings as they are now for this game only";
 		case M_GAME_DEL: return "This game uses the global settings again";
+		case M_BOARD_SAVE: return "Keep the display and control settings as they are now for every game of this board";
+		case M_BOARD_DEL: return "The games of this board use the global settings again (a game's own settings stay)";
 		case M_SHOT: return "Save the paused game screen to the screenshot folder; the game list shows it when the game has no snap";
 		case M_ABOUT: return "Version, credits and licenses";
 		case M_SELECT_GAME: return "Back to the game list";
@@ -3512,6 +3534,19 @@ static rbx_menu_result confirm(void)
 			} else
 				rbx_osd_show("Could not delete game settings");
 			break;
+		case M_BOARD_SAVE: // every game of the board without settings of its own (the global settings file is not written)
+			if (rbx_settings_save_board())
+				rbx_osd_show(T("Saved board settings for %s"), rbx_settings_board_name());
+			else
+				rbx_osd_show("Could not save board settings");
+			break;
+		case M_BOARD_DEL:
+			if (rbx_settings_delete_board()) {
+				apply_video(); // (global values right away)
+				rbx_osd_show(T("Deleted board settings for %s"), rbx_settings_board_name());
+			} else
+				rbx_osd_show("Could not delete board settings");
+			break;
 		case M_ABOUT:
 			go_page(PAGE_ABOUT);
 			s_about_scroll = 0;
@@ -5191,8 +5226,15 @@ static void help_draw(UiCanvas *c, int off)
 	s_help_off = off;
 }
 static void tedit_paint(UiCanvas *c);
+#ifdef RBX_ENABLE_LOG
+static uint64_t s_mp[8];   // (log builds: menu_paint's parts)
+#define MP(i) (s_mp[i] = rbx_time_us())
+#else
+#define MP(i) ((void)0)
+#endif
 static void menu_paint(UiCanvas *c, int overlay)
 {
+	MP(0);
 	if (s_page == PAGE_TEDIT) {
 		tedit_paint(c);
 		return;
@@ -5273,7 +5315,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 		ui_fill(c, 0, 0, SCREEN_W, SCREEN_H, COL_BG); // (set, not blended: a blend reads the whole screen, ~10 ms)
 		s_drawn_h = h;
 	}
+	MP(1);
 	window_box(c, px, py, PANEL_W, h, COL_EDGE, COL_PANEL); // rounded panel, outline and shadow
+	MP(2);
 
 	const char *title = "OPTIONS";
 	snprintf(foot_buf, sizeof(foot_buf), T("Up/Down: select   Left/Right/%s: change   %s: back"), ok_name, back_name);
@@ -5387,6 +5431,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 	default:
 		if (!s_list_mode && rbx_settings_has_game())
 			foot = "This game uses its own settings (Delete game settings to undo)";
+		else if (!s_list_mode && rbx_settings_has_board())
+			foot = "This board's games use its settings (Delete board settings to undo)";
 		break;
 	}
 	if (s_bind && s_page == PAGE_GENERAL) {
@@ -5440,6 +5486,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 	s_mt_nc = 0;
 	for (int i = 0; i < n && i < MT_ROWS; i++)
 		s_mt_ty[i] = ra + i * lh + (s_page == PAGE_MAIN && !s_list_mode ? gap_at[i] : 0) - scr + lh / 2 + 7;
+	MP(3);
 	ui_clip_y(c, ra, rb);
 	s_focus_cy0 = ra;
 	s_focus_cy1 = rb;
@@ -5451,7 +5498,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 		switch (s_page) {
 		case PAGE_MAIN: {
 			static const char *const names[M_COUNT] = { "Resume game", "Reset game", "Save / Load state  >", "Display  >",
-				"Controls  >", "DIP switches  >", "Cheats  >", "Save game settings", "Delete game settings", "About  >",
+				"Controls  >", "DIP switches  >", "Cheats  >", "Save game settings", "Delete game settings", "Save board settings",
+				"Delete board settings", "About  >",
 				"Select game", "Exit", "Back", "Refresh ROM list", "Group games by", "Settings  >", "Content Download  >", "Sound  >", "Sort games", "Clones", "Take screenshot" };
 			const int k = main_kind(i);
 			const char *name = names[k];
@@ -5935,6 +5983,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				ui_rect(c, px + 2, rb - 1 - k, PANEL_W - 22, 1, UI_RGBA(theme()->panel_rgb[0], theme()->panel_rgb[1], theme()->panel_rgb[2], al));
 		}
 	}
+	MP(4);
 	ui_clip_y(c, 0, SCREEN_H);
 	s_focus_cy0 = 0;
 	s_focus_cy1 = SCREEN_H;
@@ -5975,6 +6024,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		} else
 			text_keys(c, px + 24, py + h - 18, s_page == PAGE_DIPS ? COL_WARN : COL_DIM, foot);
 	}
+	MP(5);
 	if (s_vc_ask) { // the engine's restart? (over the panel)
 		s_focus_want = 0; // (the row's blinking outline is a layer above the canvas: off while the window is up)
 		const int ww = 560, wh = 170, wx = (SCREEN_W - ww) / 2, wy = (SCREEN_H - wh) / 2;
@@ -6426,13 +6476,26 @@ void rbx_menu_draw(void)
 		}
 		return;
 	}
-	if (!s_dirty || !s_cv)
+	if (!s_dirty || !s_cv) {
+		rbx_lang_warm(4000);   // (idle: the letters of rows not shown yet)
 		return;
+	}
 	s_dirty = 0;
 	focus_begin();
 	menu_paint(s_cv, 0);
+#ifdef RBX_ENABLE_LOG
+	const uint64_t e0 = rbx_time_us();
+#endif
 	focus_end();
 	ui_commit(s_cv);
+#ifdef RBX_ENABLE_LOG
+	const uint64_t e1 = rbx_time_us();
+	if (e1 - s_mp[0] > 20000)
+		RBX_LOG("menu paint page %d: bg %llu box %llu title %llu rows %llu foot %llu rest %llu commit %llu us", s_page,
+			(unsigned long long)(s_mp[1] - s_mp[0]), (unsigned long long)(s_mp[2] - s_mp[1]),
+			(unsigned long long)(s_mp[3] - s_mp[2]), (unsigned long long)(s_mp[4] - s_mp[3]),
+			(unsigned long long)(s_mp[5] - s_mp[4]), (unsigned long long)(e0 - s_mp[5]), (unsigned long long)(e1 - e0));
+#endif
 }
 
 #ifdef RBX_ENABLE_LOG
