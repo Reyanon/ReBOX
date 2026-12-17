@@ -2238,7 +2238,7 @@ dependencies = [
 
 [[package]]
 name = "rebox-romcopy"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "clap",
  "crc32fast",
