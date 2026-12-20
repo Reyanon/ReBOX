@@ -54,11 +54,16 @@
 // Device choice list: each source with its device ("Controller 1: Switch Pro")
 static char s_devtext[RE_PAD_SRC_COUNT][40];
 
-#define MENU_OPEN_COMBO (SCE_CTRL_SELECT | SCE_CTRL_START)
+#define MENU_OPEN_COMBO rbx_menu_open_keys()
 
 #define SCREEN_W 960
 #define SCREEN_H 544
-#define PANEL_W  640
+#define PANEL_W  (SCREEN_W - SIDE_W)   // (the options fill the screen: the side bar, the page right of it)
+#define SIDE_W   232   // the categories' side bar, left of the page's panel
+#define SIDE_LH  38
+#define MENU_X   0
+#define MENU_Y   HDR_H   // (under the header)
+#define HDR_H    56      // the options' header: the logo, the game's title
 #define LINE_H   40 // menu rows (pages taller than the screen scroll)
 #define ABOUT_LH 30 // About text lines
 // the game list's layout theme (ltheme.h, THEMES.md): the same struct always, its values read again when the
@@ -91,8 +96,9 @@ static const ThemeDef s_theme_def[RBX_THEME_COUNT] = {
 static const char *const s_theme_name[RBX_THEME_COUNT] = { "Red", "Blue", "Green", "Purple", "Orange", "Graphite", "Pink" };
 typedef struct {
 	uint32_t bg, panel, item, dim, sel, hilite, edge, thumb, focus_still, focus_bright, focus_glow, shade, band, sep, toggle_on,
-		toggle_off, grey, grey_sel, bar_track, bar_top, bar_bot, glow1, glow2, glow3, spinner;
-	uint8_t panel_rgb[3];
+		toggle_off, grey, grey_sel, bar_track, bar_top, bar_bot, glow1, glow2, glow3, spinner, side,
+		glass, pill, pill_dim, line, rim;
+	uint8_t panel_rgb[3], glass_rgb[3];
 } Theme;
 static Theme s_th;
 static int s_theme_cur = -1, s_theme_gen; // theme the colours were made for; counts changes (redraw what was kept)
@@ -117,7 +123,7 @@ static void theme_make(int k)
 	}
 	const ThemeDef *d = k >= RBX_THEME_COUNT ? &own : &s_theme_def[k];
 	Theme *t = &s_th;
-	t->bg = mix(d->top, black, 180, 0xC0);
+	t->bg = mix(d->top, black, 200, 0xC8);
 	t->panel = rgb(d->panel, 0xFF); // opaque: filled without reading what is under it (fast)
 	memcpy(t->panel_rgb, d->panel, 3);
 	t->item = rgb(d->item, 0xFF);
@@ -143,6 +149,16 @@ static void theme_make(int k)
 	t->glow2 = mix(d->sel, white, 60, 0x60);
 	t->glow3 = mix(d->sel, white, 220, 0xFF);
 	t->spinner = mix(d->sel, white, 110, 0xFF);
+	// the options window: one see-through glass for the side bar and the page (the game dimly under it), hairlines
+	// for its rim and dividers, the selection a pill of the accent
+	for (int i = 0; i < 3; i++)
+		t->glass_rgb[i] = (uint8_t)(d->panel[i] * 150 / 256 + 6);
+	t->glass = rgb(t->glass_rgb, 0xEE);
+	t->side = t->glass;
+	t->pill = mix(d->sel, white, 30, 0x50);
+	t->pill_dim = UI_RGBA(0xFF, 0xFF, 0xFF, 0x12);
+	t->line = UI_RGBA(0xFF, 0xFF, 0xFF, 0x18);
+	t->rim = UI_RGBA(0xFF, 0xFF, 0xFF, 0x30);
 	s_theme_cur = k;
 	s_theme_gen++;
 }
@@ -150,7 +166,8 @@ static const Theme *theme(void)
 {
 	// (a layout theme's palette, built-in or its own, in place of Display > Theme)
 	// (user 11-29: Display's Menu colors gone, the UI theme sets them; a theme with no palette is Graphite)
-	const int lp = LT->palette;
+	// (issue #52: Settings > Theme > Menu colors, for the themes without a palette of their own)
+	const int lp = LT->palette != RBX_THEME_COUNT && g_settings.theme_color >= 0 ? g_settings.theme_color : LT->palette;
 	const int k = lp >= 0 && lp <= RBX_THEME_COUNT ? lp : RBX_THEME_GRAPHITE;
 	const int lg = rbx_lt_gen();
 	if (k != s_theme_cur || lg != s_theme_lgen) {   // (another layout: everything kept is drawn again, s_theme_gen)
@@ -242,7 +259,7 @@ static void focus_at(UiCanvas *c, int x, int y, int w, int h)
 	enum { CW = SCREEN_W, CH = 56 + 80 };   // (the focused row grown to three lines: 114 + 4)
 	if (y - 2 < s_focus_cy0 || y + h + 2 > s_focus_cy1) {
 		// partly past the rows area (while scrolling): a steady outline in the canvas, cut there like the rows
-		rrect_outline(c, x, y, w, h, 6, 2, COL_FOCUS_STILL);
+		rrect_outline(c, x, y, w, h, 8, 2, COL_FOCUS_STILL);
 		return;
 	}
 	s_focus_want = 1;
@@ -254,8 +271,8 @@ static void focus_at(UiCanvas *c, int x, int y, int w, int h)
 		return;
 	if (w != s_focus_w || h != s_focus_h || s_focus_x < 0 || s_focus_gen != s_theme_gen) {
 		ui_clear(s_focus_cv);
-		rrect_outline(s_focus_cv, 2, 2, w, h, 6, 2, theme()->focus_bright);
-		rrect_outline(s_focus_cv, 0, 0, w + 4, h + 4, 8, 2, theme()->focus_glow); // soft glow outside
+		rrect_outline(s_focus_cv, 2, 2, w, h, 8, 2, theme()->focus_bright);
+		rrect_outline(s_focus_cv, 0, 0, w + 4, h + 4, 10, 2, theme()->focus_glow); // soft glow outside
 		s_focus_gen = s_theme_gen;
 	}
 	s_focus_x = x;
@@ -367,7 +384,7 @@ static void sh_block(UiCanvas *c, int x0, int y0, int x1, int y1, int sx0, int s
 				ui_rect(c, xx, yy, 1, 1, col);
 		}
 }
-static void window_box(UiCanvas *c, int x, int y, int w, int h, uint32_t edge, uint32_t fill)
+static void window_shadow(UiCanvas *c, int x, int y, int w, int h)
 {
 	const int sx0 = x + SH_OX, sy0 = y + SH_OY, sx1 = x + w + SH_OX, sy1 = y + h + SH_OY, B = SH_B;
 	const int ex = x + w + 1, ey = y + h + 1; // first column / row past the window and its outline
@@ -389,8 +406,65 @@ static void window_box(UiCanvas *c, int x, int y, int w, int h, uint32_t edge, u
 	sh_block(c, ex, sy0 - B, sx1 + B, sy0, sx0, sy0, sx1, sy1); // corners
 	sh_block(c, ex, ey, sx1 + B, sy1 + B, sx0, sy0, sx1, sy1);
 	sh_block(c, sx0 - B, ey, sx0, sy1 + B, sx0, sy0, sx1, sy1);
-	rrect_outline(c, x - 1, y - 1, w + 2, h + 2, 7, 1, edge);
-	rrect(c, x, y, w, h, 6, fill);
+}
+static void window_box(UiCanvas *c, int x, int y, int w, int h, uint32_t edge, uint32_t fill)
+{
+	window_shadow(c, x, y, w, h);
+	rrect_outline(c, x - 1, y - 1, w + 2, h + 2, 13, 1, (edge & 0x00FFFFFFu) | 0x90000000u);   // (a soft rim)
+	rrect(c, x, y, w, h, 12, fill);
+	ui_rect(c, x + 12, y + 1, w - 24, 1, UI_RGBA(0xFF, 0xFF, 0xFF, 0x14));
+}
+// a rounded rectangle of a see-through colour set as it is (not blended: drawn again it stays the same), its curved
+// edges smoothed (the edge pixel blended by its coverage)
+static void rrect_set(UiCanvas *c, int x, int y, int w, int h, int r, uint32_t col)
+{
+	if (r * 2 > h) r = h / 2;
+	if (r * 2 > w) r = w / 2;
+	const unsigned a = col >> 24;
+	for (int yy = 0; yy < h; yy++) {
+		const int d = yy < r ? r - yy : (yy >= h - r ? yy - (h - r - 1) : 0);
+		if (d <= 0) {
+			ui_set_rect(c, x, y + yy, w, 1, col);
+			continue;
+		}
+		const float dy = (float)d - 0.5f, e = (float)r - sqrtf((float)(r * r) - dy * dy);   // (the edge, from the side)
+		const int in = (int)ceilf(e);
+		const unsigned cov = (unsigned)(((float)in - e) * 255.0f);
+		ui_set_rect(c, x + in, y + yy, w - 2 * in, 1, col);
+		if (in > 0 && cov) {
+			const uint32_t ec = (col & 0x00FFFFFFu) | ((a * cov / 255) << 24);
+			ui_rect(c, x + in - 1, y + yy, 1, 1, ec);
+			ui_rect(c, x + w - in, y + yy, 1, 1, ec);
+		}
+	}
+}
+#define WIN_R 0    // the options' corners (the whole screen: square)
+// the glass: see-through over the game; over the game list (drawn in this same canvas, so a colour set over it would
+// cut a hole to the screen) solid
+static int s_win_solid;
+static uint32_t glass_col(void) { return s_win_solid ? theme()->glass | 0xFF000000u : theme()->glass; }
+// the options' glass (the whole screen, or the page's part of it)
+static void glass_box(UiCanvas *c, int x, int y, int w, int h)
+{
+	rrect_set(c, x, y, w, h, WIN_R, glass_col());
+}
+static char s_title[96];
+static int draw_brand(UiCanvas *c, int x, int y, float scale);
+static const char *fit_text(const char *s, float sc, int w, char *buf, int n);
+static int s_list_mode;
+// the header: the logo, then the game's title, a hairline under them
+static void header_draw(UiCanvas *c)
+{
+	const int bw = draw_brand(c, 24, HDR_H / 2 + 11, 1.15f);
+	ui_rect(c, 0, HDR_H - 1, SCREEN_W, 1, theme()->line);
+	if (s_list_mode || !s_title[0])
+		return;
+	const int tx = 24 + bw + 22;
+	ui_rect(c, tx - 12, HDR_H / 2 - 9, 1, 18, theme()->rim);
+	char nb[160], fb[160];
+	snprintf(nb, sizeof(nb), "%s%s", RBX_NO_TR, s_title);   // (a name: not translated)
+	const char *f = fit_text(nb, 1.0f, SCREEN_W - tx - 24, fb, sizeof(fb));
+	ui_text(c, tx, HDR_H / 2 + 8, COL_ITEM, 1.0f, f == fb ? fb : nb);
 }
 // s drawn in lines of at most w pixels (broken at the last space, or anywhere for text without spaces), '\n' a new
 // line; returns the y under the last line
@@ -596,7 +670,8 @@ enum { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_CONTROLS, PAGE_DIPS, PAGE_CHEA
 	PAGE_GENERAL,   // (General Key Mapping: MAME's general inputs, Controls' first row)
 	PAGE_THEME,
 	PAGE_AIM,
-	PAGE_CMDS, PAGE_CMDEDIT, PAGE_CMDKEYS, PAGE_CMDSTEPS };   // (Controls > Macro input, a macro, 1P / 2P Controller > Macro keys, a macro's steps from lists)     // (Controls > Gun / Wheel / Lever: the running game's)   // (Settings > Theme: the UI theme and its own settings, user 11-29)
+	PAGE_CMDS, PAGE_CMDEDIT, PAGE_CMDKEYS, PAGE_CMDSTEPS,
+	PAGE_HOTKEYS };   // (Settings > Shortcut keys)   // (Controls > Macro input, a macro, 1P / 2P Controller > Macro keys, a macro's steps from lists)     // (Controls > Gun / Wheel / Lever: the running game's)   // (Settings > Theme: the UI theme and its own settings)
 // Sound (user 11-26, issue #3): the level-following gain on or off, the volume
 enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // the Settings page (user 11-22) and its sub-pages (user 11-25): Folders (ROM, snap, marquee: 11-24), BIOS (Neo Geo: its
@@ -604,12 +679,14 @@ enum { SO_NORM, SO_VOL, SO_BACK, SO_COUNT };
 // (SET_THEME: the UI theme, user 11-29. Group, Sort, Clones: the game list's, in its options only, moved here from the
 // options' first page, user 12-01; set_list)
 // (SET_CLONE_PICK: with Clones Hide, playing a parent with clones opens the clone picker, user 12-03)
-enum { SET_LANG, SET_THEME, SET_GROUP, SET_SORT, SET_LR, SET_CLONES, SET_CLONE_PICK, SET_FOLDERS, SET_BIOS, SET_BACK, SET_COUNT };
+enum { SET_GAMECFG, SET_BOARDCFG, SET_LANG, SET_THEME, SET_HOTKEYS, SET_GROUP, SET_SORT, SET_LR, SET_CLONES, SET_CLONE_PICK, SET_FOLDERS, SET_BIOS, SET_REFRESH, SET_BACK, SET_COUNT };
 // Settings > Theme (user 11-29: a page of its own): the theme, its music on / off and volume, its cursor sound, the
 // focused title's scrolling, the Theme Store
-enum { TH_LAYOUT, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_SNAPFIT, TH_STORE, TH_BACK, TH_COUNT };
+enum { TH_LAYOUT, TH_COLOR, TH_MUSIC, TH_MVOL, TH_SFX, TH_MARQ, TH_SNAPFIT, TH_STORE, TH_BACK, TH_COUNT };
 static const char *const s_marquee_name[RBX_MARQUEE_COUNT] = { "Theme", "On", "Off" };
 static const char *const s_snapfit_name[RBX_SNAPFIT_COUNT] = { "Theme", "Original", "Zoom", "Stretch", "Fit" };
+static const char *const s_thcolor_name[RBX_THEME_COUNT + 1] = { "Theme", "Red", "Blue", "Green", "Purple", "Orange", "Graphite", "Pink" };
+#define TH_OWN_PAL (LT->palette == RBX_THEME_COUNT)   // (the theme in use has its own palette: its colours row greyed)
 #define TH_HAS_MUSIC (LT->music[0] && LT->dir[0])   // (the theme in use has music: its volume row not greyed)
 static int th_music_vol(void)   // the music's volume as used (percent): the setting, else the theme's
 {
@@ -630,6 +707,18 @@ static void theme_store(void);
 static void content_get(int row);   // (below: the download, its progress window)
 static char s_ct_msg[128];          // (the last download's result: the page's help line)
 static int s_page;
+// (the side bar's categories: below, by cat_list)
+enum { CAT_QUICK, CAT_STATES, CAT_DISPLAY, CAT_SOUND, CAT_CONTROLS, CAT_MACROS, CAT_DIPS, CAT_CHEATS, CAT_SETTINGS,
+	CAT_CONTENT, CAT_ABOUT, CAT_COUNT };
+static const char *const s_cat_name[CAT_COUNT] = { "Quick menu", "Save / Load", "Display", "Sound", "Controls",
+	"Macros", "DIP switches", "Cheats", "Settings", "Content Download", "About" };
+static const int s_cat_page[CAT_COUNT] = { PAGE_MAIN, PAGE_STATES, PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLS, PAGE_CMDS,
+	PAGE_DIPS, PAGE_CHEATS, PAGE_SETTINGS, PAGE_CONTENT, PAGE_ABOUT };
+// (the list's options: the main page is Close the app, the side bar's last row)
+#define CAT_NAME(cat) ((cat) == CAT_QUICK && s_list_mode ? "Close the app" : s_cat_name[cat])
+static int s_side;                    // the side bar has the focus (its rows are the categories)
+static int s_cat_sel[CAT_COUNT];      // each category's row when it was left
+static int s_side_y0, s_side_n, s_side_cat[CAT_COUNT];   // (where the side bar's rows were drawn: taps)
 static int s_mt_wait_up; // the finger that left the touch layout editor: not a tap on the page it came back to
 // rows in groups (a gap before M_STATES, M_DISPLAY and M_ABOUT): game, states, settings, about / leave.
 // M_REFRESH (read the ROM folders again) only in the game list options
@@ -647,31 +736,17 @@ static int main_list(int *k)
 {
 	int n = 0;
 	if (s_list_mode) {
-		k[n++] = M_DISPLAY;
-		k[n++] = M_SOUND;
-		k[n++] = M_CONTROLS;
-		k[n++] = M_SETTINGS;   // (Group, Sort and Clones in it, user 12-01)
-		k[n++] = M_CONTENT;   // (Content Download: the list's options only, user 11-25; right above Refresh ROM list, 12-07)
-		k[n++] = M_REFRESH;
-		k[n++] = M_ABOUT;
-		k[n++] = M_EXIT;   // (user 11-15: the app can be closed from the list's options too; no Back: START / the
+		k[n++] = M_EXIT;   // (no Quick menu in the list; its page is the side bar's last row, Close the app,
+		                   // Refresh ROM list in Settings)   // (the app can be closed from the list's options too; no Back: START / the
 		                   // back button close them)
 		return n;
 	}
-	for (int m = 0; m < M_BACK; m++) {
-		if (m == M_ABOUT)
-			k[n++] = M_SHOT;   // (under the game settings' row, issue #27)
-		if (m == (rbx_settings_has_game() ? M_GAME_SAVE : M_GAME_DEL))
-			continue;
-		if (m == (rbx_settings_has_board() ? M_BOARD_SAVE : M_BOARD_DEL) || ((m == M_BOARD_SAVE || m == M_BOARD_DEL) &&
-		    !rbx_settings_board_name()[0]))
-			continue;
-		k[n++] = m;
-		if (m == M_DISPLAY)
-			k[n++] = M_SOUND;
-		if (m == M_CONTROLS)
-			k[n++] = M_SETTINGS;
-	}
+	// (the pages, Display, Controls ..., are categories of the side bar: this page has the game's actions)
+	k[n++] = M_RESUME;
+	k[n++] = M_RESET;
+	k[n++] = M_SHOT;   // (the game's and the board's own settings: in Settings)
+	k[n++] = M_SELECT_GAME;
+	k[n++] = M_EXIT;
 	return n;
 }
 static int main_rows(void) { int k[M_COUNT]; return main_list(k); }
@@ -680,8 +755,14 @@ static int main_rows(void) { int k[M_COUNT]; return main_list(k); }
 static int set_list(int *k)
 {
 	int n = 0;
+	if (!s_list_mode) {   // (in a game: its own settings and its board's, Save or Delete)
+		k[n++] = SET_GAMECFG;
+		if (rbx_settings_board_name()[0])
+			k[n++] = SET_BOARDCFG;
+	}
 	k[n++] = SET_LANG;
 	k[n++] = SET_THEME;
+	k[n++] = SET_HOTKEYS;
 	if (s_list_mode) {
 		if (!LT->grp_lock)
 			k[n++] = SET_GROUP;
@@ -693,6 +774,8 @@ static int set_list(int *k)
 	}
 	k[n++] = SET_FOLDERS;
 	k[n++] = SET_BIOS;
+	if (s_list_mode)
+		k[n++] = SET_REFRESH;   // (from the list options' main page to Settings)
 	k[n++] = SET_BACK;
 	return n;
 }
@@ -790,7 +873,7 @@ static uint64_t s_bind_t;   // when the wait began: 5 s without a button cancels
 static int button_act(int i) { return i < 2 ? i : RBX_ACT_B3 + (i - 2); }
 // Controls page rows
 // (CK_GLOBAL, Use global controls: in a game only, whose controls are its own: issue #25)
-static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK_TOUCH, CK_CMDS, CK_CONFIRM, CK_GLOBAL,
+static const int s_ctrl_list[] = { CK_GENERAL, CK_PORT1, CK_PORT2, CK_ENGINE, CK_TOUCH, CK_CONFIRM, CK_GLOBAL,
 	CK_DEFAULTS, CK_BACK };
 #define CTRL_ROWS ((int)(sizeof(s_ctrl_list) / sizeof(s_ctrl_list[0])))
 // the 2P Controller row: there with a second device to play with (re_pad_devices), or added by hand (Add on the 1P row,
@@ -855,7 +938,7 @@ static const int s_port_tail[] = { CK_AIM, CK_TURBO, CK_COMBO, CK_CMDKEYS, CK_RE
 #define PORT_TAIL_ALL ((int)(sizeof(s_port_tail) / sizeof(s_port_tail[0])))
 // (CK_AIM, Gun / Wheel / Lever: only while the running game has one for this player)
 // (CK_CMDKEYS, Macro keys: in a game only, they are its family's)
-static int port_tail_shown(int k) { return (k != CK_AIM || aim_shown()) && (k != CK_CMDKEYS || !s_list_mode); }
+static int port_tail_shown(int k) { return (k != CK_AIM || aim_shown()) && k != CK_CMDKEYS; }   // (macro keys: the Macros page)
 static int port_tail_n(void)
 {
 	int n = 0;
@@ -1135,6 +1218,9 @@ static int combo_index(int mask) // key mask -> choice index (0 if not a pair)
 // gives keys one (PAGE_CMDKEYS, rows as the combo page's)
 enum { CE_NAME, CE_RECORD, CE_PICK, CE_TEXT, CE_DELETE, CE_BACK, CE_COUNT };
 static int s_cmd_i;   // the command the edit page shows (its index)
+static int p2_shown(void);
+// the Macros page's rows of macro keys (a player's keys page each): in a game only (the keys are the game's)
+static int cmd_key_rows(void) { return s_list_mode ? 0 : 1 + p2_shown(); }
 static rbx_cmd *cmd_at(int i) { return i >= 0 && i < g_settings.ncmd ? &g_settings.cmd[i] : NULL; }
 static const char *cmd_label(const rbx_cmd *c, char *buf, int n)
 {
@@ -1161,6 +1247,7 @@ static const char *const s_step_btn[RBX_CMD_BTNS] = { "Button 1", "Button 2", "B
 #define STEP_DIRS 8   // (the step window's directions: the eight, none when none is set)
 #define STEP_PAD 1   // (the step window's first row: the step pressed on the pad)
 static int page_items(void);
+static int page_rows_all(void);
 static int dir_pos(int dirs)
 {
 	for (int i = 0; i < 9; i++)
@@ -1221,7 +1308,7 @@ static void rec_add(rbx_cmd_step st, uint64_t us)   // the state held us microse
 static void cmd_type(rbx_cmd *cm)   // the steps written as text (the keyboard)
 {
 	char t[RBX_CMD_SEQ];
-	if (cm && rbx_ime_input("Macro: 1-9 directions, a-h keys, *N ticks, 5*N a wait", cm->seq, t, sizeof(t))) {
+	if (cm && rbx_ime_input("Macro: 1-9 directions, a-h keys, *N held N frames, 5*N a wait", cm->seq, t, sizeof(t))) {
 		rbx_cmd_step st[RBX_CMD_STEPS];
 		if (!t[0] || rbx_cmd_parse(t, st, RBX_CMD_STEPS) > 0) {
 			snprintf(cm->seq, sizeof(cm->seq), "%s", t);
@@ -1416,6 +1503,28 @@ static void save_dips(void)
 }
 
 static int s_sel, s_main_sel, s_reset_armed, s_state_slot, s_about_scroll, s_dirty = 1;
+// ---- Settings > Shortcut keys: the menu's, quick save's and quick load's keys (one or two of the Vita's buttons) ----
+#define HK_DEFAULTS RBX_HK_COUNT
+#define HK_ROWS (RBX_HK_COUNT + 2)   // (the keys, Restore defaults, Back)
+static const char *const s_hk_name[RBX_HK_COUNT] = { "Open the menu", "Quick save", "Quick load" };
+static int s_hk_bind;          // the row waiting for its keys + 1
+static int s_hk_ready;         // every button was let go since the wait began
+static uint32_t s_hk_mask;     // the keys pressed so far
+static uint64_t s_hk_t;        // the wait's start: 5 s without a key cancels
+static void hk_text(uint32_t m, char *b, int n)
+{
+	static const struct { uint32_t bit; const char *name; } k[] = { { SCE_CTRL_SELECT, "SELECT" }, { SCE_CTRL_START, "START" },
+		{ SCE_CTRL_LTRIGGER, "L" }, { SCE_CTRL_RTRIGGER, "R" }, { SCE_CTRL_TRIANGLE, G_TRI }, { SCE_CTRL_CIRCLE, G_CIR },
+		{ SCE_CTRL_CROSS, G_CRO }, { SCE_CTRL_SQUARE, G_SQU }, { SCE_CTRL_UP, "Up" }, { SCE_CTRL_DOWN, "Down" },
+		{ SCE_CTRL_LEFT, "Left" }, { SCE_CTRL_RIGHT, "Right" } };
+	int o = 0;
+	b[0] = 0;
+	for (int i = 0; i < (int)(sizeof(k) / sizeof(k[0])) && o < n; i++)
+		if (m & k[i].bit)
+			o += snprintf(b + o, (size_t)(n - o), "%s%s", o ? "+" : "", T(k[i].name));
+	if (!o)
+		snprintf(b, (size_t)n, "%s", T("None"));
+}
 // the footer line on the Controls pages: what the selected row does (NULL: the page's own footer)
 static const char *row_help(int kind)
 {
@@ -1518,9 +1627,15 @@ static const char *page_row_help(void)
 		return NULL;
 	case PAGE_SETTINGS:
 		switch (set_kind(s_sel)) {
+		case SET_GAMECFG: return rbx_settings_has_game() ? "This game uses the global settings again" :
+			"Keep the display and control settings as they are now for this game only";
+		case SET_BOARDCFG: return rbx_settings_has_board() ? "The games of this board use the global settings again (a game's own settings stay)" :
+			"Keep the display and control settings as they are now for every game of this board";
 		case SET_FOLDERS: return "Other folders for ROMs, snaps and marquees (e.g. RetroArch's)";
 		case SET_BIOS: return "The system BIOS a board starts with (Neo Geo: the Universe BIOS ...)";
+		case SET_REFRESH: return "Read the ROM folders again (ROMs copied while the app runs)";
 		case SET_THEME: return "The game list's theme, its music and sounds, and the Theme Store";
+		case SET_HOTKEYS: return "The keys that open the menu, quick save and quick load";
 		case SET_LANG: return "The language of the menus and messages";
 		case SET_GROUP: return "How the game list is grouped: machine, board maker, year, genre, rating, publisher, or all the games";
 		case SET_SORT: return "The games' order: by name, A to Z or Z to A, or by rating (best first)";
@@ -1532,6 +1647,7 @@ static const char *page_row_help(void)
 	case PAGE_THEME:
 		switch (th_kind(s_sel)) {
 		case TH_LAYOUT: return "The game list's theme (themes in ux0:data/rebox/themes/, see THEMES.md)";
+		case TH_COLOR: return TH_OWN_PAL ? "This theme has its own colors" : "The colors of the menus";
 		case TH_MUSIC: return "The theme's background music in the game list (Off: kept off for every theme)";
 		case TH_MVOL: return TH_HAS_MUSIC ? "The volume of the theme's music (at first the theme's own)" : "This theme has no music";
 		case TH_SFX: return "The sound the cursor makes when it moves in the game list";
@@ -1556,6 +1672,10 @@ static const char *page_row_help(void)
 		if (s_sel < fl_count())
 			return "Change this folder (the folder browser). Square: remove it";
 		return s_sel == FL_ADD ? "Add a folder to the end of the list (the folder browser)" : NULL;
+	case PAGE_HOTKEYS:
+		return s_sel < RBX_HK_COUNT ? (s_sel == RBX_HK_MENU ? "Confirm, then press one key or two together"
+			: "Confirm, then press one key or two together. Square: none")
+			: s_sel == HK_DEFAULTS ? "SELECT+START: the menu, SELECT+L: quick save, SELECT+R: quick load" : NULL;
 	case PAGE_BIOS:
 		return s_sel == BI_NEOGEO ? "The Neo Geo BIOS (its file in the game's zip or neogeo.zip). From the next game start" : NULL;
 	case PAGE_SOUND:
@@ -1577,27 +1697,35 @@ static const char *page_row_help(void)
 	case PAGE_STATES:
 		switch (s_sel) {
 		case S_SLOT: return "The slot to save to or load from";
-		case S_SAVE: return "Save the game in this slot (in the game: SELECT+L)";
-		case S_LOAD: return "Load this slot (in the game: SELECT+R)";
+		case S_SAVE: case S_LOAD: {
+			static char hb[160];
+			char kn[48];
+			const int sv = s_sel == S_SAVE;
+			hk_text(g_settings.hotkey[sv ? RBX_HK_SAVE : RBX_HK_LOAD], kn, sizeof(kn));
+			snprintf(hb, sizeof(hb), T(sv ? "Save the game in this slot (in the game: %s)" : "Load this slot (in the game: %s)"),
+				kn);
+			return hb;
+		}
 		}
 		return NULL;
 	case PAGE_COMBO:
 		return s_sel < RBX_COMBO_SRC ? "This key presses the keys picked here together (None: it is itself). Back: done. Square: None" : NULL;
 	case PAGE_CMDS:
-		return s_sel < g_settings.ncmd ? "Confirm: edit this macro" : s_sel == g_settings.ncmd ? "Make a new macro" : NULL;
+		return s_sel < g_settings.ncmd_shown ? "Confirm: edit this macro" : s_sel == g_settings.ncmd_shown ? "Make a new macro"
+			: s_sel <= g_settings.ncmd_shown + cmd_key_rows() ? "The keys that play the macros in this game and its other versions" : NULL;
 	case PAGE_CMDEDIT:
 		switch (s_sel) {
 		case CE_NAME: return "The macro's name";
-		case CE_RECORD: return "Press the keys on the pad as in the game (facing right): how long each is held, in ticks. START: done";
+		case CE_RECORD: return "Press the keys on the pad as in the game (facing right): how long each is held is kept. START: done";
 		case CE_PICK: return "Each step from lists: a direction (diagonals too) and buttons, Coin, Start";
-		case CE_TEXT: return "Write it: 1-9 directions as a keypad (6 forward, 2 down, 3 down-forward), a-f buttons 1-6, g Coin, h Start, *N held N ticks, 5*N a wait, spaces between steps";
+		case CE_TEXT: return "Write it: 1-9 directions as a keypad (6 forward, 2 down, 3 down-forward), a-f buttons 1-6, g Coin, h Start, *N held N frames (60 frames = 1 s), 5*N a wait, spaces between steps";
 		case CE_DELETE: return "Delete this macro";
 		}
 		return NULL;
 	case PAGE_CMDSTEPS:
-		return s_sel < page_items() - 3 ? "Left/Right: ticks held. Confirm: the pad, direction, buttons and its place. Square: delete the step"
-			: s_sel == page_items() - 3 ? "One more step at the end"
-			: s_sel == page_items() - 2 ? "A wait at the end: no keys for its ticks (Left/Right)" : NULL;
+		return s_sel < page_rows_all() - 3 ? "Left/Right: how long it is held (60 frames = 1 s). Confirm: the pad, direction, buttons and its place. Square: delete the step"
+			: s_sel == page_rows_all() - 3 ? "One more step at the end"
+			: s_sel == page_rows_all() - 2 ? "A wait at the end: no keys for a while (Left/Right: how long)" : NULL;
 	case PAGE_CMDKEYS:
 		return s_sel < RBX_COMBO_SRC ? "A press plays the macro once (held left: mirrored). Square: None" : NULL;
 	case PAGE_DIPS:
@@ -1773,6 +1901,8 @@ void rbx_menu_set_game(const char *set, const char *title, int buttons)
 	snprintf(s_title, sizeof(s_title), "%s", title ? title : set);
 	s_page = PAGE_MAIN;
 	s_sel = s_main_sel = 0;
+	s_side = 0;
+	memset(s_cat_sel, 0, sizeof(s_cat_sel));
 	rbx_menu_states_changed();
 }
 
@@ -1974,6 +2104,12 @@ static int ps_poll(void)
 	return 1;
 }
 
+uint32_t rbx_menu_open_keys(void)
+{
+	const uint32_t k = g_settings.hotkey[RBX_HK_MENU];
+	return k ? k : SCE_CTRL_SELECT | SCE_CTRL_START;
+}
+
 int rbx_menu_should_open(uint32_t buttons)
 {
 	const int combo = (buttons & MENU_OPEN_COMBO) == MENU_OPEN_COMBO;
@@ -1986,6 +2122,7 @@ int rbx_menu_should_open(uint32_t buttons)
 		if (!s_keep_place) { // (closed with SELECT+START or PS: opens where it was, sub pages too)
 			s_page = PAGE_MAIN;
 			s_sel = 0;
+			s_side = 0;
 		}
 		s_keep_place = 0;
 		s_pop = 0;
@@ -2002,7 +2139,8 @@ int rbx_menu_state_slot(void)
 	return s_state_slot;
 }
 
-static int page_items(void)
+// every page's rows, its last one Back (not shown: the side bar and the back button take its place)
+static int page_rows_all(void)
 {
 	switch (s_page) {
 	case PAGE_DISPLAY: { int k[D_COUNT]; return disp_list(k); }
@@ -2014,7 +2152,7 @@ static int page_items(void)
 	case PAGE_PORT: return port_rows();
 	case PAGE_TEDIT: return 1;
 	case PAGE_COMBO: return COMBO_ROWS;
-	case PAGE_CMDS: return g_settings.ncmd + 2;   // (the commands, New command, Back)
+	case PAGE_CMDS: return g_settings.ncmd_shown + 2 + cmd_key_rows();   // (the macros, New macro, 1P / 2P macro keys, Back)
 	case PAGE_CMDEDIT: return CE_COUNT;
 	case PAGE_CMDSTEPS: {   // (the steps, Add step, Add wait, Back)
 		rbx_cmd_step st[RBX_CMD_STEPS];
@@ -2029,6 +2167,7 @@ static int page_items(void)
 	case PAGE_FOLDERS: return FD_COUNT;
 	case PAGE_FOLDER_LIST: return fl_count() + 2;
 	case PAGE_BIOS: return BI_COUNT;
+	case PAGE_HOTKEYS: return HK_ROWS;
 	case PAGE_CONTENT: return CT_COUNT;
 	case PAGE_SOUND: return SO_COUNT;
 	case PAGE_GENERAL: return gen_rows();
@@ -2036,9 +2175,91 @@ static int page_items(void)
 	default: return main_rows();
 	}
 }
+// the rows shown: all but the last one, Back, on the pages that have it
+static int page_items(void)
+{
+	const int n = page_rows_all();
+	return s_page == PAGE_MAIN || s_page == PAGE_ABOUT || s_page == PAGE_TEDIT ? n : n - 1;
+}
+
+// ---- the side bar's categories: each a page of its own (its sub-pages under it); the main page is Quick menu ----
+static int cat_list(int *k)
+{
+	int n = 0;
+	if (!s_list_mode) {
+		k[n++] = CAT_QUICK;
+		k[n++] = CAT_STATES;
+	}
+	k[n++] = CAT_DISPLAY;
+	k[n++] = CAT_SOUND;
+	k[n++] = CAT_CONTROLS;
+	k[n++] = CAT_MACROS;
+	if (!s_list_mode && dips_open())
+		k[n++] = CAT_DIPS;
+	if (!s_list_mode && any_cheats())
+		k[n++] = CAT_CHEATS;
+	k[n++] = CAT_SETTINGS;
+	k[n++] = CAT_CONTENT;   // (in a game too)
+	k[n++] = CAT_ABOUT;
+	if (s_list_mode)
+		k[n++] = CAT_QUICK;   // (the list: Close the app, the last row)
+	return n;
+}
+// the category a page is in
+static int page_cat(int page)
+{
+	switch (page) {
+	case PAGE_STATES: return CAT_STATES;
+	case PAGE_DISPLAY: return CAT_DISPLAY;
+	case PAGE_SOUND: return CAT_SOUND;
+	case PAGE_CONTROLS: case PAGE_PORT: case PAGE_TURBO: case PAGE_COMBO: case PAGE_STICK: case PAGE_TOUCH: case PAGE_TEDIT:
+	case PAGE_GENERAL: case PAGE_AIM: return CAT_CONTROLS;
+	case PAGE_CMDS: case PAGE_CMDEDIT: case PAGE_CMDSTEPS: case PAGE_CMDKEYS: return CAT_MACROS;
+	case PAGE_DIPS: return CAT_DIPS;
+	case PAGE_CHEATS: return CAT_CHEATS;
+	case PAGE_SETTINGS: case PAGE_FOLDERS: case PAGE_FOLDER_LIST: case PAGE_BIOS: case PAGE_THEME: case PAGE_HOTKEYS:
+		return CAT_SETTINGS;
+	case PAGE_CONTENT: return CAT_CONTENT;
+	case PAGE_ABOUT: return CAT_ABOUT;
+	default: return CAT_QUICK;
+	}
+}
+static int page_items(void);
+static int page_rows_all(void);
+// to a category's own page, at the row it was left on
+static void cat_go(int cat)
+{
+	s_cat_sel[page_cat(s_page)] = s_sel;
+	s_page = s_cat_page[cat];
+	s_sel = s_cat_sel[cat];
+	if (s_sel >= page_items())
+		s_sel = 0;
+	if (s_page == PAGE_ABOUT)
+		s_about_scroll = 0;
+	s_reset_armed = 0;
+	s_pop = 0;
+}
+// the page is a category's own (opened from the side bar): Left goes back to the side bar there (RetroArch), its
+// values are chosen with the confirm button (a choice window, or the next value)
+static int top_page(void) { return s_page == s_cat_page[page_cat(s_page)]; }
+// the next / previous category shown (step +1 / -1)
+static void cat_step(int step)
+{
+	int k[CAT_COUNT];
+	const int n = cat_list(k), cur = page_cat(s_page);
+	int i = 0;
+	while (i < n && k[i] != cur)
+		i++;
+	cat_go(k[((i < n ? i : 0) + step + n) % n]);
+}
 
 static void go_page(int page)
 {
+	if (page == PAGE_MAIN && page_cat(s_page) != CAT_QUICK) {   // (a category's own page left: back to the side bar)
+		s_side = 1;
+		s_reset_armed = 0;
+		return;
+	}
 	if (s_page == PAGE_MAIN)
 		s_main_sel = s_sel;
 	s_page = page;
@@ -2064,10 +2285,12 @@ static void list_options_keep(void)
 }
 static void list_options_open(void)
 {
-	s_page = PAGE_MAIN;
+	s_page = PAGE_DISPLAY;   // (no Quick menu in the list; its first category)
 	s_sel = s_main_sel = 0;
-	if (s_lo_page < 0)
+	s_side = 1;
+	if (s_lo_page < 0 || s_lo_page == PAGE_MAIN)
 		return;
+	s_side = 0;
 	s_main_sel = s_lo_main < main_rows() ? s_lo_main : 0;
 	s_page = s_lo_page;
 	s_sel = s_lo_sel;
@@ -2095,8 +2318,8 @@ static void page_back(void)
 		return;
 	}
 	if (from == PAGE_CMDKEYS) {
-		go_page(PAGE_PORT);
-		s_sel = port_row_of(CK_CMDKEYS);
+		go_page(PAGE_CMDS);
+		s_sel = g_settings.ncmd_shown + 1 + s_kp;
 		return;
 	}
 	if (from == PAGE_CMDSTEPS) {
@@ -2110,8 +2333,7 @@ static void page_back(void)
 		return;
 	}
 	if (from == PAGE_CMDS) {
-		go_page(PAGE_CONTROLS);
-		s_sel = ctrl_row_of(CK_CMDS);
+		go_page(PAGE_MAIN);   // (its category's own page: the side bar)
 		return;
 	}
 	if (from == PAGE_AIM) {   // (a player's Gun page: back to its controller page)
@@ -2129,9 +2351,10 @@ static void page_back(void)
 		s_sel = s_fd_kind;
 		return;
 	}
-	if (from == PAGE_FOLDERS || from == PAGE_BIOS || from == PAGE_THEME) {   // (Settings' sub-pages: back to their row)
+	if (from == PAGE_FOLDERS || from == PAGE_BIOS || from == PAGE_THEME || from == PAGE_HOTKEYS) {   // (Settings' sub-pages)
 		go_page(PAGE_SETTINGS);
-		s_sel = set_row(from == PAGE_FOLDERS ? SET_FOLDERS : from == PAGE_BIOS ? SET_BIOS : SET_THEME);
+		s_sel = set_row(from == PAGE_FOLDERS ? SET_FOLDERS : from == PAGE_BIOS ? SET_BIOS : from == PAGE_HOTKEYS ? SET_HOTKEYS :
+			SET_THEME);
 		return;
 	}
 	go_page(PAGE_MAIN);
@@ -2160,7 +2383,7 @@ static uint32_t key_repeat(uint32_t held, uint32_t pressed, uint64_t *next)
 
 static int wrap(int v, int n)
 {
-	return (v % n + n) % n;
+	return n > 0 ? (v % n + n) % n : 0;
 }
 
 // value names (items and the choice window)
@@ -2522,6 +2745,12 @@ static int item_choices(const char **out, int *cur, const char **title)
 		for (int i = 0; i < n; i++)
 			out[i] = lv[i];
 		*title = "Theme";
+	} else if (s_page == PAGE_THEME && th_kind(s_sel) == TH_COLOR && !TH_OWN_PAL) {
+		n = RBX_THEME_COUNT + 1;
+		for (int i = 0; i < n; i++)
+			out[i] = s_thcolor_name[i];
+		*cur = g_settings.theme_color + 1;
+		*title = "Menu colors";
 	} else if (s_page == PAGE_THEME && th_kind(s_sel) == TH_MVOL && TH_HAS_MUSIC) {   // (0 to 100 %, step 10)
 		n = 11;
 		for (int i = 0; i < n; i++) {
@@ -2552,7 +2781,7 @@ static int item_choices(const char **out, int *cur, const char **title)
 		*title = "Language";
 	} else if (s_page == PAGE_CMDKEYS && s_sel < RBX_COMBO_SRC) {   // None, then the commands (their steps beside)
 		static char nb[MAX_CHOICES][RBX_CMD_NAME + 16];
-		n = 1 + (g_settings.ncmd < MAX_CHOICES - 1 ? g_settings.ncmd : MAX_CHOICES - 1);
+		n = 1 + (g_settings.ncmd_shown < MAX_CHOICES - 1 ? g_settings.ncmd_shown : MAX_CHOICES - 1);
 		out[0] = "None";
 		for (int i = 1; i < n; i++)
 			out[i] = cmd_label(&g_settings.cmd[i - 1], nb[i], sizeof(nb[i]));
@@ -2561,14 +2790,14 @@ static int item_choices(const char **out, int *cur, const char **title)
 			*cur = 0;
 		s_choice_kind = CH_CMD;
 		*title = "Macro for";
-	} else if (s_page == PAGE_CMDS && s_sel == g_settings.ncmd) {   // a new macro: how its keys are put in
+	} else if (s_page == PAGE_CMDS && s_sel == g_settings.ncmd_shown) {   // a new macro: how its keys are put in
 		static const char *const m[3] = { "Press the keys on the pad", "Pick the keys from lists", "Type the steps" };
 		n = 3;
 		for (int i = 0; i < n; i++)
 			out[i] = m[i];
 		*cur = 0;
 		*title = "Input method";
-	} else if (s_page == PAGE_CMDSTEPS && s_sel < page_items() - 3) {   // a step: its direction (one or none), buttons, Done
+	} else if (s_page == PAGE_CMDSTEPS && s_sel < page_rows_all() - 3) {   // a step: its direction (one or none), buttons, Done
 		static char tb[40];
 		rbx_cmd_step st[RBX_CMD_STEPS];
 		const int sn = steps_get(st);
@@ -2653,14 +2882,14 @@ static void set_choice(int idx)
 		return;
 	}
 	if (s_page == PAGE_CMDKEYS && s_sel < RBX_COMBO_SRC) {
-		if (idx >= 0 && idx <= g_settings.ncmd)
+		if (idx >= 0 && idx <= g_settings.ncmd_shown)
 			prt()->cmdk[s_combo_order[s_sel]] = idx ? g_settings.cmd[idx - 1].id : 0;
 		return;
 	}
-	if (s_page == PAGE_CMDS && s_sel == g_settings.ncmd) {   // a new macro, then its keys the way picked
+	if (s_page == PAGE_CMDS && s_sel == g_settings.ncmd_shown) {   // a new macro, then its keys the way picked
 		if (idx < 0 || idx > 2 || !rbx_cmd_add())
 			return;
-		s_cmd_i = g_settings.ncmd - 1;
+		s_cmd_i = g_settings.ncmd_shown - 1;
 		go_page(idx == 1 ? PAGE_CMDSTEPS : PAGE_CMDEDIT);
 		if (idx == 0) {
 			s_sel = CE_RECORD;
@@ -2936,6 +3165,12 @@ static void change(int dir)
 	case PAGE_THEME:
 		switch (th_kind(s_sel)) {
 		case TH_LAYOUT: lt_step(dir); break;
+		case TH_COLOR:
+			if (TH_OWN_PAL)
+				return;
+			g_settings.theme_color = wrap(g_settings.theme_color + 1 + dir, RBX_THEME_COUNT + 1) - 1;
+			s_drawn_h = 0; // (every colour changes: the whole screen again)
+			break;
 		case TH_MUSIC: g_settings.theme_music = !g_settings.theme_music; break;   // (the list's loop starts / stops it)
 		case TH_MVOL: {   // (stops at the ends; the theme's own volume the first value)
 			if (!TH_HAS_MUSIC)
@@ -2990,7 +3225,7 @@ static void change(int dir)
 			return;
 	{
 		int *v = &prt()->cmdk[s_combo_order[s_sel]];
-		const int i = wrap(1 + cmd_index(*v) + dir, g_settings.ncmd + 1);
+		const int i = wrap(1 + cmd_index(*v) + dir, g_settings.ncmd_shown + 1);
 		*v = i ? g_settings.cmd[i - 1].id : 0;
 		s_changed = 1;
 		break;
@@ -3108,7 +3343,7 @@ static int te_sel = -1, te_mode, te_prev_n, te_sx, te_sy, te_ox, te_oy, te_ow, t
 static int te_cpop, te_cpop_sel, te_cmask; // the combo list (1, from the key window's Combo row) and the keys ticked there,
                                            // or the command list (2, its Command row)
 #define TE_CMD_VIS 12   // (the command and combo lists' rows on screen: they scroll)
-static int te_cmd_rows(void) { return g_settings.ncmd > 0 ? g_settings.ncmd : 1; }   // (none: one "no commands" row)
+static int te_cmd_rows(void) { return g_settings.ncmd_shown > 0 ? g_settings.ncmd_shown : 1; }   // (none: one "no commands" row)
 static int te_cpop_rows(void) { return te_cpop == 2 ? te_cmd_rows() : TE_CPOP_N; }
 static int te_cmd_top(void)   // the first command row shown (the selected one kept in view)
 {
@@ -3210,7 +3445,7 @@ static void te_pop_apply(int row)
 {
 	ReiTouchArea *a = rbx_touch_area(te_pop);
 	if (te_cpop == 2) {   // the command list: a command sets it (no commands: back to the key window)
-		if (row >= 0 && row < g_settings.ncmd && a) {
+		if (row >= 0 && row < g_settings.ncmd_shown && a) {
 			a->key = RBX_TKEY_CMD + g_settings.cmd[row].id;
 			rbx_touch_changed();
 			te_pop = -1;
@@ -3243,7 +3478,7 @@ static void te_pop_apply(int row)
 	if (row == TE_ROW_CMD) {   // the command list, at the button's command if it has one
 		te_cpop = 2;
 		te_cpop_sel = 0;
-		for (int i = 0; a && RBX_TKEY_IS_CMD(a->key) && i < g_settings.ncmd; i++)
+		for (int i = 0; a && RBX_TKEY_IS_CMD(a->key) && i < g_settings.ncmd_shown; i++)
 			if (g_settings.cmd[i].id == a->key - RBX_TKEY_CMD)
 				te_cpop_sel = i;
 		return;
@@ -3489,6 +3724,38 @@ static void back_out(void)
 		page_back();
 }
 
+// the game's own settings and its board's: saved or deleted (Settings' rows)
+static void cfg_action(int k)
+{
+	switch (k) {
+	case M_GAME_SAVE: // this game only (the global settings file is not written)
+		if (rbx_settings_save_game())
+			rbx_osd_show(T("Saved settings for %s"), s_set);
+		else
+			rbx_osd_show("Could not save game settings");
+		break;
+	case M_GAME_DEL:
+		if (rbx_settings_delete_game()) {
+			apply_video(); // (global values right away)
+			rbx_osd_show(T("Deleted settings for %s"), s_set);
+		} else
+			rbx_osd_show("Could not delete game settings");
+		break;
+	case M_BOARD_SAVE: // every game of the board without settings of its own (the global settings file is not written)
+		if (rbx_settings_save_board())
+			rbx_osd_show(T("Saved board settings for %s"), rbx_settings_board_name());
+		else
+			rbx_osd_show("Could not save board settings");
+		break;
+	case M_BOARD_DEL:
+		if (rbx_settings_delete_board()) {
+			apply_video(); // (global values right away)
+			rbx_osd_show(T("Deleted board settings for %s"), rbx_settings_board_name());
+		} else
+			rbx_osd_show("Could not delete board settings");
+		break;
+	}
+}
 static rbx_menu_result confirm(void)
 {
 	switch (s_page) {
@@ -3521,31 +3788,8 @@ static rbx_menu_result confirm(void)
 			else
 				rbx_osd_show(T("No cheats: put %s.xml in cheats/"), s_set);
 			break;
-		case M_GAME_SAVE: // this game only (the global settings file is not written)
-			if (rbx_settings_save_game())
-				rbx_osd_show(T("Saved settings for %s"), s_set);
-			else
-				rbx_osd_show("Could not save game settings");
-			break;
-		case M_GAME_DEL:
-			if (rbx_settings_delete_game()) {
-				apply_video(); // (global values right away)
-				rbx_osd_show(T("Deleted settings for %s"), s_set);
-			} else
-				rbx_osd_show("Could not delete game settings");
-			break;
-		case M_BOARD_SAVE: // every game of the board without settings of its own (the global settings file is not written)
-			if (rbx_settings_save_board())
-				rbx_osd_show(T("Saved board settings for %s"), rbx_settings_board_name());
-			else
-				rbx_osd_show("Could not save board settings");
-			break;
-		case M_BOARD_DEL:
-			if (rbx_settings_delete_board()) {
-				apply_video(); // (global values right away)
-				rbx_osd_show(T("Deleted board settings for %s"), rbx_settings_board_name());
-			} else
-				rbx_osd_show("Could not delete board settings");
+		case M_GAME_SAVE: case M_GAME_DEL: case M_BOARD_SAVE: case M_BOARD_DEL:
+			cfg_action(main_kind(s_sel));
 			break;
 		case M_ABOUT:
 			go_page(PAGE_ABOUT);
@@ -3672,12 +3916,15 @@ static rbx_menu_result confirm(void)
 		else change(+1);
 		break;
 	case PAGE_CMDS:
-		if (s_sel < g_settings.ncmd) {
+		if (s_sel < g_settings.ncmd_shown) {
 			s_cmd_i = s_sel;
 			go_page(PAGE_CMDEDIT);
-		} else if (s_sel == g_settings.ncmd)   // (New macro: its window)
+		} else if (s_sel == g_settings.ncmd_shown)   // (New macro: its window)
 			change(+1);
-		else
+		else if (s_sel <= g_settings.ncmd_shown + cmd_key_rows()) {   // (a player's macro keys)
+			s_kp = s_sel - g_settings.ncmd_shown - 1;
+			go_page(PAGE_CMDKEYS);
+		} else
 			page_back();
 		break;
 	case PAGE_CMDSTEPS: {   // Add step (its window at once: the pad or lists), Add wait, Back
@@ -3732,10 +3979,14 @@ static rbx_menu_result confirm(void)
 		break;
 	}
 	case PAGE_SETTINGS:
-		if (set_kind(s_sel) == SET_BACK) go_page(PAGE_MAIN);
+		if (set_kind(s_sel) == SET_GAMECFG) cfg_action(rbx_settings_has_game() ? M_GAME_DEL : M_GAME_SAVE);
+		else if (set_kind(s_sel) == SET_BOARDCFG) cfg_action(rbx_settings_has_board() ? M_BOARD_DEL : M_BOARD_SAVE);
+		else if (set_kind(s_sel) == SET_BACK) go_page(PAGE_MAIN);
 		else if (set_kind(s_sel) == SET_FOLDERS) go_page(PAGE_FOLDERS);
 		else if (set_kind(s_sel) == SET_BIOS) go_page(PAGE_BIOS);
+		else if (set_kind(s_sel) == SET_REFRESH) return RBX_MENU_REFRESH;
 		else if (set_kind(s_sel) == SET_THEME) go_page(PAGE_THEME);
+		else if (set_kind(s_sel) == SET_HOTKEYS) go_page(PAGE_HOTKEYS);
 		else change(+1);
 		break;
 	case PAGE_THEME:   // (Theme, Music volume, Title scrolling: their dropdowns, item_choices)
@@ -3759,11 +4010,25 @@ static rbx_menu_result confirm(void)
 			if (r >= 0)
 				s_sel = r;
 			if (s_sel >= page_items())
-				s_sel = page_items() - 1;
+				s_sel = page_items() > 0 ? page_items() - 1 : 0;
 		}
 		break;
 	case PAGE_BIOS:   // (the Neo Geo row: its dropdown, item_choices)
 		if (s_sel == BI_BACK) page_back();
+		break;
+	case PAGE_HOTKEYS:
+		if (s_sel < RBX_HK_COUNT) {   // (its keys: the next press)
+			s_hk_bind = s_sel + 1;
+			s_hk_ready = 0;
+			s_hk_mask = 0;
+			s_hk_t = rbx_time_us();
+		} else if (s_sel == HK_DEFAULTS) {
+			g_settings.hotkey[RBX_HK_MENU] = SCE_CTRL_SELECT | SCE_CTRL_START;
+			g_settings.hotkey[RBX_HK_SAVE] = SCE_CTRL_SELECT | SCE_CTRL_LTRIGGER;
+			g_settings.hotkey[RBX_HK_LOAD] = SCE_CTRL_SELECT | SCE_CTRL_RTRIGGER;
+			s_changed = 1;
+		} else
+			page_back();
 		break;
 	case PAGE_SOUND:
 		if (s_sel == SO_BACK) page_back();
@@ -4013,6 +4278,15 @@ static uint32_t menu_touch(int o_ok)
 		}
 		return 0;
 	}
+	if (x0 >= MENU_X && x0 < MENU_X + SIDE_W && y0 >= s_mt_py && y0 < s_mt_py + s_mt_h) {   // the side bar: a category
+		const int i = (y0 - s_side_y0) / SIDE_LH;
+		if (y0 >= s_side_y0 && i < s_side_n) {
+			if (s_side_cat[i] != page_cat(s_page))
+				cat_go(s_side_cat[i]);
+			s_side = 1;
+		}
+		return 0;
+	}
 	if (x0 < s_mt_px || x0 >= s_mt_px + PANEL_W || y0 < s_mt_py || y0 >= s_mt_py + s_mt_h)
 		return back; // (outside the panel: back, as the back button)
 	if (s_page == PAGE_ABOUT)
@@ -4023,6 +4297,11 @@ static uint32_t menu_touch(int o_ok)
 		const int top = s_mt_ty[i] - 7 - s_mt_lh / 2;
 		if (y0 >= top && y0 < top + s_mt_lh) {
 			s_mdrag = 0;
+			if (s_side) {   // (the side bar had the focus: the row tapped takes it)
+				s_side = 0;
+				s_sel = i;
+				return 0;
+			}
 			int a;
 			const int rk = (s_page == PAGE_PORT || s_page == PAGE_CONTROLS) && x0 >= s_mt_px + PANEL_W - ROW_BTN_TOUCH ?
 			               row_kind(i, &a) : -1;
@@ -4158,7 +4437,7 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 			s_kp = 0;
 		}
 		if (s_sel >= page_items())
-			s_sel = page_items() - 1;
+			s_sel = page_items() > 0 ? page_items() - 1 : 0;
 	}
 	rbx_menu_result r = RBX_MENU_STAY;
 	if (s_page == PAGE_TEDIT && !ps_closed) { // touch layout editor: touch and its own buttons
@@ -4191,6 +4470,63 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 			s_dirty = 1;
 			s_drawn_h = 0;
 		}
+		return RBX_MENU_STAY;
+	}
+	if (s_hk_bind) {   // a shortcut's keys: all let go first, then the keys pressed together, taken when let go
+		const uint32_t b = buttons & RBX_HK_KEYS;
+		int cancel = ps_closed, done = 0;
+		if (!s_hk_ready)
+			s_hk_ready = !b;
+		else if (b)
+			s_hk_mask |= b;
+		else if (s_hk_mask)
+			done = 1;
+		if (!s_hk_mask && rbx_time_us() - s_hk_t > BIND_US)
+			cancel = 1;
+		if (done) {
+			const int h = s_hk_bind - 1;
+			int clash = -1;
+			for (int j = 0; j < RBX_HK_COUNT; j++)
+				if (j != h && g_settings.hotkey[j] == s_hk_mask)
+					clash = j;
+			if (__builtin_popcount(s_hk_mask) > 2)
+				rbx_osd_show("One key, or two together");
+			else if (clash >= 0)
+				rbx_osd_show(T("Those keys are already: %s"), T(s_hk_name[clash]));
+			else {
+				g_settings.hotkey[h] = s_hk_mask;
+				s_changed = 1;
+			}
+			cancel = 1;
+		}
+		if (cancel)
+			s_hk_bind = 0;
+		s_dirty = 1;
+		s_prev_buttons = buttons;
+		return RBX_MENU_STAY;
+	}
+	if (s_side && !s_pop && !s_bind) {   // the side bar: up / down the categories, right or confirm into the page
+		const int so_ok = g_settings.menu_confirm == RBX_CONFIRM_CIRCLE;
+		const uint32_t sok = so_ok ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS, sback = so_ok ? SCE_CTRL_CROSS : SCE_CTRL_CIRCLE;
+		if (pressed & (SCE_CTRL_UP | SCE_CTRL_LTRIGGER))
+			cat_step(-1);
+		else if (pressed & (SCE_CTRL_DOWN | SCE_CTRL_RTRIGGER))
+			cat_step(+1);
+		else if ((pressed & sok) && s_list_mode && page_cat(s_page) == CAT_QUICK)
+			r = RBX_MENU_EXIT;   // (the list's Close the app row: at once)
+		else if (pressed & (SCE_CTRL_RIGHT | sok)) {
+			s_side = 0;
+			if (s_page == PAGE_ABOUT)
+				s_mtgt = 0;
+		} else if ((pressed & sback) && !ps_closed)
+			r = RBX_MENU_CLOSE;
+		pressed &= ~(REPEAT_KEYS | SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | sok | sback);
+		goto side_done;
+	}
+	if ((pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER)) && !s_pop && !s_bind && s_page != PAGE_ABOUT) {
+		cat_step(pressed & SCE_CTRL_LTRIGGER ? -1 : +1);   // (L / R: the categories, the page's focus kept)
+		pressed &= ~(SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER);
+		s_dirty = 1;
 		return RBX_MENU_STAY;
 	}
 	if (s_bind && s_page == PAGE_GENERAL) {
@@ -4254,11 +4590,12 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		if (!done && !s_gb_keys && rbx_time_us() - s_bind_t > BIND_US)
 			cancel = 1;
 		if (done && !cancel) {
-			// the system's own key pairs stay theirs (the options, quick save, quick load)
-			const uint32_t sel = 1u << RBX_KEY_SELECT;
-			if (s_gb_keys == (sel | 1u << RBX_KEY_START) || s_gb_keys == (sel | 1u << RBX_KEY_L) ||
-			    s_gb_keys == (sel | 1u << RBX_KEY_R))
-				rbx_osd_show("SELECT+START, SELECT+L and SELECT+R are the menu and quick save / load keys");
+			// the shortcut keys stay theirs (the menu, quick save, quick load)
+			int hk_clash = 0;
+			for (int h = 0; h < RBX_HK_COUNT; h++)
+				hk_clash |= g_settings.hotkey[h] && s_gb_keys == rbx_keys_of(g_settings.hotkey[h]);
+			if (hk_clash)
+				rbx_osd_show("Those keys are a shortcut (Settings > Shortcut keys)");
 			else {
 				g_settings.gen[g][gs].prof = s_gb_prof;
 				g_settings.gen[g][gs].keys = s_gb_keys;
@@ -4385,10 +4722,15 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_FOLDER_LIST && s_sel < fl_count() && !ps_closed) { // Square: removed
 			rbx_folder_remove(s_fd_kind, s_sel);
 			if (s_sel >= page_items())
-				s_sel = page_items() - 1;
+				s_sel = page_items() > 0 ? page_items() - 1 : 0;
 			s_changed = 1;
 			s_dirty = 1;
 			s_drawn_h = 0;   // (a row less: the panel shorter)
+			return RBX_MENU_STAY;
+		}
+		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_HOTKEYS && s_sel > RBX_HK_MENU && s_sel < RBX_HK_COUNT && !ps_closed) {
+			g_settings.hotkey[s_sel] = 0;   // (Square: none; the menu's keys always kept)
+			s_changed = 1;
 			return RBX_MENU_STAY;
 		}
 		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_CMDKEYS && s_sel < RBX_COMBO_SRC && !ps_closed) { // Square: none
@@ -4397,7 +4739,7 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 			s_dirty = 1;
 			return RBX_MENU_STAY;
 		}
-		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_CMDSTEPS && s_sel < page_items() - 3 && !ps_closed) { // Square: deleted
+		if ((pressed & SCE_CTRL_SQUARE) && s_page == PAGE_CMDSTEPS && s_sel < page_rows_all() - 3 && !ps_closed) { // Square: deleted
 			rbx_cmd_step st[RBX_CMD_STEPS];
 			const int n = steps_get(st);
 			memmove(st + s_sel, st + s_sel + 1, (size_t)(n - s_sel - 1) * sizeof(st[0]));
@@ -4498,6 +4840,15 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		s_sel = wrap(s_sel + 1, n);
 		s_reset_armed = 0;
 	}
+	if (top_page() && s_page != PAGE_TEDIT) {   // (a category's page: Left to the side bar, Right does nothing)
+		if (pressed & SCE_CTRL_LEFT) {
+			s_side = 1;
+			s_reset_armed = 0;
+			s_dirty = 1;
+			pressed &= ~SCE_CTRL_LEFT;
+		}
+		pressed &= ~SCE_CTRL_RIGHT;
+	}
 	if (pressed & SCE_CTRL_LEFT)
 		change(-1);
 	if (pressed & SCE_CTRL_RIGHT)
@@ -4509,10 +4860,11 @@ rbx_menu_result rbx_menu_update(uint32_t buttons)
 		r = confirm();
 	else if (pressed & back) {
 		if (s_page == PAGE_MAIN)
-			r = RBX_MENU_CLOSE;
+			s_side = 1;   // (Quick menu's page: back to the side bar; back there closes the menu)
 		else
 			back_out();
 	}
+side_done:
 	if (pressed & SCE_CTRL_START) {
 		r = RBX_MENU_CLOSE;
 		s_keep_place = (buttons & MENU_OPEN_COMBO) == MENU_OPEN_COMBO && !s_list_mode;
@@ -4561,10 +4913,10 @@ static void about_line(UiCanvas *c, int x, int y, const char *t)
 // the selected row: a soft bar with a shadow and a blinking outline (a steady one under the choice window)
 static void sel_bar(UiCanvas *c, int x, int by, int w, int h)
 {
-	rrect(c, x, by + 3, w, h, 6, theme()->shade);
-	rrect(c, x, by, w, h, 6, COL_HILITE);
+	rrect(c, x, by, w, h, 8, theme()->pill);   // (a pill of the accent, its mark at the left)
+	rrect(c, x + 6, by + 9, 3, h - 18, 1, COL_SEL);
 	if (s_pop || s_rec) // the choice window or the recording is over it
-		rrect_outline(c, x, by, w, h, 6, 2, COL_FOCUS_STILL);
+		rrect_outline(c, x, by, w, h, 8, 2, COL_FOCUS_STILL);
 	else
 		focus_at(c, x, by, w, h);
 }
@@ -4600,19 +4952,22 @@ static const char *fit_text(const char *s, float sc, int w, char *buf, int n)
 
 static void item(UiCanvas *c, int px, int ty, int i, int sel, const char *name, const char *value)
 {
-	const uint32_t col = (i == sel) ? COL_SEL : COL_TEXT;
 	if (i == sel)
 		sel_bar(c, px + 12, ty - 7 - (LINE_H - 6) / 2, PANEL_W - 40, LINE_H - 6); // bar centred on the text
 	char nb[160];
 	// (user 11-25: a long name, a cheat's, ran over its value: cut before the value's column)
 	ui_text(c, px + 40, ty, i == sel ? COL_TEXT : COL_ITEM, 1.0f,
 	        value ? fit_text(name, 1.0f, VALUE_X - 40 - 16, nb, sizeof(nb)) : name);
+	const uint32_t vcol = i == sel ? COL_SEL : COL_DIM;   // (values quieter than the names, the selected one in the accent)
 	if (value && value[0] == 1)   // two-state item as a toggle switch
 		toggle_switch(c, px + VALUE_X, ty - 7, value[2] == 'n');
 	else if (value) {
 		char buf[96], vb[96];   // (a long value, a cheat's option: cut at the panel's edge, the arrows kept)
-		snprintf(buf, sizeof(buf), "< %s >", fit_text(value, 1.0f, PANEL_W - 40 - VALUE_X - ui_text_width(1.0f, "<  >"), vb, sizeof(vb)));
-		ui_text(c, px + VALUE_X, ty, col, 1.0f, buf);
+		if (top_page())   // (a category's page: chosen with the confirm button, no Left / Right arrows)
+			snprintf(buf, sizeof(buf), "%s%s", RBX_NO_TR, fit_text(value, 1.0f, PANEL_W - 40 - VALUE_X, vb, sizeof(vb)));
+		else
+			snprintf(buf, sizeof(buf), "< %s >", fit_text(value, 1.0f, PANEL_W - 40 - VALUE_X - ui_text_width(1.0f, "<  >"), vb, sizeof(vb)));
+		ui_text(c, px + VALUE_X, ty, vcol, 1.0f, buf);
 	}
 }
 
@@ -4663,7 +5018,7 @@ static int draw_seq(UiCanvas *c, int x0, int ty, uint32_t col, const char *seq, 
 				o += snprintf(t + o, sizeof(t) - (size_t)o, "%s%s", o > 1 || arrow ? "+" : "", T(s_step_btn[k]));
 		char tk[32];   // (its ticks, as held: apart from the keys, dimmed)
 		const int to = snprintf(tk, sizeof(tk), RBX_NO_TR);
-		snprintf(tk + to, sizeof(tk) - (size_t)to, T("%d ticks"), st[i].hold ? st[i].hold : RBX_CMD_FRAMES_DEF);
+		snprintf(tk + to, sizeof(tk) - (size_t)to, T("%d frames"), st[i].hold ? st[i].hold : RBX_CMD_FRAMES_DEF);
 		const int kw = o > 1 ? ui_text_width(1.0f, t) + 5 : 0;
 		const int gap = i ? 18 : 0, sw = (arrow ? 22 : 0) + kw + ui_text_width(1.0f, tk);
 		if (x + gap + sw > x1) {
@@ -5196,7 +5551,7 @@ static int menu_anim(void) { return s_mscr != s_mtgt || (s_pop && (s_pop_pos != 
 // menu only its band is drawn again: the band as the paint left it before the text (kept here), the text moved over it
 // (painting and uploading the whole menu each frame took ~19 ms on the device)
 #define HELP_BAND_H 40
-static uint32_t s_help_bg[PANEL_W * HELP_BAND_H];
+static uint32_t s_help_bg[SCREEN_W * HELP_BAND_H];
 static int s_help_bx, s_help_by, s_help_bw, s_help_tw, s_help_off = -1;
 static uint32_t s_help_col;
 static const char *s_help_text;
@@ -5225,6 +5580,186 @@ static void help_draw(UiCanvas *c, int off)
 	ui_text_clip(c, s_help_bx - off, s_help_by + HELP_BAND_H - 16, s_help_col, 0.8f, s_help_text, s_help_bx, s_help_bx + s_help_bw);
 	s_help_off = off;
 }
+// a category's small picture, centred on (cx, cy)
+// a ring from r0 to r1, its edges smoothed (the hole left as it is: no colour put over it, so it works on the glass)
+static void ring(UiCanvas *c, float cx, float cy, float r0, float r1, uint32_t col)
+{
+	const unsigned a = col >> 24;
+	for (int y = (int)floorf(cy - r1 - 1); y <= (int)ceilf(cy + r1 + 1); y++)
+		for (int x = (int)floorf(cx - r1 - 1); x <= (int)ceilf(cx + r1 + 1); x++) {
+			const float dx = x + 0.5f - cx, dy = y + 0.5f - cy, d = sqrtf(dx * dx + dy * dy);
+			float k = (r1 - d + 0.5f), h = (d - r0 + 0.5f);
+			k = k < 0 ? 0 : k > 1 ? 1 : k;
+			h = h < 0 ? 0 : h > 1 ? 1 : h;
+			const unsigned cov = (unsigned)(k * h * 255.0f);
+			if (cov)
+				ui_rect(c, x, y, 1, 1, (col & 0x00FFFFFFu) | ((a * cov / 255) << 24));
+		}
+}
+static void cat_icon(UiCanvas *c, int cat, float cx, float cy, uint32_t col, uint32_t bg)
+{
+	(void)bg;
+	switch (cat) {
+	case CAT_QUICK:   // (play; the list: a power sign)
+		if (s_list_mode) {
+			for (int a = 0; a < 10; a++) {   // (an open ring, its gap at the top)
+				const float t0 = 0.95f + a * 0.4f, t1 = t0 + 0.4f;
+				ui_line(c, cx + 7 * sinf(t0), cy - 7 * cosf(t0), cx + 7 * sinf(t1), cy - 7 * cosf(t1), 2.2f, col);
+			}
+			ui_line(c, cx, cy - 9, cx, cy - 1, 2.4f, col);
+			break;
+		}
+		ui_line(c, cx - 4, cy - 7, cx - 4, cy + 7, 2.4f, col);
+		ui_line(c, cx - 4, cy - 7, cx + 7, cy, 2.4f, col);
+		ui_line(c, cx - 4, cy + 7, cx + 7, cy, 2.4f, col);
+		break;
+	case CAT_STATES:   // (a memory card)
+		rrect_outline(c, (int)cx - 7, (int)cy - 8, 14, 16, 2, 2, col);
+		ui_rect(c, (int)cx - 3, (int)cy - 8, 6, 5, col);
+		break;
+	case CAT_DISPLAY:   // (a screen on its stand)
+		rrect_outline(c, (int)cx - 9, (int)cy - 7, 18, 12, 2, 2, col);
+		ui_rect(c, (int)cx - 4, (int)cy + 7, 8, 2, col);
+		break;
+	case CAT_SOUND:   // (a speaker and a wave)
+		ui_rect(c, (int)cx - 8, (int)cy - 3, 4, 6, col);
+		ui_line(c, cx - 4, cy - 3, cx + 1, cy - 7, 2.0f, col);
+		ui_line(c, cx - 4, cy + 3, cx + 1, cy + 7, 2.0f, col);
+		ui_line(c, cx + 1, cy - 7, cx + 1, cy + 7, 2.0f, col);
+		ui_line(c, cx + 5, cy - 4, cx + 7, cy, 2.0f, col);
+		ui_line(c, cx + 7, cy, cx + 5, cy + 4, 2.0f, col);
+		break;
+	case CAT_CONTROLS:   // (a pad)
+		rrect_outline(c, (int)cx - 10, (int)cy - 6, 20, 12, 5, 2, col);
+		ui_rect(c, (int)cx - 7, (int)cy - 1, 6, 2, col);
+		ui_rect(c, (int)cx - 5, (int)cy - 3, 2, 6, col);
+		ui_circle(c, cx + 5, cy - 1, 1.6f, col);
+		ui_circle(c, cx + 3, cy + 2, 1.6f, col);
+		break;
+	case CAT_MACROS:   // (a bolt: keys in a row)
+		ui_line(c, cx + 3, cy - 8, cx - 4, cy + 1, 2.4f, col);
+		ui_line(c, cx - 4, cy + 1, cx + 4, cy - 1, 2.4f, col);
+		ui_line(c, cx + 4, cy - 1, cx - 3, cy + 8, 2.4f, col);
+		break;
+	case CAT_DIPS:   // (switches)
+		for (int k = 0; k < 3; k++) {
+			rrect_outline(c, (int)cx - 9 + k * 7, (int)cy - 7, 5, 14, 1, 1, col);
+			ui_rect(c, (int)cx - 8 + k * 7, (int)cy + (k == 1 ? -6 : 1), 3, 5, col);
+		}
+		break;
+	case CAT_CHEATS:
+		star(c, cx, cy, 9.0f, col);
+		break;
+	case CAT_SETTINGS:   // (a gear)
+		for (int k = 0; k < 8; k++) {
+			const float a = (float)k * 0.7854f;
+			ui_line(c, cx + cosf(a) * 5.0f, cy + sinf(a) * 5.0f, cx + cosf(a) * 9.0f, cy + sinf(a) * 9.0f, 2.6f, col);
+		}
+		ring(c, cx, cy, 2.6f, 6.5f, col);
+		break;
+	case CAT_CONTENT:   // (down into a tray)
+		ui_line(c, cx, cy - 8, cx, cy + 3, 2.4f, col);
+		ui_line(c, cx - 4, cy - 1, cx, cy + 3, 2.4f, col);
+		ui_line(c, cx + 4, cy - 1, cx, cy + 3, 2.4f, col);
+		ui_rect(c, (int)cx - 8, (int)cy + 6, 16, 2, col);
+		break;
+	default:   // (About: an i in a ring)
+		ring(c, cx, cy, 7.0f, 9.0f, col);
+		ui_rect(c, (int)cx - 1, (int)cy - 1, 2, 6, col);
+		ui_rect(c, (int)cx - 1, (int)cy - 5, 2, 2, col);
+		break;
+	}
+}
+// the side bar: the brand, then the categories; the page's own category marked (a bar while the side bar has the focus)
+// the side bar's category row i (its background first when drawn over a kept one)
+static void side_row(UiCanvas *c, int x, int by, int cat, int on, int clear)
+{
+	const uint32_t fill = glass_col();
+	uint32_t col = on ? COL_TEXT : COL_ITEM, bg = fill;
+	if (clear)
+		ui_set_rect(c, x + 8, by, SIDE_W - 10, SIDE_LH + 2, fill);   // (the glass again: set, not blended)
+	if (on && s_side) {
+		sel_bar(c, x + 10, by + 2, SIDE_W - 22, SIDE_LH - 4);
+		col = COL_TEXT;
+		bg = theme()->pill;
+	} else if (on) {   // (the page's category: a faint pill and its mark)
+		rrect(c, x + 10, by + 2, SIDE_W - 22, SIDE_LH - 4, 8, theme()->pill_dim);
+		rrect(c, x + 16, by + 11, 3, SIDE_LH - 22, 1, COL_SEL);
+		bg = theme()->pill_dim;
+	}
+	cat_icon(c, cat, (float)(x + 34), (float)(by + SIDE_LH / 2), on ? COL_SEL : COL_DIM, bg);
+	char nb[64];
+	ui_text(c, x + 54, by + SIDE_LH / 2 + 7, col, 1.0f, fit_text(CAT_NAME(cat), 1.0f, SIDE_W - 54 - 14, nb, sizeof(nb)));
+}
+// the side bar with no category marked (cur -1) or with its page's
+static void side_draw(UiCanvas *c, int x, int y, int h, int cur)
+{
+	ui_rect(c, x + SIDE_W - 1, y + 22, 1, h - 44, theme()->line);   // (on the window's glass: a hairline to the page)
+	int k[CAT_COUNT];
+	const int n = cat_list(k);
+	for (int i = 0; i < n; i++)
+		side_row(c, x, y + 16 + i * SIDE_LH, k[i], k[i] == cur, 0);
+}
+// the side bar (its names and icons ~5 ms). keep: the canvas still has it as last shown (only its marked row drawn
+// again when that changed); else copied from its unmarked picture (drawn and kept when there is none for it), its row
+// drawn over that
+static int s_side_kept;   // the last paint left the side bar in the canvas (no window over it)
+static void side_paint(UiCanvas *c, int x, int y, int h, int keep)
+{
+	enum { SW = SIDE_W + 8, R = WIN_R + 1, NK = 20 };
+	static uint32_t *plain;
+	static uint32_t kplain[NK];
+	static int shown_cur = -1, shown_side = -1;
+	uint32_t k[NK] = { 0 };
+	int cats[CAT_COUNT];
+	const int n = cat_list(cats), cur = page_cat(s_page);
+	s_side_y0 = y + 16;   // (for the touch)
+	s_side_n = n;
+	for (int i = 0; i < n; i++)
+		s_side_cat[i] = cats[i];
+	k[0] = (uint32_t)x | (uint32_t)y << 12 | (uint32_t)h << 20;
+	k[1] = (uint32_t)n;
+	for (int i = 0; i < n && i < 12; i++)
+		k[2 + i / 4] |= (uint32_t)cats[i] << (i % 4 * 8);
+	k[6] = glass_col(); k[7] = COL_TEXT; k[8] = COL_ITEM; k[9] = COL_SEL; k[10] = COL_DIM; k[11] = COL_PANEL; k[12] = COL_EDGE;
+	k[13] = (uint32_t)(uintptr_t)T("Quick menu");   // (the language: its strings)
+	snprintf((char *)&k[14], 16, "%s", g_settings.language);
+	if (!plain)
+		plain = (uint32_t *)malloc((size_t)SW * SCREEN_H * 4);
+	if (!plain || h > SCREEN_H || x < 0 || y < 0 || x + SW > ui_canvas_w(c) || y + h > ui_canvas_h(c)) {
+		side_draw(c, x, y, h, cur);
+		shown_cur = -1;
+		return;
+	}
+	const int same = memcmp(k, kplain, sizeof(k)) == 0;
+	if (keep && same && shown_cur >= 0) {
+		if (cur != shown_cur || s_side != shown_side)
+			for (int i = 0; i < n; i++)
+				if (cats[i] == shown_cur || cats[i] == cur)
+					side_row(c, x, y + 16 + i * SIDE_LH, cats[i], cats[i] == cur, 1);
+		shown_cur = cur;
+		shown_side = s_side;
+		return;
+	}
+	uint32_t *px = ui_pixels(c);
+	const int cw = ui_canvas_w(c);
+	if (!same) {
+		side_draw(c, x, y, h, -1);
+		for (int yy = 0; yy < h; yy++)
+			memcpy(plain + (size_t)yy * SW, px + (size_t)(y + yy) * cw + x, SW * 4);
+		memcpy(kplain, k, sizeof(k));
+	} else {   // (the window's rounded corners as just drawn, the rest copied)
+		for (int yy = 0; yy < h; yy++) {
+			const int e = yy < R || yy >= h - R ? R : 0;
+			memcpy(px + (size_t)(y + yy) * cw + x + e, plain + (size_t)yy * SW + e, (size_t)(SW - 2 * e) * 4);
+		}
+	}
+	for (int i = 0; i < n; i++)
+		if (cats[i] == cur)
+			side_row(c, x, y + 16 + i * SIDE_LH, cur, 1, 1);
+	shown_cur = cur;
+	shown_side = s_side;
+}
 static void tedit_paint(UiCanvas *c);
 #ifdef RBX_ENABLE_LOG
 static uint64_t s_mp[8];   // (log builds: menu_paint's parts)
@@ -5236,6 +5771,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 {
 	MP(0);
 	if (s_page == PAGE_TEDIT) {
+		s_side_kept = 0;
 		tedit_paint(c);
 		return;
 	}
@@ -5250,16 +5786,17 @@ static void menu_paint(UiCanvas *c, int overlay)
 	if (s_page == PAGE_MAIN && !s_list_mode)
 		for (int i = 1; i <= n && i <= M_COUNT; i++) {
 			const int k = i < n ? main_kind(i) : -1;
-			gap_at[i] = gap_at[i - 1] + ((k == M_STATES || k == M_DISPLAY || k == M_ABOUT) ? GROUP_GAP : 0);
+			gap_at[i] = gap_at[i - 1] + ((k == M_GAME_SAVE || k == M_GAME_DEL || k == M_SELECT_GAME) ? GROUP_GAP : 0);
 		}
 	// rows need not fit. The row area is at most the screen minus a margin; taller pages scroll smoothly (the selected
 	// row kept a row away from the edges), fading at a cut edge, with a scroll bar
 	const int lh = s_page == PAGE_ABOUT ? ABOUT_LH : LINE_H;
 	const int gmax = s_page == PAGE_MAIN && !s_list_mode && n > 0 ? gap_at[n - 1] : 0;
-	const int content = n * lh + gmax, maxv = SCREEN_H - 32 - TITLE_H - FOOT_H;
-	const int view = content < maxv ? content : maxv;
+	// (the panel a fixed size: the side bar's categories left of the page's rows)
+	const int content = n * lh + gmax, maxv = SCREEN_H - MENU_Y - TITLE_H - FOOT_H;
+	const int view = maxv;
 	const int h = TITLE_H + view + FOOT_H;
-	const int px = (SCREEN_W - PANEL_W) / 2, py = (SCREEN_H - h) / 2;
+	const int px = MENU_X + SIDE_W, py = MENU_Y;
 	{
 		static int last_page = -1, last_n = -1;
 		const float maxs = (float)(content - view);
@@ -5287,16 +5824,21 @@ static void menu_paint(UiCanvas *c, int overlay)
 			s_mscr = s_mtgt;
 	}
 	const int q0 = s_paint_x0, q1 = s_paint_y0, q2 = s_paint_x1, q3 = s_paint_y1; // what the last paint covered
-	s_paint_x0 = px - 8; // area this paint covers (panel and shadow; the choice window adds its own below)
-	s_paint_y0 = py - 8;
-	s_paint_x1 = px + PANEL_W + 14;
-	s_paint_y1 = py + h + 16;
+	// the side bar and the window's left part left as they are (not drawn nor sent again: ~10 ms) when the last paint
+	// was the same window with nothing over it. KX: the first column drawn then (the side bar's rounded right edge
+	// is 8 px into the page)
+	const int keep = !overlay && s_drawn_h == h && s_side_kept && q0 == 0 && q1 == 0 && q2 == SCREEN_W && q3 == SCREEN_H;
+	const int KX = MENU_X + SIDE_W + 8;
+	s_paint_x0 = 0; // area this paint covers (the whole screen; the choice window is inside it)
+	s_paint_y0 = 0;
+	s_paint_x1 = SCREEN_W;
+	s_paint_y1 = SCREEN_H;
 	if (overlay) { // over the game list: it is already dimmed there
 		s_drawn_h = 0;
 		if (s_under) {
 			// the last paint's area outside this window, from the kept list (the opaque window covers its inside;
 			// its rounded corners come back too)
-			const int ix0 = px + 8, iy0 = py + 8, ix1 = px + PANEL_W - 8, iy1 = py + h - 8;
+			const int ix0 = MENU_X + 8, iy0 = py + 8, ix1 = px + PANEL_W - 8, iy1 = py + h - 8;
 			if (q1 < iy0) ui_blit_rect(c, s_under, q0, q1, q2 - q0, iy0 - q1);
 			if (q3 > iy1) ui_blit_rect(c, s_under, q0, iy1, q2 - q0, q3 - iy1);
 			const int m0 = q1 > iy0 ? q1 : iy0, m1 = q3 < iy1 ? q3 : iy1;
@@ -5305,28 +5847,33 @@ static void menu_paint(UiCanvas *c, int overlay)
 				if (q2 > ix1) ui_blit_rect(c, s_under, ix1, m0, q2 - ix1, m1 - m0);
 			}
 		}
-	} else if (s_drawn_h == h) {
-		// if the panel size is unchanged, redraw only the panel (do not recompose and copy the whole dimmed screen every
-		// time), with the shadow and the choice window of the last paint: they are outside the panel
-		const int x0 = q0 < s_paint_x0 ? q0 : s_paint_x0, y0 = q1 < s_paint_y0 ? q1 : s_paint_y0;
-		const int x1 = q2 > s_paint_x1 ? q2 : s_paint_x1, y1 = q3 > s_paint_y1 ? q3 : s_paint_y1;
-		ui_fill(c, x0, y0, x1 - x0, y1 - y0, COL_BG);
-	} else {
-		ui_fill(c, 0, 0, SCREEN_W, SCREEN_H, COL_BG); // (set, not blended: a blend reads the whole screen, ~10 ms)
-		s_drawn_h = h;
-	}
+	} else
+		s_drawn_h = h;   // (the glass below is set over the whole screen: nothing to clear first)
 	MP(1);
-	window_box(c, px, py, PANEL_W, h, COL_EDGE, COL_PANEL); // rounded panel, outline and shadow
+	s_win_solid = overlay;
+	if (keep) {   // (the header and the side bar kept: the page's glass alone)
+		ui_clip_x(c, KX, SCREEN_W);
+		glass_box(c, MENU_X, py, SIDE_W + PANEL_W, h);
+		ui_clip_x(c, 0, SCREEN_W);
+	} else {
+		glass_box(c, 0, 0, SCREEN_W, SCREEN_H);
+		header_draw(c);
+	}
+	MP(6);
+	side_paint(c, MENU_X, py, h, keep);
 	MP(2);
 
 	const char *title = "OPTIONS";
-	snprintf(foot_buf, sizeof(foot_buf), T("Up/Down: select   Left/Right/%s: change   %s: back"), ok_name, back_name);
+	if (top_page())
+		snprintf(foot_buf, sizeof(foot_buf), T("Up/Down: select   %s: change   Left: categories   %s: back"), ok_name, back_name);
+	else
+		snprintf(foot_buf, sizeof(foot_buf), T("Up/Down: select   Left/Right/%s: change   %s: back"), ok_name, back_name);
 	const char *foot = foot_buf;
 	switch (s_page) {
 	case PAGE_DISPLAY:
 		title = "DISPLAY";
 		if (s_list_mode)
-			foot = "Left/Right: change   (global settings)";
+			foot = "These settings apply to every game";
 		break;
 	case PAGE_TURBO:
 		title = s_kp ? "2P TURBO" : "1P TURBO";
@@ -5394,7 +5941,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		break;
 	case PAGE_CHEATS:
 		title = "CHEATS";
-		foot = rbx_core_has_cheats() ? "Start stage applies when a new game starts" : "Left/Right: change   Cheat files: cheats/<set>.xml";
+		foot = rbx_core_has_cheats() ? "Start stage applies when a new game starts" : "Cheat files: cheats/<set>.xml";
 		break;
 	case PAGE_SETTINGS:
 		title = "SETTINGS";
@@ -5413,6 +5960,10 @@ static void menu_paint(UiCanvas *c, int overlay)
 	case PAGE_BIOS:
 		title = "BIOS";
 		break;
+	case PAGE_HOTKEYS:
+		title = "SHORTCUT KEYS";
+		foot = s_hk_bind ? "Press one key, or two together   (5 s: cancel)" : "The keys work in every game";
+		break;
 	case PAGE_CONTENT:
 		title = "CONTENT DOWNLOAD";
 		break;
@@ -5421,7 +5972,13 @@ static void menu_paint(UiCanvas *c, int overlay)
 		break;
 	case PAGE_STATES:
 		title = "SAVE / LOAD STATE";
-		foot = "Quick save: SELECT+L   Quick load: SELECT+R";
+		{
+			char ks[48], kl[48];
+			hk_text(g_settings.hotkey[RBX_HK_SAVE], ks, sizeof(ks));
+			hk_text(g_settings.hotkey[RBX_HK_LOAD], kl, sizeof(kl));
+			snprintf(foot_buf, sizeof(foot_buf), T("Quick save: %s   Quick load: %s"), ks, kl);
+			foot = foot_buf;
+		}
 		break;
 	case PAGE_ABOUT:
 		title = "ABOUT";
@@ -5435,7 +5992,10 @@ static void menu_paint(UiCanvas *c, int overlay)
 			foot = "This board's games use its settings (Delete board settings to undo)";
 		break;
 	}
-	if (s_bind && s_page == PAGE_GENERAL) {
+	if (s_side) {
+		snprintf(foot_buf, sizeof(foot_buf), T("Up/Down: category   Right/%s: open   %s: close"), ok_name, back_name);
+		foot = foot_buf;
+	} else if (s_bind && s_page == PAGE_GENERAL) {
 		snprintf(foot_buf, sizeof(foot_buf), T("Press a key, or two together, for %s   (D-pad or 5 s: cancel)"),
 			gen_of(s_sel) >= 0 ? T(rbx_general_name(gen_of(s_sel))) : "");
 		foot = foot_buf;
@@ -5456,13 +6016,16 @@ static void menu_paint(UiCanvas *c, int overlay)
 	{
 		// title: cut with "..." when it overflows the panel (long game titles)
 		char tbuf[128];
-		snprintf(tbuf, sizeof(tbuf), "%s", s_page == PAGE_MAIN && !s_list_mode ? s_title : title);
+		snprintf(tbuf, sizeof(tbuf), "%s", s_page == PAGE_MAIN && !s_list_mode ? T("Quick menu") : title);
 		int len = (int)strlen(tbuf);
 		while (len > 4 && ui_text_width(1.1f, tbuf) > PANEL_W - 48) {
 			len--;
 			memcpy(tbuf + len - 3, "...", 4);
 		}
 		ui_text(c, px + 24, py + 36, COL_TEXT, 1.1f, tbuf);
+		rrect(c, px + 24, py + 44, 28, 3, 1, COL_SEL);   // (an accent under the title's start)
+		ui_rect(c, px + 60, py + 45, PANEL_W - 84, 1, theme()->line);
+		ui_rect(c, px + 24, py + h - FOOT_H + 4, PANEL_W - 48, 1, theme()->line);   // (above the footer)
 	}
 
 	const int ra = py + TITLE_H, rb = ra + view, scr = (int)floorf(s_mscr + 0.5f);
@@ -5490,6 +6053,9 @@ static void menu_paint(UiCanvas *c, int overlay)
 	ui_clip_y(c, ra, rb);
 	s_focus_cy0 = ra;
 	s_focus_cy1 = rb;
+	const int sel_keep = s_sel;
+	if (s_side)
+		s_sel = -1;   // (the side bar has the focus: no row marked)
 	for (int i = 0; i < n; i++) {
 		const int g = s_page == PAGE_MAIN && !s_list_mode ? gap_at[i] : 0;
 		const int ty = ra + i * lh + g - scr + lh / 2 + 7;
@@ -5502,7 +6068,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				"Delete board settings", "About  >",
 				"Select game", "Exit", "Back", "Refresh ROM list", "Group games by", "Settings  >", "Content Download  >", "Sound  >", "Sort games", "Clones", "Take screenshot" };
 			const int k = main_kind(i);
-			const char *name = names[k];
+			const char *name = k == M_EXIT && s_list_mode ? "Close the app" : names[k];
 			char rbuf[64];
 			if (k == M_RESET && s_reset_armed) {
 				snprintf(rbuf, sizeof(rbuf), T("Reset game - press %s again"), o_ok ? "Circle" : "Cross");
@@ -5692,9 +6258,11 @@ static void menu_paint(UiCanvas *c, int overlay)
 			break;
 		}
 		case PAGE_CMDS:
-			if (i == g_settings.ncmd)
+			if (i == g_settings.ncmd_shown)
 				item(c, px, ty, i, s_sel, "+ New macro", NULL);
-			else if (i > g_settings.ncmd)
+			else if (i > g_settings.ncmd_shown && i <= g_settings.ncmd_shown + cmd_key_rows())
+				item(c, px, ty, i, s_sel, i == g_settings.ncmd_shown + 1 ? "1P macro keys  >" : "2P macro keys  >", NULL);
+			else if (i > g_settings.ncmd_shown)
 				item(c, px, ty, i, s_sel, "Back", NULL);
 			else {
 				char lb[RBX_CMD_NAME + 16];
@@ -5724,7 +6292,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 			}
 			ui_text_clip(c, vx, ty, vc, 1.0f, step_text(&st[i], sb, sizeof(sb)), vx, px + PANEL_W - 150);
 			const int to = snprintf(tb, sizeof(tb), RBX_NO_TR "< ");
-			snprintf(tb + to, sizeof(tb) - (size_t)to, T("%d ticks"), step_ticks(&st[i]));
+			snprintf(tb + to, sizeof(tb) - (size_t)to, T("%d frames"), step_ticks(&st[i]));
 			strncat(tb, " >", sizeof(tb) - strlen(tb) - 1);
 			ui_text(c, px + PANEL_W - 40 - ui_text_width(1.0f, tb), ty, vc, 1.0f, tb);
 			break;
@@ -5788,7 +6356,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 				const int o = rbx_core_dip_get(i);
 				item(c, px, ty, i, s_sel, rbx_core_dip_name(i), o < 0 ? "?" : rbx_core_dip_option_name(i, o));
 			} else
-				item(c, px, ty, i, s_sel, i == dip_test_row() ? "Test mode" : i == n - 2 ? "Restore defaults" : "Back", NULL);
+				item(c, px, ty, i, s_sel, i == dip_test_row() ? "Test mode" : i == dip_items() - 2 ? "Restore defaults" : "Back", NULL);
 			break;
 		case PAGE_CHEATS: {
 			int ci = 0;
@@ -5841,10 +6409,16 @@ static void menu_paint(UiCanvas *c, int overlay)
 		case PAGE_SETTINGS: {
 			const int li = rbx_lang_index(g_settings.language);
 			const int sk = set_kind(i);
-			if (sk == SET_LANG)
+			if (sk == SET_GAMECFG)
+				item(c, px, ty, i, s_sel, rbx_settings_has_game() ? "Delete game settings" : "Save game settings", NULL);
+			else if (sk == SET_BOARDCFG)
+				item(c, px, ty, i, s_sel, rbx_settings_has_board() ? "Delete board settings" : "Save board settings", NULL);
+			else if (sk == SET_LANG)
 				item(c, px, ty, i, s_sel, "Language", li >= 0 ? rbx_lang_at(li)->name : "English");
 			else if (sk == SET_THEME)
 				item(c, px, ty, i, s_sel, "Theme  >", NULL);
+			else if (sk == SET_HOTKEYS)
+				item(c, px, ty, i, s_sel, "Shortcut keys  >", NULL);
 			else if (sk == SET_GROUP)
 				item(c, px, ty, i, s_sel, "Group games by", s_group_name[g_settings.list_group]);
 			else if (sk == SET_SORT)
@@ -5859,6 +6433,8 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Folders  >", NULL);
 			else if (sk == SET_BIOS)
 				item(c, px, ty, i, s_sel, "BIOS  >", NULL);
+			else if (sk == SET_REFRESH)
+				item(c, px, ty, i, s_sel, "Refresh ROM list", NULL);
 			else
 				item(c, px, ty, i, s_sel, "Back", NULL);
 			break;
@@ -5872,6 +6448,17 @@ static void menu_paint(UiCanvas *c, int overlay)
 				item(c, px, ty, i, s_sel, "Theme", lv[cur]);
 				break;
 			}
+			case TH_COLOR:
+				if (!TH_OWN_PAL)
+					item(c, px, ty, i, s_sel, "Menu colors", s_thcolor_name[g_settings.theme_color + 1]);
+				else {   // (the theme's own palette: greyed)
+					char vb[48];
+					snprintf(vb, sizeof(vb), "< %s >", T("Theme"));
+					item(c, px, ty, i, s_sel, "", NULL);
+					ui_text(c, px + 40, ty, COL_DIM, 1.0f, T("Menu colors"));
+					ui_text(c, px + VALUE_X, ty, COL_DIM, 1.0f, vb);
+				}
+				break;
 			case TH_MUSIC: item(c, px, ty, i, s_sel, "Theme music", g_settings.theme_music ? VAL_ON : VAL_OFF); break;
 			case TH_MVOL: {
 				char v[16];
@@ -5893,6 +6480,17 @@ static void menu_paint(UiCanvas *c, int overlay)
 			case TH_STORE: item(c, px, ty, i, s_sel, "Theme Store  >", NULL); break;
 			default: item(c, px, ty, i, s_sel, "Back", NULL); break;
 			}
+			break;
+		case PAGE_HOTKEYS:
+			if (i < RBX_HK_COUNT) {
+				char kb[48];
+				if (s_hk_bind == i + 1)
+					snprintf(kb, sizeof(kb), "%s", T("Press the keys"));
+				else
+					hk_text(g_settings.hotkey[i], kb, sizeof(kb));
+				item(c, px, ty, i, s_sel, s_hk_name[i], kb);
+			} else
+				item(c, px, ty, i, s_sel, i == HK_DEFAULTS ? "Restore defaults" : "Back", NULL);
 			break;
 		case PAGE_BIOS:
 			if (i == BI_NEOGEO)   // (a value row as the others: its dropdown on the button)
@@ -5978,16 +6576,17 @@ static void menu_paint(UiCanvas *c, int overlay)
 		for (int k = 0; k < FADE; k++) {
 			const unsigned al = (unsigned)(0xE0 - k * 0xE0 / FADE);
 			if (scr > 0)
-				ui_rect(c, px + 2, ra + k, PANEL_W - 22, 1, UI_RGBA(theme()->panel_rgb[0], theme()->panel_rgb[1], theme()->panel_rgb[2], al));
+				ui_rect(c, px + 2, ra + k, PANEL_W - 22, 1, UI_RGBA(theme()->glass_rgb[0], theme()->glass_rgb[1], theme()->glass_rgb[2], al));
 			if (scr < content - view)
-				ui_rect(c, px + 2, rb - 1 - k, PANEL_W - 22, 1, UI_RGBA(theme()->panel_rgb[0], theme()->panel_rgb[1], theme()->panel_rgb[2], al));
+				ui_rect(c, px + 2, rb - 1 - k, PANEL_W - 22, 1, UI_RGBA(theme()->glass_rgb[0], theme()->glass_rgb[1], theme()->glass_rgb[2], al));
 		}
 	}
+	s_sel = sel_keep;
 	MP(4);
 	ui_clip_y(c, 0, SCREEN_H);
 	s_focus_cy0 = 0;
 	s_focus_cy1 = SCREEN_H;
-	if (s_page != PAGE_ABOUT) { // scroll bar (display only)
+	if (s_page != PAGE_ABOUT && content > view) { // scroll bar (display only; none when the rows fit)
 		const int tx = px + PANEL_W - 16, t0 = ra + 4, th = view - 8;
 		int bh = content > 0 ? th * view / content : th, by = content > 0 ? t0 + (int)(th * s_mscr / content) : t0;
 		if (bh < 16) bh = 16;
@@ -5999,7 +6598,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 		// the footer: the selected row's help (it scrolls left when longer than the line: 1 s,
 		// then 60 px/s to its end, 1 s, from the start), else the page's own line
 		int act;
-		const char *help = s_bind || s_pop || s_rec || s_vc_ask || s_page == PAGE_ABOUT ? NULL : CTRL_PAGE ?
+		const char *help = s_side || s_bind || s_pop || s_rec || s_vc_ask || s_page == PAGE_ABOUT ? NULL : CTRL_PAGE ?
 			row_help(row_kind(s_sel, &act)) : page_row_help();
 		s_help_scroll = 0;
 		if (help) {
@@ -6025,6 +6624,7 @@ static void menu_paint(UiCanvas *c, int overlay)
 			text_keys(c, px + 24, py + h - 18, s_page == PAGE_DIPS ? COL_WARN : COL_DIM, foot);
 	}
 	MP(5);
+	s_side_kept = !overlay && !s_vc_ask && !s_pop && !s_rec;   // (the windows below cover it)
 	if (s_vc_ask) { // the engine's restart? (over the panel)
 		s_focus_want = 0; // (the row's blinking outline is a layer above the canvas: off while the window is up)
 		const int ww = 560, wh = 170, wx = (SCREEN_W - ww) / 2, wy = (SCREEN_H - wh) / 2;
@@ -6341,7 +6941,7 @@ static void tedit_paint(UiCanvas *c)
 				rrect(c, wx + 12, by, ww - 24, TE_CPOP_RH - 4, 6, COL_HILITE);
 				rrect_outline(c, wx + 12, by, ww - 24, TE_CPOP_RH - 4, 6, 2, COL_FOCUS_STILL);
 			}
-			if (!g_settings.ncmd) {
+			if (!g_settings.ncmd_shown) {
 				ui_text(c, wx + 44, ty, COL_DIM, 1.0f, "No macros: make them in Controls > Macro input");
 				continue;
 			}
@@ -6491,9 +7091,9 @@ void rbx_menu_draw(void)
 #ifdef RBX_ENABLE_LOG
 	const uint64_t e1 = rbx_time_us();
 	if (e1 - s_mp[0] > 20000)
-		RBX_LOG("menu paint page %d: bg %llu box %llu title %llu rows %llu foot %llu rest %llu commit %llu us", s_page,
+		RBX_LOG("menu paint page %d: bg %llu box %llu (side %llu) title %llu rows %llu foot %llu rest %llu commit %llu us", s_page,
 			(unsigned long long)(s_mp[1] - s_mp[0]), (unsigned long long)(s_mp[2] - s_mp[1]),
-			(unsigned long long)(s_mp[3] - s_mp[2]), (unsigned long long)(s_mp[4] - s_mp[3]),
+			(unsigned long long)(s_mp[2] - s_mp[6]), (unsigned long long)(s_mp[3] - s_mp[2]), (unsigned long long)(s_mp[4] - s_mp[3]),
 			(unsigned long long)(s_mp[5] - s_mp[4]), (unsigned long long)(e0 - s_mp[5]), (unsigned long long)(e1 - e0));
 #endif
 }
@@ -6547,7 +7147,31 @@ void rbx_menu_hide(void)
 	if (s_cv)
 		ui_hide(s_cv);
 	s_dirty = 1;
-	s_drawn_h = 0;
+	// (s_drawn_h kept: the panel stays in the canvas while the game runs, so the next open draws only what changed.
+	// The canvas's other users, the list, the loading screen and the update window, set it to 0)
+}
+
+// a game started: the menu drawn once, not shown, so its first open is as quick as a move in it (the side bar's copy,
+// the rows' letters and the panel made now, ~150 ms at the start of a game instead of at the open)
+void rbx_menu_prepare(void)
+{
+	ensure_canvases();
+	if (!s_cv)
+		return;
+	const int page = s_page, sel = s_sel, side = s_side;
+	s_page = PAGE_MAIN;
+	s_sel = 0;
+	s_side = 0;
+	focus_begin();
+	menu_paint(s_cv, 0);
+	ui_commit(s_cv);
+	ui_hide(s_cv);
+	s_focus_want = 0;
+	focus_off();   // (the row's blinking outline is a layer of its own: hidden too)
+	s_page = page;
+	s_sel = sel;
+	s_side = side;
+	s_dirty = 1;
 }
 
 // ---- loading screen: the app's background art, the game name, the stage with its percentage, a spinner and a moving
@@ -6645,6 +7269,7 @@ static void loading_bg(UiCanvas *c)
 void rbx_loading_prepare(void)
 {
 	ensure_canvases();
+	s_drawn_h = 0;
 	loading_bg(s_cv);
 }
 
@@ -6656,6 +7281,8 @@ void rbx_loading_title(const char *title)
 
 static volatile int s_loading_target; // set by any thread
 static int s_loading_shown;           // drawn value, eases toward the target
+static const char *s_loading_stage;   // (ST-V's "Preparing shaders" while its GPU renderer starts)
+void rbx_loading_stage(const char *text) { s_loading_stage = text; }
 void rbx_loading_set(int permille)
 {
 	if (permille < 0) permille = 0;
@@ -6763,7 +7390,7 @@ void rbx_loading_frame(void)
 	// the stage with its percentage, the loading icon after it (26 px apart, the two placed as one group) unless the theme
 	// puts the icon elsewhere
 	char stage[96];
-	const char *stg = permille < 950 ? T(l->txt_load) : T(l->txt_start);
+	const char *stg = s_loading_stage ? T(s_loading_stage) : permille < 950 ? T(l->txt_load) : T(l->txt_start);
 	if (l->percent)
 		snprintf(stage, sizeof(stage), "%s   %d%%", stg, permille / 10);
 	else
@@ -6826,6 +7453,7 @@ void rbx_loading_done(void)
 	s_loading_draws = 0;
 	s_load_base_ok = 0;
 	s_loading_shown = s_loading_target = 0;
+	s_loading_stage = NULL;
 	if (s_cv)
 		ui_hide(s_cv);
 }
@@ -7009,17 +7637,62 @@ static const rbx_list_entry *s_gl_e[RBX_GAMES_MAX];
 static const char *gl_e_rom(int i) { return s_gl_e[i] ? s_gl_e[i]->rom : ""; }
 static const char *gl_title(int i) { return s_gl_e[i] && s_gl_e[i]->title ? s_gl_e[i]->title : rbx_core_game_title(s_found[i].game); }
 // the tab of a game: a board system ("Taito B System") has its own tab, the single-game boards share one
-// the list's search (triangle): ROM name or title containing the text, any case; its games in one tab of their own
+// the list's search (triangle): every word of the text in the ROM name or the title (any order, any case, symbols and
+// spaces ignored); its games in one tab of their own
 static char s_search[32];
 static char s_search_tab[48];
 
-static int contains_nocase(const char *h, const char *n)
+// text folded for the search: lower case letters and digits only (spaces, '-', ':', '&', '.' ... dropped), bytes of
+// other scripts (UTF-8) kept; "Sando-R" and "sando r" both fold to "sandor"
+static int search_fold(const char *s, char *out, int cap)
 {
-	const size_t ln = strlen(n);
-	for (; *h; h++)
-		if (!strncasecmp(h, n, ln))
-			return 1;
-	return 0;
+	int n = 0;
+	for (; *s && n < cap - 1; s++) {
+		const unsigned char c = (unsigned char)*s;
+		if (c >= 'A' && c <= 'Z')
+			out[n++] = (char)(c + 32);
+		else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80)
+			out[n++] = (char)c;
+	}
+	out[n] = 0;
+	return n;
+}
+// the search's words (split at spaces), folded; set when the text changes
+static char s_search_w[8][32];
+static int s_search_nw;
+static char s_search_was[32];
+static void search_words(void)
+{
+	if (!strcmp(s_search_was, s_search))
+		return;
+	snprintf(s_search_was, sizeof(s_search_was), "%s", s_search);
+	s_search_nw = 0;
+	const char *p = s_search;
+	while (*p && s_search_nw < 8) {
+		while (*p == ' ')
+			p++;
+		char w[32];
+		int k = 0;
+		while (*p && *p != ' ' && k < (int)sizeof(w) - 1)
+			w[k++] = *p++;
+		w[k] = 0;
+		if (search_fold(w, s_search_w[s_search_nw], sizeof(s_search_w[0])) > 0)
+			s_search_nw++;
+	}
+}
+// every word of the search in the ROM name or the title (any order, any case, symbols and spaces ignored)
+static int search_text_match(const char *set, const char *title)
+{
+	search_words();
+	if (!s_search_nw)
+		return 1;
+	char a[48], b[192];
+	search_fold(set ? set : "", a, sizeof(a));
+	search_fold(title ? title : "", b, sizeof(b));
+	for (int k = 0; k < s_search_nw; k++)
+		if (!strstr(a, s_search_w[k]) && !strstr(b, s_search_w[k]))
+			return 0;
+	return 1;
 }
 
 static int gl_search_match(int i);
@@ -7368,7 +8041,7 @@ static int gl_tab_cmp(const char *na, const char *nb)
 }
 static int gl_search_match(int i)
 {
-	return contains_nocase(gl_set(i), s_search) || contains_nocase(gl_title(i), s_search);
+	return search_text_match(gl_set(i), gl_title(i));
 }
 
 // The list (as RetroArch's): the makers as tabs (L/R), their systems in the left column, the system's games on the
@@ -8537,6 +9210,7 @@ static void upd_draw(UiCanvas *c, int o_ok)
 static void upd_progress(const char *stage, int pct) // (called while the update downloads)
 {
 	UiCanvas *c = s_cv;
+	s_drawn_h = 0;
 	const int mw = 760, mh = 140, mx = (SCREEN_W - mw) / 2, my = (SCREEN_H - mh) / 2;
 	// the screen under the window is kept and put back first (the window's shadow would get darker with every redraw)
 	static uint32_t *under;
@@ -9381,10 +10055,32 @@ static void rc_start(const char *const *dirs, int ndirs)
 	}
 }
 
+#ifdef RBX_ENABLE_LOG
+// (testing: RBX_DATA_DIR "autolist" = the game under the cursor (the last one played) started from the list after 15 s
+// there, as a user starts it: the list's threads and pictures before the game, measured with "autoload")
+static int al_list_go(void)
+{
+	static int on = -1;
+	static uint64_t t0;
+	if (on < 0) {
+		SceIoStat st;
+		on = sceIoGetstat(RBX_DATA_DIR "autolist", &st) >= 0;
+		t0 = rbx_time_us();
+	}
+	if (!on || rbx_time_us() - t0 < 15000000)
+		return 0;
+	on = 0;
+	RBX_LOG("autolist: the game under the cursor started");
+	return 1;
+}
+#else
+#define al_list_go() 0
+#endif
 const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const char *rom_dir, const char *notice)
 {
 	ensure_canvases();
 	UiCanvas *c = s_cv;
+	s_drawn_h = 0;   // (the in-game menu's panel left in the canvas is drawn over: drawn in full next time)
 	int want = -1;
 	// the ROM folders are read at the first list only (~0.3 s for 700 zips on the device: the app stopped that long on
 	// each Select game). ROMs copied later: Refresh ROM list
@@ -9654,6 +10350,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 		}
 #endif
 		SceCtrlData pad;
+		re_pad_set_latch(1);   // (a short press during a slow list frame still counts)
 		re_pad_poll();
 		re_pad_read_all(&pad);
 		uint32_t b = pad.buttons | rbx_testpad_step(); // (log builds: the test input script)
@@ -10297,7 +10994,7 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 				s_changed = 0;
 				s_prev_buttons = b; // (so the START press does not act inside options)
 				dirty = 1;   // (drawn now: without it the options showed at the next input, a stick moved)
-			} else if ((n && s_gl_col == 1 && (pressed & ok)) || pick_go >= 0) {
+			} else if ((n && ((s_gl_col == 1 && (pressed & ok)) || al_list_go())) || pick_go >= 0) {
 				const int picked = pick_go >= 0, g = picked ? pick_go : idx[sel];
 				pick_go = -1;
 				if (!picked && g_settings.list_clones && g_settings.clone_pick && cpk_build(g) > 0) {
@@ -11019,7 +11716,8 @@ const rbx_game_found *rbx_game_select(const char *const *dirs, int ndirs, const 
 			if (drawn || sync_left > 0) {
 				ui_commit(c);
 				sync_left = full ? 2 : sync_left > 0 ? sync_left - 1 : 0;
-			}
+			} else
+				rbx_lang_warm(3000);   // (a still list: the menus' letters made now, not when a menu first shows them)
 		}
 		rbx_osd_tick(); // (notices from the options, such as a key used twice, time out here too)
 #ifdef RBX_ENABLE_LOG

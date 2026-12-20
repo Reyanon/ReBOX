@@ -1,4 +1,4 @@
-/*  The Sega module (rbx_module.h): Sega's boards (System 1 / 2, System 16A / 16B / 18, Out Run, Hang-On, X / Y-Board, System 24, System 32, System C / C2, Mega Drive bootlegs, System E, VIC Dual, Zaxxon, Z80-3D, G80 vector / raster, the small boards of the Misc tab), their drivers and game tables, and the game list's tab.
+/*  The Sega module (rbx_module.h): Sega's boards (System 1 / 2, System 16A / 16B / 18, Out Run, Hang-On, X / Y-Board, System 24, System 32, System C / C2, ST-V, Mega Drive bootlegs, System E, VIC Dual, Zaxxon, Z80-3D, G80 vector / raster, the small boards of the Misc tab), their drivers and game tables, and the game list's tab.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../rbx_module.h"
@@ -16,6 +16,7 @@
 #include "gen/segas32.inc"
 #include "gen/system1.inc"
 #include "gen/segac2.inc"
+#include "gen/stv.inc"
 #include "gen/mdboot.inc"
 #include "gen/ybox.inc"
 #include "gen/megatech.inc"
@@ -45,6 +46,7 @@ extern const rbx_driver rbx_drv_segas24;
 extern const rbx_driver rbx_drv_segas32;
 extern const rbx_driver rbx_drv_system1;
 extern const rbx_driver rbx_drv_segac2;
+extern const rbx_driver rbx_drv_stv;
 extern const rbx_driver rbx_drv_mdboot;
 extern const rbx_driver rbx_drv_segae;
 extern const rbx_driver rbx_drv_vicdual;
@@ -72,6 +74,7 @@ static const rbx_board_tab s_boards[] = {
 	{ segas32_games, SEGAS32_GAME_COUNT, &rbx_drv_segas32 },
 	{ system1_games, SYSTEM1_GAME_COUNT, &rbx_drv_system1 },
 	{ segac2_games, SEGAC2_GAME_COUNT, &rbx_drv_segac2 },
+	{ stv_games, STV_GAME_COUNT, &rbx_drv_stv },
 	{ mdboot_games, MDBOOT_GAME_COUNT, &rbx_drv_mdboot },
 	{ ybox_games, YBOX_GAME_COUNT, &rbx_drv_mdboot },
 	{ megatech_games, MEGATECH_GAME_COUNT, &rbx_drv_mdboot },
@@ -91,7 +94,7 @@ static const rbx_board_tab s_boards[] = {
 	{ turbo_games, TURBO_GAME_COUNT, &rbx_drv_turbo },
 };
 
-static const char *const s_groups[] = { "System 16", "X-Board", "Y-Board", "System 24", "System 32", "Out Run", "System 1", "System C", "Mega Drive", "System E", "VIC Dual", "Zaxxon", "G80", "Misc" };
+static const char *const s_groups[] = { "System 16", "X-Board", "Y-Board", "System 24", "System 32", "Out Run", "System 1", "System C", "Mega Drive", "System E", "VIC Dual", "Zaxxon", "G80", "Misc", "ST-V" };
 
 static int group(const rbx_game *g)
 {
@@ -110,7 +113,8 @@ static int group(const rbx_game *g)
 	       || strcmp(g->board, "Sega Super Locomotive") == 0
 	       || strcmp(g->board, "Sega Angel Kids") == 0
 	       || strcmp(g->board, "Sega Z80-3D") == 0
-	       || strcmp(g->board, "Deniam 16") == 0 ? 13 : 0;
+	       || strcmp(g->board, "Deniam 16") == 0 ? 13
+	     : strcmp(g->board, "Sega ST-V") == 0 ? 14 : 0;
 }
 
 static int board_order(const char *board)

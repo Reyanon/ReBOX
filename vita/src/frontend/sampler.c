@@ -119,6 +119,9 @@ void rbx_sampler_frame(unsigned emu_us)
 	s_femu = emu_us;
 	s_fgen++;
 }
+// (profpc: the frame's own JIT samples by PC too, the top 4 on its profslow line)
+static uint32_t s_fpc[256];
+static unsigned s_fpcn;
 static void frame_report(const unsigned *n, unsigned total, unsigned emu_us)
 {
 	char line[480];
@@ -128,6 +131,26 @@ static void frame_report(const unsigned *n, unsigned total, unsigned emu_us)
 			const char *nm = i < RBX_PROF_IDS ? rbx_prof_get_name((unsigned)i) : "?";
 			len += snprintf(line + len, sizeof(line) - len, " %s %u", nm[0] ? nm : "?", n[i]);
 		}
+	for (int k = 0; k < 4 && s_fpcn && len < (int)sizeof(line) - 24; k++) {
+		unsigned best = 0, bn = 0;
+		for (unsigned i = 0; i < s_fpcn; i++) {
+			if (s_fpc[i] == 0xFFFFFFFFu)
+				continue;
+			unsigned c = 0;
+			for (unsigned j = i; j < s_fpcn; j++)
+				c += s_fpc[j] == s_fpc[i];
+			if (c > bn) {
+				bn = c;
+				best = s_fpc[i];
+			}
+		}
+		if (!bn)
+			break;
+		len += snprintf(line + len, sizeof(line) - len, "%s %08x %u", k ? "" : " | pc", (unsigned)best, bn);
+		for (unsigned i = 0; i < s_fpcn; i++)
+			if (s_fpc[i] == best)
+				s_fpc[i] = 0xFFFFFFFFu;
+	}
 	RBX_LOG("%s", line);
 }
 
@@ -151,6 +174,7 @@ static int sampler_thread(SceSize args, void *argp)
 				frame_report(fn, ftotal, s_femu);
 			memset(fn, 0, sizeof(fn));
 			ftotal = 0;
+			s_fpcn = 0;
 		}
 		fn[a < RBX_PROF_IDS ? a : RBX_PROF_IDS]++;
 		ftotal++;
@@ -158,11 +182,17 @@ static int sampler_thread(SceSize args, void *argp)
 			if (s_jit_id == -2) {
 				s_jit_id = -1;
 				for (unsigned i = 0; i < RBX_PROF_IDS; i++)
-					if (!strcmp(rbx_prof_get_name(i), "sh3 jit") || !strcmp(rbx_prof_get_name(i), "a7 jit"))
+					if (!strcmp(rbx_prof_get_name(i), "sh3 jit") || !strcmp(rbx_prof_get_name(i), "a7 jit") ||
+					    !strcmp(rbx_prof_get_name(i), "msh2"))   // (ST-V's master SH-2)
 						s_jit_id = (int)i;
 			}
-			if ((int)a == s_jit_id)
-				pc_count(rbx_prof_pc);
+			if ((int)a == s_jit_id) {
+				const uint32_t pc = *rbx_prof_pc_src;
+				pc_count(pc);
+				if (s_fpcn < 256)
+					s_fpc[s_fpcn++] = pc;
+			} else if (!strcmp(rbx_prof_get_name(a < RBX_PROF_IDS ? a : 0), "ssh2"))   // (the slave SH-2's: PC + 1)
+				pc_count(*rbx_prof_pc_src | 1);
 		}
 		total++;
 		if ((total & 255) == 0) {   // (the clock read here, on this thread, every 64 ms or so)

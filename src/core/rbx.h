@@ -255,6 +255,7 @@ void rbx_gun_log(const char *what, int player, int axis, int v);
 int rbx_throttle(void);
 // raw control bits of a player (RBX_IN_* of rbx_core.h), for digital fallbacks of analog controls (steering, pedals)
 uint32_t rbx_player_input(int player);
+uint32_t rbx_stick_input(int player);   // the same, opposite directions held together left out (as MAME)
 // raw controls of a player (1-4) as RBX_IN_* bits of rbx_core.h (pedals and other inputs the ioport model lacks);
 // rbx_input is the same (analog-only boards steer with the d-pad without a device)
 uint32_t rbx_input_bits(int player);

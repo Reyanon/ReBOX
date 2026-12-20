@@ -59,6 +59,7 @@ typedef struct {
 	int alpha_noinvert;   // (the K054338's alpha not inverted: martchmp)
 	int mixmode;          // GX_MIXMODE_*
 	int pal_bgr;          // (the palette xBGR_888: bishi)
+	int pal_bgrx;         // (the palette BGRx_888, red in bits 8-15: piratesh)
 	// ---- the pre-GX boards (GX_MIXMODE_PRE: MAME's bitmap_ind16 with the screen's priority bitmap, the K053247's
 	// sprites by pdrawgfx; the board draws its frame with the gx_pre_* calls from its pre_draw) ----
 	int pal555;           // (the palette xBGR_555 words)
@@ -78,6 +79,9 @@ typedef struct {
 	int pre_shadow_red;         // (surpratk's palette_w: the shadow pens with only red at 0.6)
 	int pre_k245_prishadow;     // (K053244 set_priority_shadows(true))
 	int pre_tile_mirror;        // (the layers drawn with K056832_DRAW_FLAG_MIRROR: lethal)
+	// (two screens drawn alternately into their own ind16 frames, side by side in the output: xmen6p. pre_dual_w: each
+	// screen's width in the output, pre_dual_x: the frame's column each starts at; 0 = one screen)
+	int pre_dual_w, pre_dual_x[2];
 	k053250_t *k53250;    // (the sub layer 1 a K053250: metamrph; NULL none)
 	// (the sub layer 1 a K053936 ROZ (K053936GP_0_zoom_draw) the board draws into the RGB frame: dadandrn, gaiapols;
 	// frame: the visible area (VIS_W wide from VIS_X0, VIS_Y0), colorbase: the K055555's SUB1 palette index)
@@ -107,6 +111,9 @@ void gx_pre_fill_pen(int pen);
 void gx_pre_tilemap_opaque(int layer, int priority);   // (TILEMAP_DRAW_OPAQUE)
 // the ind16 frame (the visible area, its width a line) and the priority bitmap: a board's own layers (dbz's ROZ)
 uint16_t *gx_pre_frame16(void);
+// (gx.pre_dual_w: the screen the frame's drawing goes to, from pre_draw; the output is made before pre_draw, as MAME
+// shows at vblank the bitmaps drawn at the vblank before)
+void gx_pre_dual_side(int side);
 void gx_pre_call(void (*fn)(int arg, int y0, int y1), int arg);   // (a board's own layer over rows y0..y1 of the frame)
 uint8_t *gx_pre_pri(void);   // (the ind16 frame filled with a pen: asterix's 0)
 void gx_pre_tilemap(int layer, int priority);

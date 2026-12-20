@@ -337,6 +337,7 @@ struct UiCanvas {
 	Rect hist[NBUF];   // area per commit (to know what changed since texture i last got data)
 	int full[NBUF];    // whole texture not yet in sync
 	int cy0, cy1;      // drawing rows limit (ui_clip_y; rect, line, circle, text)
+	int cx0, cx1;      // drawing columns limit (ui_clip_x; rects only)
 };
 
 static void dirty_add(UiCanvas *c, int x0, int y0, int x1, int y1);
@@ -435,6 +436,8 @@ UiCanvas *ui_canvas(int slot, int x, int y, int w, int h)
 	c->px = (uint32_t *)calloc((size_t)w * h, 4);
 	c->cy0 = 0;
 	c->cy1 = h;
+	c->cx0 = 0;
+	c->cx1 = w;
 	for (int i = 0; i < NBUF; i++) {
 		c->tex[i] = rbx_video_tex(w, h);
 		c->full[i] = 1;
@@ -445,11 +448,19 @@ UiCanvas *ui_canvas(int slot, int x, int y, int w, int h)
 }
 
 uint32_t *ui_pixels(UiCanvas *c) { return c->px; }
+int ui_canvas_w(const UiCanvas *c) { return c->w; }
+int ui_canvas_h(const UiCanvas *c) { return c->h; }
 const struct ReiTex *ui_tex(UiCanvas *c) { return c->cur >= 0 ? c->tex[c->cur] : NULL; }
 void ui_clip_y(UiCanvas *c, int y0, int y1)
 {
 	c->cy0 = y0 < 0 ? 0 : y0;
 	c->cy1 = y1 > c->h ? c->h : y1;
+}
+
+void ui_clip_x(UiCanvas *c, int x0, int x1)
+{
+	c->cx0 = x0 < 0 ? 0 : x0;
+	c->cx1 = x1 > c->w ? c->w : x1;
 }
 
 void ui_canvas_move(UiCanvas *c, int x, int y)
@@ -472,6 +483,21 @@ static inline uint32_t premul(uint32_t col, unsigned cov);
 void ui_fill(UiCanvas *c, int x, int y, int w, int h, uint32_t col)
 {
 	int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y, x1 = x + w > c->w ? c->w : x + w, y1 = y + h > c->h ? c->h : y + h;
+	if (x1 <= x0 || y1 <= y0)
+		return;
+	const uint32_t s = premul(col, 255);
+	for (int yy = y0; yy < y1; yy++) {
+		uint32_t *row = c->px + (size_t)yy * c->w;
+		for (int xx = x0; xx < x1; xx++)
+			row[xx] = s;
+	}
+	dirty_add(c, x0, y0, x1, y1);
+}
+
+// as ui_fill, within the clip (ui_clip_x / ui_clip_y): a see-through colour set as it is, not blended over what is there
+void ui_set_rect(UiCanvas *c, int x, int y, int w, int h, uint32_t col)
+{
+	int x0 = x < c->cx0 ? c->cx0 : x, y0 = y < c->cy0 ? c->cy0 : y, x1 = x + w > c->cx1 ? c->cx1 : x + w, y1 = y + h > c->cy1 ? c->cy1 : y + h;
 	if (x1 <= x0 || y1 <= y0)
 		return;
 	const uint32_t s = premul(col, 255);
@@ -617,7 +643,7 @@ static inline void blend(uint32_t *d, uint32_t col, unsigned cov)
 
 void ui_rect(UiCanvas *c, int x, int y, int w, int h, uint32_t col)
 {
-	int x0 = x < 0 ? 0 : x, y0 = y < c->cy0 ? c->cy0 : y, x1 = x + w > c->w ? c->w : x + w, y1 = y + h > c->cy1 ? c->cy1 : y + h;
+	int x0 = x < c->cx0 ? c->cx0 : x, y0 = y < c->cy0 ? c->cy0 : y, x1 = x + w > c->cx1 ? c->cx1 : x + w, y1 = y + h > c->cy1 ? c->cy1 : y + h;
 	if (x1 <= x0 || y1 <= y0)
 		return;
 	dirty_add(c, x0, y0, x1, y1);

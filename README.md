@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; version 1.1.1 &middot; <!--n:sets-->8357<!--/n--> sets, <!--n:drivers-->598<!--/n--> MAME drivers
+  MAME drivers ported to C &middot; version 1.2.0 &middot; <!--n:sets-->8470<!--/n--> sets, <!--n:drivers-->600<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -43,7 +43,8 @@ Namco, Sony, Irem, IGS, Seibu, Cave, Midway, Atari, Toaplan, Kaneko, Incredible 
 Each board is a C port of its [MAME](https://www.mamedev.org/) driver: memory map, machine configuration, video
 chips and sound chips follow MAME. The MAME device framework is not used; the drivers are written directly against a
 small shared core, so that they run on a PS Vita at full speed. The PlayStation-based boards (Sony ZN-1 / ZN-2 and
-Namco System 10 / 11 / 12) run on a PS1 core built from [PCSX-ReARMed](https://github.com/notaz/pcsx_rearmed).
+Namco System 10 / 11 / 12) run on a PS1 core built from [PCSX-ReARMed](https://github.com/notaz/pcsx_rearmed), and
+Sega ST-V on a Saturn core built from [Yabause](https://github.com/Yabause/yabause) and YabaSanshiro.
 
 Version 1.0.0 is the first full release.
 
@@ -89,8 +90,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **<!--n:sets-->8357<!--/n--> sets**, parents and clones (<!--n:parents-->2441<!--/n--> parents), from
-the drivers of <!--n:drivers-->598<!--/n--> MAME source files: about <!--n:pct-->41<!--/n-->% of
+ReBOX runs **<!--n:sets-->8470<!--/n--> sets**, parents and clones (<!--n:parents-->2443<!--/n--> parents), from
+the drivers of <!--n:drivers-->600<!--/n--> MAME source files: about <!--n:pct-->41<!--/n-->% of
 the <!--n:working-->20554<!--/n--> arcade sets that work in MAME 0.289.
 
 Click a maker to open its boards. The columns:
@@ -170,33 +171,34 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Konami</b> — 441 sets, 74 boards</summary>
+<details><summary><b>Konami</b> — 451 sets, 75 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
-| TMNT 2 | 38 | 100% |
+| TMNT 2 | 41 | 100% |
 | Mystic Warriors | 30 | 96% |
 | Medal (68000, Quick Pick 5, Mogura Desse, Target Panic, ...) | 27 | 95% |
+| Nemesis | 23 | 100% |
 | GX | 22 | 33% |
-| Nemesis | 19 | 82% |
 | TMNT | 17 | 94% |
 | Twin 16 | 14 | 100% |
 | Vendetta | 13 | 100% |
-| X-Men | 11 | 84% |
+| X-Men | 13 | 100% |
 | Contra | 10 | 100% |
 | Super Contra | 10 | 100% |
 | Wild West C.O.W.-Boys of Moo Mesa | 10 | 100% |
 | 8-bit boards (26: Lethal Enforcers, The Main Event, The Simpsons, Aliens, ...) | 105 | 99% |
 | Classic boards (22: Circus Charlie, Hyper Sports, Mega Zone, Time Pilot, ...) | 75 | 83% |
-| 16-bit boards (9: G.I. Joe, WEC Le Mans 24, Asterix, Gradius III, ...) | 40 | 80% |
+| 16-bit boards (10: G.I. Joe, WEC Le Mans 24, Asterix, Gradius III, ...) | 41 | 82% |
 
 </details>
 
-<details><summary><b>Sega</b> — 761 sets, 27 boards</summary>
+<details><summary><b>Sega</b> — 864 sets, 28 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
 | System 16 (System 16B, System 18, System 16A, Gremlin Blockade) | 215 | 88% |
+| ST-V | 103 | 96% |
 | System 1 | 91 | 98% |
 | Mega Drive (Mega-Tech, Bootleg, Mega Play) | 81 | 100% |
 | VIC Dual | 60 | 100% |
@@ -714,8 +716,8 @@ the FPS shown, your firmware and the plugins in `ur0:tai/config.txt`.
 
 ## 4. Download
 
-Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.1.1**; 1.0.0 was the first
-full release; the next releases are 1.2.0, 1.3.0, ..., with fixes between them numbered 1.1.1, 1.1.2, ...
+Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.2.0**; 1.0.0 was the first
+full release; the next releases are 1.3.0, 1.4.0, ..., with fixes between them numbered 1.2.1, 1.2.2, ...
 
 | File | Platform | Contents |
 |---|---|---|
@@ -776,8 +778,8 @@ the parent zip is in the same folder, because a clone set reads its missing file
 zips. Files inside a zip are matched by CRC32, so their names do not matter.
 
 **BIOS zips.** Non-merged sets already contain the BIOS files, so no separate BIOS zip is needed. With split sets,
-put the BIOS zip in the same folder as the games, as in MAME: `neogeo.zip` (Neo Geo), `pgm.zip` (IGS PGM),
-`konamigx.zip` (Konami GX), `decocass.zip` (DECO Cassette).
+put the BIOS zip in the same folder as the games, as in MAME: `neogeo.zip` (Neo Geo), `stvbios.zip` (Sega ST-V),
+`pgm.zip` (IGS PGM), `konamigx.zip` (Konami GX), `decocass.zip` (DECO Cassette).
 
 **Neo Geo BIOS.** Settings > BIOS > Neo Geo picks the BIOS a Neo Geo game starts with: the Europe, US, Asia and Japan
 MVS BIOSes or the Universe BIOS 1.0 to 4.0 (MAME's list). It is used from the next game start. The BIOS file comes
@@ -949,7 +951,7 @@ CPUs (sound CPUs, MCUs) are left out. In a game, open the menu (SELECT + START) 
 
 1. In the game list, press START to open the options.
 2. Choose *Content Download* > *Cheats*.
-3. ReBOX downloads `cheat.zip` (about 4 MB) from the
+3. ReBOX downloads `cheat.zip` (about 8 MB) from the
    [resources release](https://github.com/Reyanon/ReBOX/releases/tag/resources) and puts it in place. The Vita needs
    a network connection.
 
@@ -1017,6 +1019,19 @@ handheld Vita) or VitaControl (when that plugin is installed).
 **Touch buttons.** Controls > Touch controls: place on-screen buttons, move and resize them, pick their keys.
 
 **Rear touch.** Controls > Touch controls > Edit touch layout, then SELECT (or Rear at the top): the rear pad's areas, drawn as seen from the front with your fingers on the pad shown. At first its four quarters press L2, R2, L3 and R3; add, move, resize and delete areas and give them any key, as touch buttons. Test (at the top) lights the areas your fingers touch and shows their keys. Map L2 to R3 to game buttons like any other key. Turn it on in Controls > Touch controls (off at first). Touch buttons can press L2 to R3 too.
+
+### External launchers
+
+To start a game directly, write its ROM set name (for example, `diehard`, without a path or `.zip`)
+to `ux0:data/rebox/rbx_game`, close the file, then launch ReBOX (`RBOX00001`).
+The file may end with LF or CRLF and must be shorter than 128 bytes, including line endings.
+This works in release builds as well as development builds.
+
+ReBOX checks the request once at startup and deletes it before looking up the ROM in the configured folders.
+An invalid request, a missing ROM, or failure to delete the request opens the normal game list.
+Returning from the game opens the list, and the next normal launch also opens the list.
+Launchers should finish writing the request before starting ReBOX; requests written while it is running
+are deferred until the next startup. URI launch arguments are not supported by this interface.
 
 ## 7. ROM Copy Tool (rebox-romcopy)
 
@@ -1176,6 +1191,7 @@ romcopy/             the ROM copy tool (Rust, egui window and command line)
 - The ReBOX code and the parts ported from MAME are GPL-2.0-or-later or BSD-3-Clause, as stated at the top of each file.
 - The PS1 core in `src/core/psx/` comes from PCSX-ReARMed; only its GPL-2.0-or-later files (or files under a more
   permissive compatible license) are used.
+- The ST-V core in `src/core/sega/stv/` comes from Yabause and YabaSanshiro, GPL-2.0-or-later.
 - Musashi and superzazu/z80 are MIT, ymfm is BSD-3-Clause, minimp3 is public domain (CC0).
 
 The original copyright headers are kept in all imported sources.
@@ -1187,6 +1203,8 @@ The original copyright headers are kept in all imported sources.
   [ymfm](https://github.com/aaronsgiles/ymfm) (Aaron Giles), [minimp3](https://github.com/lieff/minimp3) (lieff).
 - [PCSX-ReARMed](https://github.com/notaz/pcsx_rearmed) (notaz and the PCSX teams): the PS1 core, its dynamic
   recompiler, GPU and SPU.
+- [Yabause](https://github.com/Yabause/yabause) (Guillaume Duhamel, Theo Berkau and the Yabause team) and
+  [YabaSanshiro](https://github.com/devmiyax/yabause) (devMiyax): the ST-V core and its SH-2 dynamic recompiler.
 - [catver.ini and bestgames.ini](https://github.com/AntoPISA/MAME_SupportFiles) (AntoPISA): game genres and ratings.
 - [VitaSDK](https://vitasdk.org/), [libvita2d](https://github.com/xerpi/libvita2d) (xerpi),
   [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), [libpng](https://github.com/pnggroup/libpng),

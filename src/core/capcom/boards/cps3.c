@@ -15,9 +15,10 @@
     registers; the character RAM is not copied, the emulation waits for the drawing before writing it.
     Speed-up (exact): the task scheduler's idle rounds are recorded once and skipped while nothing they read changes
     (see "idle rounds"; RBX_CPS3_NOIDLE turns it off, RBX_CPS3_STAT logs the cycles skipped); the CPU runs in slices of
-    64 lines (the vblank is the only interrupt; same results as one slice a line). The character DMA runs on a worker
-    thread (rbx_aux) while the emulation goes on, synced where its results are used (ADR-125; RBX_CPS3_DMA_INLINE
-    keeps it on the emulation thread, RBX_CPS3_PROF=us logs the slow frames).
+    64 lines (the vblank is the only interrupt; same results as one slice a line). The large character DMAs are decoded on a
+    worker thread (rbx_aux) while the emulation goes on and put where their results are used, the emulation never
+    waiting long for the worker (RBX_CPS3_DMA_INLINE puts them at once, RBX_CPS3_DMA_NOWORKER decodes
+    them inline, RBX_CPS3_PROF=us logs the slow frames).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
@@ -127,7 +128,8 @@ static void cram_merge(int drop)
 
 static inline uint32_t *cram_rd(uint32_t idx) { return s_cram_ev[idx >> 10] + (idx & 1023); }
 
-static uint32_t *cram_wr(uint32_t idx)
+// (whole: the caller writes all of the page before anything reads it, a copy is not filled from the RAM)
+static uint32_t *cram_wr_w(uint32_t idx, int whole)
 {
 	const uint32_t p = idx >> 10;
 	if (s_cram_ev[p] == cram_live(p) && (s_cowtest || __atomic_load_n(&s_cram_drawing, __ATOMIC_ACQUIRE))) {
@@ -136,13 +138,15 @@ static uint32_t *cram_wr(uint32_t idx)
 			cram_merge(0);
 		} else {
 			uint32_t *cp = s_cow_pool + (size_t)s_cow_n * 1024;
-			memcpy(cp, cram_live(p), 4096);
+			if (!whole)
+				memcpy(cp, cram_live(p), 4096);
 			s_cow_pg[s_cow_n++] = (uint16_t)p;
 			s_cram_ev[p] = cp;
 		}
 	}
 	return s_cram_ev[p] + (idx & 1023);
 }
+static uint32_t *cram_wr(uint32_t idx) { return cram_wr_w(idx, 0); }
 
 // a byte of the character RAM written by the character DMA (a: byte address, MAME's host order: the guest byte ^ 3)
 static int s_dma_drawing;   // (s_cram_drawing when the DMA started: the drawing may end meanwhile, not start)
@@ -154,7 +158,7 @@ static inline void cram_wb(uint32_t a, uint8_t v)
 	((uint8_t *)s_cram_ev[p])[a & 0xfff] = v;
 }
 // RBX_CPS3_PROF=us: a line per frame taking longer (the time in the character DMA, the CPU cycles run)
-static struct { uint64_t out_bytes, dma_us, dma_bytes, dma_n, hit_n, dec_us, wait_us; int on; uint32_t thr; } s_prof;
+static struct { uint64_t out_bytes, dma_us, dma_bytes, dma_n, hit_n, dec_us, wait_us, exec_us; int on; uint32_t thr; } s_prof;
 static int32_t *s_snd;           // the frame's samples (left, right)
 static void rnd_forget(void);
 static int s_snd_n;
@@ -642,16 +646,23 @@ static inline uint8_t *cram_page_w(uint32_t p)
 		s_dma_drawing = 0;
 	return (uint8_t *)s_cram_ev[p];
 }
+// the same for a page the DMA writes whole (a new copy not filled from the RAM first)
+static inline uint8_t *cram_page_w_whole(uint32_t p)
+{
+	if (UNLIKELY_COW(s_cram_ev[p] == cram_live(p) && (s_dma_drawing || s_cowtest)) && cram_wr_w(p << 10, 1) == cram_live(p))
+		s_dma_drawing = 0;
+	return (uint8_t *)s_cram_ev[p];
+}
 
 // do_char_dma when the destination cannot pass the end of the RAM (a run may write past the length, by 64 at most):
 // MAME's loop with its state in locals, the table's 256 bytes read once, the destination page looked up once a page
-static uint32_t char_dma_fast(uint32_t src, uint32_t d, uint32_t len)
+// (from a state: the input at src, the output at d, rem bytes left, the last literal; the table at tabaddr)
+static uint32_t char_dma_from(uint32_t src, uint32_t d, int32_t rem, int32_t last, uint32_t tabaddr)
 {
 	const uint32_t d_start = d;
 	uint8_t tab[256];
 	for (uint32_t i = 0; i < 256; i++)
-		tab[i] = u5_dma(b.current_table_address + i);
-	int32_t last = 0, rem = (int32_t)len;
+		tab[i] = u5_dma(tabaddr + i);
 	// the destination: base[d ^ 3] is the host byte of d inside the page ending at pend (looked up when d reaches it)
 	uint8_t *base = NULL;
 	uint32_t pend = d;
@@ -693,13 +704,21 @@ done:
 #undef CDMA_PAGE
 }
 
+static uint32_t char_dma_fast(uint32_t src, uint32_t d, uint32_t len)
+{
+	return char_dma_from(src, d, (int32_t)len, 0, b.current_table_address);
+}
+
 typedef uint32_t u32u __attribute__((aligned(1), may_alias));   // (an unaligned long)
 static int s_dma_new;   // RBX_CPS3_NEWDMA: char_dma_fast2 (a test: fewer mispredicted branches, more instructions)
+static int s_dma_old;   // RBX_CPS3_OLDDMA: char_dma_fast for all
 
 // [lo, hi) of the page at pa from guest-order bytes (buf[k]: the guest byte pa + k): the page's host-order longs
+static uint8_t *s_cdma_keep;   // (char_dma_fast3: the result cache's copy being made, NULL = none)
+static uint32_t s_cdma_d0;      // (its first byte's address)
 static void cdma_put_page(uint32_t pa, const uint8_t *buf, uint32_t lo, uint32_t hi)
 {
-	uint8_t *pg = cram_page_w(pa >> 12);
+	uint8_t *pg = lo == 0 && hi == 4096 ? cram_page_w_whole(pa >> 12) : cram_page_w(pa >> 12);
 	uint32_t k = lo;
 	for (; k < hi && (k & 3); k++)
 		pg[k ^ 3] = buf[k];
@@ -707,6 +726,167 @@ static void cdma_put_page(uint32_t pa, const uint8_t *buf, uint32_t lo, uint32_t
 		*(uint32_t *)(pg + k) = __builtin_bswap32(*(const uint32_t *)(buf + k));
 	for (; k < hi; k++)
 		pg[k ^ 3] = buf[k];
+	if (s_cdma_keep) {   // (the host-order longs as cdc_copy takes them, whole: the first and last ones' other bytes
+		// as the RAM has them now (a transfer put in pieces: a long's last copy, after all its bytes are in, wins))
+		const uint32_t l4 = pa + (lo & ~3u) >= s_cdma_d0 ? lo & ~3u : lo;
+		memcpy(s_cdma_keep + (pa + l4 - s_cdma_d0), pg + l4, ((hi + 3) & ~3u) - l4);
+	}
+}
+
+// char_dma_fast for 4 KB or more: an input byte from a 16-byte entry made once a transfer: w0 its literal
+// bytes, w1 0x3f3f3f3f for a run (the pattern the run value) else 0, l0 the new lrep for a literal, k the bytes out when
+// 8 or less, else 0x100 | n (a run of n) or 0x200 (a pair with a run: token by token). lrep: last & 0x3f in each byte,
+// last's bit 7 at bit 31 (a literal's bit 6 is 0). Each input byte stores 8 bytes of its pattern into a page of
+// guest-order bytes (past its end into what comes next), no branch on the token kinds (they mispredict on the
+// Cortex-A9); the page put byte-swapped into the RAM (cdma_put_page). The bytes within 32 of the length token by token,
+// as MAME. The same bytes written, the same state left
+typedef struct { uint32_t w0, w1, l0, k; } cd6_t;
+static inline uint32_t cd6_l(uint32_t x) { return (x & 0x3f) * 0x01010101u | (x & 0x80) << 24; }
+
+// an input byte token by token (exact at the end); 1: the transfer ended
+static inline int cd6_tok(const uint8_t *tab, uint32_t c, uint8_t **op, int32_t rem, uint32_t *lrepp)
+{
+	uint8_t *o = *op;
+	uint32_t lrep = *lrepp;
+	int stop = 0;
+	const uint32_t tk[2] = { c & 0x80 ? tab[(c & 0x7f) * 2] : c, tab[(c & 0x7f) * 2 + 1] };
+	for (int k = 0; k < (c & 0x80 ? 2 : 1); k++) {
+		if (tk[k] & 0x40) {
+			const uint32_t n = (tk[k] & 0x3f) + 1, v = lrep & 0x3f3f3f3fu;
+			for (uint32_t m = 0; m < n; m += 8)
+				*(u32u *)(o + m) = v, *(u32u *)(o + m + 4) = v;
+			o += n;
+			rem -= (int32_t)n;
+		} else {
+			*o++ = (uint8_t)tk[k];
+			lrep = cd6_l(tk[k]);
+			rem--;
+		}
+		if (rem <= 0) {
+			stop = 1;
+			break;
+		}
+	}
+	*op = o;
+	*lrepp = lrep;
+	return stop;
+}
+
+// the input byte table from the transfer's table
+static void cd6_table(const uint8_t *tab, cd6_t *E)
+{
+	for (uint32_t c = 0; c < 256; c++) {
+		cd6_t *e = &E[c];
+		const uint32_t t0 = c & 0x80 ? tab[(c & 0x7f) * 2] : c, t1 = tab[(c & 0x7f) * 2 + 1];
+		if (!(c & 0x80)) {
+			if (t0 & 0x40) {
+				const uint32_t n = (t0 & 0x3f) + 1;
+				e->w0 = 0, e->w1 = 0x3f3f3f3fu, e->l0 = 0, e->k = n <= 8 ? n : 0x100 | n;
+			} else
+				e->w0 = t0, e->w1 = 0, e->l0 = cd6_l(t0), e->k = 1;
+		} else if (!(t0 & 0x40) && !(t1 & 0x40))
+			e->w0 = t0 | t1 << 8, e->w1 = 0, e->l0 = cd6_l(t1), e->k = 2;
+		else
+			e->w0 = 0, e->w1 = 0, e->l0 = 0, e->k = 0x200;
+	}
+}
+
+// 256 input bytes from src: the even ones from the pair's first chip (c0), the odd ones from its second (c1) (u5_dma)
+static inline void cd6_src(uint32_t src, const uint8_t **c0, const uint8_t **c1, uint8_t *s0, uint8_t *s1)
+{
+	const uint32_t p = src >> 22;
+	if (p < (uint32_t)s_ngpair && ((src + 255) >> 22) == p && !(src & 1)) {
+		*c0 = s_gpair[0][p] + ((src >> 1) & 0x1fffff);
+		*c1 = s_gpair[1][p] + ((src >> 1) & 0x1fffff);
+	} else {
+		for (uint32_t k = 0; k < 128; k++) {
+			s0[k] = u5_dma(src + 2 * k);
+			s1[k] = u5_dma(src + 2 * k + 1);
+		}
+		*c0 = s0, *c1 = s1;
+	}
+}
+
+// an input byte (the variables E, tab, o, lim, lrep and the label done of the caller)
+#define CD6_BYTE(cc) do { \
+	const uint32_t c_ = (cc); \
+	const cd6_t *e = &E[c_]; \
+	const uint32_t w0 = e->w0, w1 = e->w1, l0 = e->l0, k = e->k; \
+	const uint32_t pt = w0 | (lrep & w1); \
+	if (UNLIKELY_COW(k > 8)) { \
+		if ((k & 0x200) || (int32_t)(k & 0xff) >= (int32_t)(lim - o)) { \
+			if (cd6_tok(tab, c_, &o, (int32_t)(lim - o), &lrep)) \
+				goto done; \
+		} else { \
+			for (uint32_t m = 0; m < (k & 0xff); m += 8) \
+				*(u32u *)(o + m) = pt, *(u32u *)(o + m + 4) = pt; \
+			o += k & 0xff; \
+		} \
+	} else { \
+		*(u32u *)o = pt; \
+		*(u32u *)(o + 4) = pt; \
+		o += k; \
+		lrep = l0 | (lrep & (w1 | w1 << 2)); \
+	} \
+} while (0)
+
+// (from a state: the input at src, the output at d, len bytes left, lrep from the last literal (cd6_l); the table's
+// 256 bytes at tab)
+static uint32_t cd6_from(uint32_t src, uint32_t d, uint32_t len, uint32_t lrep, const uint8_t *tab)
+{
+	const uint32_t d_start = d;
+	cd6_t E[256];
+	cd6_table(tab, E);
+	uint32_t pbuf[(4096 + 512) / 4];
+	uint8_t *const pb = (uint8_t *)pbuf, *const pend = pb + 4096;
+	uint32_t pa = d & ~0xfffu, lo = d & 0xfff;
+	uint8_t *o = pb + lo;
+	uint8_t *lim = o + len;   // (where the output reaches len, in the page buffer's terms)
+	uint8_t *stop = lim - 32 < pend ? lim - 32 : pend;   // (the page's end or 32 bytes before the length)
+	uint8_t s0[128], s1[128];
+	for (;;) {
+		const uint8_t *c0, *c1;
+		cd6_src(src, &c0, &c1, s0, s1);
+		src += 256;
+		for (uint32_t i = 0; i < 128; i += 2) {
+			if (UNLIKELY_COW(o >= stop) && lim - o <= 32) {   // (near the length: token by token)
+				if (cd6_tok(tab, c0[i], &o, (int32_t)(lim - o), &lrep) || cd6_tok(tab, c1[i], &o, (int32_t)(lim - o), &lrep) ||
+				    cd6_tok(tab, c0[i + 1], &o, (int32_t)(lim - o), &lrep) || cd6_tok(tab, c1[i + 1], &o, (int32_t)(lim - o), &lrep))
+					goto done;
+			} else {
+				CD6_BYTE(c0[i]);
+				CD6_BYTE(c1[i]);
+				CD6_BYTE(c0[i + 1]);
+				CD6_BYTE(c1[i + 1]);
+			}
+			if (UNLIKELY_COW(o >= stop)) {
+				if (o >= pend) {
+					cdma_put_page(pa, pb, lo, 4096);
+					const uint32_t n = (uint32_t)(o - pend);
+					memcpy(pb, pend, (n + 8 + 3) & ~3u);
+					o -= 4096;
+					lim -= 4096;
+					pa += 4096;
+					lo = 0;
+				}
+				stop = lim - 32 < pend ? lim - 32 : pend;
+			}
+		}
+	}
+done:
+	if (o > pb + lo)
+		cdma_put_page(pa, pb, lo, (uint32_t)(o - pb));
+	b.last_normal_byte = (int32_t)((lrep & 0x3f) | ((lrep >> 24) & 0x80));
+	b.rle_length = 0;
+	return pa + (uint32_t)(o - pb) - d_start;
+}
+
+static uint32_t char_dma_fast6(uint32_t src, uint32_t d, uint32_t len)
+{
+	uint8_t tab[256];
+	for (uint32_t i = 0; i < 256; i++)
+		tab[i] = u5_dma(b.current_table_address + i);
+	return cd6_from(src, d, len, 0, tab);
 }
 
 // char_dma_fast decoding into a page of guest-order bytes (a run: 8-byte stores, past its end into what comes next),
@@ -786,7 +966,7 @@ done:
 #define CDC_N 32
 #define CDC_MIN 0x10000
 #define CDC_BYTES (6u << 20)
-typedef struct { uint32_t src, len, tab, written, use; int32_t last; uint8_t *data; } cdc_t;
+typedef struct { uint32_t src, len, tab, written, use, size; int32_t last; uint8_t *data; } cdc_t;
 static cdc_t s_cdc[CDC_N];
 static uint32_t s_cdc_bytes, s_cdc_clock;
 
@@ -807,7 +987,7 @@ static void cdc_copy(uint32_t d, uint8_t *buf, uint32_t n, int to_ram)
 		uint32_t m = 0x1000 - (a & 0xfff);
 		if (m > n - o)
 			m = n - o;
-		uint8_t *pg = to_ram ? cram_page_w(p) : (uint8_t *)s_cram_ev[p];
+		uint8_t *pg = to_ram ? (m == 0x1000 ? cram_page_w_whole(p) : cram_page_w(p)) : (uint8_t *)s_cram_ev[p];   // (whole: all its bytes written)
 		const uint32_t whole = m & ~3u;
 		if (to_ram)
 			memcpy(pg + (a & 0xfff), buf + o, whole);
@@ -820,12 +1000,534 @@ static void cdc_copy(uint32_t d, uint8_t *buf, uint32_t n, int to_ram)
 	}
 }
 
+// a free entry with room for size bytes (the least recently used ones out for room); NULL: none
+static cdc_t *cdc_slot(uint32_t size)
+{
+	if (size > CDC_BYTES)
+		return NULL;
+	int v = -1;
+	for (;;) {
+		int old = -1;
+		for (int i = 0; i < CDC_N; i++) {
+			if (!s_cdc[i].data) {
+				if (v < 0)
+					v = i;
+				continue;
+			}
+			if (old < 0 || s_cdc[i].use < s_cdc[old].use)
+				old = i;
+		}
+		if (v >= 0 && s_cdc_bytes + size <= CDC_BYTES)
+			break;
+		if (old < 0)
+			return NULL;
+		s_cdc_bytes -= s_cdc[old].size;
+		free(s_cdc[old].data);
+		s_cdc[old].data = NULL;
+		if (v < 0)
+			v = old;
+	}
+	return &s_cdc[v];
+}
+
+// an entry of size bytes, its key not set yet; NULL: none
+static cdc_t *cdc_new(uint32_t size)
+{
+	cdc_t *e = cdc_slot(size);
+	if (!e || !(e->data = malloc(size)))
+		return NULL;
+	e->size = size;
+	e->len = 0;
+	e->tab = ~0u;   // (no key until it is filled)
+	s_cdc_bytes += size;
+	return e;
+}
+
+// an entry holding data (malloc'ed, size bytes: given to the cache), its key not set yet; NULL: none (data still the
+// caller's)
+static cdc_t *cdc_adopt(uint8_t *data, uint32_t size)
+{
+	cdc_t *e = cdc_slot(size);
+	if (!e)
+		return NULL;
+	e->data = data;
+	e->size = size;
+	e->len = 0;
+	e->tab = ~0u;
+	s_cdc_bytes += size;
+	return e;
+}
+
+// The large character DMAs: a miss of CDJ_MIN bytes or more is queued, decoded on the worker (rbx_aux, CPU2
+// under the drawing on the Vita) into a buffer of its own while the emulation goes on, and put into the character RAM
+// by the emulation thread only where it is used: cdj_finish, before the CPU reads or writes the character RAM, before
+// another transfer writes or a DMA list is read where it may have written, at the vblank (after the drawing is over and
+// the copies are merged: the put goes straight to the RAM), before a graphics flash write, a save, a load, a reset.
+// Nothing else writes where a queued transfer writes in between, so the order of the writes is kept: the results are
+// the same. The emulation thread never waits for the worker: a transfer the worker has not taken it decodes itself; one
+// the worker is on, it takes from the worker's last checkpoint (the bytes before it are final) and decodes the rest into
+// its own buffer, the worker told to stop. The decoder: an input byte's one or two tokens are two segments (A bytes of X,
+// then B of Y), X and Y the table's constants or the run value, from a table made once a transfer, each written 32
+// bytes at a time (no branch on the token kinds, which mispredict on the Cortex-A9); the byte in which the length runs
+// out token by token, as MAME. RBX_CPS3_DMA_INLINE: put at once (decoded on the emulation thread, as before)
+#define CDJ_N 8
+#define CDJ_MIN 4096
+#define CDJ_CHUNK 2048   // (input bytes between the worker's checkpoints)
+#define CDJ_SLACK 512
+#define CDJ_SPLIT 0x20000   // (a transfer the emulation thread must finish with this many bytes left: split with the worker)
+#define CDJ_TAILMIN 0x4000
+#if defined(__vita__)
+extern int sceKernelGetCpuId(void);   // (SceSysmem)
+#define CDJ_CORE() sceKernelGetCpuId()
+#else
+#define CDJ_CORE() 0
+#endif
+typedef struct { uint32_t in, out, last; int32_t rem; } cdj_ck;
+typedef struct {
+	uint32_t src, dst, len, tab, seq;
+	uint8_t tabv[256];
+	uint8_t *out;            // the worker's buffer: the guest bytes from dst (host-order longs once own is 3)
+	uint32_t outn, ckn;      // (their sizes: kept from one transfer to the next, the buffer given to the cache)
+	cdj_ck *ck;              // ck[k]: the state after k chunks (ck[0]: the start)
+	volatile uint32_t ndone; // checkpoints published by the worker
+	volatile int state;      // 0 free, 3 queued, 1 the worker's, 2 the emulation thread's
+	volatile int own;        // (state 1) 0 the worker decoding, 1 taken over by the emulation thread, 2 the worker
+	                         // turning its bytes into host-order longs, 3 done (written, last)
+	volatile int wout;       // the worker out of it
+	volatile uint32_t lim;   // (the worker stops at the checkpoint at this input byte: the rest the emulation thread's)
+	uint32_t written, last;
+	int zombie;              // (finished by the emulation thread, the worker still inside: free when it leaves)
+	uint64_t t_q, t_s, t_e;  // (stats: queued, the worker's start and end)
+	int core;
+} cdj_t;
+static cdj_t *s_cdj;
+static int s_cdj_q[CDJ_N], s_cdj_n;
+static uint32_t s_cdma_seq;   // (transfers started: the last one sets last_normal_byte / rle_length)
+static int s_cdj_inline;   // RBX_CPS3_DMA_INLINE (a test): the queue on, each transfer put at once (no worker)
+static int s_cdj_aux;      // the worker (rbx_aux, CPU1; by default: RBX_CPS3_DMA_NOWORKER: none)
+static int s_cdj_two;      // and RBX_CPS3_NEWDMA ("cps3newdma"): a second worker (rbx_aux2, CPU3) takes transfers too
+static uint32_t s_cdj_test;   // RBX_CPS3_DMATEST=n (a test): the worker stops after n checkpoints, as if told to; -1: takes none
+static int s_cdj_nosplit;     // RBX_CPS3_NOSPLIT: a transfer the emulation thread finishes not split with the worker
+// why the queued transfers were put (the stats)
+enum { CDJ_CPU_R, CDJ_CPU_W, CDJ_OVERLAP, CDJ_LIST, CDJ_OTHER, CDJ_VBL, CDJ_SYS, CDJ_WHY };
+static void cdj_finish(int why);
+
+// The device's view of the queued transfers (log builds, or RBX_CPS3_PROF): a "cps3dma:" line for a slow frame
+#ifdef RBX_ENABLE_LOG
+#define CDS_ON 1
+#else
+#define CDS_ON s_cds_on
+#endif
+static int s_cds_on;
+static unsigned s_cds_f;   // (the frames since the game started)
+static struct {
+	uint32_t q_n, q_b;             // queued: transfers, bytes
+	uint32_t wk_b, wk_n;           // put from the worker's finished buffers
+	uint32_t to_b, to_n, to_part;  // decoded by the emulation thread from a checkpoint (to_part: the worker's bytes used)
+	uint32_t nt_b, nt_n;           // decoded by the emulation thread, not taken by the worker (or while it converted)
+	uint32_t why[CDJ_WHY];         // puts with work, by reason
+	uint64_t fin_us, dec_us, put_us, q_us;   // the emulation thread: in cdj_finish, its decoding, the puts, queueing
+	uint64_t wk_us;                // the worker's time on the transfers put
+	uint32_t lat_max, wait_max;    // queued to the worker's start (max, us), queued to put (max, us)
+	uint32_t cores;                // (bit n: the worker ran on CPU n)
+	uint32_t in_n, in_b;           // decoded inline (4 KB or more, cache misses)
+	uint32_t sp_n, sp_b, sw_n;     // split with the worker (n, the emulation thread's back parts), waits for its byte swap
+	uint64_t sp_wait_us, sw_us;    // (the emulation thread's waits for the worker's front parts, for the swaps)
+	uint64_t in_us, in_keep_us;    // (their decoding, their copies into the result cache)
+	uint64_t sh2_us, rwait_us;     // the CPU's run (with the JIT's compiles), the vblank's wait for the drawing
+	uint64_t jit_us0, jit_n0, jit_f0;   // (sh2_jit_us, _nblk, _nflush at the frame's start)
+} s_cds;
+
+// the worker's decoding: char_dma_fast6's into j->out (guest-order bytes from dst) from the start, its state published
+// every CDJ_CHUNK input bytes (the bytes before a checkpoint are final); 0: told to stop
+static int cdj_dec6(cdj_t *j, uint32_t *written, uint32_t *lastp)
+{
+	const uint8_t *const tab = j->tabv;
+	cd6_t E[256];
+	cd6_table(tab, E);
+	uint8_t *const base = j->out;
+	uint8_t *o = base, *const lim = base + j->len;
+	uint32_t lrep = 0, in = 0;
+	uint8_t s0[128], s1[128];
+	for (;;) {
+		const uint8_t *c0, *c1;
+		cd6_src(j->src + in, &c0, &c1, s0, s1);
+		for (uint32_t i = 0; i < 128; i += 2) {
+			if (UNLIKELY_COW(lim - o <= 32)) {
+				if (cd6_tok(tab, c0[i], &o, (int32_t)(lim - o), &lrep) || cd6_tok(tab, c1[i], &o, (int32_t)(lim - o), &lrep) ||
+				    cd6_tok(tab, c0[i + 1], &o, (int32_t)(lim - o), &lrep) || cd6_tok(tab, c1[i + 1], &o, (int32_t)(lim - o), &lrep))
+					goto done;
+			} else {
+				CD6_BYTE(c0[i]);
+				CD6_BYTE(c1[i]);
+				CD6_BYTE(c0[i + 1]);
+				CD6_BYTE(c1[i + 1]);
+			}
+		}
+		in += 256;
+		if (!(in % CDJ_CHUNK)) {
+			const uint32_t k = in / CDJ_CHUNK, out = (uint32_t)(o - base);
+			j->ck[k].in = in, j->ck[k].out = out, j->ck[k].last = (lrep & 0x3f) | ((lrep >> 24) & 0x80);
+			j->ck[k].rem = (int32_t)(j->len - out);
+			__atomic_store_n(&j->ndone, k + 1, __ATOMIC_RELEASE);
+			if (__atomic_load_n(&j->own, __ATOMIC_ACQUIRE) == 1 || in >= __atomic_load_n(&j->lim, __ATOMIC_ACQUIRE) ||
+			    (s_cdj_test && k >= s_cdj_test))
+				return 0;
+		}
+	}
+done:
+	*written = (uint32_t)(o - base);
+	*lastp = (lrep & 0x3f) | ((lrep >> 24) & 0x80);
+	return 1;
+}
+#undef CD6_BYTE
+
+// the worker's job: the queued transfers it can take, decoded, then turned into host-order longs (the character
+// RAM's and the result cache's form: the put a plain copy, the buffer given to the cache)
+static void cdj_job(void)
+{
+	if (s_cdj_test == ~0u)   // (RBX_CPS3_DMATEST=-1: nothing taken, the emulation thread decodes them all)
+		return;
+	for (int i = 0; i < CDJ_N; i++) {
+		cdj_t *j = &s_cdj[i];
+		int q = 3;
+		if (!__atomic_compare_exchange_n(&j->state, &q, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+			continue;
+		if (CDS_ON)
+			j->t_s = rbx_clock_us(), j->core = CDJ_CORE();
+		uint32_t w, l;
+		int o = 0;
+		if (cdj_dec6(j, &w, &l) &&
+		    __atomic_compare_exchange_n(&j->own, &o, 2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+			uint32_t *p = (uint32_t *)j->out;
+			for (uint32_t k = 0, n = (w + 3) >> 2; k < n; k++)
+				p[k] = __builtin_bswap32(p[k]);
+			j->written = w, j->last = l;
+			if (CDS_ON)
+				j->t_e = rbx_clock_us();
+			__atomic_store_n(&j->own, 3, __ATOMIC_RELEASE);
+		} else if (CDS_ON)
+			j->t_e = rbx_clock_us();
+		__atomic_store_n(&j->wout, 1, __ATOMIC_RELEASE);   // (its last access)
+	}
+}
+
+static void cdj_release(cdj_t *j)
+{
+	j->zombie = 0;
+	__atomic_store_n(&j->state, 0, __ATOMIC_RELEASE);
+}
+
+// [lo, hi) of the character RAM (bytes) may be written by a queued transfer
+static int cdj_conflict(uint32_t lo, uint32_t hi)
+{
+	for (int i = 0; i < s_cdj_n; i++) {
+		const cdj_t *j = &s_cdj[s_cdj_q[i]];
+		if (lo < j->dst + j->len + 64 && j->dst < hi)
+			return 1;
+	}
+	return 0;
+}
+
+static int cdj_queue(uint32_t src, uint32_t dst, uint32_t len)
+{
+	if (!s_cdj || s_cdj_n == CDJ_N)
+		return 0;
+	const uint64_t t0 = CDS_ON ? rbx_clock_us() : 0;
+	cdj_t *j = NULL;
+	for (int i = 0; i < CDJ_N && !j; i++) {
+		cdj_t *x = &s_cdj[i];
+		if (x->zombie && __atomic_load_n(&x->wout, __ATOMIC_ACQUIRE))
+			cdj_release(x);
+		if (__atomic_load_n(&x->state, __ATOMIC_ACQUIRE) == 0)
+			j = x;
+	}
+	if (!j)
+		return 0;
+	const uint32_t nck = len / CDJ_CHUNK + 2;
+	if (j->outn < len + CDJ_SLACK) {
+		free(j->out);
+		j->outn = len + CDJ_SLACK;
+		if (!(j->out = malloc(j->outn)))
+			j->outn = 0;
+	}
+	if (j->ckn < nck) {
+		free(j->ck);
+		j->ckn = nck;
+		if (!(j->ck = malloc(nck * sizeof(cdj_ck))))
+			j->ckn = 0;
+	}
+	if (!j->out || !j->ck)
+		return 0;
+	j->src = src, j->dst = dst, j->len = len, j->tab = b.current_table_address, j->seq = s_cdma_seq;
+	for (uint32_t i = 0; i < 256; i++)
+		j->tabv[i] = u5_dma(j->tab + i);
+	j->ck[0].in = 0, j->ck[0].out = 0, j->ck[0].last = 0, j->ck[0].rem = (int32_t)len;
+	j->ndone = 1;
+	j->own = j->wout = 0;
+	j->lim = ~0u;
+	j->zombie = 0;
+	j->t_s = j->t_e = 0, j->core = -1;
+	s_cdj_q[s_cdj_n++] = (int)(j - s_cdj);
+	if (CDS_ON) {
+		const uint64_t t1 = rbx_clock_us();
+		j->t_q = t1;
+		s_cds.q_n++, s_cds.q_b += len, s_cds.q_us += t1 - t0;
+	}
+	__atomic_store_n(&j->state, 3, __ATOMIC_RELEASE);
+	if (s_cdj_inline)
+		cdj_finish(CDJ_SYS);
+	else {
+		rbx_aux_kick();
+		if (s_cdj_two)
+			rbx_aux2_kick();
+	}
+	return 1;
+}
+
+// the worker done with its whole decoding: wait while it turns its bytes into host-order longs (short; decoding them
+// again here took longer, f5542 on the device: 20 ms). 1
+static int cdj_wait_swap(cdj_t *j)
+{
+	if (__atomic_load_n(&j->own, __ATOMIC_ACQUIRE) == 3)
+		return 1;
+	const uint64_t t0 = CDS_ON ? rbx_clock_us() : 0;
+	while (__atomic_load_n(&j->own, __ATOMIC_ACQUIRE) != 3) {}
+	if (CDS_ON)
+		s_cds.sw_n++, s_cds.sw_us += rbx_clock_us() - t0;
+	return 1;
+}
+
+// the worker's guest-order bytes [0, n) put into the character RAM
+static void cdj_put_worker(const cdj_t *j, uint32_t n)
+{
+	uint32_t pbuf[4096 / 4];
+	uint8_t *pb = (uint8_t *)pbuf;
+	for (uint32_t p = 0; p < n;) {
+		const uint32_t a = j->dst + p, pa = a & ~0xfffu, lo = a & 0xfff;
+		const uint32_t hi = n - p < 4096 - lo ? lo + (n - p) : 4096;
+		if (lo == 0)
+			cdma_put_page(pa, j->out + p, 0, hi);
+		else {
+			memcpy(pb + lo, j->out + p, hi - lo);
+			cdma_put_page(pa, pb, lo, hi);
+		}
+		p += hi - lo;
+	}
+}
+
+// where to split the rest of a transfer from the state base: an input byte S (a checkpoint's) about halfway through
+// the output left, its output offset (the bytes out of each input byte do not depend on the state) and the last literal
+// before it. 0: none (the transfer ends near it)
+static int cdj_split_at(const cdj_t *j, cdj_ck base, uint32_t *sp, uint32_t *outp, uint32_t *lastp)
+{
+	const uint8_t *const tab = j->tabv;
+	uint16_t cnt[256];
+	for (uint32_t c = 0; c < 256; c++) {
+		const uint32_t t0 = c & 0x80 ? tab[(c & 0x7f) * 2] : c, t1 = tab[(c & 0x7f) * 2 + 1];
+		const uint32_t n0 = t0 & 0x40 ? (t0 & 0x3f) + 1 : 1, n1 = t1 & 0x40 ? (t1 & 0x3f) + 1 : 1;
+		cnt[c] = (uint16_t)(c & 0x80 ? n0 + n1 : n0);
+	}
+	const uint32_t target = base.out + (j->len - base.out) / 2;
+	uint32_t in = base.in, out = base.out;
+	uint8_t s0[128], s1[128];
+	while (out < target) {
+		uint32_t sum = 0;
+		for (uint32_t k = 0; k < CDJ_CHUNK; k += 256) {
+			const uint8_t *c0, *c1;
+			cd6_src(j->src + in + k, &c0, &c1, s0, s1);
+			for (uint32_t i = 0; i < 128; i++)
+				sum += cnt[c0[i]] + cnt[c1[i]];
+		}
+		if (out + sum + CDJ_TAILMIN >= j->len)
+			return 0;
+		in += CDJ_CHUNK;
+		out += sum;
+	}
+	uint32_t last = base.last;
+	for (uint32_t i = in; i-- > base.in;) {
+		const uint32_t c = u5_dma(j->src + i);
+		const uint32_t t0 = c & 0x80 ? tab[(c & 0x7f) * 2] : c, t1 = tab[(c & 0x7f) * 2 + 1];
+		if (c & 0x80 && !(t1 & 0x40)) {
+			last = t1;
+			break;
+		}
+		if (!(t0 & 0x40)) {
+			last = t0;
+			break;
+		}
+	}
+	*sp = in, *outp = out, *lastp = last;
+	return 1;
+}
+
+// a queued transfer the worker has not finished decoded here, straight into the RAM (cdma_put_page: s_cdma_keep set by
+// the caller); its bytes written and last literal at *wp, *lp. Taken from the worker's last checkpoint if it is on it
+// (it stops there). With the worker on, one with CDJ_SPLIT bytes or more left is split at about the middle of
+// what is left: the back part decoded here first (the worker stops at the split, j->lim), then the front part's rest
+// taken from the worker (waited for while it moves on; 2 ms without a checkpoint: taken as it is) or decoded here if
+// it never started. The parts' bytes are the same as a whole decoding's. 1: the worker had finished the whole after all
+// (its buffer to put; *wp, *lp not set)
+static int cdj_take(cdj_t *j, uint32_t *wp, uint32_t *lp)
+{
+	const uint8_t *const tab = j->tabv;
+	uint32_t S = 0, outS = 0, lastS = 0, w = 0, l = 0;
+	const uint64_t t0 = CDS_ON ? rbx_clock_us() : 0;
+	if (s_cdj_aux && !s_cdj_nosplit && j->len >= CDJ_SPLIT) {
+		const cdj_ck base = j->ck[__atomic_load_n(&j->ndone, __ATOMIC_ACQUIRE) - 1];
+		if (base.rem >= CDJ_SPLIT && __atomic_load_n(&j->own, __ATOMIC_ACQUIRE) == 0 && cdj_split_at(j, base, &S, &outS, &lastS)) {
+			__atomic_store_n(&j->lim, S, __ATOMIC_RELEASE);
+			w = outS + cd6_from(j->src + S, j->dst + outS, j->len - outS, cd6_l(lastS), tab);
+			l = (uint32_t)b.last_normal_byte;
+			if (CDS_ON)
+				s_cds.sp_n++, s_cds.sp_b += w - outS;
+		} else
+			S = 0;
+	}
+	const uint32_t fin = S ? outS : j->len;   // (the front part's end)
+	int q = 3;
+	if (__atomic_compare_exchange_n(&j->state, &q, 2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {   // (not taken)
+		const uint32_t w0 = cd6_from(j->src, j->dst, fin, 0, tab);
+		if (!S)
+			w = w0, l = (uint32_t)b.last_normal_byte;
+		if (CDS_ON)
+			s_cds.nt_n++, s_cds.nt_b += w, s_cds.dec_us += rbx_clock_us() - t0;
+		*wp = w, *lp = l;
+		return 0;
+	}
+	const uint64_t tw = CDS_ON ? rbx_clock_us() : 0;
+	if (S) {   // (the worker on the front part: waited for while it moves on)
+		uint32_t nd = __atomic_load_n(&j->ndone, __ATOMIC_ACQUIRE);
+		uint64_t tl = rbx_clock_us();
+		for (;;) {
+			const uint32_t n = __atomic_load_n(&j->ndone, __ATOMIC_ACQUIRE);
+			if (j->ck[n - 1].in >= S || __atomic_load_n(&j->wout, __ATOMIC_ACQUIRE) || __atomic_load_n(&j->own, __ATOMIC_ACQUIRE) >= 2)
+				break;
+			const uint64_t now = rbx_clock_us();
+			if (n != nd)
+				nd = n, tl = now;
+			else if (now - tl > 2000)
+				break;
+		}
+	}
+	int o = 0;
+	if (!__atomic_compare_exchange_n(&j->own, &o, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+		return cdj_wait_swap(j);   // (it had finished the whole: it went past the split before it was set)
+	const cdj_ck st = j->ck[__atomic_load_n(&j->ndone, __ATOMIC_ACQUIRE) - 1];
+	const uint64_t tp = CDS_ON ? rbx_clock_us() : 0;
+	cdj_put_worker(j, st.out < fin ? st.out : fin);
+	const uint64_t td = CDS_ON ? rbx_clock_us() : 0;
+	if (st.out < fin) {
+		const uint32_t w0 = cd6_from(j->src + st.in, j->dst + st.out, fin - st.out, cd6_l(st.last), tab);
+		if (!S)
+			w = st.out + w0, l = (uint32_t)b.last_normal_byte;
+	}
+	if (CDS_ON) {
+		s_cds.to_n++, s_cds.to_b += st.out < fin ? fin - st.out : 0, s_cds.to_part += st.out < fin ? st.out : fin;
+		const uint64_t t = rbx_clock_us();
+		s_cds.sp_wait_us += tp - tw, s_cds.put_us += td - tp, s_cds.dec_us += (t - td) + (tw - t0);
+	}
+	*wp = w, *lp = l;
+	return 0;
+}
+
+// the queued transfers done and put into the character RAM, in order
+static void cdj_finish(int why)
+{
+	if (!s_cdj_n)
+		return;
+	const uint64_t pf_a = s_prof.on || CDS_ON ? rbx_clock_us() : 0;
+	if (CDS_ON)
+		s_cds.why[why]++;
+	s_dma_drawing = __atomic_load_n(&s_cram_drawing, __ATOMIC_ACQUIRE);
+	for (int qi = 0; qi < s_cdj_n; qi++) {
+		cdj_t *j = &s_cdj[s_cdj_q[qi]];
+		uint32_t w = 0, l = 0;
+		int done = 0;   // (done: the worker's whole, host-order longs)
+		const uint64_t td = CDS_ON ? rbx_clock_us() : 0;
+		cdc_t *e = NULL;
+		const int32_t keep_last = b.last_normal_byte, keep_rle = b.rle_length;
+		if (__atomic_load_n(&j->own, __ATOMIC_ACQUIRE) >= 2)
+			done = cdj_wait_swap(j);
+		else {
+			// (decoded here, straight into the RAM and, a large one, into its result cache entry as it goes)
+			e = j->len >= CDC_MIN ? cdc_new((j->len + 64 + 3) & ~3u) : NULL;
+			s_cdma_keep = e && !(j->dst & 3) ? e->data : NULL;
+			s_cdma_d0 = j->dst;
+			done = cdj_take(j, &w, &l);
+			if (done && e) {   // (the worker had finished after all: its buffer given to the cache instead)
+				s_cdc_bytes -= e->size;
+				free(e->data);
+				e->data = NULL;
+				e = NULL;
+			} else if (e && !s_cdma_keep)
+				cdc_copy(j->dst, e->data, w, 0);
+			s_cdma_keep = NULL;
+		}
+		b.last_normal_byte = keep_last, b.rle_length = keep_rle;
+		if (done) {
+			// a plain copy; a large one's buffer given to the result cache (a new one made at the next queueing;
+			// one kept from a larger transfer cut down to this one's size first, else the cache counts it whole)
+			w = j->written, l = j->last;
+			const uint32_t need = (j->len + 64 + 3) & ~3u;
+			if (j->len >= CDC_MIN && j->outn > need + 0x10000) {
+				uint8_t *q2 = realloc(j->out, need);
+				if (q2)
+					j->out = q2, j->outn = need;
+			}
+			if (j->len >= CDC_MIN && (e = cdc_adopt(j->out, j->outn)))
+				j->out = NULL, j->outn = 0;
+			cdc_copy(j->dst, e ? e->data : j->out, w, 1);
+			if (CDS_ON)
+				s_cds.put_us += rbx_clock_us() - td;
+		}
+		if (e)
+			e->src = j->src, e->len = j->len, e->tab = j->tab, e->written = w, e->last = (int32_t)l, e->use = ++s_cdc_clock;
+		if (j->seq == s_cdma_seq) {   // (the last transfer started: its state)
+			b.last_normal_byte = (int32_t)l;
+			b.rle_length = 0;
+		}
+		if (s_prof.on)
+			s_prof.out_bytes += w;
+		if (CDS_ON) {
+			const uint64_t t2 = rbx_clock_us();
+			if (done)
+				s_cds.wk_n++, s_cds.wk_b += w;
+			if (j->t_s) {
+				const uint32_t lat = (uint32_t)(j->t_s - j->t_q);
+				if (lat > s_cds.lat_max)
+					s_cds.lat_max = lat;
+				s_cds.wk_us += (j->t_e ? j->t_e : t2) - j->t_s;
+				if (j->core >= 0 && j->core < 32)
+					s_cds.cores |= 1u << j->core;
+			}
+			if ((uint32_t)(t2 - j->t_q) > s_cds.wait_max)
+				s_cds.wait_max = (uint32_t)(t2 - j->t_q);
+		}
+		if (__atomic_load_n(&j->state, __ATOMIC_ACQUIRE) == 2 || __atomic_load_n(&j->wout, __ATOMIC_ACQUIRE))
+			cdj_release(j);
+		else
+			j->zombie = 1;
+	}
+	s_cdj_n = 0;
+	if (s_prof.on || CDS_ON) {
+		const uint64_t us = rbx_clock_us() - pf_a;
+		if (s_prof.on)
+			s_prof.dec_us += us;
+		s_cds.fin_us += us;
+	}
+}
+
+static inline void cdq_sync(void) { cdj_finish(CDJ_SYS); }
+
 static void char_dma_cached(uint32_t src, uint32_t dst, uint32_t len)
 {
 	const uint32_t tab = b.current_table_address;
 	for (int i = 0; i < CDC_N; i++) {
 		cdc_t *e = &s_cdc[i];
 		if (e->data && e->src == src && e->len == len && e->tab == tab) {
+			if (s_cdj_n && cdj_conflict(dst, dst + e->written))
+				cdj_finish(CDJ_OVERLAP);
 			cdc_copy(dst, e->data, e->written, 1);
 			b.last_normal_byte = e->last;
 			b.rle_length = 0;
@@ -834,50 +1536,38 @@ static void char_dma_cached(uint32_t src, uint32_t dst, uint32_t len)
 			return;
 		}
 	}
-	const uint64_t pf_a = s_prof.on ? rbx_clock_us() : 0;
-	const uint32_t written = s_dma_new ? char_dma_fast2(src, dst, len) : char_dma_fast(src, dst, len);
+	if (s_cdj && len >= CDJ_MIN && cdj_queue(src, dst, len))
+		return;   // (decoded on the worker, put into the RAM when it is used: cdj_finish)
+	if (s_cdj_n && cdj_conflict(dst, dst + len + 64))
+		cdj_finish(CDJ_OVERLAP);
+	// (a large one kept: its entry made first, char_dma_fast2's / fast6's page puts copy into it as they go)
+	cdc_t *e = len >= CDC_MIN ? cdc_new((len + 64 + 3) & ~3u) : NULL;
+	const int puts = s_dma_new || (!s_dma_old && len >= 4096);   // (through cdma_put_page)
+	s_cdma_keep = e && puts ? e->data : NULL;
+	s_cdma_d0 = dst;
+	const uint64_t pf_a = s_prof.on || CDS_ON ? rbx_clock_us() : 0;
+	const uint32_t written = s_dma_new ? char_dma_fast2(src, dst, len) : puts ? char_dma_fast6(src, dst, len) : char_dma_fast(src, dst, len);
+	const uint64_t pf_b = s_prof.on || CDS_ON ? rbx_clock_us() : 0;
 	if (s_prof.on)
-		s_prof.dec_us += rbx_clock_us() - pf_a, s_prof.out_bytes += written;
-	if (len < CDC_MIN)
+		s_prof.dec_us += pf_b - pf_a, s_prof.out_bytes += written;
+	s_cdma_keep = NULL;
+	if (e && !puts)
+		cdc_copy(dst, e->data, written, 0);
+	if (CDS_ON && len >= CDJ_MIN)
+		s_cds.in_n++, s_cds.in_b += written, s_cds.in_us += pf_b - pf_a, s_cds.in_keep_us += rbx_clock_us() - pf_b;
+	if (!e)
 		return;
-	const uint32_t size = (written + 3) & ~3u;
-	int v = -1;
-	for (;;) {   // (room: the least recently used ones out)
-		int old = -1, nused = 0;
-		for (int i = 0; i < CDC_N; i++) {
-			if (!s_cdc[i].data) {
-				if (v < 0)
-					v = i;
-				continue;
-			}
-			nused++;
-			if (old < 0 || s_cdc[i].use < s_cdc[old].use)
-				old = i;
-		}
-		if (v >= 0 && s_cdc_bytes + size <= CDC_BYTES)
-			break;
-		if (old < 0)
-			return;
-		s_cdc_bytes -= (s_cdc[old].written + 3) & ~3u;
-		free(s_cdc[old].data);
-		s_cdc[old].data = NULL;
-		if (v < 0)
-			v = old;
-	}
-	cdc_t *e = &s_cdc[v];
-	if (size > CDC_BYTES || !(e->data = malloc(size)))
-		return;
-	cdc_copy(dst, e->data, written, 0);
 	e->src = src, e->len = len, e->tab = tab, e->written = written, e->last = b.last_normal_byte, e->use = ++s_cdc_clock;
-	s_cdc_bytes += size;
 }
 
 static void do_char_dma(uint32_t real_source, uint32_t real_destination, uint32_t real_length)
 {
+	s_cdma_seq++;
 	if (real_destination < 0x800000 && real_length < 0x800000 && real_destination + real_length + 256 <= 0x800000) {
 		char_dma_cached(real_source, real_destination, real_length);
 		return;
 	}
+	cdj_finish(CDJ_OTHER);
 	b.last_normal_byte = 0;
 	b.rle_length = 0;
 	int length_remaining = (int)real_length;
@@ -957,6 +1647,13 @@ static void char_dma_run(uint32_t address)
 	const uint64_t pf_t = s_prof.on ? rbx_clock_us() : 0;
 	s_dma_drawing = __atomic_load_n(&s_cram_drawing, __ATOMIC_ACQUIRE);   // (the drawing reads the character RAM)
 	for (int i = 0; i < 0x1000; i += 3) {
+		if (s_cdj_n) {   // (the list read where a transfer not put yet writes: put first)
+			for (int k = 0; k < 3; k++) {
+				const uint32_t a = ((i + k + address) & 0x1fffff) * 4;
+				if (cdj_conflict(a, a + 4))
+					cdj_finish(CDJ_LIST);
+			}
+		}
 		const uint32_t dat1 = *cram_rd((i + 0 + address) & 0x1fffff);
 		const uint32_t dat2 = *cram_rd((i + 1 + address) & 0x1fffff);
 		const uint32_t dat3 = *cram_rd((i + 2 + address) & 0x1fffff);
@@ -975,9 +1672,11 @@ static void char_dma_run(uint32_t address)
 			do_char_dma(real_source, real_destination, real_length);
 			break;
 		case 3:
+			cdj_finish(CDJ_OTHER);
 			do_alt_char_dma(real_source, real_destination, real_length);
 			break;
 		case 0:
+			cdj_finish(CDJ_OTHER);
 			for (; real_length; --real_length) {
 				cram_wb((real_destination & 0x7fffff) ^ 3, u5_dma(real_source));
 				real_source++;
@@ -992,47 +1691,9 @@ static void char_dma_run(uint32_t address)
 		s_prof.dma_us += rbx_clock_us() - pf_t;
 }
 
-// The character DMA on the worker (rbx_aux, CPU2 beside the drawing on the Vita; RBX_CPS3_DMA_INLINE: on the
-// emulation thread): the emulation queues the transfer (its status and end interrupt do not depend on what it writes)
-// and goes on; it waits for the queue to be done before it touches what the transfers read or write: the character
-// RAM (the CPU's accesses, the vblank's merge of the copies), the graphics flash (a write), the DMA's registers kept in
-// the state (a save, a load, a reset). The worker writes the character RAM as the emulation would (through the copies
-// while the frame is being drawn), one transfer after another in order: the results are the same
-#define CDQ_N 16
-static uint32_t s_cdq[CDQ_N];
-static unsigned s_cdq_w, s_cdq_r;   // (written by the emulation / by the job)
-static int s_cdq_on;
-
-static void cdq_job(void)
-{
-	unsigned r = s_cdq_r;
-	while (r != __atomic_load_n(&s_cdq_w, __ATOMIC_ACQUIRE)) {
-		char_dma_run(s_cdq[r % CDQ_N]);
-		__atomic_store_n(&s_cdq_r, ++r, __ATOMIC_RELEASE);
-	}
-}
-
-// the queued transfers done (before the emulation touches what they use)
-static inline void cdq_sync(void)
-{
-	if (s_cdq_on && __atomic_load_n(&s_cdq_r, __ATOMIC_ACQUIRE) != s_cdq_w) {
-		const uint64_t t0 = s_prof.on ? rbx_clock_us() : 0;
-		rbx_aux_sync();
-		if (s_prof.on)
-			s_prof.wait_us += rbx_clock_us() - t0;
-	}
-}
-
 static void process_character_dma(uint32_t address)
 {
-	if (s_cdq_on) {
-		if (s_cdq_w - __atomic_load_n(&s_cdq_r, __ATOMIC_ACQUIRE) >= CDQ_N)
-			rbx_aux_sync();
-		s_cdq[s_cdq_w % CDQ_N] = address;
-		__atomic_store_n(&s_cdq_w, s_cdq_w + 1, __ATOMIC_RELEASE);
-		rbx_aux_kick();
-	} else
-		char_dma_run(address);
+	char_dma_run(address);
 	b.dma_status |= 2;
 	arm_dma_timer();
 }
@@ -1126,8 +1787,12 @@ static uint32_t rd32(uint32_t a, uint32_t mask)
 		const uint32_t o = (a - 0x04080000) >> 1;
 		return (uint32_t)b.colourram[o] << 16 | b.colourram[o + 1];
 	}
-	if (a - 0x04100000 < 0x100000)
-		return cdq_sync(), *cram_rd(((b.cram_bank & 7) * 0x100000 / 4 + ((a - 0x04100000) >> 2)) & 0x1fffff);
+	if (a - 0x04100000 < 0x100000) {
+		const uint32_t idx = ((b.cram_bank & 7) * 0x100000 / 4 + ((a - 0x04100000) >> 2)) & 0x1fffff;
+		if (s_cdj_n && cdj_conflict(idx * 4, idx * 4 + 4))   // (only where a queued transfer writes)
+			cdj_finish(CDJ_CPU_R);
+		return *cram_rd(idx);
+	}
 	if (a - 0x04200000 < 0x200000)
 		return gfxflash_r((a - 0x04200000) >> 2, mask);
 	if (a - 0x040e0000 < 0x300)
@@ -1184,8 +1849,10 @@ static void wr32(uint32_t a, uint32_t data, uint32_t mask)
 		return;
 	}
 	if (a - 0x04100000 < 0x100000) {
-		cdq_sync();
-		uint32_t *p = cram_wr(((b.cram_bank & 7) * 0x100000 / 4 + ((a - 0x04100000) >> 2)) & 0x1fffff);
+		const uint32_t idx = ((b.cram_bank & 7) * 0x100000 / 4 + ((a - 0x04100000) >> 2)) & 0x1fffff;
+		if (s_cdj_n && cdj_conflict(idx * 4, idx * 4 + 4))
+			cdj_finish(CDJ_CPU_W);
+		uint32_t *p = cram_wr(idx);
 		*p = (*p & ~mask) | (data & mask);
 		return;
 	}
@@ -1786,6 +2453,7 @@ static void rnd_reset(void)
 		s_rnd->top[i] = s_cpu.idle_pc[i] = 1;
 	s_cpu.idle = rnd_cb;
 	s_cpu.idle_user = NULL;
+	s_cpu.idle_dyn = 1;   // (the tops learnt as it runs: the SH-2 JIT tests them in its blocks)
 }
 
 // the code or a constant a round may have read changed (a flash or cache RAM write)
@@ -2244,9 +2912,14 @@ static void snap_range(uint32_t from, uint32_t n)
 
 static void vblank_capture(void)
 {
-	cdq_sync();
-	rbx_video_wait_idle();
+	if (CDS_ON) {
+		const uint64_t t0 = rbx_clock_us();
+		rbx_video_wait_idle();
+		s_cds.rwait_us += rbx_clock_us() - t0;
+	} else
+		rbx_video_wait_idle();
 	cram_merge(0);
+	cdj_finish(CDJ_VBL);   // (after the merge: the drawing over, straight into the RAM; nothing since wrote where they write)
 	// the sprite list as screen_update reads it: the main list and the sublists it points at
 	const uint32_t *sl = b.spritelist;
 	for (int i = 0; i < 0x2000 / 4; i += 4) {
@@ -2287,7 +2960,17 @@ static void vblank_capture(void)
 static void exec_to(int64_t t)
 {
 	s_cpu.target = t;
-	sh2_execute(&s_cpu, 0);
+	if (CDS_ON && !s_prof.on) {
+		const uint64_t t0 = rbx_clock_us();
+		sh2_execute(&s_cpu, 0);
+		s_cds.sh2_us += rbx_clock_us() - t0;
+	} else if (s_prof.on) {
+		const uint64_t t0 = rbx_clock_us();
+		sh2_execute(&s_cpu, 0);
+		s_prof.exec_us += rbx_clock_us() - t0;
+		s_cds.sh2_us += rbx_clock_us() - t0;
+	} else
+		sh2_execute(&s_cpu, 0);
 }
 
 static void run_until(int64_t t)
@@ -2314,8 +2997,35 @@ static void run_until(int64_t t)
 }
 
 
+// the frame's "cps3dma:" line (log builds, RBX_CPS3_PROF): when it took 16 ms or more (RBX_CPS3_PROF=us: that) and
+// queued or put large transfers, or its puts took 2 ms or more
+static void cds_report(uint64_t us, unsigned f)
+{
+	static const char *const why[CDJ_WHY] = { "cpu-r", "cpu-w", "overlap", "list", "other", "vbl", "sys" };
+	const uint32_t thr = s_prof.on && s_prof.thr ? s_prof.thr : 16000;
+	if ((us >= thr && (s_cds.q_n || s_cds.fin_us || s_cds.in_n || s_cds.sh2_us >= thr / 2)) || s_cds.fin_us >= 2000 || s_cds.in_us >= 2000) {
+		char w[96];
+		int n = 0;
+		w[0] = 0;
+		for (int i = 0; i < CDJ_WHY; i++)
+			if (s_cds.why[i])
+				n += snprintf(w + n, sizeof(w) - (size_t)n, " %s %u", why[i], s_cds.why[i]);
+		rbx_log("cps3dma: f%u %.1f ms; sh2 %.2f ms (jit %u blocks, %u flushes, %.2f ms), drawing wait %.2f ms; inline %u (%u KB) %.2f ms + cache %.2f ms; queued %u (%u KB, %.2f ms); put %.2f ms = decode %.2f + copy %.2f; worker %u (%u KB) "
+		        "%.2f ms cores %x start <= %.2f ms; emu took over %u (%u KB, worker had %u KB), not taken %u (%u KB); split %u (back %u KB, front waited %.2f ms), swap waits %u (%.2f ms); oldest put "
+		        "%.2f ms after queued; why:%s",
+		        f, us / 1000.0, s_cds.sh2_us / 1000.0, (unsigned)(sh2_jit_nblk - s_cds.jit_n0), (unsigned)(sh2_jit_nflush - s_cds.jit_f0), (sh2_jit_us - s_cds.jit_us0) / 1000.0,
+		        s_cds.rwait_us / 1000.0, s_cds.in_n, s_cds.in_b >> 10, s_cds.in_us / 1000.0, s_cds.in_keep_us / 1000.0, s_cds.q_n, s_cds.q_b >> 10, s_cds.q_us / 1000.0, s_cds.fin_us / 1000.0, s_cds.dec_us / 1000.0,
+		        s_cds.put_us / 1000.0, s_cds.wk_n, s_cds.wk_b >> 10, s_cds.wk_us / 1000.0, s_cds.cores, s_cds.lat_max / 1000.0,
+		        s_cds.to_n, s_cds.to_b >> 10, s_cds.to_part >> 10, s_cds.nt_n, s_cds.nt_b >> 10, s_cds.sp_n, s_cds.sp_b >> 10, s_cds.sp_wait_us / 1000.0, s_cds.sw_n, s_cds.sw_us / 1000.0, s_cds.wait_max / 1000.0, w);
+	}
+	memset(&s_cds, 0, sizeof(s_cds));
+	s_cds.jit_us0 = sh2_jit_us, s_cds.jit_n0 = sh2_jit_nblk, s_cds.jit_f0 = sh2_jit_nflush;
+}
+
 static void cps3_frame(void)
 {
+	const uint64_t cds_t0 = CDS_ON ? rbx_clock_us() : 0;
+	s_cds_f++;
 	uint64_t pf_t0 = 0;
 	int64_t pf_c0 = 0, pf_s0 = 0, pf_r0 = 0;
 	if (s_prof.on) {
@@ -2323,7 +3033,7 @@ static void cps3_frame(void)
 		pf_c0 = sh2_total_cycles(&s_cpu);
 		pf_s0 = s_rnd->skipped;
 		pf_r0 = s_rnd->recorded;
-		s_prof.dma_us = s_prof.out_bytes = s_prof.dma_bytes = s_prof.dma_n = s_prof.hit_n = s_prof.dec_us = s_prof.wait_us = 0;
+		s_prof.dma_us = s_prof.out_bytes = s_prof.dma_bytes = s_prof.dma_n = s_prof.hit_n = s_prof.dec_us = s_prof.wait_us = s_prof.exec_us = 0;
 	}
 	rbx_audio.frame_mhz = 59600;
 	for (int line = 0; line < LINES; line++) {
@@ -2349,12 +3059,15 @@ static void cps3_frame(void)
 		const uint64_t us = rbx_clock_us() - pf_t0;
 		pf_f++;
 		if (us >= s_prof.thr)
-			fprintf(stderr, "cps3prof f%d %llu us: dma %llu us %llu B %llu (hit %llu) decode %llu us out %llu B, cpu run %lld of %lld rec %lld, waited for the DMA %llu us\n", pf_f,
+			fprintf(stderr, "cps3prof f%d %llu us: dma %llu us %llu B %llu (hit %llu) decode %llu us out %llu B, cpu run %lld of %lld rec %lld (%llu us less the DMA), waited for the DMA %llu us\n", pf_f,
 			        (unsigned long long)us, (unsigned long long)s_prof.dma_us, (unsigned long long)s_prof.dma_bytes,
 			        (unsigned long long)s_prof.dma_n, (unsigned long long)s_prof.hit_n, (unsigned long long)s_prof.dec_us, (unsigned long long)s_prof.out_bytes,
 			        (long long)((sh2_total_cycles(&s_cpu) - pf_c0) - (s_rnd->skipped - pf_s0)),
-			        (long long)(sh2_total_cycles(&s_cpu) - pf_c0), (long long)(s_rnd->recorded - pf_r0), (unsigned long long)s_prof.wait_us);
+			        (long long)(sh2_total_cycles(&s_cpu) - pf_c0), (long long)(s_rnd->recorded - pf_r0),
+			        (unsigned long long)(s_prof.exec_us - s_prof.dma_us), (unsigned long long)s_prof.wait_us);
 	}
+	if (CDS_ON)
+		cds_report(rbx_clock_us() - cds_t0, s_cds_f);
 }
 
 static void cps3_reset(void)
@@ -2416,9 +3129,20 @@ static void nv_load(const char *set)
 static void cps3_exit(void)
 {
 	sh2_release();
-	if (s_cdq_on)
-		rbx_aux_set_job(NULL);   // (syncs first)
-	s_cdq_on = 0;
+	if (s_cdj) {
+		cdj_finish(CDJ_SYS);
+		if (s_cdj_aux)
+			rbx_aux_set_job(NULL);   // (syncs first: the worker out of every transfer)
+		if (s_cdj_two)
+			rbx_aux2_set_job(NULL);
+		for (int i = 0; i < CDJ_N; i++) {
+			free(s_cdj[i].out);
+			free(s_cdj[i].ck);
+		}
+		free(s_cdj);
+		s_cdj = NULL;
+	}
+	s_cdj_n = 0;
 	rbx_video_wait_idle();
 	nv_save();
 	s_nv_path[0] = 0;
@@ -2521,13 +3245,35 @@ static int cps3_init(const rbx_game *g)
 	s_cowtest = getenv("RBX_CPS3_COWTEST") != NULL;   // (a test: every character RAM write of a frame through the copies)
 	s_prof.on = getenv("RBX_CPS3_PROF") != NULL;
 	s_dma_new = getenv("RBX_CPS3_NEWDMA") != NULL;
-	s_cdq_w = s_cdq_r = 0;
-	// (off by default since 11-20: on the device the worker DMA added 1.1-1.4 s stalls in jojoban/redearthn play that
-	// the inline path has not; RBX_CPS3_DMA_WORKER turns it on for tests)
-	s_cdq_on = getenv("RBX_CPS3_DMA_WORKER") != NULL && getenv("RBX_CPS3_DMA_INLINE") == NULL;
-	if (s_cdq_on) {
-		rbx_aux_set_by_render(1);
-		rbx_aux_set_job(cdq_job);
+	s_dma_old = getenv("RBX_CPS3_OLDDMA") != NULL;
+	// (the large character DMAs decoded on the worker (CPU1 on the Vita) by default;
+	// RBX_CPS3_DMA_NOWORKER (the Vita's "cps3dmainline" file) = inline)
+	s_cdj_n = 0;
+	s_cdma_seq = 0;
+	s_cdj_inline = getenv("RBX_CPS3_DMA_INLINE") != NULL;
+	s_cds_on = getenv("RBX_CPS3_PROF") != NULL;
+	s_cds_f = 0;
+	memset(&s_cds, 0, sizeof(s_cds));
+	sh2_jit_timing = CDS_ON;
+	s_cds.jit_us0 = sh2_jit_us, s_cds.jit_n0 = sh2_jit_nblk, s_cds.jit_f0 = sh2_jit_nflush;
+	s_cdj_test = getenv("RBX_CPS3_DMATEST") ? (uint32_t)atoi(getenv("RBX_CPS3_DMATEST")) : 0;
+	s_cdj_aux = !s_cdj_inline && getenv("RBX_CPS3_DMA_NOWORKER") == NULL;
+	s_cdj_nosplit = getenv("RBX_CPS3_NOSPLIT") != NULL;
+	s_cdj_two = s_cdj_aux && s_dma_new;
+	if (s_cdj_two)
+		s_dma_new = 0;
+	if ((s_cdj_inline || s_cdj_aux) && !(s_cdj = calloc(CDJ_N, sizeof(*s_cdj)))) {
+		rbx_fail("%s: out of memory", g->set);
+		cps3_exit();
+		return -1;
+	}
+	if (s_cdj_aux) {
+		rbx_aux_set_by_render(0);   // (CPU1 on the Vita: next to the audio output only; CPU2 has the drawing)
+		rbx_aux_set_job(cdj_job);
+	}
+	if (s_cdj_two) {
+		rbx_aux2_set_alone(1);
+		rbx_aux2_set_job(cdj_job);
 	}
 	s_prof.thr = s_prof.on ? (uint32_t)atoi(getenv("RBX_CPS3_PROF")) : 0;
 	if (s_prof.on)

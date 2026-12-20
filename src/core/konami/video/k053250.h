@@ -18,10 +18,14 @@ typedef struct {
 	uint32_t rom_size;
 	uint8_t *unpacked;      // its nibbles, one a byte
 	int offx, offy;
+	int ps;   // (the Pirate Ship version, k053250_ps.cpp: k053250_set_ps)
 } k053250_t;
 
 int k053250_init(k053250_t *k, const uint8_t *rom, uint32_t rom_size, int offx, int offy);
 void k053250_exit(k053250_t *k);
+// the Pirate Ship version (k053250ps_device): the line RAM drawn as it is (no DMA to a line buffer), the source never
+// clipped, the scroll not wrapped; its DMA IRQ the board's (vblank_w, dmairq_r)
+void k053250_set_ps(k053250_t *k);
 void k053250_reset(k053250_t *k);
 uint16_t k053250_reg_r(const k053250_t *k, int offset);
 void k053250_reg_w(k053250_t *k, int offset, uint16_t data, uint16_t mem_mask, int frame);

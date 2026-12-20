@@ -1,0 +1,126 @@
+{
+"name":"Konami",
+"order":3,
+"games":[
+{
+"rompath":"/roms/bs_gwarrior.zip",
+"title":"Galactic Warriors (Bubble System)",
+"board":"Nemesis",
+"publisher":"Konami",
+"year":"1985",
+"genre":"Fighter",
+"marquee":"/marquee/bs_gwarrior.png",
+"snap":"/snap/bs_gwarrior.png",
+"video":"/video/bs_gwarrior.mp4",
+"description":null
+},
+{
+"rompath":"/roms/glfgreatj.zip",
+"title":"Golfing Greats (Japan, version J)",
+"board":"TMNT 2",
+"publisher":"Konami",
+"year":"1991",
+"genre":"Sports",
+"marquee":"/marquee/glfgreatj.png",
+"snap":"/snap/glfgreatj.png",
+"video":"/video/glfgreatj.mp4",
+"description":null
+},
+{
+"rompath":"/roms/glfgreatu.zip",
+"title":"Golfing Greats (US, version K)",
+"board":"TMNT 2",
+"publisher":"Konami",
+"year":"1991",
+"genre":"Sports",
+"marquee":"/marquee/glfgreatu.png",
+"snap":"/snap/glfgreatu.png",
+"video":"/video/glfgreatu.mp4",
+"description":null
+},
+{
+"rompath":"/roms/glfgreat.zip",
+"title":"Golfing Greats (World, version L)",
+"board":"TMNT 2",
+"publisher":"Konami",
+"year":"1991",
+"genre":"Sports",
+"marquee":"/marquee/glfgreat.png",
+"snap":"/snap/glfgreat.png",
+"video":"/video/glfgreat.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bs_gradius.zip",
+"title":"Gradius (Bubble System)",
+"board":"Nemesis",
+"publisher":"Konami",
+"year":"1985",
+"genre":"Shooter",
+"marquee":"/marquee/bs_gradius.png",
+"snap":"/snap/bs_gradius.png",
+"video":"/video/bs_gradius.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bs_rf2.zip",
+"title":"Konami RF2: Red Fighter (Bubble System)",
+"board":"Nemesis",
+"publisher":"Konami",
+"year":"1985",
+"genre":"Driving",
+"marquee":"/marquee/bs_rf2.png",
+"snap":"/snap/bs_rf2.png",
+"video":"/video/bs_rf2.mp4",
+"description":null
+},
+{
+"rompath":"/roms/piratesh.zip",
+"title":"Pirate Ship (ver UAA)",
+"board":"Standalone",
+"publisher":"Konami",
+"year":"1995",
+"genre":"Redemption Game",
+"marquee":"/marquee/piratesh.png",
+"snap":"/snap/piratesh.png",
+"video":"/video/piratesh.mp4",
+"description":null
+},
+{
+"rompath":"/roms/bs_twinbee.zip",
+"title":"TwinBee (Bubble System)",
+"board":"Nemesis",
+"publisher":"Konami",
+"year":"1985",
+"genre":"Shooter",
+"marquee":"/marquee/bs_twinbee.png",
+"snap":"/snap/bs_twinbee.png",
+"video":"/video/bs_twinbee.mp4",
+"description":null
+},
+{
+"rompath":"/roms/xmen6p.zip",
+"title":"X-Men (6 Players ver ECB)",
+"board":"Standalone",
+"publisher":"Konami",
+"year":"1992",
+"genre":"Fighter",
+"marquee":"/marquee/xmen6p.png",
+"snap":"/snap/xmen6p.png",
+"video":"/video/xmen6p.mp4",
+"description":null
+},
+{
+"rompath":"/roms/xmen6pu.zip",
+"title":"X-Men (6 Players ver UCB)",
+"board":"Standalone",
+"publisher":"Konami",
+"year":"1992",
+"genre":"Fighter",
+"marquee":"/marquee/xmen6pu.png",
+"snap":"/snap/xmen6pu.png",
+"video":"/video/xmen6pu.mp4",
+"description":null
+}
+]
+}

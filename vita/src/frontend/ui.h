@@ -22,7 +22,10 @@ UiCanvas *ui_canvas(int slot, int x, int y, int w, int h);
 void ui_canvas_move(UiCanvas *c, int x, int y);
 // drawing limited to rows [y0, y1) (rect, line, circle, text; ui_clip_y(c, 0, h) = whole canvas)
 void ui_clip_y(UiCanvas *c, int y0, int y1);
+void ui_clip_x(UiCanvas *c, int x0, int x1);   // the columns rects are drawn in (0, w: all)
 uint32_t *ui_pixels(UiCanvas *c);              // the canvas pixels (premultiplied, w x h)
+int ui_canvas_w(const UiCanvas *c);             // its width and height
+int ui_canvas_h(const UiCanvas *c);
 // the texture last committed (NULL before the first commit). Slot -1 canvases are shown only through it (strips)
 const struct ReiTex *ui_tex(UiCanvas *c);
 void ui_clear(UiCanvas *c);                    // to transparent
@@ -30,6 +33,7 @@ void ui_touch(UiCanvas *c);                    // all of it changed (pixels writ
 void ui_touch_rect(UiCanvas *c, int x, int y, int w, int h); // that area changed (the same)
 void ui_clear_rect(UiCanvas *c, int x, int y, int w, int h);
 void ui_fill(UiCanvas *c, int x, int y, int w, int h, uint32_t col); // set to col (no blending)
+void ui_set_rect(UiCanvas *c, int x, int y, int w, int h, uint32_t col); // set to col within the clip (no blending)
 void ui_commit(UiCanvas *c);                   // show drawn content (from the next display)
 void ui_hide(UiCanvas *c);                     // remove from screen
 // the whole canvas copied into texture t of its size (its own textures left as they are): a canvas that draws pictures

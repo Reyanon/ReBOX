@@ -14,7 +14,8 @@
 #define K056832_PAGE_HEIGHT 256
 
 enum { K056832_BPP_4, K056832_BPP_5, K056832_BPP_6, K056832_BPP_8,
-       K056832_BPP_8LE };   // (charlayout8le: Lethal Enforcers, planes 0-3 from the ROM's second half)
+       K056832_BPP_8LE,     // (charlayout8le: Lethal Enforcers, planes 0-3 from the ROM's second half)
+       K056832_BPP_4PS };   // (charlayout4ps: Pirate Ship, planes 8*2 8*0 8*3 8*1)
 
 typedef struct k056832_s k056832_t;
 struct k056832_s {

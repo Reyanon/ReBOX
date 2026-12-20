@@ -50,6 +50,7 @@ typedef struct {
 	uint16_t *fb, *fb_draw, *fbs[2];
 	uint8_t *sprite_row_usage, *sru_draw;
 	uint8_t sru[2][256];
+	uint8_t fb_dirty[2][256];   // rows of fbs[i] with a pixel set (the others are all 0: not cleared again)
 	uint32_t pal_rgb[F3V_PAL_COLORS];
 	// blend colour cache
 	uint32_t *hkey;

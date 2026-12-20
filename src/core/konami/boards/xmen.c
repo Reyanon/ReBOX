@@ -1,9 +1,13 @@
-/*  Konami X-Men (2 and 4 players). Ported from MAME src/mame/konami/xmen.cpp (BSD-3-Clause, copyright-holders:
+/*  Konami X-Men (2, 4 and 6 players). Ported from MAME src/mame/konami/xmen.cpp (BSD-3-Clause, copyright-holders:
     Nicola Salmoria) and the devices it uses (k053251.cpp: Nicola Salmoria; k054321.cpp: Olivier Galibert;
     eepromser.cpp: Aaron Giles). A 68000 at 16 MHz, the K052109 tilemaps (video/k052109.c), the K053246/K053247 sprites
     and the K053251 priorities and colour bases (drawn by konamigx_v.c's pre-GX mode: MAME's bitmap_ind16 with the
     priority bitmap), an ER5911 EEPROM; the sound: a Z80 at 8 MHz with a banked ROM, a YM2151, a K054539, the K054321
     latches (a frame behind on the worker, as moo.c's).
+    The 6 players board (xmen6p_state): two screens from one set of chips; the CPU writes each screen's sprite list and
+    tilemaps to its own RAM, and at each vblank the one of the field (field_r) is copied to the K053247 and the K052109
+    and drawn into that screen's bitmap; MAME shows at vblank the bitmaps drawn at the vblank before (the two side by
+    side here, konamigx_v.c's pre_dual).
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "../../rbx.h"
@@ -43,6 +47,14 @@ static k052109_t s_k109;
 static eepser_t s_eeprom;
 static int s_port_p13, s_port_p24, s_port_eep;
 static int32_t s_gain_l, s_gain_r;
+static int s_6p, s_port_p56;
+typedef struct {   // (xmen6p: the RAM of the two screens)
+	uint16_t spr[2][0x800];      // 100000 (left), 102000 (right)
+	uint16_t ram103[0x800];      // 103000
+	uint16_t tm[4][0x6000];      // 18c000 / 1ac000 / 1cc000 / 1ec000 (left, right, left, right)
+} ram6p_t;
+static ram6p_t *s_6r;
+static struct { uint32_t field; uint8_t tilemap_select, vblank; } s6;   // (xmen6p: frame_number, vblank, control bit 7)
 
 static struct {
 	uint8_t k53251[16];
@@ -57,7 +69,7 @@ static struct {
 } x;
 
 // ---- the drawing's snapshot (screen_update) ----
-static struct { uint8_t k53251[16]; k052109_t k109; } s_vs;
+static struct { uint8_t k53251[16]; k052109_t k109; int side; } s_vs;
 static k052109_view_t s_view;
 static int s_layer_colorbase[3], s_layerpri[3], s_sprite_colorbase;
 
@@ -152,6 +164,7 @@ static void capture(void)
 {
 	memcpy(s_vs.k53251, x.k53251, sizeof(s_vs.k53251));
 	memcpy(&s_vs.k109, &s_k109, offsetof(k052109_t, state_end));
+	s_vs.side = s_6p ? (int)((s6.field & 1) ^ 1) : 0;   // (field_r at the vblank's start)
 }
 
 static void draw(void)   // (screen_update)
@@ -178,14 +191,28 @@ static void draw(void)   // (screen_update)
 	s_vs.k109.ntiles = s_k109.ntiles;
 	s_vs.k109.colors = s_k109.colors;
 	s_vs.k109.cb = tile_cb;
-	k052109_prepare(&s_vs.k109, &s_view, VIS_X0 + (VIS_X0 + VIS_W - 1) + 1, VIS_Y0 + (VIS_Y0 + VIS_H - 1) + 1);
-	gx_pre_fill_pen(16 * bg_colorbase + 1);   // (note the '+1' in the background colour)
+	// (the drawn area; xmen6p: its cliprect the whole bitmap, the columns both screens show: 0 to 319)
+	const int vx0 = s_6p ? 0 : VIS_X0, vw = s_6p ? 320 : VIS_W, fw = vw;
+	const int xext = s_6p ? 288 : vx0 + (vx0 + vw - 1) + 1;   // (the flip around the visarea: 6p 0-287)
+	k052109_prepare(&s_vs.k109, &s_view, xext, VIS_Y0 + (VIS_Y0 + VIS_H - 1) + 1);
+	const int bg = 16 * bg_colorbase + 1;   // (note the '+1' in the background colour)
+	if (s_6p) {   // (renderbitmap.fill over the cliprect)
+		gx_pre_dual_side(s_vs.side);
+		uint16_t *f = gx_pre_frame16();
+		uint8_t *p = gx_pre_pri();
+		for (int y = 0; y < VIS_H; y++) {
+			for (int i = 0; i < vw; i++)
+				f[y * fw + i] = (uint16_t)bg;
+			memset(p + y * fw, 0, (size_t)vw);
+		}
+	} else
+		gx_pre_fill_pen(bg);
 	uint16_t *f = gx_pre_frame16();
 	uint8_t *p = gx_pre_pri();
 	static const uint8_t prio[3] = { 1, 2, 4 };
 	for (int i = 0; i < 3; i++)
-		k052109_draw(&s_vs.k109, &s_view, layer[i], 0, prio[i], f, p, VIS_W, VIS_X0, VIS_Y0, VIS_X0, VIS_Y0,
-		             VIS_X0 + VIS_W - 1, VIS_Y0 + VIS_H - 1);
+		k052109_draw(&s_vs.k109, &s_view, layer[i], 0, prio[i], f, p, fw, vx0, VIS_Y0, vx0, VIS_Y0, vx0 + vw - 1,
+		             VIS_Y0 + VIS_H - 1);
 	gx_pre_sprites();
 }
 
@@ -217,6 +244,7 @@ static void control_w(uint16_t v, uint16_t mask)
 		x.irq5_enable = (v >> 5) & 1;
 		if (!x.irq5_enable)
 			m68k_bus_set_line(5, 0);
+		s6.tilemap_select = (v >> 7) & 1;   // (xmen6p: the other tilemap bank)
 	}
 	if (mask & 0xff00) {   // (bit 8 OBJCHA, bit 9 RMRD, bit 10 the sound IRQ's flip-flop, bit 11 mute)
 		gx.k55673.objcha_line = (v >> 8) & 1;
@@ -240,16 +268,22 @@ static uint16_t main_r16(uint32_t a)
 	if (a == 0x10a002)
 		return (uint16_t)rbx_port_read(s_port_p13);
 	if (a == 0x10a004) {
-		rbx_port_custom(s_port_eep, 0xc0,
-		                (uint32_t)(eepser_do_read(&s_eeprom) | eepser_ready_read(&s_eeprom, now_cycles()) << 1) << 6);
+		uint32_t c = (uint32_t)(eepser_do_read(&s_eeprom) | eepser_ready_read(&s_eeprom, now_cycles()) << 1) << 6;
+		if (s_6p)   // (field_r: the screen indicator)
+			c |= ((s6.field & 1) ^ s6.vblank) << 15;
+		rbx_port_custom(s_port_eep, s_6p ? 0x80c0 : 0xc0, c);
 		return (uint16_t)rbx_port_read(s_port_eep);
 	}
+	if (a == 0x10a006 && s_6p)
+		return (uint16_t)rbx_port_read(s_port_p56);
 	if (a == 0x10a00c)
 		return (uint16_t)(k053246_r(0) << 8 | k053246_r(1));
 	if (a >= 0x108040 && a < 0x108060)
 		return k54321_main_r((int)((a - 0x108040) >> 1));
-	if (a >= 0x18c000 && a < 0x198000)   // (the K052109: umask 00ff)
+	if (a >= 0x18c000 && a < 0x198000 && !s_6p)   // (the K052109: umask 00ff)
 		return k052109_read(&s_k109, (int)((a - 0x18c000) >> 1));
+	if (a >= 0x18f000 && a < 0x190000 && s_6p)   // (the page written through main_w16m)
+		return s_6r->tm[0][(a - 0x18c000) >> 1];
 	return 0;
 }
 static uint8_t main_r8(uint32_t a)
@@ -261,7 +295,15 @@ static uint8_t main_r8(uint32_t a)
 static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 {
 	a &= 0xffffff;
-	if (a >= 0x100000 && a < 0x101000)
+	if (s_6p && a >= 0x18f000 && a < 0x190000) {   // (the left tilemap's RAM; 18fa01 the K052109's IRQ enable)
+		uint16_t *w = &s_6r->tm[0][(a - 0x18c000) >> 1];
+		const uint16_t m = a == 0x18fa00 ? (uint16_t)(mask & 0xff00) : mask;
+		*w = (uint16_t)((*w & ~m) | (v & m));
+		if (a == 0x18fa00 && (mask & 0x00ff)) {
+			k052109_write(&s_k109, 0x1d00, (uint8_t)v);
+			irq_lines();
+		}
+	} else if (a >= 0x100000 && a < 0x101000 && !s_6p)
 		k055673_ram_w(&gx.k55673, (int)((a - 0x100000) >> 1), v, mask);
 	else if (a == 0x108000)
 		control_w(v, mask);
@@ -274,7 +316,7 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 	} else if (a >= 0x108060 && a < 0x108080) {   // (the K053251: umask 00ff)
 		if (mask & 0x00ff)
 			x.k53251[((a - 0x108060) >> 1) & 0xf] = (uint8_t)(v & 0x3f);
-	} else if (a >= 0x18c000 && a < 0x198000) {
+	} else if (a >= 0x18c000 && a < 0x198000 && !s_6p) {
 		if (mask & 0x00ff) {
 			k052109_write(&s_k109, (int)((a - 0x18c000) >> 1), (uint8_t)v);
 			irq_lines();
@@ -423,6 +465,11 @@ static int xm_init(const rbx_game *g)
 	}
 	memset(&gx, 0, sizeof(gx));
 	memset(&x, 0, sizeof(x));
+	s_6p = !strcmp(g->machine, "xmen6p");
+	if (s_6p && !s_6r && !(s_6r = calloc(1, sizeof(*s_6r)))) {
+		rbx_fail("%s: out of memory", g->set);
+		return -1;
+	}
 	gx.pal_entries = 2048;
 	gx.pal555 = 1;
 	gx.tilecb = GX_TILECB_PRE;
@@ -432,7 +479,13 @@ static int xm_init(const rbx_game *g)
 	gx.pre_draw = draw;
 	gx.pre_screen_w = HTOTAL;
 	k055673_init(&gx.k55673, s_sprrom, s_sprrom_size, K055673_LAYOUT_053247, -43, -2);
-	gx_video_set_area(VIS_X0, VIS_W);
+	if (s_6p) {   // (two screens: set_raw(.., 0, 320-32, ..) and screen2 (.., 0+32, 320, ..))
+		gx_video_set_area(0, 320);
+		gx.pre_dual_w = 288;
+		gx.pre_dual_x[0] = 0;
+		gx.pre_dual_x[1] = 32;
+	} else
+		gx_video_set_area(VIS_X0, VIS_W);
 	gx_video_set_y0(VIS_Y0);
 	gx_video_set_height(VIS_H);
 	if (k052109_init(&s_k109, tiles, tile_size, 2048, tile_cb)) {
@@ -444,6 +497,14 @@ static int xm_init(const rbx_game *g)
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);
 	m68k_bus_reset_map();
 	m68k_bus_map(0x000000, 0x0fffff, s_rom, s_rom_size, 1, 0);
+	if (s_6p) {   // (xmen6p_state::main_map)
+		m68k_bus_map(0x100000, 0x100fff, s_6r->spr[0], 0x1000, 1, 1);
+		m68k_bus_map(0x102000, 0x102fff, s_6r->spr[1], 0x1000, 1, 1);
+		m68k_bus_map(0x103000, 0x103fff, s_6r->ram103, 0x1000, 1, 1);
+		for (int i = 0; i < 4; i++)
+			m68k_bus_map(0x18c000 + (uint32_t)i * 0x20000, 0x197fff + (uint32_t)i * 0x20000, s_6r->tm[i], 0xc000, 1, 1);
+		m68k_bus.wr[0x18fa00 >> M68K_PAGE_BITS] = NULL;   // (18fa01: the K052109's IRQ enable, main_w16m)
+	}
 	m68k_bus_map(0x101000, 0x101fff, gx.workram + 0x10000, 0x1000, 1, 1);
 	m68k_bus_map(0x104000, 0x104fff, gx.palram, 0x1000, 1, 1);
 	m68k_bus_map(0x110000, 0x113fff, gx.workram, 0x4000, 1, 1);
@@ -472,7 +533,10 @@ static int xm_init(const rbx_game *g)
 	s_port_p13 = rbx_port_find("P1_P3");
 	s_port_p24 = rbx_port_find("P2_P4");
 	s_port_eep = rbx_port_find("EEPROM");
-	if (rbx_audio_setup_stereo(SND_RATE) || rbx_video_setup(VIS_W, VIS_H, 0x10000) || gx_video_init()) {
+	s_port_p56 = rbx_port_find("P5_P6");
+	if (s_6p)
+		rbx_video_set_screens(2);
+	if (rbx_audio_setup_stereo(SND_RATE) || rbx_video_setup(s_6p ? 2 * 288 : VIS_W, VIS_H, 0x10000) || gx_video_init()) {
 		rbx_fail("%s: out of memory", g->set);
 		xm_exit();
 		return -1;
@@ -495,6 +559,9 @@ static void xm_exit(void)
 	rbx_ym_exit(0);
 	free(s_q_hp);
 	s_q_hp = NULL;
+	free(s_6r);
+	s_6r = NULL;
+	s_6p = 0;
 }
 
 static void xm_reset(void)
@@ -504,6 +571,10 @@ static void xm_reset(void)
 	memset(gx.palram, 0, sizeof(gx.palram));
 	memset(gx.k55673.ram, 0, sizeof(gx.k55673.ram));
 	memset(&x, 0, offsetof(__typeof__(x), state_end));
+	if (s_6r)
+		memset(s_6r, 0, sizeof(*s_6r));
+	memset(&s6, 0, sizeof(s6));
+	s6.field = 1;   // (the frame starts at the vblank: MAME's first vblank comes after its frame_number went to 1)
 	k052109_reset(&s_k109);
 	k54321_volume();
 	k054539_reset(&s_k539);
@@ -530,17 +601,40 @@ static void xm_reset(void)
 	control_w(0, 0xffff);   // (machine_reset)
 }
 
+// xmen6p_state::screen_vblank (its drawing at the next render): the field's sprite list to the K053247, its tilemap
+// RAM written to the K052109 (but the IRQ control, and the left one's mode registers for the other banks), the scroll
+static void vblank_6p(void)
+{
+	int index = (int)((s6.field & 1) ^ 1);
+	memcpy(gx.k55673.ram, s_6r->spr[index], 0x1000);
+	index += s6.tilemap_select ? 2 : 0;
+	const uint16_t *tm = s_6r->tm[index];
+	for (int offset = 0; offset < 0x6000; offset++)
+		if ((index == 0 || (offset != 0x1c00 && offset != 0x1c80 && offset != 0x1e80)) && offset != 0x1d00)
+			k052109_write(&s_k109, offset, (uint8_t)tm[offset]);
+	k052109_vblank(&s_k109, 0);   // (update_scroll)
+}
+
 static void xm_frame(void)
 {
 	for (int line = 0; line < LINES; line++) {
 		const int vpos = (VIS_Y0 + VIS_H + line) % LINES;   // (the frame from the vblank start)
-		if (vpos == VIS_Y0 + VIS_H) {   // (vblank: the update, the K052109's IRQ)
+		if (vpos == VIS_Y0 + VIS_H && s_6p) {   // (xmen6p: the K052109's IRQ, then screen_vblank)
+			s6.vblank = 1;
+			k052109_vblank(&s_k109, 1);
+			irq_lines();
+			vblank_6p();
+			gx_video_capture();
+		} else if (vpos == VIS_Y0 + VIS_H) {   // (vblank: the update, the K052109's IRQ)
 			gx_video_capture();
 			k052109_vblank(&s_k109, 1);
 			irq_lines();
 		}
-		if (vpos == VIS_Y0)   // (the vblank's end: the K052109 latches its scroll)
+		if (vpos == VIS_Y0) {   // (the vblank's end: the K052109 latches its scroll; the screen's frame_number + 1)
 			k052109_vblank(&s_k109, 0);
+			s6.vblank = 0;
+			s6.field++;
+		}
 		if (vpos == 0 && x.irq5_enable && (gx.k55673.kx46_regs[5] & 0x10))   // (scanline 0: the sprite DMA's end)
 			m68k_bus_set_line(5, 1);
 		x.cyc_frac += (uint64_t)MAIN_CLOCK * HTOTAL;
@@ -577,6 +671,8 @@ static int xm_state(void *ctx, int load)
 	rc |= k055673_state(&gx.k55673, ctx, load);
 	rc |= k052109_state(&s_k109, ctx, load, "xm_k109");
 	rc |= rbx_state_io(ctx, "xm", &x, (uint32_t)offsetof(__typeof__(x), state_end));
+	if (s_6p)
+		rc |= rbx_state_io(ctx, "xm_6p", s_6r, (uint32_t)sizeof(*s_6r)) | rbx_state_io(ctx, "xm_6pv", &s6, sizeof(s6));
 	rc |= eepser_state(&s_eeprom, ctx, load, "xm_eeprom");
 	rc |= k054539_state(&s_k539, ctx, load, "xm_k539_");
 	rc |= rbx_ym_state(0, ctx, load);
@@ -610,7 +706,7 @@ static int xm_state(void *ctx, int load)
 
 static int xm_save(void *ctx) { return xm_state(ctx, 0); }
 static int xm_load(void *ctx) { return xm_state(ctx, 1); }
-static int xm_supported(const char *machine) { return !strcmp(machine, "xmen"); }
+static int xm_supported(const char *machine) { return !strcmp(machine, "xmen") || !strcmp(machine, "xmen6p"); }
 
 const rbx_driver rbx_drv_xmen = { "Konami X-Men", xm_init, xm_exit, xm_reset, xm_frame, xm_save, xm_load,
                                   xm_supported, gx_render, NULL };

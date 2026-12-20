@@ -1,7 +1,9 @@
 /*  Konami Teenage Mutant Ninja Turtles: Turtles in Time, Sunset Riders, Lightning Fighters, Bells & Whistles, Punk Shot,
     Thunder Cross II (the K051960 / K051937 sprites: k051960.cpp, Fabio Priuli, Acho A. Tang, R. Belmont), Premier Soccer
     (a K053936 ROZ layer from ROM: k053936.cpp, David Haywood; tilemap.cpp's draw_roz; a K054539 and the K054321 for
-    its sound: k054539.cpp, k054321.cpp, Olivier Galibert). Ported from MAME src/mame/konami/tmnt2.cpp
+    its sound: k054539.cpp, k054321.cpp, Olivier Galibert), Golfing Greats (the same ROZ layer, two banks, wrapped; the
+    ROZ pixel at the screen's centre read back by the CPU; an ADC0804 for its controllers: adc0804.cpp, AJR; the K053260
+    alone, its TIM2 the Z80's IRQ). Ported from MAME src/mame/konami/tmnt2.cpp
     (BSD-3-Clause, copyright-holders: Nicola Salmoria) and the devices it uses (k053244_k053245.cpp: Nicola Salmoria;
     k053251.cpp: Nicola Salmoria; eepromser.cpp: Aaron Giles; k053260.cpp: Ernesto Corvi, Alex W. Jackson).
     A 68000 at 16 MHz, the K052109 tilemaps (video/k052109.c), the K053244/K053245 sprites, the K053251 priorities and
@@ -24,6 +26,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,7 +40,9 @@
 
 // the machines: tmnt2_state (the 053990's sprite builder), ssriders_state (its protection), lgtnfght_state (DIP
 // switches, its own sound map without the NMI), blswhstl_state (the K054000, a tile ROM bank)
-enum { M_TMNT2, M_SSRIDERS, M_LGTNFGHT, M_BLSWHSTL, M_PUNKSHOT, M_THNDRX2, M_PRMRSOCR };
+enum { M_TMNT2, M_SSRIDERS, M_LGTNFGHT, M_BLSWHSTL, M_PUNKSHOT, M_THNDRX2, M_PRMRSOCR, M_GLFGREAT };
+#define K51 (s_mach == M_PUNKSHOT || s_mach == M_THNDRX2)   // (the K051960 boards)
+#define ROZ (s_mach == M_PRMRSOCR || s_mach == M_GLFGREAT)  // (the K053936 boards)
 static int s_mach, s_tmnt2, s_irq_level;
 static uint32_t MAIN_CLOCK, Z80_CLOCK;
 static int s_port_dsw[3];
@@ -83,11 +88,19 @@ static struct {
 	uint8_t state_end;
 } t;
 
+// glfgreat_state (saved only for it): the 122000 latch, the ADC0804, the ROZ pixel the CPU reads (glfgreat_ball_r)
+static struct {
+	uint8_t controller_select, roz_rom_bank, roz_rom_mode, adc_result, adc_intr, adc_busy;
+	uint16_t pixel;
+	int64_t adc_done;
+	int64_t tim2_due;   // (the Z80 cycle of the K053260 TIM2's next rise: the Z80's IRQ)
+} gf;
+
 // ---- the drawing's snapshot (screen_update) ----
 static struct {
 	uint8_t k53251[16], k244_regs[16], dim_c, dim_v, tile_rombank;
 	uint16_t buffer[0x400];
-	uint8_t k51960_buffer[0x400], k51960_control, k51960_shadow, sprite_bank;
+	uint8_t k51960_buffer[0x400], k51960_control, k51960_shadow, sprite_bank, roz_rom_bank;
 	uint16_t roz_ctrl[16], roz_line[0x800];
 	k052109_t k109;
 } s_vs;
@@ -153,77 +166,77 @@ static void sprite_cb51(int *code, int *color, int *priority, int *shadow)
 	*color = s_sprite_colorbase + (*color & 0x0f);
 }
 
-// ---- prmrsocr's K053936 (zoom_draw: flags 0, priority 1, glfgreat_hack 1, offsets -11 1, no wrap) over its ROM
-// tilemap of 512 x 256 16 x 16 tiles (prmrsocr_get_roz_tile_info: the gfx's colours from 0x400) ----
-#define ROZ_XOFF (-11)
-#define ROZ_YOFF 1
-static void roz_line(uint16_t *frame, uint8_t *pri, int y, int x0, int x1, uint32_t cx, uint32_t cy, int incxx, int incxy)
+// ---- the K053936 (zoom_draw: flags 0, priority 1, glfgreat_hack 1) over the ROM tilemap of 16 x 16 tiles: prmrsocr
+// 512 x 256 (offsets -11 1, no wrap; prmrsocr_get_roz_tile_info), glfgreat 512 x 512 in two banks (offsets -11 0, wrap;
+// glfgreat_get_roz_tile_info); the gfx's colours from 0x400. A tile: its pixels' offset | its colour << 24 ----
+static int s_roz_xoff, s_roz_yoff, s_roz_wrap;
+static uint32_t s_roz_hpix;    // (the map's height in pixels)
+static const uint32_t *s_roz_tm;   // (the drawing's map: glfgreat's bank)
+static inline void roz_pix(uint16_t *o, uint8_t *pr, uint32_t px, uint32_t py)
 {
-	uint16_t *o = frame + (y - VIS_Y0) * s_vis_w - s_vis_x0;
-	uint8_t *pr = pri + (y - VIS_Y0) * s_vis_w - s_vis_x0;
-	const uint32_t *tm = s_roz_tmap;
-	const uint8_t *gfx = s_roz_gfx;
-	if (incxx == 0x10000 && incxy == 0) {   // (a pixel a pixel along a map row)
-		if (cy >= (4096u << 16))
-			return;
-		const uint32_t py = cy >> 16;
-		const uint32_t *trow = tm + (py >> 4) * 512;
-		for (int x = x0; x <= x1; x++, cx += 0x10000u) {
-			if (cx >= (8192u << 16))
-				continue;
-			const uint32_t px = cx >> 16, e = trow[px >> 4];
-			const int p = gfx[(e & 0xfffff) + (py & 15) * 16 + (px & 15)];
-			if (p) {
-				o[x] = (uint16_t)((e >> 20) + (uint32_t)p);
-				pr[x] |= 1;
-			}
-		}
-		return;
-	}
-	for (int x = x0; x <= x1; x++, cx += (uint32_t)incxx, cy += (uint32_t)incxy) {
-		if (cx >= (8192u << 16) || cy >= (4096u << 16))
-			continue;
-		const uint32_t px = cx >> 16, py = cy >> 16, e = tm[(py >> 4) * 512 + (px >> 4)];
-		const int p = gfx[(e & 0xfffff) + (py & 15) * 16 + (px & 15)];
-		if (p) {
-			o[x] = (uint16_t)((e >> 20) + (uint32_t)p);
-			pr[x] |= 1;
-		}
+	const uint32_t e = s_roz_tm[(py >> 4) * 512 + (px >> 4)];
+	const int p = s_roz_gfx[(e & 0xffffff) + (py & 15) * 16 + (px & 15)];
+	if (p) {
+		*o = (uint16_t)(0x400 + (e >> 24) * 16 + (uint32_t)p);
+		*pr |= 1;
 	}
 }
+// o, pr: the row, indexed by the bitmap's x
+static void roz_line(uint16_t *o, uint8_t *pr, int x0, int x1, uint32_t cx, uint32_t cy, int incxx, int incxy)
+{
+	const uint32_t hlim = s_roz_hpix << 16;
+	if (s_roz_wrap) {   // (draw_roz wraparound: the map's size a power of two)
+		const uint32_t xm = (8192u << 16) - 1, ym = hlim - 1;
+		for (int x = x0; x <= x1; x++, cx += (uint32_t)incxx, cy += (uint32_t)incxy)
+			roz_pix(o + x, pr + x, (cx & xm) >> 16, (cy & ym) >> 16);
+		return;
+	}
+	if (incxx == 0x10000 && incxy == 0) {   // (a pixel a pixel along a map row)
+		if (cy >= hlim)
+			return;
+		for (int x = x0; x <= x1; x++, cx += 0x10000u)
+			if (cx < (8192u << 16))
+				roz_pix(o + x, pr + x, cx >> 16, cy >> 16);
+		return;
+	}
+	for (int x = x0; x <= x1; x++, cx += (uint32_t)incxx, cy += (uint32_t)incxy)
+		if (cx < (8192u << 16) && cy < hlim)
+			roz_pix(o + x, pr + x, cx >> 16, cy >> 16);
+}
 
-static void roz_draw(void)
+// into frame / pri (pitch pixels a row, the bitmap's (fx0, fy0) at their start) over the clip [cl, cr] x [ct, cb]
+static void roz_draw_at(uint16_t *frame, uint8_t *pri, int pitch, int fx0, int fy0, int cl, int cr, int ct, int cb)
 {
 	if (!s_roz_gfx || !s_roz_tmap)
 		return;
 	const uint16_t *ctrl = s_vs.roz_ctrl;
-	uint16_t *frame = gx_pre_frame16();
-	uint8_t *pri = gx_pre_pri();
-	const int cl = s_vis_x0, cr = s_vis_x0 + s_vis_w - 1, ct = VIS_Y0, cb = VIS_Y0 + VIS_H - 1;
+	const int xoff = s_roz_xoff, yoff = s_roz_yoff;
+	s_roz_tm = s_roz_tmap + (s_mach == M_GLFGREAT ? (uint32_t)s_vs.roz_rom_bank * 512 * 512 : 0);
+#define ROW(Y) (frame + ((Y) - fy0) * pitch - fx0), (pri + ((Y) - fy0) * pitch - fx0)
 	if (ctrl[0x07] & 0x0040) {   // (per line)
 		int minx = cl, maxx = cr, y = ct, maxy = cb;
 		if ((ctrl[0x07] & 0x0002) && ctrl[0x09]) {   // (the glfgreat hack's clip)
-			minx = ctrl[0x08] + ROZ_XOFF + 2;
-			maxx = ctrl[0x09] + ROZ_XOFF + 2 - 1;
+			minx = ctrl[0x08] + xoff + 2;
+			maxx = ctrl[0x09] + xoff + 2 - 1;
 			if (minx < cl) minx = cl;
 			if (maxx > cr) maxx = cr;
-			y = ctrl[0x0a] + ROZ_YOFF - 2;
+			y = ctrl[0x0a] + yoff - 2;
 			if (y < ct) y = ct;
-			maxy = ctrl[0x0b] + ROZ_YOFF - 2 - 1;
+			maxy = ctrl[0x0b] + yoff - 2 - 1;
 			if (maxy > cb) maxy = cb;
 		}
 		if (minx > maxx)
 			return;
 		for (; y <= maxy; y++) {
-			const uint16_t *la = s_vs.roz_line + 4 * ((y - ROZ_YOFF) & 0x1ff);
+			const uint16_t *la = s_vs.roz_line + 4 * ((y - yoff) & 0x1ff);
 			uint32_t startx = (uint32_t)(256 * (int16_t)(la[0] + ctrl[0x00]));
 			uint32_t starty = (uint32_t)(256 * (int16_t)(la[1] + ctrl[0x01]));
 			int incxx = (int16_t)la[2], incxy = (int16_t)la[3];
 			if (ctrl[0x06] & 0x8000) incxx *= 256;
 			if (ctrl[0x06] & 0x0080) incxy *= 256;
-			startx -= (uint32_t)(ROZ_XOFF * incxx);
-			starty -= (uint32_t)(ROZ_XOFF * incxy);
-			roz_line(frame, pri, y, minx, maxx, (startx << 5) + (uint32_t)minx * (uint32_t)(incxx << 5),
+			startx -= (uint32_t)(xoff * incxx);
+			starty -= (uint32_t)(xoff * incxy);
+			roz_line(ROW(y), minx, maxx, (startx << 5) + (uint32_t)minx * (uint32_t)(incxx << 5),
 			         (starty << 5) + (uint32_t)minx * (uint32_t)(incxy << 5), incxx << 5, incxy << 5);
 		}
 	} else {   // ("simple" mode)
@@ -231,18 +244,26 @@ static void roz_draw(void)
 		int incyx = (int16_t)ctrl[0x02], incyy = (int16_t)ctrl[0x03], incxx = (int16_t)ctrl[0x04], incxy = (int16_t)ctrl[0x05];
 		if (ctrl[0x06] & 0x4000) { incyx *= 256; incyy *= 256; }
 		if (ctrl[0x06] & 0x0040) { incxx *= 256; incxy *= 256; }
-		startx -= (uint32_t)(ROZ_YOFF * incyx);
-		starty -= (uint32_t)(ROZ_YOFF * incyy);
-		startx -= (uint32_t)(ROZ_XOFF * incxx);
-		starty -= (uint32_t)(ROZ_XOFF * incxy);
+		startx -= (uint32_t)(yoff * incyx);
+		starty -= (uint32_t)(yoff * incyy);
+		startx -= (uint32_t)(xoff * incxx);
+		starty -= (uint32_t)(xoff * incxy);
 		startx <<= 5; starty <<= 5; incxx <<= 5; incxy <<= 5; incyx <<= 5; incyy <<= 5;
 		startx += (uint32_t)cl * (uint32_t)incxx + (uint32_t)ct * (uint32_t)incyx;
 		starty += (uint32_t)cl * (uint32_t)incxy + (uint32_t)ct * (uint32_t)incyy;
 		for (int y = ct; y <= cb; y++, startx += (uint32_t)incyx, starty += (uint32_t)incyy)
-			roz_line(frame, pri, y, cl, cr, startx, starty, incxx, incxy);
+			roz_line(ROW(y), cl, cr, startx, starty, incxx, incxy);
 	}
+#undef ROW
 }
 
+static void roz_draw(void)
+{
+	roz_draw_at(gx_pre_frame16(), gx_pre_pri(), s_vis_w, s_vis_x0, VIS_Y0, s_vis_x0, s_vis_x0 + s_vis_w - 1, VIS_Y0,
+	            VIS_Y0 + VIS_H - 1);
+}
+
+static void glf_pixel(void);
 static void capture(void)
 {
 	memcpy(s_vs.k53251, t.k53251, sizeof(s_vs.k53251));
@@ -255,26 +276,27 @@ static void capture(void)
 	s_vs.k51960_control = t.k51960_control;
 	s_vs.k51960_shadow = t.k51960_shadow;
 	s_vs.sprite_bank = t.sprite_bank;
-	if (s_mach == M_PRMRSOCR) {
+	if (ROZ) {
 		memcpy(s_vs.roz_ctrl, t.roz_ctrl, sizeof(s_vs.roz_ctrl));
 		memcpy(s_vs.roz_line, t.roz_line, sizeof(s_vs.roz_line));
+		s_vs.roz_rom_bank = gf.roz_rom_bank;
 	}
 	memcpy(&s_vs.k109, &s_k109, offsetof(k052109_t, state_end));
+	if (s_mach == M_GLFGREAT)   // (here, before the frame goes to the drawing)
+		glf_pixel();
 }
 
-static void draw(void)   // (ssriders_state::screen_update: screen_update_lgtnfght, then the palette's dimming)
+// the colour bases, the layers' order, the K052109's view of the snapshot (screen_update's first part)
+static int layers_setup(int layer[3])
 {
 	static const int ci_lg[3] = { 2, 4, 3 }, ci_roz[3] = { 2, 3, 4 };   // (K053251 CI2, CI4, CI3; the ROZ boards CI2, CI3, CI4)
-	const int *ci = s_mach == M_PRMRSOCR ? ci_roz : ci_lg;
+	const int *ci = ROZ ? ci_roz : ci_lg;
 	const uint8_t *r = s_vs.k53251;
-	const int dims = s_mach == M_TMNT2 || s_mach == M_SSRIDERS;   // (ssriders_state::screen_update)
-	gx.pre_highlight = dims && !(s_vs.dim_c & 0x10);   // (set_shadow_mode(~dim_c bit 4))
 	const int bg_colorbase = k53251_palette_index(r, 0);
 	s_sprite_colorbase = k53251_palette_index(r, 1);
-	int layer[3];
 	for (int i = 0; i < 3; i++) {
 		s_layer_colorbase[i] = k53251_palette_index(r, ci[i]);
-		if (s_mach == M_PRMRSOCR && i == 1)
+		if (ROZ && i == 1)
 			s_layer_colorbase[i] += 8;   // ("weird")
 		layer[i] = i;
 		s_layerpri[i] = r[ci[i]];
@@ -292,6 +314,35 @@ static void draw(void)   // (ssriders_state::screen_update: screen_update_lgtnfg
 	s_vs.k109.colors = s_k109.colors;
 	s_vs.k109.cb = tile_cb;
 	k052109_prepare(&s_vs.k109, &s_view, s_vis_x0 + (s_vis_x0 + s_vis_w - 1) + 1, VIS_Y0 + (VIS_Y0 + VIS_H - 1) + 1);
+	return bg_colorbase;
+}
+
+// glfgreat: m_glfgreat_pixel, the bitmap's pixel (0x105, 0x80) after the ROZ layer was drawn, found at the vblank on
+// the emulation thread (the CPU reads it): that pixel of the screen update alone (the drawing idle, its view free)
+static void glf_pixel(void)
+{
+	int layer[3];
+	const int bg = layers_setup(layer);
+	enum { PX = 0x105, PY = 0x80 };
+	uint16_t pix = (uint16_t)(16 * bg);
+	uint8_t pri = 0;
+	static const uint8_t prio[3] = { 1, 2, 4 };
+	for (int i = 0; i < 3; i++) {
+		k052109_draw(&s_vs.k109, &s_view, layer[i], 0, prio[i], &pix, &pri, 1, PX, PY, PX, PY, PX, PY);
+		if (s_layerpri[i] >= 0x30 && (i == 2 || s_layerpri[i + 1] < 0x30)) {
+			roz_draw_at(&pix, &pri, 1, PX, PY, PX, PX, PY, PY);
+			gf.pixel = pix;
+		}
+	}
+}
+
+static void draw(void)   // (ssriders_state::screen_update: screen_update_lgtnfght, then the palette's dimming)
+{
+	const uint8_t *r = s_vs.k53251;
+	const int dims = s_mach == M_TMNT2 || s_mach == M_SSRIDERS;   // (ssriders_state::screen_update)
+	gx.pre_highlight = dims && !(s_vs.dim_c & 0x10);   // (set_shadow_mode(~dim_c bit 4))
+	int layer[3];
+	const int bg_colorbase = layers_setup(layer);
 	uint16_t *f = gx_pre_frame16();
 	uint8_t *p = gx_pre_pri();
 	static const uint8_t prio[3] = { 1, 2, 4 };
@@ -303,12 +354,12 @@ static void draw(void)   // (ssriders_state::screen_update: screen_update_lgtnfg
 		k052109_draw(&s_vs.k109, &s_view, layer[i], (s_mach == M_PUNKSHOT && !i) ? K052109_DRAW_OPAQUE : 0, prio[i], f, p,
 		             s_vis_w, s_vis_x0, VIS_Y0, s_vis_x0, VIS_Y0, s_vis_x0 + s_vis_w - 1, VIS_Y0 + VIS_H - 1);
 		// (the ROZ after the last layer of priority 0x30 or more)
-		if (s_mach == M_PRMRSOCR && s_layerpri[i] >= 0x30 && (i == 2 || s_layerpri[i + 1] < 0x30))
+		if (ROZ && s_layerpri[i] >= 0x30 && (i == 2 || s_layerpri[i + 1] < 0x30))
 			roz_draw();
 	}
-	if (s_mach == M_PRMRSOCR)
+	if (ROZ)
 		gx_pre_sprites_053245(s_vs.buffer, s_vs.k244_regs, 0, 0, -1);
-	else if (s_mach >= M_PUNKSHOT)
+	else if (K51)
 		gx_pre_sprites_051960(s_vs.k51960_buffer, s_vs.k51960_control, s_vs.k51960_shadow, -1, -1, sprite_cb51, 0);
 	else   // (lgtnfght_state's video_start: set_z_rejection(0); blswhstl keeps the -1)
 		gx_pre_sprites_053245(s_vs.buffer, s_vs.k244_regs, 0, 0, s_mach == M_BLSWHSTL ? -1 : 0);
@@ -914,9 +965,115 @@ static void bw_w16m(uint32_t a, uint16_t v, uint16_t mask)
 	}
 }
 
+// ---- glfgreat: the ADC0804 (10K, 150 pF: 74 clocks of 1.36 us a conversion; the controller the 122000 latch picks) ----
+#define GLF_ADC_CYCLES ((int64_t)(16000000.0 * 10000.0 * 150e-12 / 1.1 * 74 + 0.5))
+static int s_port_ctrl[4];
+static void adc_poll(void)
+{
+	if (gf.adc_busy && now_cycles() >= gf.adc_done) {   // (conversion_done: the input read, INTR asserted)
+		gf.adc_busy = 0;
+		const int p = s_port_ctrl[gf.controller_select & 3];
+		gf.adc_result = p >= 0 ? (uint8_t)rbx_port_read(p) : 0;
+		gf.adc_intr = 1;
+	}
+}
+
+// glfgreat_main_map
+static uint16_t gl_r16(uint32_t a)
+{
+	if (a >= 0x104000 && a < 0x108000)
+		return spriteram_r((a - 0x104000) >> 1);
+	if (a >= 0x10c000 && a < 0x10d000)
+		return t.roz_line[(a - 0x10c000) >> 1];
+	if (a >= 0x114000 && a < 0x114020)   // (the K053244: umask 00ff)
+		return k053244_r((int)((a - 0x114000) >> 1));
+	if (a == 0x120000) {   // (P1_P2: bit 7 the ADC's /INTR)
+		adc_poll();
+		rbx_port_custom(s_port_p[0], 0x80, gf.adc_intr ? 0 : 0x80);
+		return (uint16_t)rbx_port_read(s_port_p[0]);
+	}
+	if (a == 0x120002)
+		return (uint16_t)rbx_port_read(s_port_p[1]);
+	if (a == 0x120004)
+		return (uint16_t)rbx_port_read(s_port_coins);
+	if (a == 0x120006)
+		return (uint16_t)rbx_port_read(s_port_dsw[0]);
+	if (a == 0x121000)   // (glfgreat_ball_r: out of the ROZ layer's palette, in the water: 0)
+		return gf.pixel < 0x400 || gf.pixel >= 0x500 ? 0 : gf.pixel & 0xff;
+	if (a == 0x123000) {   // (the ADC0804's read, the high byte: /INTR cleared)
+		adc_poll();
+		gf.adc_intr = 0;
+		return (uint16_t)(gf.adc_result << 8);
+	}
+	if (a >= 0x125000 && a < 0x125004)   // (the K053260's main side: umask ff00)
+		return (uint16_t)(((((a - 0x125000) >> 1) & 1) ? s_pub[1] : s_pub[0]) << 8);
+	if (a >= 0x200000 && a < 0x208000)
+		return k109_word_r(noA12((int)((a - 0x200000) >> 1)));
+	if (a >= 0x300000 && a < 0x400000) {   // (glfgreat_rom_r)
+		const uint32_t o = (a - 0x300000) >> 1, bank = gf.roz_rom_bank;
+		uint32_t i;
+		if (gf.roz_rom_mode) {
+			i = (uint32_t)t.roz_char_bank * 0x80000 + o;
+			return i < s_zoom_size ? s_zoom[i] : 0;
+		}
+		if (o < 0x40000) {
+			i = o + bank * 0x40000;
+			return (uint16_t)((i + 0x80000 < s_zoomtmap_size ? s_zoomtmap[i + 0x80000] : 0) +
+			                  256 * (i < s_zoomtmap_size ? s_zoomtmap[i] : 0));
+		}
+		i = ((o & 0x3ffff) >> 2) + 0x100000 + bank * 0x10000;
+		return i < s_zoomtmap_size ? s_zoomtmap[i] : 0;
+	}
+	return 0;
+}
+static void gl_w16m(uint32_t a, uint16_t v, uint16_t mask)
+{
+	if (a >= 0x104000 && a < 0x108000)
+		spriteram_w((a - 0x104000) >> 1, v, mask);
+	else if (a >= 0x10c000 && a < 0x10d000) {
+		uint16_t *q = &t.roz_line[(a - 0x10c000) >> 1];
+		*q = (uint16_t)((v & mask) | (*q & ~mask));
+	} else if (a >= 0x110000 && a < 0x110020)
+		k244_pair_w((int)((a - 0x110000) >> 1), v, mask);
+	else if (a >= 0x114000 && a < 0x114020) {
+		if (mask & 0x00ff)
+			k053244_w((int)((a - 0x114000) >> 1), (uint8_t)v);
+	} else if (a >= 0x118000 && a < 0x118020) {
+		uint16_t *q = &t.roz_ctrl[(a - 0x118000) >> 1];
+		*q = (uint16_t)((v & mask) | (*q & ~mask));
+	} else if (a >= 0x11c000 && a < 0x11c020) {   // (the K053251: umask ff00)
+		if (mask & 0xff00)
+			t.k53251[((a - 0x11c000) >> 1) & 0xf] = (uint8_t)((v >> 8) & 0x3f);
+	} else if (a == 0x122000) {   // (glfgreat_122000_w)
+		if (mask & 0x00ff) {
+			gf.controller_select = (uint8_t)((v & 0x0c) >> 2);
+			k052109_set_rmrd_line(&s_k109, (v >> 4) & 1);
+			gf.roz_rom_bank = (v >> 5) & 1;
+			t.roz_char_bank = (uint8_t)((v & 0xc0) >> 6);
+		}
+		if (mask & 0xff00)
+			gf.roz_rom_mode = (v >> 8) & 1;
+	} else if (a == 0x123000) {   // (the ADC0804's write: a conversion started)
+		if (mask & 0xff00) {
+			adc_poll();
+			gf.adc_intr = 0;
+			if (!gf.adc_busy) {
+				gf.adc_busy = 1;
+				gf.adc_done = now_cycles() + GLF_ADC_CYCLES;
+			}
+		}
+	} else if (a >= 0x125000 && a < 0x125004) {
+		if (mask & 0xff00)
+			q_put(Q_LATCH, (int)((a - 0x125000) >> 1), (uint8_t)(v >> 8));
+	} else if (a >= 0x200000 && a < 0x208000)
+		k109_word_w(noA12((int)((a - 0x200000) >> 1)), v, mask);
+}
+
 static uint16_t main_r16(uint32_t a)
 {
 	a &= 0xffffff;
+	if (s_mach == M_GLFGREAT)
+		return gl_r16(a);
 	if (s_mach == M_LGTNFGHT)
 		return lg_r16(a);
 	if (s_mach == M_BLSWHSTL)
@@ -966,7 +1123,7 @@ static uint8_t main_r8(uint32_t a)
 		return k109_byte_r(noA12((int)((a - 0x600000) >> 1)), a & 1);
 	if (s_mach == M_PUNKSHOT && a >= 0x110000 && a < 0x110800)   // (the K051937 / K051960: byte wide)
 		return a < 0x110008 ? k051937_r((int)(a - 0x110000)) : a >= 0x110400 ? k051960_r((int)(a - 0x110400)) : 0;
-	if (s_mach == M_PRMRSOCR && a >= 0x200000 && a < 0x208000)
+	if (ROZ && a >= 0x200000 && a < 0x208000)
 		return k109_byte_r(noA12((int)((a - 0x200000) >> 1)), a & 1);
 	if (s_mach == M_THNDRX2 && a >= 0x700000 && a < 0x700800)
 		return a < 0x700008 ? k051937_r((int)(a - 0x700000)) : a >= 0x700400 ? k051960_r((int)(a - 0x700400)) : 0;
@@ -993,6 +1150,10 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 	}
 	if (s_mach == M_THNDRX2) {
 		tx_w16m(a, v, mask);
+		return;
+	}
+	if (s_mach == M_GLFGREAT) {
+		gl_w16m(a, v, mask);
 		return;
 	}
 	if (s_mach == M_PRMRSOCR) {
@@ -1051,6 +1212,15 @@ static void pr_z_bank(void)   // (audiobank: 8 entries of 0x4000 from the ROM's 
 static uint8_t z_rd(void *u, uint16_t a)
 {
 	(void)u;
+	if (s_mach == M_GLFGREAT) {   // (glfgreat_audio_map)
+		if (a < 0x8000)
+			return a < s_zrom_size ? s_zrom[a] : 0;
+		if (a >= 0xf000 && a < 0xf800)
+			return t.zram[a - 0xf000];
+		if (a >= 0xf800 && a < 0xf830)
+			return k053260_read(&s_k260, a - 0xf800);
+		return 0;
+	}
 	if (s_mach == M_PRMRSOCR) {
 		if (a < 0x8000)
 			return a < s_zrom_size ? s_zrom[a] : 0;
@@ -1079,7 +1249,7 @@ static uint8_t z_rd(void *u, uint16_t a)
 			return k053260_read(&s_k260, a - 0xc000);
 		return 0;   // (unmapped: MAME's 0, which the stack at ffff relies on: the reset's NMI returns through it)
 	}
-	if (s_mach >= M_PUNKSHOT) {   // (punkshot / thndrx2_audio_map: ROM to 7fff / efff, the YM2151 mirrored at f810)
+	if (K51) {   // (punkshot / thndrx2_audio_map: ROM to 7fff / efff, the YM2151 mirrored at f810)
 		if (a < (s_mach == M_PUNKSHOT ? 0x8000 : 0xf000))
 			return a < s_zrom_size ? s_zrom[a] : 0;
 		if (a >= 0xf000 && a < 0xf800)
@@ -1125,9 +1295,13 @@ static void z_wr(void *u, uint16_t a, uint8_t v)
 			k053260_write(&s_k260, a - 0xc000, v);
 		return;
 	}
-	const int pk = s_mach >= M_PUNKSHOT;   // (punkshot / thndrx2: the K053260 at fc00, the NMI's arm at fa00)
+	const int pk = K51 || s_mach == M_GLFGREAT;   // (punkshot / thndrx2: the K053260 at fc00, the NMI's arm at fa00)
 	if (a >= 0xf000 && a < 0xf800)
 		t.zram[a - 0xf000] = v;
+	else if (s_mach == M_GLFGREAT && a >= 0xf800 && a < 0xf830)   // (glfgreat: the K053260 at f800, no YM2151)
+		k053260_write(&s_k260, a - 0xf800, v);
+	else if (s_mach == M_GLFGREAT && a != 0xfa00)
+		return;
 	else if (a == 0xf800 || a == 0xf801 || (s_mach == M_THNDRX2 && (a == 0xf810 || a == 0xf811)))
 		rbx_ym_write(0, a & 1, v);
 	else if (!pk && a >= 0xfa00 && a < 0xfa30)
@@ -1191,6 +1365,8 @@ static void sound_run(int n)
 		unsigned long end = (unsigned long)t.z_end;
 		if (t.nmi_due >= 0 && (unsigned long)t.nmi_due < end)
 			end = (unsigned long)t.nmi_due;
+		if (gf.tim2_due >= 0 && (unsigned long)gf.tim2_due < end)
+			end = (unsigned long)gf.tim2_due;
 		int line = t.z80_irq;
 		z80_break = 0;
 		if ((long)(s_z.cyc - end) < 0)
@@ -1203,6 +1379,11 @@ static void sound_run(int n)
 				t.nmi_line = 1;
 				z80_gen_nmi(&s_z);
 			}
+			continue;
+		}
+		if (gf.tim2_due >= 0 && (long)(s_z.cyc - (unsigned long)gf.tim2_due) >= 0) {   // (glfgreat: TIM2's rise, HOLD_LINE)
+			gf.tim2_due += 112 * 64;   // (every 112th SH1 fall; the Z80 at the chip's clock)
+			t.z80_irq = 1;
 			continue;
 		}
 		if ((long)(s_z.cyc - (unsigned long)t.z_end) >= 0)
@@ -1223,7 +1404,10 @@ static void sound_run(int n)
 	for (int i = 0; i < n; i++) {
 		const int k = yn > 0 ? i * yn / n : -1;
 		if (s_out_pos < 2048) {
-			if (s_mach == M_PUNKSHOT) {   // (mono: the YM2151 at 1.0, the K053260 at 0.70, all their outputs)
+			if (s_mach == M_GLFGREAT) {   // (the K053260 alone at 1.0, its channels inverted)
+				s_out_l[s_out_pos] = r[i];
+				s_out_r[s_out_pos] = l[i];
+			} else if (s_mach == M_PUNKSHOT) {   // (mono: the YM2151 at 1.0, the K053260 at 0.70, all their outputs)
 				const int32_t m = (k >= 0 ? yl[k] + yr[k] : 0) + (l[i] + r[i]) * 7 / 10;
 				s_out_l[s_out_pos] = s_out_r[s_out_pos] = m;
 			} else if (s_mach == M_THNDRX2) {   // (the YM2151 at 0.25, the K053260 at 0.50)
@@ -1306,7 +1490,8 @@ static int tm_init(const rbx_game *g)
 	}
 	s_mach = !strcmp(g->machine, "tmnt2") ? M_TMNT2 : !strcmp(g->machine, "lgtnfght") ? M_LGTNFGHT
 	         : !strcmp(g->machine, "blswhstl") ? M_BLSWHSTL : !strcmp(g->machine, "punkshot") ? M_PUNKSHOT
-	         : !strcmp(g->machine, "thndrx2") ? M_THNDRX2 : !strcmp(g->machine, "prmrsocr") ? M_PRMRSOCR : M_SSRIDERS;
+	         : !strcmp(g->machine, "thndrx2") ? M_THNDRX2 : !strcmp(g->machine, "prmrsocr") ? M_PRMRSOCR
+	         : !strcmp(g->machine, "glfgreat") ? M_GLFGREAT : M_SSRIDERS;
 	s_tmnt2 = s_mach == M_TMNT2;
 	// (set_raw: tmnt2 0+8 to 320-8, ssriders 0+16 to 320-16, lgtnfght and blswhstl 0 to 320)
 	// (punkshot, thndrx2: 0+16 to 320-16)
@@ -1314,7 +1499,7 @@ static int tm_init(const rbx_game *g)
 	s_vis_w = s_mach == M_TMNT2 ? 304 : s_mach == M_LGTNFGHT || s_mach == M_BLSWHSTL ? 320 : 288;
 	MAIN_CLOCK = s_mach == M_LGTNFGHT || s_mach == M_PUNKSHOT || s_mach == M_THNDRX2 ? 12000000u : 16000000u;
 	Z80_CLOCK = s_mach <= M_SSRIDERS || s_mach == M_PRMRSOCR ? 8000000u : CHIP_CLOCK;
-	s_irq_level = s_mach == M_LGTNFGHT || s_mach == M_PRMRSOCR ? 5 : 4;
+	s_irq_level = s_mach == M_LGTNFGHT || ROZ ? 5 : 4;
 	memset(&gx, 0, sizeof(gx));
 	memset(&t, 0, sizeof(t));
 	gx.pal_entries = 2048;
@@ -1330,10 +1515,16 @@ static int tm_init(const rbx_game *g)
 		gx.pre_contrast[i] = 1.0f;
 	k055673_init(&gx.k55673, s_sprrom, s_sprrom_size,
 	             s_mach == M_PUNKSHOT || s_mach == M_THNDRX2 ? K055673_LAYOUT_051960 : K055673_LAYOUT_053245, 0, 0);
-	if (s_mach == M_PRMRSOCR) {   // (zoom: gfx_16x16x4_packed_lsb; zoomtmap: the ROZ's tilemap)
+	memset(&gf, 0, sizeof(gf));
+	if (ROZ) {   // (zoom: gfx_16x16x4_packed_lsb; zoomtmap: the ROZ's tilemap)
+		const int glf = s_mach == M_GLFGREAT;
+		s_roz_xoff = -11;
+		s_roz_yoff = glf ? 0 : 1;
+		s_roz_wrap = glf;
+		s_roz_hpix = glf ? 8192 : 4096;
 		s_zoom = rbx_region("zoom", &s_zoom_size);
 		s_zoomtmap = rbx_region("zoomtmap", &s_zoomtmap_size);
-		if (!s_zoom || !s_zoomtmap || s_zoomtmap_size < 0x40000) {
+		if (!s_zoom || !s_zoomtmap || s_zoomtmap_size < (glf ? 0x120000u : 0x40000u)) {
 			rbx_fail("%s: ROM regions missing", g->set);
 			return -1;
 		}
@@ -1346,14 +1537,25 @@ static int tm_init(const rbx_game *g)
 			s_roz_gfx[i * 2] = s_zoom[i] & 15;
 			s_roz_gfx[i * 2 + 1] = s_zoom[i] >> 4;
 		}
-		if (!(s_roz_tmap = (uint32_t *)malloc(512 * 256 * sizeof(uint32_t)))) {
+		const uint32_t nt = glf ? 2 * 512 * 512 : 512 * 256;   // (glfgreat: both banks of the ROM, 512 x 512 each)
+		if (!(s_roz_tmap = (uint32_t *)malloc(nt * sizeof(uint32_t)))) {
 			rbx_fail("%s: out of memory", g->set);
 			return -1;
 		}
-		for (uint32_t ti = 0; ti < 512 * 256; ti++) {   // (prmrsocr_get_roz_tile_info: the colours from 0x400)
-			const uint32_t code = (uint32_t)(s_zoomtmap[ti + 0x20000] + 256 * s_zoomtmap[ti]);
-			const uint32_t tile = s_roz_n ? (code & 0x1fff) % s_roz_n : 0;
-			s_roz_tmap[ti] = tile * 256 | (0x400 + (code >> 13) * 16) << 20;
+		for (uint32_t ti = 0; ti < nt; ti++) {
+			uint32_t code, tile, color;
+			if (glf) {   // (glfgreat_get_roz_tile_info: tile_index + 0x40000 a bank)
+				code = (uint32_t)(s_zoomtmap[ti + 0x80000] + 256 * s_zoomtmap[ti]) +
+				       65536 * ((s_zoomtmap[ti / 4 + 0x100000] >> (2 * (ti & 3))) & 3);
+				tile = code & 0x3fff;
+				color = code >> 14;
+			} else {   // (prmrsocr_get_roz_tile_info)
+				code = (uint32_t)(s_zoomtmap[ti + 0x20000] + 256 * s_zoomtmap[ti]);
+				tile = code & 0x1fff;
+				color = code >> 13;
+			}
+			tile = s_roz_n ? tile % s_roz_n : 0;
+			s_roz_tmap[ti] = tile * 256 | color << 24;
 		}
 	}
 	gx_video_set_area(s_vis_x0, s_vis_w);
@@ -1370,7 +1572,7 @@ static int tm_init(const rbx_game *g)
 	// (the program: tmnt2 000000-0fffff, ssriders -0bffff, lgtnfght -03ffff, blswhstl -07ffff; not mirrored past it)
 	m68k_bus_map(0x000000, (s_mach == M_TMNT2 ? 0x100000 : s_mach == M_SSRIDERS ? 0xc0000
 	                        : s_mach == M_BLSWHSTL || s_mach == M_PRMRSOCR ? 0x80000 : 0x40000) - 1, s_rom, s_rom_size, 1, 0);
-	if (s_mach == M_PRMRSOCR) {
+	if (ROZ) {
 		m68k_bus_map(0x100000, 0x103fff, gx.workram, 0x4000, 1, 1);
 		m68k_bus_map(0x108000, 0x108fff, gx.palram, 0x1000, 1, 1);
 	} else if (s_mach == M_PUNKSHOT) {
@@ -1423,7 +1625,7 @@ static int tm_init(const rbx_game *g)
 	s_port_dsw[1] = rbx_port_find("DSW2");
 	s_port_dsw[2] = rbx_port_find("DSW3");
 	s_port_eep = rbx_port_find("EEPROM");
-	if (s_mach == M_PUNKSHOT) {   // (DSW1_DSW2, COINS_DSW3, P1_P2, P3_P4)
+	if (s_mach == M_PUNKSHOT || s_mach == M_GLFGREAT) {   // (DSW1_DSW2, COINS_DSW3, P1_P2, P3_P4)
 		s_port_dsw[0] = rbx_port_find("DSW1_DSW2");
 		s_port_coins = rbx_port_find("COINS_DSW3");
 		s_port_p[0] = rbx_port_find("P1_P2");
@@ -1432,6 +1634,9 @@ static int tm_init(const rbx_game *g)
 		s_port_p[0] = rbx_port_find("P1_COINS");
 		s_port_eep = rbx_port_find("P2_EEPROM");
 	}
+	static const char *const cn[4] = { "CONTROLA", "CONTROLB", "CONTROLC", "CONTROLD" };   // (glfgreat)
+	for (int i = 0; i < 4; i++)
+		s_port_ctrl[i] = rbx_port_find(cn[i]);
 	if (rbx_audio_setup_stereo(SND_RATE) || rbx_video_setup(s_vis_w, VIS_H, 0x10000) || gx_video_init()) {
 		rbx_fail("%s: out of memory", g->set);
 		tm_exit();
@@ -1488,7 +1693,7 @@ static void tm_reset(void)
 	s_z.port_in = z_in;
 	s_z.port_out = z_out;
 	s_z.int_data = 0xff;
-	const int zrom_pages = s_mach == M_LGTNFGHT || s_mach == M_PUNKSHOT ? 0x80 : 0xf0,
+	const int zrom_pages = s_mach == M_LGTNFGHT || s_mach == M_PUNKSHOT || s_mach == M_GLFGREAT ? 0x80 : 0xf0,
 	          zram_page = s_mach == M_LGTNFGHT ? 0x80 : 0xf0;
 	for (int p = 0; p < 256; p++)
 		s_zmap[p] = p < zrom_pages && (uint32_t)p * 256 + 256 <= s_zrom_size ? s_zrom + p * 256 : NULL;
@@ -1501,6 +1706,8 @@ static void tm_reset(void)
 		pr_z_bank();
 	}
 	t.nmi_due = -1;
+	memset(&gf, 0, sizeof(gf));
+	gf.tim2_due = s_mach == M_GLFGREAT ? 112 * 64 - 32 - 1 : -1;   // (the first TIM2 rise: the 112th SH1 fall)
 	t.nmi_line = 1;   // (machine_reset: the Z80's NMI goes low with the reset; prmrsocr has no K053260)
 	if (s_mach != M_PRMRSOCR)
 		z80_gen_nmi(&s_z);
@@ -1515,7 +1722,7 @@ static void tm_frame(void)
 		t.vpos = vpos;
 		if (vpos == VIS_Y0 + VIS_H) {   // (vblank: the update, the K052109's IRQ, the K051960's sprite DMA)
 			gx_video_capture();
-			if (s_mach >= M_PUNKSHOT)
+			if (K51)
 				k051960_vblank();
 			k052109_vblank(&s_k109, 1);
 			irq_lines();
@@ -1555,6 +1762,8 @@ static int tm_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "gx", &gx, (uint32_t)offsetof(gx_t, state_end));
 	rc |= k052109_state(&s_k109, ctx, load, "tm_k109");
 	rc |= rbx_state_io(ctx, "tm", &t, (uint32_t)offsetof(__typeof__(t), state_end));
+	if (s_mach == M_GLFGREAT)
+		rc |= rbx_state_io(ctx, "tm_glf", &gf, sizeof(gf));
 	rc |= eepser_state(&s_eeprom, ctx, load, "tm_eeprom");
 	rc |= k053260_state(&s_k260, ctx, load, "tm_k260_");
 	rc |= rbx_ym_state(0, ctx, load);
@@ -1596,7 +1805,7 @@ static int tm_supported(const char *machine)
 {
 	return !strcmp(machine, "tmnt2") || !strcmp(machine, "ssriders") || !strcmp(machine, "lgtnfght") ||
 	       !strcmp(machine, "blswhstl") || !strcmp(machine, "punkshot") || !strcmp(machine, "thndrx2") ||
-	       !strcmp(machine, "prmrsocr");
+	       !strcmp(machine, "prmrsocr") || !strcmp(machine, "glfgreat");
 }
 
 const rbx_driver rbx_drv_tmnt2 = { "Konami TMNT 2", tm_init, tm_exit, tm_reset, tm_frame, tm_save, tm_load,

@@ -573,6 +573,7 @@
   "Cheats (not supported)": "Snydekoder (understøttes ikke)",
   "Cheats are not supported for %s": "Snydekoder understøttes ikke for %s",
   "Frame skip": "Billedspring",
-  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Billeder køres, men tegnes ikke. Auto: når spillet kommer bagud. 1 / 2: kun hvert 2. / 3. billede tegnes"
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Billeder køres, men tegnes ikke. Auto: når spillet kommer bagud. 1 / 2: kun hvert 2. / 3. billede tegnes",
+  "Preparing shaders": "Forbereder shadere"
  }
 }

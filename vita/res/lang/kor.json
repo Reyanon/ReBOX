@@ -556,7 +556,8 @@
   "Cheats (not supported)": "치트 (지원 안 함)",
   "Cheats are not supported for %s": "%s 는 치트를 지원하지 않습니다",
   "Frame skip": "프레임 스킵",
-  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "프레임을 실행하되 그리지 않습니다. 자동: 게임이 뒤처질 때. 1 / 2: 2 / 3 프레임마다 한 번만 그림"
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "프레임을 실행하되 그리지 않습니다. 자동: 게임이 뒤처질 때. 1 / 2: 2 / 3 프레임마다 한 번만 그림",
+  "Preparing shaders": "셰이더 준비 중"
  },
  "ROM list refresh cancelled": "롬 목록 새로고침을 취소했습니다"
 }

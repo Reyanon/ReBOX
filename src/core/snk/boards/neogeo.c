@@ -959,7 +959,7 @@ static uint16_t inputs_p(int player)   // the edge connector's JOY1 / JOY2 (neog
 	const int p = s_port_joy[player - 1];
 	if (p >= 0)
 		return (uint16_t)(rbx_port_read(p) & 0xff);
-	return (uint16_t)(~rbx_player_input(player) & 0xff);   // (the bits of rbx_core.h are the Neo Geo's: up .. D)
+	return (uint16_t)(~rbx_stick_input(player) & 0xff);   // (the bits of rbx_core.h are the Neo Geo's: up .. D)
 }
 static uint16_t main_r16(uint32_t a);
 static int s_unmapped_recurse;

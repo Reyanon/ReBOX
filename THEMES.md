@@ -109,7 +109,7 @@ A colour is one of the palette's, or written as `"#RRGGBB"` or `"#RRGGBBAA"` (`A
 }
 ```
 
-`top` and `bottom` make the background gradient.
+`top` and `bottom` make the background gradient. A theme with seven colours of its own always keeps them; in the others the user can choose another palette by name (Settings > Theme > Menu colors).
 
 ### `background`
 

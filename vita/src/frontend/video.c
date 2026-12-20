@@ -124,6 +124,25 @@ static volatile int s_render_running;
 static uint64_t s_rendered; // frames fully drawn by the render thread (updated atomically)
 static int s_render_low;    // the render thread below the emulation thread on its core (rbx_render_by_emu)
 
+// the GPU renderer's pictures (ST-V): NULL for every other board, and then nothing below changes
+static RbxVideoExtFn s_ext;
+void rbx_video_set_ext(RbxVideoExtFn fn) { s_ext = fn; }
+// the texture of render sequence k: the GPU renderer's picture when it is one (filtered as the options say), else the
+// CPU texture as always. ef->tex NULL: the CPU texture
+static vita2d_texture *frame_tex(uint64_t k, RbxVideoExtFrame *ef)
+{
+	ef->tex = NULL;
+	if (s_ext && s_ext(k, ef) && ef->tex) {
+		vita2d_texture *t = (vita2d_texture *)ef->tex;
+		const SceGxmTextureFilter f = (g_settings.filter == RBX_FILTER_POINT)
+			? SCE_GXM_TEXTURE_FILTER_POINT : SCE_GXM_TEXTURE_FILTER_LINEAR;
+		vita2d_texture_set_filters(t, f, f);
+		return t;
+	}
+	ef->tex = NULL;
+	return s_tex[k % NTEX];
+}
+
 int rbx_video_init(void)
 {
 	for (int i = 0; i < NTEX; i++) {
@@ -955,7 +974,8 @@ void rbx_video_dump_rendered(const char *path)
 	const uint64_t n = __atomic_load_n(&s_rendered, __ATOMIC_ACQUIRE);
 	if (!n)
 		return;
-	vita2d_texture *t = s_tex[(n - 1) % NTEX];
+	RbxVideoExtFrame ef;
+	vita2d_texture *t = frame_tex(n - 1, &ef);
 	const uint16_t *px = (const uint16_t *)vita2d_texture_get_datap(t);
 	const int stride = (int)vita2d_texture_get_stride(t) / 2;
 	FILE *f = fopen(path, "wb");
@@ -965,6 +985,13 @@ void rbx_video_dump_rendered(const char *path)
 	uint8_t *row = (uint8_t *)malloc((size_t)s_gw * 3);
 	for (int y = 0; row && y < s_gh; y++) {
 		for (int x = 0; x < s_gw; x++) {
+			if (ef.tex) {   // (the GPU picture, 0xAABBGGRR)
+				const uint32_t c = (ef.pixels && x < ef.w && y < ef.h) ? ((const uint32_t *)ef.pixels)[y * (ef.stride / 4) + x] : 0;
+				row[x * 3] = (uint8_t)c;
+				row[x * 3 + 1] = (uint8_t)(c >> 8);
+				row[x * 3 + 2] = (uint8_t)(c >> 16);
+				continue;
+			}
 			const uint16_t c = px[y * stride + x];
 			row[x * 3] = (uint8_t)((c >> 11) << 3);
 			row[x * 3 + 1] = (uint8_t)(((c >> 5) & 63) << 2);
@@ -982,9 +1009,11 @@ void rbx_video_dump_rendered(const char *path)
 int rbx_video_screenshot(const char *set, char *out, int size)
 {
 	vita2d_texture *t;
+	RbxVideoExtFrame ef;
+	ef.tex = NULL;
 	const uint64_t n = __atomic_load_n(&s_rendered, __ATOMIC_ACQUIRE);
 	if (s_render_running && n)
-		t = s_tex[(n - 1) % NTEX];
+		t = frame_tex(n - 1, &ef);
 	else
 		t = s_tex[(s_cur + 1) % 2];   // (single thread: rbx_video_draw moved s_cur past the one drawn)
 	if (!t || !set || !set[0])
@@ -992,6 +1021,11 @@ int rbx_video_screenshot(const char *set, char *out, int size)
 	vita2d_wait_rendering_done();
 	const uint16_t *px = (const uint16_t *)vita2d_texture_get_datap(t);
 	const int stride = (int)vita2d_texture_get_stride(t) / 2, vw = s_vw, vh = s_vh;
+	// (a GPU picture, RGBA8)
+	const uint32_t *px32 = ef.tex ? (const uint32_t *)ef.pixels : NULL;
+	const int stride32 = ef.tex ? ef.stride / 4 : 0;
+	if (ef.tex && !px32)
+		return -1;
 	const int vert = (s_gflags & RBX_SCREEN_VERTICAL) != 0, flip = (s_gflags & RBX_SCREEN_FLIPPED) != 0;
 	const int q = vert ? (flip ? 1 : 3) : (flip ? 2 : 0);   // (quarter turns clockwise, as update_rotation's base)
 	const int ow = (q & 1) ? vh : vw, oh = (q & 1) ? vw : vh;
@@ -1037,6 +1071,13 @@ int rbx_video_screenshot(const char *set, char *out, int size)
 			case 3: sx = vw - 1 - oy; sy = ox; break;
 			default: sx = ox; sy = oy; break;
 			}
+			if (px32) {   // (the GPU picture, 0xAABBGGRR; outside its size black)
+				const uint32_t p = (sx < ef.w && sy < ef.h) ? px32[sy * stride32 + sx] : 0;
+				row[ox * 3] = (uint8_t)p;
+				row[ox * 3 + 1] = (uint8_t)(p >> 8);
+				row[ox * 3 + 2] = (uint8_t)(p >> 16);
+				continue;
+			}
 			const uint16_t p = px[sy * stride + sx];
 			const int r = p >> 11, g = (p >> 5) & 63, b = p & 31;
 			row[ox * 3] = (uint8_t)(r << 3 | r >> 2);
@@ -1077,7 +1118,8 @@ void rbx_video_draw_rendered(uint64_t frame_n)
 	while (__atomic_load_n(&s_rendered, __ATOMIC_ACQUIRE) < frame_n && s_render_running)
 		if (s_render_low)
 			sceKernelDelayThread(50);
-	draw_scaled(s_tex[(frame_n - 1) % NTEX]);
+	RbxVideoExtFrame ef;
+	draw_scaled(frame_tex(frame_n - 1, &ef));
 }
 
 uint32_t rbx_video_color(int r, int g, int b)

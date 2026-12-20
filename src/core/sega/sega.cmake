@@ -14,6 +14,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEGA_DIR}/boards/segas32.c
   ${RBX_SEGA_DIR}/boards/system1.c
   ${RBX_SEGA_DIR}/boards/segac2.c
+  ${RBX_SEGA_DIR}/boards/stv.c
   ${RBX_SEGA_DIR}/boards/mdboot.c
   ${RBX_SEGA_DIR}/boards/segae.c
   ${RBX_SEGA_DIR}/boards/vicdual.c
@@ -39,3 +40,4 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_SEGA_DIR}/machine/segaspeech.c
 )
 list(APPEND RBX_CORE_MODULE_DEFS RBX_MOD_SEGA)
+include(${RBX_SEGA_DIR}/stv/stv.cmake)   # (the ST-V core)

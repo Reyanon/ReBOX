@@ -120,6 +120,8 @@ if(RBX_LOG)
   target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_ENABLE_LOG)
   # (core sources with log-build-only timing lines)
   set_source_files_properties(${RBX_CORE_DIR}/cpu/e132xs/e132xs.c PROPERTIES COMPILE_DEFINITIONS RBX_ENABLE_LOG)
+  set_source_files_properties(${RBX_CORE_DIR}/taito/video/tc0630fdp.c PROPERTIES COMPILE_DEFINITIONS RBX_ENABLE_LOG)
+  set_source_files_properties(${RBX_CORE_DIR}/capcom/boards/cps3.c PROPERTIES COMPILE_DEFINITIONS RBX_ENABLE_LOG)
   if(RBX_LOG_HOST)
     target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_LOG_HOST="${RBX_LOG_HOST}")
   endif()
@@ -207,6 +209,38 @@ target_link_libraries(${PROJECT_NAME}
   c
 )
 
+# ST-V GPU renderer (vita/src/stv/: ReST-V's GXM VDP1/VDP2 renderer on vita2d's GXM context). OFF: nothing of
+# it in the build and the frame path exactly as before. ON without the ST-V core (src/core/sega/stv/vidsoft.h): the
+# renderer's standalone parts, the GXM lock around vita2d's scenes and the video.c hook are built but stay inert
+option(RBX_STV_GPU "ST-V GPU renderer (vita/src/stv)" ON)
+if(RBX_STV_GPU)
+  set(RBX_STV_CORE_DIR ${RBX_ROOT}/src/core/sega/stv)
+  target_sources(${PROJECT_NAME} PRIVATE
+    src/stv/gx.c
+    src/stv/gxlock.c
+    src/stv/stv_video.c
+    src/stv/v1gpu.c
+    src/stv/nbgq.c
+    src/stv/rbgq.c
+  )
+  target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_STV_GPU)
+  if(EXISTS ${RBX_STV_CORE_DIR}/vidsoft.h AND EXISTS ${RBX_STV_CORE_DIR}/rstv_capture.h)
+    # the core's own copies of the contract headers and the Yabause headers gvdp2.c reads
+    message(STATUS "ST-V GPU: with the ST-V core (gvdp2)")
+    target_sources(${PROJECT_NAME} PRIVATE src/stv/gvdp2.c)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${RBX_STV_CORE_DIR})
+    target_compile_definitions(${PROJECT_NAME} PRIVATE RBX_STV_HAVE_VDP2)
+  else()
+    message(STATUS "ST-V GPU: no ST-V core yet, contract headers from vita/src/stv/contract (renderer inert)")
+    target_include_directories(${PROJECT_NAME} PRIVATE src/stv/contract)
+  endif()
+  # vita2d's scenes and GPU waits under the shared GXM lock (gxlock.c)
+  target_link_options(${PROJECT_NAME} PRIVATE
+    "-Wl,--wrap=vita2d_start_drawing,--wrap=vita2d_start_drawing_advanced,--wrap=vita2d_end_drawing,--wrap=vita2d_wait_rendering_done,--wrap=vita2d_common_dialog_update")
+  # the runtime Cg compiler (the user's libshacccg.suprx, loaded by shark_init; weak: the app starts without it)
+  target_link_libraries(${PROJECT_NAME} vitashark SceShaccCgExt SceShaccCg_stub_weak)
+endif()
+
 # keep the unstripped .elf as artifacts/<commit-hash>.elf (core dump analysis)
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -DELF=$<TARGET_FILE:${PROJECT_NAME}> -DSRC=${RBX_ROOT}
@@ -239,6 +273,20 @@ foreach(f ${RBX_LANGS})
   list(APPEND RBX_VPK_ADD_ARGS -a "${f}=lang/${n}")
   list(APPEND RBX_VPK_DEPS "${f}")
 endforeach()
+# their names and hashes as app0:lang/index.txt: after an update the app checks the data folder against it
+# instead of reading every file twice. Without Python the VPK goes without it and the app reads the files as before
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  set(RBX_LANG_INDEX "${CMAKE_BINARY_DIR}/lang_index.txt")
+  add_custom_command(OUTPUT "${RBX_LANG_INDEX}"
+    COMMAND "${Python3_EXECUTABLE}" "${RBX_ROOT}/tools/lang/lang_manifest.py" "${RBX_LANG_INDEX}" ${RBX_LANGS}
+    DEPENDS "${RBX_ROOT}/tools/lang/lang_manifest.py" ${RBX_LANGS}
+    VERBATIM)
+  list(APPEND RBX_VPK_ADD_ARGS -a "${RBX_LANG_INDEX}=lang/index.txt")
+  list(APPEND RBX_VPK_DEPS "${RBX_LANG_INDEX}")
+else()
+  message(WARNING "python3 not found: the VPK goes without lang/index.txt (slower first start after an update)")
+endif()
 # the game lists, also beside the VPK in the release zip: the app copies the missing ones to ux0:data/rebox/gamelist/
 file(GLOB_RECURSE RBX_GAMELISTS CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}/res/gamelist"
   "${CMAKE_SOURCE_DIR}/res/gamelist/*.json")
@@ -254,6 +302,17 @@ foreach(n ${RBX_THEMES})
   list(APPEND RBX_VPK_ADD_ARGS -a "${f}=themes/${n}")
   list(APPEND RBX_VPK_DEPS "${f}")
 endforeach()
+# ST-V shaders shipped compiled: ReST-V's device shader cache (compiled *.gxp named by the
+# source hash, compose variant sources cv_*, per-game lists cl_*) as app0:stv_shaders/. A first run then loads the
+# variants instead of compiling each for 3-4 s on the device; names that do not match this build's sources are never read
+if(RBX_STV_GPU)
+  file(GLOB RBX_STV_SHADER_PACK CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/stv_shader_pack/*.gxp" "${CMAKE_SOURCE_DIR}/stv_shader_pack/*.txt")
+  foreach(f ${RBX_STV_SHADER_PACK})
+    get_filename_component(n "${f}" NAME)
+    list(APPEND RBX_VPK_ADD_ARGS -a "${f}=stv_shaders/${n}")
+    list(APPEND RBX_VPK_DEPS "${f}")
+  endforeach()
+endif()
 foreach(f ${RBX_SCE_SYS_FILES})
   list(APPEND RBX_VPK_ADD_ARGS -a "${CMAKE_SOURCE_DIR}/${f}=${f}")
   list(APPEND RBX_VPK_DEPS "${CMAKE_SOURCE_DIR}/${f}")

@@ -1,5 +1,5 @@
-/*  Konami GX400 / Nemesis hardware (Nemesis / Gradius, TwinBee, Galactic Warriors, Konami GT, RF2, Salamander /
-    Life Force, Black Panther, City Bomber, Kitten Kaboodle, Hyper Crash). Ported from MAME src/mame/konami/nemesis.cpp
+/*  Konami GX400 / Nemesis hardware (Nemesis / Gradius, TwinBee, Galactic Warriors, Konami GT, RF2, the Bubble System,
+    Salamander / Life Force, Black Panther, City Bomber, Kitten Kaboodle, Hyper Crash). Ported from MAME src/mame/konami/nemesis.cpp
     and nemesis_v.cpp (BSD-3-Clause, copyright-holders: Bryan McPhail). A 68000 at 9.216 MHz (Hyper Crash 6.144), two
     tilemaps and the sprites drawn from the character RAM (any of eight sizes, zoomed), drawn here into the indexed
     bitmap; the sound: a Z80 with two AY-3-8910s and a K005289 (+ a VLM5030 on the GX400 boards), or a K007232 with a
@@ -30,9 +30,10 @@
 #define VIS_Y0 16
 #define VIS_H 224
 
-enum { M_NEMESIS, M_KONAMIGT, M_GX400, M_GRADIUS, M_RF2, M_SALAMAND, M_BLKPNTHR, M_CITYBOMB, M_NYANPANI, M_HCRASH };
+enum { M_NEMESIS, M_KONAMIGT, M_GX400, M_GRADIUS, M_RF2, M_SALAMAND, M_BLKPNTHR, M_CITYBOMB, M_NYANPANI, M_HCRASH,
+       M_BUBSYS, M_BS_GRADIUS, M_BS_RF2 };
 enum { SND_NEMESIS, SND_GX400, SND_SALAMAND, SND_BLKPNTHR, SND_CITY };
-enum { IRQ_VBL1, IRQ_VBL2, IRQ_GX400, IRQ_KONAMIGT, IRQ_HCRASH };
+enum { IRQ_VBL1, IRQ_VBL2, IRQ_GX400, IRQ_KONAMIGT, IRQ_HCRASH, IRQ_BUBSYS };
 
 // a machine's video blocks (MAME's shares) and its other RAM
 typedef struct {
@@ -76,7 +77,20 @@ static const mach_t s_machs[] = {
 	{ "hcrash", SND_SALAMAND, IRQ_HCRASH, 6144000, 3579545, 0x00ffff, { 0x190400, 0x190000 }, { 0x190f00, 0x190f80 },
 	  { 0x101000, 0x100000 }, { 0x103000, 0x102000 }, 0x120000, 0x180000, 0x090000, 0,
 	  { { 0x080000, 0x083fff }, { 0x190800, 0x190eff }, { 0x191000, 0x191fff } } },
+	// (the Bubble System: the GX400 board, its program and data loaded from the bubble cartridge by the 005297)
+	{ "bubsys", SND_GX400, IRQ_BUBSYS, 9216000, 1789772, 0, { 0x050000, 0x050400 }, { 0x050f80, 0x050f00 },
+	  { 0x052000, 0x053000 }, { 0x054000, 0x055000 }, 0x030000, 0x056000, 0x05a000, 1,
+	  { { 0x010000, 0x01ffff }, { 0x050800, 0x050eff }, { 0x051000, 0x051fff } } },
+	{ "bs_gradius", SND_GX400, IRQ_BUBSYS, 9216000, 1789772, 0, { 0x050000, 0x050400 }, { 0x050f80, 0x050f00 },
+	  { 0x052000, 0x053000 }, { 0x054000, 0x055000 }, 0x030000, 0x056000, 0x05a000, 1,
+	  { { 0x010000, 0x01ffff }, { 0x070000, 0x073fff }, { 0x050800, 0x050eff } } },
+	{ "bs_rf2", SND_GX400, IRQ_BUBSYS, 9216000, 1789772, 0, { 0x050000, 0x050400 }, { 0x050f80, 0x050f00 },
+	  { 0x052000, 0x053000 }, { 0x054000, 0x055000 }, 0x030000, 0x056000, 0x05a000, 1,
+	  { { 0x010000, 0x01ffff }, { 0x050800, 0x050eff }, { 0x051000, 0x051fff } } },
 };
+#define GX400_FAMILY (s_mach == M_GX400 || s_mach == M_GRADIUS || s_mach == M_RF2 || s_mach >= M_BUBSYS)
+#define BUB (s_mach >= M_BUBSYS)
+#define RF2_IO (s_mach == M_RF2 || s_mach == M_BS_RF2)   // (the GX561 add-on: konamigt_input_word_r at 070000)
 
 // the palette's resistor network (create_palette_lookups: compute_res_net of 4.7k 2.4k 1.2k 620 300 open collector,
 // emitter follower, 1k bias, scaled from black to white)
@@ -102,6 +116,17 @@ static k007232_t s_k232;
 static k051649_t s_scc;
 static int s_ports[6];   // (IN0 IN1 IN2 DSW0 DSW1 TEST)
 static int s_port_in3, s_port_wheel, s_port_accel;
+
+// the Bubble System (bubsys_state; saved only for it): the RAM shared with the 005297 at 000000 (the boot program
+// copied there at the start, the bubble pages at 0xf00), its control words at 040000, the IRQ4 line counter
+static struct {
+	uint16_t shared[0x800], ctrl[4];
+	int32_t scanline_counter;
+	uint8_t sound_nmi;
+} s_bub;
+static const uint8_t *s_bubmem;   // (the cartridge: pages of 0x90 bytes, 0x80 of data then the next control word)
+static uint32_t s_bubmem_size;
+static uint8_t *s_bubmem_hp;      // (bs_twinbee: its predecoded dump encoded back, bs_twinbee_init)
 
 static struct {
 	uint16_t xs[2][0x200], ys[2][0x40], vr[2][0x800], cr[2][0x800], chr[0x8000], spr[0x800];
@@ -404,8 +429,33 @@ static void outlatch_bit(int bit, int state)   // (the LS259s of the 68000 board
 {
 	if (bit == 2)
 		sound_irq_w(state);
-	else if (bit == 7 && (s_mach == M_GX400 || s_mach == M_GRADIUS || s_mach == M_RF2))
+	else if (bit == 7 && GX400_FAMILY)
 		irq_enable(4, state);
+	else if (bit == 4 && BUB) {   // (sound_nmi_w: the Z80's NMI line while the bit is 1)
+		if (state && !s_bub.sound_nmi)
+			z80_gen_nmi(&s_z);
+		s_bub.sound_nmi = (uint8_t)(state != 0);
+	}
+}
+
+// bubsys_005297_w: a word of the control RAM; offset 1 the command (1: the page of control word 0 copied to 0xf00 of
+// the shared RAM, control word 0 then the page's last word, IRQ5), the others IRQ5 cleared
+static void bubsys_005297_w(int offset, uint16_t v, uint16_t mask)
+{
+	s_bub.ctrl[offset] = (uint16_t)((s_bub.ctrl[offset] & ~mask) | (v & mask));
+	if (offset != 1) {
+		m68k_bus_clear_irq(5);
+		return;
+	}
+	if (s_bub.ctrl[1] != 1)   // (0: nop, 2: a write to the bubble memory, not done)
+		return;
+	const uint32_t o = (uint32_t)(s_bub.ctrl[0] & 0x7ff) * 0x90;
+	for (int i = 0; i < 0x40; i++) {   // (the bytes in host order words: little endian, as MAME's memcpy)
+		const uint32_t b = o + (uint32_t)i * 2;
+		s_bub.shared[0xf00 / 2 + i] = b + 1 < s_bubmem_size ? (uint16_t)(s_bubmem[b] | s_bubmem[b + 1] << 8) : 0;
+	}
+	s_bub.ctrl[0] = o + 0x81 < s_bubmem_size ? (uint16_t)(s_bubmem[o + 0x80] | s_bubmem[o + 0x81] << 8) : 0;
+	m68k_bus_hold_irq(5);
 }
 static void intlatch_bit(int bit, int state)
 {
@@ -479,7 +529,9 @@ static uint16_t main_r16(uint32_t a)
 		case 0x070000: return s_mach == M_KONAMIGT ? konamigt_input() : 0;
 		}
 		break;
-	case M_GX400: case M_GRADIUS: case M_RF2:
+	case M_GX400: case M_GRADIUS: case M_RF2: case M_BUBSYS: case M_BS_GRADIUS: case M_BS_RF2:
+		if (BUB && a >= 0x040000 && a < 0x040008)
+			return s_bub.ctrl[(a - 0x040000) >> 1];
 		if (a >= 0x020000 && a < 0x028000)
 			return t.shared[(a - 0x020000) >> 1];
 		if (a >= 0x080000 && a < 0x0c0000 && s_maindata) {
@@ -493,7 +545,7 @@ static uint16_t main_r16(uint32_t a)
 		case 0x05cc00: return port(IN0);
 		case 0x05cc02: return port(IN1);
 		case 0x05cc04: return port(IN2);
-		case 0x070000: return s_mach == M_RF2 ? konamigt_input() : 0;
+		case 0x070000: return RF2_IO ? konamigt_input() : 0;
 		}
 		break;
 	case M_SALAMAND: case M_BLKPNTHR:
@@ -564,8 +616,10 @@ static void main_w16m(uint32_t a, uint16_t v, uint16_t mask)
 	}
 	const uint8_t lo = (uint8_t)v, hi = (uint8_t)(v >> 8);
 	switch (s_mach) {
-	case M_NEMESIS: case M_KONAMIGT: case M_GX400: case M_GRADIUS: case M_RF2:
-		if (a == 0x05c000 && (mask & 0x00ff))
+	case M_NEMESIS: case M_KONAMIGT: case M_GX400: case M_GRADIUS: case M_RF2: case M_BUBSYS: case M_BS_GRADIUS: case M_BS_RF2:
+		if (BUB && a >= 0x040000 && a < 0x040008)
+			bubsys_005297_w((int)((a - 0x040000) >> 1), v, mask);
+		else if (a == 0x05c000 && (mask & 0x00ff))
 			t.soundlatch = lo;
 		else if (a >= 0x05e000 && a < 0x05e010) {   // (outlatch: umask ff00, intlatch: umask 00ff; write_d0)
 			const int bit = (int)((a - 0x05e000) >> 1);
@@ -775,7 +829,7 @@ static void sound_line(int n)
 		t.ay_frac -= (uint64_t)ac * SND_RATE;
 		const int n1 = ay8910_render(&s_ay[0], ac, a1, 96), n2 = ay8910_render(&s_ay[1], ac, a2, 96);
 		k005289_render(&s_k5289, kk, n);
-		const int kg = (s_mach == M_KONAMIGT || s_mach == M_RF2) ? 60 : 35;
+		const int kg = (s_mach == M_KONAMIGT || RF2_IO) ? 60 : 35;
 		for (int i = 0; i < n; i++) {
 			int32_t m = (n1 > 0 ? a1[i * n1 / n] : 0) + (n2 > 0 ? a2[i * n2 / n] : 0) + kk[i] * kg / 100;
 			if (s_m->sound == SND_GX400) {
@@ -867,6 +921,41 @@ static int nm_init(const rbx_game *g)
 	const uint8_t *k5prom = rbx_region("k005289", &k5_size);
 	const uint8_t *pcm = rbx_region("k007232", &pcm_size);
 	s_vlmrom = rbx_region("vlm", &s_vlmrom_size);
+	s_bubmem = NULL;
+	s_bubmem_size = 0;
+	if (BUB) {
+		uint32_t tsz = 0;
+		const uint8_t *tmp = rbx_region("bubblememory_temp", &tsz);
+		if (tmp) {   // (bs_twinbee_init: 0x806 pages of 0x80 bytes, shifted by 2 bits, put back in pages of 0x90)
+			s_bubmem_size = 0x48360;
+			if (!(s_bubmem_hp = calloc(1, s_bubmem_size))) {
+				rbx_fail("%s: out of memory", g->set);
+				return -1;
+			}
+			uint8_t *dst = s_bubmem_hp;
+			for (uint32_t i = 0; i < 0x806 && i * 0x80 + 0x80 <= tsz; i++) {
+				const uint32_t sb = i * 0x80, db = i * 0x90;
+				for (int j = 0; j < 0x80; j++) {
+					const uint8_t dat = tmp[sb + (uint32_t)j];
+					dst[db + (uint32_t)j] |= (dat >> 6) & 0x03;
+					dst[db + (uint32_t)j + 1] |= (uint8_t)((dat << 2) & 0xfc);
+				}
+				for (int j = 0; j < 0x82; j += 2) {
+					const uint8_t x = dst[db + (uint32_t)j];
+					dst[db + (uint32_t)j] = dst[db + (uint32_t)j + 1];
+					dst[db + (uint32_t)j + 1] = x;
+				}
+				dst[db + 0x83] = (uint8_t)(i >> 8);
+				dst[db + 0x82] = (uint8_t)i;
+			}
+			s_bubmem = s_bubmem_hp;
+		} else
+			s_bubmem = rbx_region("bubblememory", &s_bubmem_size);
+		if (!s_bubmem) {
+			rbx_fail("%s: ROM regions missing", g->set);
+			return -1;
+		}
+	}
 	const int sn = s_m->sound;
 	if (!s_rom || !s_zrom || ((sn == SND_NEMESIS || sn == SND_GX400) && !k5prom) ||
 	    (sn >= SND_SALAMAND && !pcm) || (sn == SND_SALAMAND && !s_vlmrom)) {
@@ -878,7 +967,10 @@ static int nm_init(const rbx_game *g)
 	m68k_bus_swap16(s_rom, s_rom_size);
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);
 	m68k_bus_reset_map();
-	m68k_bus_map(0x000000, s_m->rom_end, s_rom, s_rom_size, 1, 0);
+	if (BUB)   // (no ROM: the RAM shared with the 005297)
+		m68k_bus_map(0x000000, 0x000fff, s_bub.shared, sizeof(s_bub.shared), 1, 1);
+	else
+		m68k_bus_map(0x000000, s_m->rom_end, s_rom, s_rom_size, 1, 0);
 	for (int w = 0; w < 2; w++) {
 		m68k_bus_map(s_m->xs[w], s_m->xs[w] + 0x3ff, t.xs[w], sizeof(t.xs[w]), 1, 1);
 		m68k_bus_map(s_m->ys[w], s_m->ys[w] + 0x7f, t.ys[w], sizeof(t.ys[w]), 1, 1);
@@ -891,7 +983,7 @@ static int nm_init(const rbx_game *g)
 		m68k_bus_map(s_m->pal, s_m->pal + 0xfff, t.palw, sizeof(t.palw), 1, 0);
 	for (int i = 0; i < 3; i++)
 		m68k_bus_map(s_m->ram[i][0], s_m->ram[i][1], t.ram[i], s_m->ram[i][1] - s_m->ram[i][0] + 1, 1, 1);
-	if (s_mach == M_GX400 || s_mach == M_GRADIUS || s_mach == M_RF2 || s_mach == M_NEMESIS || s_mach == M_KONAMIGT)
+	if (GX400_FAMILY || s_mach == M_NEMESIS || s_mach == M_KONAMIGT)
 		m68k_bus_map(0x057000, 0x057fff, t.extra, 0x1000, 1, 1);   // (needed for twinbee)
 	m68k_bus.read8 = main_r8;
 	m68k_bus.read16 = main_r16;
@@ -952,6 +1044,9 @@ static void nm_exit(void)
 	s_pri_hp = NULL;
 	free(s_snd_hp);
 	s_snd_hp = NULL;
+	free(s_bubmem_hp);
+	s_bubmem_hp = NULL;
+	s_bubmem = NULL;
 }
 
 static void nm_reset(void)
@@ -976,6 +1071,12 @@ static void nm_reset(void)
 		if (sn == SND_CITY)
 			k051649_reset(&s_scc);
 		rbx_ym_reset(0);
+	}
+	if (BUB) {   // (bubsys_init: the boot program copied by the 005297, the flag it sets once done)
+		memset(&s_bub, 0, sizeof(s_bub));
+		memcpy(s_bub.shared, s_rom, s_rom_size < 0x1e0 ? s_rom_size : 0x1e0);
+		s_bub.ctrl[3] = 0x240;
+		s_bub.scanline_counter = -(LINES - VIS_Y0 - VIS_H);   // (counted from the first line 0)
 	}
 	z80_init(&s_z);
 	s_z.read_byte = z_rd;
@@ -1005,10 +1106,20 @@ static void nm_frame(void)
 				m68k_bus_set_line(1, 1);
 			if (irq == IRQ_VBL2 && t.irq2_on)
 				m68k_bus_set_line(2, 1);
-			if (s_m->sound == SND_GX400)   // (screen_vblank to the sound CPU's NMI)
+			if (s_m->sound == SND_GX400 && !BUB)   // (screen_vblank to the sound CPU's NMI; not on the Bubble System)
 				z80_gen_nmi(&s_z);
 		}
-		if (irq >= IRQ_GX400) {   // (the scanline timers)
+		if (irq == IRQ_BUBSYS) {   // (bubsys_interrupt: IRQ4 every 72 lines of a free counter; IRQ2, IRQ1 at line 0)
+			if (++s_bub.scanline_counter >= 72) {
+				s_bub.scanline_counter = 0;
+				if (t.irq4_on)
+					m68k_bus_set_line(4, 1);
+			}
+			if (vpos == 0 && t.irq2_on)
+				m68k_bus_set_line(2, 1);
+			if (vpos == 0 && t.irq1_on && !(t.frame & 1))
+				m68k_bus_set_line(1, 1);
+		} else if (irq >= IRQ_GX400) {   // (the scanline timers)
 			const int even = irq == IRQ_HCRASH || !(t.frame & 1);
 			if (vpos == 240 && t.irq1_on && even)
 				m68k_bus_set_line(1, 1);
@@ -1045,6 +1156,8 @@ static int nm_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "nm_cpu", cpu, (uint32_t)m68k_context_size());
 	rc |= rbx_state_io(ctx, "nm_bus", &m68k_bus.irq_pending, sizeof(uint32_t) * 2);
 	rc |= rbx_state_io(ctx, "nm", &t, (uint32_t)offsetof(__typeof__(t), state_end));
+	if (BUB)
+		rc |= rbx_state_io(ctx, "nm_bub", &s_bub, sizeof(s_bub));
 	const int sn = s_m->sound;
 	if (sn == SND_NEMESIS || sn == SND_GX400) {
 		rc |= rbx_state_io(ctx, "nm_ay1", &s_ay[0], (uint32_t)AY8910_STATE_END);

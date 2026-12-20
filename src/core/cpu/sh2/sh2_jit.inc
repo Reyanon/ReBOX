@@ -22,7 +22,12 @@
     Code in host memory that the CPU can write (RAM) is translated too: its page loses its write table entry (the
     writes, the DMA's and the idle hook's included, come to s2j_write through the slow paths) and a write over a
     translated 4-byte granule throws all blocks away. Pages with no read entry (the callbacks) are left to the
-    interpreter, as are CPUs with fetch-only areas (CPS3's op_lo / op_hi) or a fetch trace.
+    interpreter, as is the fetch-only area above 0x40000000 (op_hi, CPS3's cache RAM) and everything while a fetch trace
+    is on. The fetch-only area op_lo (CPS3's decrypted flash) is translated from its words, as the interpreter fetches
+    them. sh2_map throws the blocks away only when code or a folded literal came from a page of its range
+    (s_jdep); the blocks read data through the page table as it is when they run. A CPU with idle_dyn (CPS3's idle
+    rounds learnt as it runs) keeps its blocks when idle_pc changes: a backward BT / BF taken or BRA tests its target
+    against idle_pc and, when it is one, leaves before the transfer for the interpreter to take it (its idle call).
     Host registers in a block: r4 = c, r5 = icount (the block's entry value; the cycles counted off at the exits),
     r6 = c->rd, r7 = c->wr; the guest registers stay in the state, the block's 4 most used ones (SR too) also in
     r8-r11, written through (RBX_SH2_JITRC=0: none). Exits to a pc known only at run time look it up in the block
@@ -69,7 +74,9 @@ static uint32_t *s_jslot;               // (a chain slot to patch with a branch 
 static uint32_t s_jnpg, s_jpg[S2J_MAXP];
 static uint8_t *s_jhost[S2J_MAXP];
 static uint8_t (*s_jbits)[128];         // (the hooked pages' translated 4-byte granules)
-static uint64_t s_jn_blk, s_jn_none, s_jn_flush, s_jn_wflush, s_jn_full, s_jn_runs, s_jn_bail, s_jn_interp, s_jn_irq;
+static uint8_t *s_jdep;                 // (by page, a bit each: code or a literal read from it at translation, sh2_map
+                                        // of it throws the blocks away)
+static uint64_t s_jn_blk, s_jn_none, s_jn_flush, s_jn_wflush, s_jn_full, s_jn_runs, s_jn_bail, s_jn_interp, s_jn_irq, s_jn_idle;
 
 #define OFS(f) ((int)offsetof(sh2_t, f))
 #define OREG(n) (OFS(r) + 4 * (int)(n))
@@ -395,10 +402,13 @@ static void s2j_drop(int put_back)
 	}
 	if (s_jbits && s_jnpg)
 		memset(s_jbits, 0, (size_t)s_jnpg * sizeof(*s_jbits));
+	if (s_jdep)
+		memset(s_jdep, 0, SH2_PAGES / 8);
 	s_jnpg = 0;
 	s2j_tables_clear();
 	s_jflushed = 1;
 	s_jn_flush++;
+	sh2_jit_nflush++;
 }
 
 static void s2j_invalidate(sh2_t *c)
@@ -406,6 +416,24 @@ static void s2j_invalidate(sh2_t *c)
 	if (s_jcpu == c)
 		s2j_drop(1);
 }
+
+// sh2_map of [start, end]: the blocks thrown away when one of its pages gave code or a literal to them (other pages:
+// the blocks read their data through the page table as it is at run time)
+static void s2j_map_change(sh2_t *c, uint32_t start, uint32_t end)
+{
+	if (s_jcpu != c)
+		return;
+	if (!s_jdep) {
+		s2j_drop(1);
+		return;
+	}
+	for (uint32_t pg = PAGE(start); pg <= PAGE(end); pg++)
+		if ((s_jdep[pg >> 3] >> (pg & 7)) & 1) {
+			s2j_drop(1);
+			return;
+		}
+}
+static inline void s2j_dep(uint32_t a) { const uint32_t pg = PAGE(a); s_jdep[pg >> 3] |= (uint8_t)(1u << (pg & 7)); }
 
 static void s2j_forget(sh2_t *c)
 {
@@ -506,9 +534,9 @@ static int s2j_is_idle(const sh2_t *c, uint32_t t)
 }
 
 // the cold code made after the block's hot code
-enum { K_SLOWR, K_SLOWW, K_EXITK, K_TAKEN, K_TAKENS, K_BAIL };
+enum { K_SLOWR, K_SLOWW, K_EXITK, K_TAKEN, K_TAKENS, K_BAIL, K_IDLE };
 typedef struct {
-	uint8_t kind, size, pcdyn;
+	uint8_t kind, size, pcdyn, idle;
 	uint16_t j1, j2, back;
 	uint32_t pcv, target, op, a, slotop;
 	int32_t pend, rem, cyc;
@@ -616,6 +644,7 @@ static int s2j_lit(sh2_t *c, uint32_t la, int size, uint32_t *v)
 	const uint8_t *p = c->rd[pg];
 	if (!p || c->wr[pg] || s_s2j_hook[pg])
 		return 0;
+	s2j_dep(la);
 	if (size == 4)
 		*v = *(const uint32_t *)(p + (la & 0xffc));
 	else
@@ -974,6 +1003,28 @@ static void e_dyn_exit(void)
 	e_babs(C_AL, s_jc_dlook);
 }
 
+// idle_dyn: Z set when t is one of the driver's idle_pc now (r0-r3, r12)
+static void e_idle_test(uint32_t t)
+{
+	e_addi(12, 4, OFS(idle_pc));
+	E(0xe89c000fu);                              // ldm r12, {r0-r3}
+	e_imm(12, t);
+	e_dpr(C_AL, D_CMP, 1, 0, 12, 0, 0, 0);
+	e_dpr(C_NE, D_CMP, 1, 0, 12, 1, 0, 0);
+	e_dpr(C_NE, D_CMP, 1, 0, 12, 2, 0, 0);
+	e_dpr(C_NE, D_CMP, 1, 0, 12, 3, 0, 0);
+}
+// the exit before the transfer at ia (pend: the cycles before it) for the interpreter to take it (the run loop: 2)
+static void e_idle_exit(uint32_t ia, int32_t pend)
+{
+	e_addi(5, 5, -pend);
+	e_imm(0, ia);
+	e_str(0, 4, OFS(pc));
+	e_imm(0, 2);
+	e_imm(1, 0);
+	e_babs(C_AL, s_jc_exit);
+}
+
 // a slot instruction (pc = the transfer's target t, or the state's: dyn)
 static void e_slot(sh2_t *c, uint32_t op, uint32_t sa, uint32_t t, int dyn, int32_t pend)
 {
@@ -1036,7 +1087,11 @@ static const uint32_t *s2j_compile(sh2_t *c, uint32_t pc)
 	const uint32_t a0 = pc & SH2_AM;
 	if (a0 >= 0x08000000)
 		return S2J_NONE;
-	const uint8_t *hp = c->rd[PAGE(a0)];
+	s2j_dep(a0);
+	// (the instructions where the interpreter fetches them: a fetch-only area's (CPS3's decrypted flash) before the page
+	// table; its content changes come with an sh2_map of its pages)
+	const int oplo = c->op_lo && a0 - c->op_lo_base < c->op_lo_size;
+	const uint8_t *hp = oplo ? c->op_lo + ((a0 - c->op_lo_base) & ~0xfffu) : c->rd[PAGE(a0)];
 	if (!hp)
 		return S2J_NONE;
 
@@ -1139,6 +1194,8 @@ static const uint32_t *s2j_compile(sh2_t *c, uint32_t pc)
 			d->j1 = (uint16_t)e_bcc(h == H_BT ? C_NE : C_EQ);
 			d->target = t;
 			d->cyc = pend + 3;
+			d->idle = (uint8_t)(c->idle_dyn && t <= ia);
+			d->a = ia;
 			pend += 1;
 			break;
 		}
@@ -1160,6 +1217,13 @@ static const uint32_t *s2j_compile(sh2_t *c, uint32_t pc)
 			uint32_t t = 0;
 			if (h == H_BRA || h == H_BSR)
 				t = ia + 4 + S2J_SEXT12(op & 0xfff) * 2;
+			if (h == H_BRA && c->idle_dyn && t <= ia) {   // (an idle loop now: the interpreter takes the BRA)
+				s2j_def *d = s2j_defer(K_IDLE);
+				e_idle_test(t);
+				d->j1 = (uint16_t)e_bcc(C_EQ);
+				d->a = ia;
+				d->cyc = pend;
+			}
 			if (h == H_BSR || h == H_JSR || h == H_BSRF) {
 				e_imm(0, ia + 4);
 				e_str(0, 4, OFS(pr));
@@ -1245,8 +1309,18 @@ static const uint32_t *s2j_compile(sh2_t *c, uint32_t pc)
 			break;
 		case K_TAKEN:
 			j_patch(d.j1, s_jn);
+			if (d.idle) {   // (the target an idle loop now: the interpreter takes the branch, its idle call)
+				e_idle_test(d.target);
+				const unsigned j = e_bcc(C_NE);
+				e_idle_exit(d.a, d.cyc - 3);
+				j_patch(j, s_jn);
+			}
 			e_addi(5, 5, -d.cyc);
 			e_chain_exit(d.target);
+			break;
+		case K_IDLE:
+			j_patch(d.j1, s_jn);
+			e_idle_exit(d.a, d.cyc);
 			break;
 		case K_TAKENS: {
 			j_patch(d.j1, s_jn);
@@ -1272,6 +1346,7 @@ static const uint32_t *s2j_compile(sh2_t *c, uint32_t pc)
 	rbx_jit_write_end(dst, s_jn * 4);
 	s_jc_used += s_jn;
 	s_jn_blk++;
+	sh2_jit_nblk++;
 	return dst;
 }
 
@@ -1295,6 +1370,7 @@ static const uint32_t *s2j_find(sh2_t *c, uint32_t pc)
 	}
 	if (++ho->n < S2J_HOT_N)
 		return NULL;
+	const uint64_t t0 = sh2_jit_timing ? rbx_clock_us() : 0;
 	const uint32_t *f = s2j_compile(c, pc);
 	if (!f) {   // (no room: everything again)
 		s_jn_full++;
@@ -1303,6 +1379,8 @@ static const uint32_t *s2j_find(sh2_t *c, uint32_t pc)
 		if (!f)
 			f = S2J_NONE;
 	}
+	if (sh2_jit_timing)
+		sh2_jit_us += rbx_clock_us() - t0;
 	if (f == S2J_NONE)
 		s_jn_none++;
 	const unsigned w = s_jnext[i]++ & 3;
@@ -1325,10 +1403,11 @@ static void s2j_chain(const uint32_t *f)
 static void s2j_release(void)
 {
 	if (s_jstat && (s_jn_blk || s_jn_runs))
-		rbx_log("sh2 jit: %llu blocks (%llu none), %llu runs, %llu bails, %llu interp, %llu irq exits, %llu flushes "
-		        "(%llu by writes, %llu full), %u KB of code used",
+		rbx_log("sh2 jit: %llu blocks (%llu none), %llu runs, %llu bails, %llu interp, %llu irq exits, %llu idle exits, "
+		        "%llu flushes (%llu by writes, %llu full), %u KB of code used",
 		        (unsigned long long)s_jn_blk, (unsigned long long)s_jn_none, (unsigned long long)s_jn_runs,
 		        (unsigned long long)s_jn_bail, (unsigned long long)s_jn_interp, (unsigned long long)s_jn_irq,
+		        (unsigned long long)s_jn_idle,
 		        (unsigned long long)s_jn_flush, (unsigned long long)s_jn_wflush, (unsigned long long)s_jn_full,
 		        s_jc_used / 256);
 	if (s_jc && getenv("RBX_SH2_JITDUMP")) {   // (testing: the code memory as it is, for objdump -b binary -m arm)
@@ -1346,7 +1425,8 @@ static void s2j_release(void)
 	free(s_jb); s_jb = NULL;
 	free(s_jbits); s_jbits = NULL;
 	free(s_s2j_hook); s_s2j_hook = NULL;
-	s_jn_blk = s_jn_none = s_jn_flush = s_jn_wflush = s_jn_full = s_jn_runs = s_jn_bail = s_jn_interp = s_jn_irq = 0;
+	free(s_jdep); s_jdep = NULL;
+	s_jn_blk = s_jn_none = s_jn_flush = s_jn_wflush = s_jn_full = s_jn_runs = s_jn_bail = s_jn_interp = s_jn_irq = s_jn_idle = 0;
 }
 
 // the shared routines at the code memory's start: enter (r0 = c, r1 = the block) and exit (r0 = the reason)
@@ -1366,7 +1446,8 @@ static int s2j_code_init(void)
 	s_jb = calloc(S2J_BUF, 4);
 	s_jbits = calloc(S2J_MAXP, sizeof(*s_jbits));
 	s_s2j_hook = calloc(SH2_PAGES, sizeof(*s_s2j_hook));
-	if (!s_jc || !s_jtab || !s_jnext || !s_jhot || !s_jb || !s_jbits || !s_s2j_hook) {
+	s_jdep = calloc(SH2_PAGES / 8, 1);
+	if (!s_jc || !s_jtab || !s_jnext || !s_jhot || !s_jb || !s_jbits || !s_s2j_hook || !s_jdep) {
 		s_jc_none = 1;
 		s_jc = NULL;
 		s2j_release();
@@ -1433,7 +1514,7 @@ static int s2j_enabled(sh2_t *c)
 		s_jon = getenv("RBX_SH2_NOJIT") == NULL;
 		s_jstat = getenv("RBX_SH2_JITSTAT") != NULL;
 	}
-	return s_jon && !c->fetch_trace && !c->op_lo && !c->op_hi && s2j_code_init();
+	return s_jon && s2j_code_init();
 }
 
 // the run loop with the blocks: a block where the pc has one (the cycles left above its most), else the interpreter
@@ -1446,7 +1527,7 @@ static void s2j_run(sh2_t *c)
 		s_jcpu = c;
 		memcpy(s_jidle, c->idle_pc, sizeof(s_jidle));
 	}
-	if (memcmp(s_jidle, c->idle_pc, sizeof(s_jidle))) {   // (the blocks end before the idle loops' branches)
+	if (!c->idle_dyn && memcmp(s_jidle, c->idle_pc, sizeof(s_jidle))) {   // (the blocks end before the idle loops' branches)
 		s2j_drop(1);
 		memcpy(s_jidle, c->idle_pc, sizeof(s_jidle));
 	}
@@ -1458,7 +1539,7 @@ static void s2j_run(sh2_t *c)
 	s_jslot = NULL;
 	const s2j_enter_fn enter = (s2j_enter_fn)(uintptr_t)s_jc;
 	for (;;) {
-		if (!c->delay && !c->test_irq) {
+		if (!c->delay && !c->test_irq && !c->fetch_trace) {   // (a fetch trace: the interpreter while it is on)
 			const uint32_t *f = s2j_find(c, c->pc);
 			if (f) {
 				if (s_jslot)
@@ -1466,6 +1547,13 @@ static void s2j_run(sh2_t *c)
 				s_jflushed = 0;
 				s_jn_runs++;
 				const uint32_t r = enter(c, f);
+				if (r == 2) {   // (a transfer to an idle loop of idle_dyn: the interpreter takes it)
+					s_jslot = NULL;
+					s_jn_idle++;
+					if (!run(c, 1))
+						return;
+					continue;
+				}
 				if (r) {   // (the cycles left do not cover the block: the interpreter to the slice's end)
 					s_jslot = NULL;
 					s_jn_bail++;

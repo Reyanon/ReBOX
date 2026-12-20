@@ -158,6 +158,7 @@ extern const rbx_driver rbx_drv_mogura;
 extern const rbx_driver rbx_drv_moo;
 extern const rbx_driver rbx_drv_mystwarr;
 extern const rbx_driver rbx_drv_nemesis;
+extern const rbx_driver rbx_drv_piratesh;
 extern const rbx_driver rbx_drv_pandoras;
 extern const rbx_driver rbx_drv_pingpong;
 extern const rbx_driver rbx_drv_pooyan;
@@ -196,7 +197,7 @@ static const rbx_board_tab s_boards[] = {
 	{ asterix_games, ASTERIX_GAME_COUNT, &rbx_drv_asterix },
 	{ bishi_games, BISHI_GAME_COUNT, &rbx_drv_bishi },
 	{ qdrmfgp_games, QDRMFGP_GAME_COUNT, &rbx_drv_konami_none },
-	{ piratesh_games, PIRATESH_GAME_COUNT, &rbx_drv_konami_none },
+	{ piratesh_games, PIRATESH_GAME_COUNT, &rbx_drv_piratesh },
 	{ xmen_games, XMEN_GAME_COUNT, &rbx_drv_xmen },
 	{ tmnt2_games, TMNT2_GAME_COUNT, &rbx_drv_tmnt2 },
 	{ goldenregion_games, GOLDENREGION_GAME_COUNT, &rbx_drv_konami_none },

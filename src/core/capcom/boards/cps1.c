@@ -34,6 +34,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __ARM_NEON
+#include <arm_neon.h>
+#endif
 
 #include "../gen/cps1cfg.inc"
 
@@ -104,6 +107,42 @@ static struct {
 	uint8_t state_end;
 } q;
 static qsound_t s_qsound;
+// (issue #53) the QSound's samples made on the second aux worker (qsound_set_async: the same values in the same
+// order): the emulation thread counts a frame's samples and takes them at its end. RBX_CPS_QSSYNC=1: made on it as before
+#define QS_FRAME_MAX 1024        // (a frame's samples: about 403)
+static int16_t *s_qs_out;        // the worker's samples of the frame (pairs); NULL: synchronous
+static void cps_qs_job(void) { qsound_async_job(&s_qsound); }
+static void qs_take(void)        // the frame's end: its samples to the mixer
+{
+	if (!s_qsound.as)
+		return;
+	const int n = qsound_async_take(&s_qsound, s_qs_out, QS_FRAME_MAX);
+	for (int i = 0; i < n; i++)
+		rbx_audio_put_stereo(s_qs_out[2 * i], s_qs_out[2 * i + 1]);
+}
+static int qs_async_start(void)
+{
+	if (getenv("RBX_CPS_QSSYNC"))
+		return 0;
+	if (!(s_qs_out = (int16_t *)malloc(sizeof(int16_t) * 2 * QS_FRAME_MAX)))
+		return -1;
+	if (qsound_set_async(&s_qsound, QS_FRAME_MAX, rbx_aux2_kick, rbx_aux2_sync)) {
+		free(s_qs_out);
+		s_qs_out = NULL;
+		return -1;
+	}
+	rbx_aux2_set_job(cps_qs_job);
+	return 0;
+}
+static void qs_async_stop(void)
+{
+	if (s_qsound.as) {
+		rbx_aux2_set_job(NULL);   // (syncs first)
+		qsound_async_free(&s_qsound);
+	}
+	free(s_qs_out);
+	s_qs_out = NULL;
+}
 static eepser_t s_eeprom;
 static uint8_t *s_zop;           // the opcodes decrypted (64 KB, 0x0000 .. 0x7fff)
 static const uint8_t *s_araw;    // audiorom_raw (slammast's protection), 0x8000
@@ -713,15 +752,15 @@ static void tile_line(int layer, int Y, uint8_t *pen, uint16_t *cbase, uint8_t *
 {
 	const uint16_t *ram = s_snap->scroll[layer];
 	const line_regs *L = &s_snap->line[Y - VIS_Y0];
-	const int size = 8 << layer, mapw = 512 << layer, smask = size - 1;
+	const int tsh = 3 + layer, size = 8 << layer, mapw = 512 << layer, smask = size - 1;
 	int sx = L->scrollx[layer];
 	if (layer == 1 && (L->videocontrol & 1))   // (line scroll)
 		sx += s_snap->other[(Y + L->rowscroll_offs) & 0x3ff];
 	const int ly = (Y + L->scrolly[layer]) & (mapw - 1);
-	const int r = ly / size;
+	const int r = ly >> tsh;   // (no divisions: the Cortex-A9 has no instruction for them)
 	for (int x = 0; x < VIS_W;) {
 		const int lx = (VIS_X0 + x + sx) & (mapw - 1);
-		const int c = lx / size;
+		const int c = lx >> tsh;
 		int n = size - (lx & smask);
 		if (n > VIS_W - x)
 			n = VIS_W - x;
@@ -747,11 +786,11 @@ static void tile_line(int layer, int Y, uint8_t *pen, uint16_t *cbase, uint8_t *
 			py = smask - py;
 		uint32_t rowofs;
 		if (layer == 0)
-			rowofs = (uint32_t)(code % (int)s_n8) * 64 + (uint32_t)py * 8 + (uint32_t)(c & 1) * 4;
+			rowofs = rbx_wrap((uint32_t)code, s_n8) * 64 + (uint32_t)py * 8 + (uint32_t)(c & 1) * 4;
 		else if (layer == 1)
-			rowofs = (uint32_t)(code % (int)s_n16) * 128 + (uint32_t)py * 8;
+			rowofs = rbx_wrap((uint32_t)code, s_n16) * 128 + (uint32_t)py * 8;
 		else
-			rowofs = (uint32_t)(code % (int)s_n32) * 512 + (uint32_t)py * 16;
+			rowofs = rbx_wrap((uint32_t)code, s_n32) * 512 + (uint32_t)py * 16;
 		const uint16_t cb = (uint16_t)(((attr & 0x1f) + 0x20 * (layer + 1)) << 4);
 		const uint8_t g = (uint8_t)((attr >> 7) & 3);
 		uint8_t row[32];   // (the tile's row, flipped as shown)
@@ -778,8 +817,9 @@ static void tile_line(int layer, int Y, uint8_t *pen, uint16_t *cbase, uint8_t *
 // the sprites of a band into a buffer. MAME's prio_transpen: the first sprite drawn on a pixel decides (shown unless
 // the priority map masks it) and sets the map to 31, which hides every sprite drawn after it (the mask's bit 31 is
 // always on). CPS1 draws the table from its start: drawn here backwards, the buffer keeps the first one's colour.
-static uint16_t s_scol[VIS_W * VIS_H];
-static uint8_t s_scnt[VIS_W * VIS_H];
+#define C2_PITCH (VIS_W + 32)   // (CPS2: 16 pixels more at each side, so that a tile is drawn whole)
+static uint16_t s_scol[C2_PITCH * VIS_H];
+static uint8_t s_scnt[C2_PITCH * VIS_H];
 
 static void draw_one(uint32_t code, int col, int flipx, int flipy, int sx, int sy, int y0, int y1)
 {
@@ -844,35 +884,148 @@ static void draw_sprites(int y0, int y1)
 
 // ---- CPS2: cps2_render_sprites into the band's buffer: MAME draws the table from its end, the first sprite drawn on
 // a pixel decides (prio_transpen, see draw_one): drawn here from the start, the buffer keeps its colour and priority
+// 16 pixels of a row (8 bytes, the even pixel in the low nibble), turned round when flipped
+#ifdef __ARM_NEON
+static inline uint8x16_t c2_row16(const uint8_t *src, int flip)
+{
+	const uint8x8_t v = vld1_u8(src);
+	const uint8x8x2_t z = vzip_u8(vand_u8(v, vdup_n_u8(15)), vshr_n_u8(v, 4));
+	if (flip)
+		return vcombine_u8(vrev64_u8(z.val[1]), vrev64_u8(z.val[0]));
+	return vcombine_u8(z.val[0], z.val[1]);
+}
+#else
+static inline void c2_row16(const uint8_t *src, int flip, uint8_t *o)
+{
+	for (int k = 0; k < 16; k++) {
+		const uint8_t v = src[k >> 1];
+		o[flip ? 15 - k : k] = (k & 1) ? v >> 4 : v & 15;
+	}
+}
+#endif
+static inline int c2_blank8(const uint8_t *src)   // (8 bytes of pen 15, transparent)
+{
+	uint32_t w[2];
+	memcpy(w, src, 8);
+	return (w[0] & w[1]) == 0xffffffffu;
+}
+
 static void draw_one2(uint32_t code, int col, int flipx, int flipy, int sx, int sy, int prio, int y0, int y1)
 {
-	if (!s_n16)
+	const int dx = sx - VIS_X0, top = sy - VIS_Y0;
+	if (!s_n16 || dx <= -16 || dx >= VIS_W)
 		return;
-	const uint32_t base = (rbx_wrap(code, s_n16)) * 128;
-	for (int yy = 0; yy < 16; yy++) {
-		const int dy = sy + yy - VIS_Y0;
-		if (dy < y0 || dy >= y1)
+	const uint8_t *base = s_gfx + (size_t)rbx_wrap(code, s_n16) * 128;
+	const int a = top < y0 ? y0 - top : 0, e = top + 16 > y1 ? y1 - top : 16;
+	const uint16_t cb = (uint16_t)(col << 4);
+	const uint8_t mark = (uint8_t)(1 | prio << 2);
+	for (int yy = a; yy < e; yy++) {
+		const uint8_t *src = base + (flipy ? 15 - yy : yy) * 8;
+		if (c2_blank8(src))
 			continue;
-		const int py = flipy ? 15 - yy : yy;
-		uint16_t *sc = s_scol + dy * VIS_W;
-		uint8_t *cn = s_scnt + dy * VIS_W;
-		for (int xx = 0; xx < 16; xx++) {
-			const int dx = sx + xx - VIS_X0;
-			if (dx < 0 || dx >= VIS_W)
+		const int o = (top + yy) * C2_PITCH + 16 + dx;
+		uint16_t *sc = s_scol + o;
+		uint8_t *cn = s_scnt + o;
+#ifdef __ARM_NEON
+		const uint8x16_t pen = c2_row16(src, flipx), clr = vceqq_u8(pen, vdupq_n_u8(15));
+		const uint16x8_t c = vdupq_n_u16(cb);
+		const int16x8_t ml = vmovl_s8(vreinterpret_s8_u8(vget_low_u8(clr))), mh = vmovl_s8(vreinterpret_s8_u8(vget_high_u8(clr)));
+		vst1q_u16(sc, vbslq_u16(vreinterpretq_u16_s16(ml), vld1q_u16(sc), vorrq_u16(c, vmovl_u8(vget_low_u8(pen)))));
+		vst1q_u16(sc + 8, vbslq_u16(vreinterpretq_u16_s16(mh), vld1q_u16(sc + 8), vorrq_u16(c, vmovl_u8(vget_high_u8(pen)))));
+		vst1q_u8(cn, vbslq_u8(clr, vld1q_u8(cn), vdupq_n_u8(mark)));
+#else
+		uint8_t pen[16];
+		c2_row16(src, flipx, pen);
+		for (int x = 0; x < 16; x++)
+			if (pen[x] != 15) {
+				sc[x] = (uint16_t)(cb | pen[x]);
+				cn[x] = mark;
+			}
+#endif
+	}
+}
+
+// a tilemap's line over the line's pixels (d, pri: 32 more at each side, the tiles drawn whole), its priority bit set
+// where it shows
+static void c2_layer_line(int layer, int Y, uint16_t *d, uint8_t *pri, uint8_t bit)
+{
+	const uint16_t *ram = s_snap->scroll[layer];
+	const line_regs *L = &s_snap->line[Y - VIS_Y0];
+	const int tsh = 3 + layer, size = 8 << layer, smask = size - 1, mask = (512 << layer) - 1;
+	int sx = L->scrollx[layer];
+	if (layer == 1 && (L->videocontrol & 1))   // (line scroll)
+		sx += s_snap->other[(Y + L->rowscroll_offs) & 0x3ff];
+	const int ly = (Y + L->scrolly[layer]) & mask, r = ly >> tsh, lx = (VIS_X0 + sx) & mask;
+	const int ridx = layer == 0 ? (r & 0x1f) + ((r & 0x20) << 6) : layer == 1 ? (r & 0x0f) + ((r & 0x30) << 6)
+	                                                             : (r & 0x07) + ((r & 0x38) << 6);
+	const int csh = 5 - layer;
+	const uint32_t n = layer == 0 ? s_n8 : layer == 1 ? s_n16 : s_n32;
+	if (!n)
+		return;
+	int c = lx >> tsh;
+	for (int x = -(lx & smask); x < VIS_W; x += size, c++) {
+		const uint16_t *t = ram + 2 * (ridx + ((c & 0x3f) << csh));
+		const int attr = t[1];
+		// (mapper_cps2, as bank_mapper: the scrolls from 0x20000 in 8-pixel half tiles)
+		const uint32_t code = layer == 0 ? 0x20000u + t[0] : layer == 1 ? 0x10000u + t[0] : 0x4000u + (t[0] & 0x3fff);
+		const int py = (attr & 0x40) ? smask - (ly & smask) : ly & smask, fx = attr & 0x20;
+		const uint16_t cb = (uint16_t)(((attr & 0x1f) + 0x20 * (layer + 1)) << 4);
+		const uint8_t *src = s_gfx + ((size_t)rbx_wrap(code, n) << (layer == 0 ? 6 : layer == 1 ? 7 : 9)) +
+		                     (layer == 0 ? py * 8 + (c & 1) * 4 : layer == 1 ? py * 8 : py * 16);
+		if (layer == 0) {
+			uint32_t w;
+			memcpy(&w, src, 4);
+			if (w == 0xffffffffu)
 				continue;
-			const int px = flipx ? 15 - xx : xx;
-			const uint8_t pen = gpix(base + (uint32_t)py * 8 + (uint32_t)(px >> 3) * 4, px & 7);
-			if (pen == 15)
+#ifdef __ARM_NEON
+			const uint8x8_t v = vreinterpret_u8_u32(vdup_n_u32(w));
+			uint8x8_t pen = vzip_u8(vand_u8(v, vdup_n_u8(15)), vshr_n_u8(v, 4)).val[0];
+			if (fx)
+				pen = vrev64_u8(pen);
+			const uint8x8_t clr = vceq_u8(pen, vdup_n_u8(15));
+			vst1q_u16(d + x, vbslq_u16(vreinterpretq_u16_s16(vmovl_s8(vreinterpret_s8_u8(clr))), vld1q_u16(d + x),
+			                           vorrq_u16(vdupq_n_u16(cb), vmovl_u8(pen))));
+			vst1_u8(pri + x, vorr_u8(vld1_u8(pri + x), vbic_u8(vdup_n_u8(bit), clr)));
+#else
+			for (int k = 0; k < 8; k++) {
+				const uint8_t pen = (w >> (4 * (fx ? 7 - k : k))) & 15;
+				if (pen != 15) {
+					d[x + k] = (uint16_t)(cb | pen);
+					pri[x + k] |= bit;
+				}
+			}
+#endif
+			continue;
+		}
+		for (int h = 0; h < size; h += 16) {
+			const uint8_t *q8 = src + ((layer == 2 && fx) ? 8 - (h >> 1) : h >> 1);
+			if (c2_blank8(q8))
 				continue;
-			sc[dx] = (uint16_t)((col << 4) + pen);
-			cn[dx] = (uint8_t)(1 | prio << 2);
+			uint16_t *o = d + x + h;
+			uint8_t *p = pri + x + h;
+#ifdef __ARM_NEON
+			const uint8x16_t pen = c2_row16(q8, fx), clr = vceqq_u8(pen, vdupq_n_u8(15));
+			const uint16x8_t cc = vdupq_n_u16(cb);
+			const int16x8_t ml = vmovl_s8(vreinterpret_s8_u8(vget_low_u8(clr))), mh = vmovl_s8(vreinterpret_s8_u8(vget_high_u8(clr)));
+			vst1q_u16(o, vbslq_u16(vreinterpretq_u16_s16(ml), vld1q_u16(o), vorrq_u16(cc, vmovl_u8(vget_low_u8(pen)))));
+			vst1q_u16(o + 8, vbslq_u16(vreinterpretq_u16_s16(mh), vld1q_u16(o + 8), vorrq_u16(cc, vmovl_u8(vget_high_u8(pen)))));
+			vst1q_u8(p, vorrq_u8(vld1q_u8(p), vbicq_u8(vdupq_n_u8(bit), clr)));
+#else
+			uint8_t pen[16];
+			c2_row16(q8, fx, pen);
+			for (int k = 0; k < 16; k++)
+				if (pen[k] != 15) {
+					o[k] = (uint16_t)(cb | pen[k]);
+					p[k] |= bit;
+				}
+#endif
 		}
 	}
 }
 
 static void draw_sprites2(int y0, int y1)
 {
-	memset(s_scnt + y0 * VIS_W, 0, (size_t)VIS_W * (size_t)(y1 - y0));
+	memset(s_scnt + y0 * C2_PITCH, 0, (size_t)C2_PITCH * (size_t)(y1 - y0));
 	const uint16_t *base = s_snap->obj2;
 	int last = 0x1000 - 4;   // find_last_sprite
 	for (int o = 0; o < 0x1000; o += 4)
@@ -917,8 +1070,8 @@ static void draw_sprites2(int y0, int y1)
 static void run_band2(int y0, int y1)
 {
 	draw_sprites2(y0, y1);
-	uint8_t pen[VIS_W], grp[VIS_W], pri[VIS_W];
-	uint16_t cb[VIS_W];
+	uint8_t pbuf[VIS_W + 64], *const pri = pbuf + 32;
+	uint16_t lbuf[VIS_W + 64], *const ln = lbuf + 32;
 	const uint16_t pc = s_snap->pri_ctrl;
 	for (int y = y0; y < y1; y++) {
 		const line_regs *L = &s_snap->line[y];
@@ -948,30 +1101,33 @@ static void run_band2(int y0, int y1)
 		}
 		uint16_t *d = rbx_video.bitmap + y * rbx_video.pitch;
 		for (int x = 0; x < VIS_W; x++)
-			d[x] = 0xbff;
-		memset(pri, 0, sizeof(pri));
+			ln[x] = 0xbff;
+		memset(pbuf, 0, sizeof(pbuf));
 		const int lay[3] = { l0, l1, l2 };
-		for (int k = 0; k < 3; k++) {
-			const int l = lay[k];
-			if (l < 1 || !L->enable[l - 1])
-				continue;
-			tile_line(l - 1, VIS_Y0 + y, pen, cb, grp);
-			const uint8_t bit = (uint8_t)(1 << k);
-			for (int x = 0; x < VIS_W; x++)
-				if (pen[x] != 15) {
-					d[x] = (uint16_t)(cb[x] + pen[x]);
-					pri[x] |= bit;
-				}
+		for (int k = 0; k < 3; k++)
+			if (lay[k] >= 1 && L->enable[lay[k] - 1])
+				c2_layer_line(lay[k] - 1, VIS_Y0 + y, ln, pri, (uint8_t)(1 << k));
+		// the sprites where their priority's mask lets them over the layers shown there
+		const uint16_t *sc = s_scol + y * C2_PITCH + 16;
+		const uint8_t *cn = s_scnt + y * C2_PITCH + 16;
+#ifdef __ARM_NEON
+		static const uint8_t bits[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+		uint8_t pm[8];
+		for (int i = 0; i < 8; i++)
+			pm[i] = (uint8_t)primasks[i];
+		const uint8x8_t tm = vld1_u8(pm), tb = vld1_u8(bits);
+		for (int x = 0; x < VIS_W; x += 8) {
+			const uint8x8_t c = vld1_u8(cn + x);
+			const uint8x8_t over = vtst_u8(vtbl1_u8(tm, vshr_n_u8(c, 2)), vtbl1_u8(tb, vld1_u8(pri + x)));
+			const uint8x8_t show = vbic_u8(vtst_u8(c, c), over);
+			vst1q_u16(d + x, vbslq_u16(vreinterpretq_u16_s16(vmovl_s8(vreinterpret_s8_u8(show))), vld1q_u16(sc + x), vld1q_u16(ln + x)));
 		}
-		const uint16_t *sc = s_scol + y * VIS_W;
-		const uint8_t *cn = s_scnt + y * VIS_W;
+#else
 		for (int x = 0; x < VIS_W; x++) {
 			const int c = cn[x];
-			if (!c)
-				continue;
-			if (!((primasks[c >> 2] >> pri[x]) & 1))
-				d[x] = sc[x];
+			d[x] = c && !((primasks[c >> 2] >> pri[x]) & 1) ? sc[x] : ln[x];
 		}
+#endif
 	}
 }
 
@@ -1225,6 +1381,7 @@ static void qsound_frame(void)
 		q.mcyc += mc;
 		qsound_line();
 	}
+	qs_take();
 	b.frame++;
 }
 
@@ -1252,6 +1409,11 @@ static void qsound_line(void)
 			zc -= ran;
 		}
 		q.qs_acc += (uint32_t)rbx_line_cycles(&q.qs_frac, QS_CLOCK, FRAME_MHZ, LINES);
+		if (s_qsound.as) {   // (counted here, made by the worker)
+			const int n = (int)(q.qs_acc / 2496);
+			q.qs_acc -= (uint32_t)n * 2496;
+			qsound_step(&s_qsound, n);
+		}
 		while (q.qs_acc >= 2496) {
 			q.qs_acc -= 2496;
 			int32_t l = 0, r = 0;
@@ -1357,6 +1519,7 @@ static void cps2_frame(void)
 		q.mcyc = s_c2_line0 + mc;
 		qsound_line();
 	}
+	qs_take();
 	b.frame++;
 }
 
@@ -1408,6 +1571,7 @@ static void cps1_exit(void)
 {
 	if (s_qs || s_pang3)
 		eepser_nv_save(&s_eeprom);
+	qs_async_stop();
 	bl_exit();
 	free(s_zop);
 	s_zop = NULL;
@@ -1630,7 +1794,7 @@ static int cps1_init(const rbx_game *g)
 	s_port_dsw[2] = rbx_port_find("DSWC");
 	s_snap = calloc(1, sizeof(*s_snap));
 	if (s_qs) {
-		if (!s_snap || rbx_audio_setup_stereo(QS_CLOCK / 2496) || rbx_video_setup(VIS_W, VIS_H, 0xc00)) {
+		if (!s_snap || rbx_audio_setup_stereo(QS_CLOCK / 2496) || rbx_video_setup(VIS_W, VIS_H, 0xc00) || qs_async_start()) {
 			rbx_fail("%s: out of memory", g->set);
 			cps1_exit();
 			return -1;
@@ -1682,8 +1846,12 @@ static int cps1_state(void *ctx, int load)
 	rc |= rbx_state_io(ctx, "ymirq", &ymirq, sizeof(ymirq));
 	rc |= rbx_state_io(ctx, "oki", s_oki.v, sizeof(s_oki.v) + sizeof(int));
 	if (s_qs) {
+		if (!load)
+			qsound_async_save_prep(&s_qsound);   // (the worker's copy has the whole state)
 		rc |= rbx_state_io(ctx, "cps1q", &q, (uint32_t)offsetof(__typeof__(q), state_end));
 		rc |= rbx_state_io(ctx, "qsound", &s_qsound, QSOUND_STATE_SIZE);
+		if (load)
+			qsound_async_loaded(&s_qsound);
 		rc |= eepser_state(&s_eeprom, ctx, load, "eeprom");
 	} else if (bl_has_ym())
 		rc |= rbx_ym_state(0, ctx, load);

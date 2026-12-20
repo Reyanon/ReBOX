@@ -573,6 +573,7 @@
   "Cheats (not supported)": "Huijaukset (ei tuettu)",
   "Cheats are not supported for %s": "Huijauksia ei tueta pelissä %s",
   "Frame skip": "Ruutujen ohitus",
-  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Ruudut ajetaan mutta niitä ei piirretä. Auto: kun peli jää jälkeen. 1 / 2: vain joka 2. / 3. ruutu piirretään"
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Ruudut ajetaan mutta niitä ei piirretä. Auto: kun peli jää jälkeen. 1 / 2: vain joka 2. / 3. ruutu piirretään",
+  "Preparing shaders": "Valmistellaan varjostimia"
  }
 }

@@ -573,6 +573,7 @@
   "Cheats (not supported)": "Trucos (no compatibles)",
   "Cheats are not supported for %s": "Trucos no compatibles con %s",
   "Frame skip": "Salto de fotogramas",
-  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Fotogramas ejecutados pero no dibujados. Auto: cuando el juego se retrasa. 1 / 2: solo se dibuja uno de cada 2 / 3"
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Fotogramas ejecutados pero no dibujados. Auto: cuando el juego se retrasa. 1 / 2: solo se dibuja uno de cada 2 / 3",
+  "Preparing shaders": "Preparando shaders"
  }
 }

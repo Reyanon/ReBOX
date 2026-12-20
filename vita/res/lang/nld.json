@@ -573,6 +573,7 @@
   "Cheats (not supported)": "Cheats (niet ondersteund)",
   "Cheats are not supported for %s": "Cheats worden niet ondersteund voor %s",
   "Frame skip": "Frames overslaan",
-  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Frames draaien maar worden niet getekend. Auto: als het spel achterloopt. 1 / 2: alleen elke 2e / 3e frame getekend"
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Frames draaien maar worden niet getekend. Auto: als het spel achterloopt. 1 / 2: alleen elke 2e / 3e frame getekend",
+  "Preparing shaders": "Shaders voorbereiden"
  }
 }

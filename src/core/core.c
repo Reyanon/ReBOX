@@ -24,6 +24,7 @@
 volatile uint8_t rbx_prof_cur;
 volatile uint32_t rbx_prof_pc;
 int rbx_prof_pc_on;
+volatile uint32_t *volatile rbx_prof_pc_src = &rbx_prof_pc;
 #ifdef RBX_PROF_CNT
 unsigned long long rbx_prof_cnt;
 #endif
@@ -2407,6 +2408,22 @@ int rbx_analog_dpad(int player, int type, int step)
 
 uint32_t rbx_player_input(int player) { return player >= 1 && player <= 4 ? s_in_player[player - 1] : 0; }
 
+// the player's sticks as MAME's digital_joystick::frame_update gives them: opposite directions held together (the D-pad
+// and the analog stick of the Vita, a macro) cancel out. A real stick cannot do that: fatfursp hangs on it (issue #54)
+static int s_stick_free;   // (the games MAME leaves out, PORT_16WAY: their directions are separate buttons)
+static uint32_t stick_bits(uint32_t in)
+{
+	if (s_stick_free)
+		return in;
+	static const uint32_t pair[4] = { RBX_IN_UP | RBX_IN_DOWN, RBX_IN_LEFT | RBX_IN_RIGHT,
+	                                  RBX_IN_RUP | RBX_IN_RDOWN, RBX_IN_RLEFT | RBX_IN_RRIGHT };
+	for (int k = 0; k < 4; k++)
+		if ((in & pair[k]) == pair[k])
+			in &= ~pair[k];
+	return in;
+}
+uint32_t rbx_stick_input(int player) { return stick_bits(rbx_player_input(player)); }
+
 uint32_t rbx_input(int player) { return player >= 1 && player <= 4 ? s_in_player[player - 1] : 0; }
 static uint32_t gen_pedal_bits(void)
 {
@@ -2460,6 +2477,7 @@ static const struct { const char *set; uint8_t button, force; } s_start_by[] = {
 static void start_init(int gi, const rbx_game *g)
 {
 	s_start_btn = 0;
+	s_stick_free = !strcmp(g->set, "bam2") || !strcmp(g->set, "subroc3d");
 	int b = 1, force = 0;
 	for (unsigned k = 0; k < sizeof(s_start_by) / sizeof(s_start_by[0]); k++)
 		if (!strcmp(g->set, s_start_by[k].set) || (g->parent && !strcmp(g->parent, s_start_by[k].set))) {
@@ -2732,6 +2750,9 @@ static int field_pressed(const rbx_ipt_field *f)
 {
 	int p = f->player >= 1 && f->player <= 4 ? f->player - 1 : 0;
 	uint32_t in = s_in_player[p];
+	if ((f->type >= RBX_IPT_JOYSTICK_UP && f->type <= RBX_IPT_JOYSTICK_RIGHT) ||
+	    (f->type >= RBX_IPT_JOYSTICKRIGHT_UP && f->type <= RBX_IPT_JOYSTICKRIGHT_RIGHT))
+		in = stick_bits(in);
 	switch (f->type) {
 	case RBX_IPT_JOYSTICK_UP: return !!(in & RBX_IN_UP);
 	case RBX_IPT_JOYSTICK_DOWN: return !!(in & RBX_IN_DOWN);

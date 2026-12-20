@@ -74,6 +74,18 @@ void rbx_video_touch_fx(int slot, struct ReiTex *t, float x, float y, float r, f
 // (0, 90 or 270 degrees clockwise)
 extern int rbx_input_rot;
 
+// A board whose pictures may come from a GPU renderer of the frontend (ST-V, vita/src/stv/): fn tells for
+// render sequence k (the render thread's frame number) whether that frame is the renderer's picture (1, *f filled)
+// or the CPU texture the core drew as any board (0). NULL (every other board): the old path exactly
+typedef struct RbxVideoExtFrame {
+	void *tex;            // vita2d_texture * wrapping the GPU picture (drawn with the usual options)
+	const void *pixels;   // its pixels, RGBA8 0xAABBGGRR (screenshots, after the GPU is done)
+	int stride;           // bytes
+	int w, h;             // the picture in the texture's top-left corner
+} RbxVideoExtFrame;
+typedef int (*RbxVideoExtFn)(uint64_t k, RbxVideoExtFrame *f);
+void rbx_video_set_ext(RbxVideoExtFn fn);
+
 // Core color conversion callback (r,g,b 0-255 -> RGB565)
 uint32_t rbx_video_color(int r, int g, int b);
 

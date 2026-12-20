@@ -31,6 +31,7 @@ rbx_settings g_settings = {
 	.border = RBX_BORDER_ARTWORK,
 	.border_color = RBX_BCOL_GRAY,
 	.menu_confirm = RBX_CONFIRM_CROSS,
+	.hotkey = { SCE_CTRL_SELECT | SCE_CTRL_START, SCE_CTRL_SELECT | SCE_CTRL_LTRIGGER, SCE_CTRL_SELECT | SCE_CTRL_RTRIGGER },
 	.start_stage = 0,
 	.list_group_own = -1,
 	.clone_pick = 1,
@@ -59,6 +60,7 @@ rbx_settings g_settings = {
 	.neon_list_gap = 180,
 	.language = "eng",
 	.input_engine = RE_PAD_ENGINE_NATIVE,
+	.theme_color = -1,
 	.theme_music = 1,
 	.theme_music_vol = -1,   // (the theme's own volume)
 	.theme_sfx = 1,
@@ -819,15 +821,35 @@ static rbx_cmd *cmd_grow(int n)   // the list at least n long (new ones empty, w
 	}
 	return g_settings.cmd;
 }
+// a macro shown in this game: made in its family, or an older one with no game (no game running: all)
+static int cmd_shown(const rbx_cmd *c) { return !s_family[0] || !c->game[0] || !strcmp(c->game, s_family); }
+void rbx_cmd_view(void)
+{
+	int n = 0;
+	for (int i = 0; i < g_settings.ncmd; i++)
+		if (cmd_shown(&g_settings.cmd[i])) {   // (kept in order: the shown ones first)
+			const rbx_cmd c = g_settings.cmd[i];
+			memmove(&g_settings.cmd[n + 1], &g_settings.cmd[n], (size_t)(i - n) * sizeof(rbx_cmd));
+			g_settings.cmd[n++] = c;
+		}
+	g_settings.ncmd_shown = n;
+}
+// a new macro: this game family's, after its other ones (cmd[ncmd_shown - 1])
 rbx_cmd *rbx_cmd_add(void)
 {
 	if (g_settings.cmd_next_id < 1)
 		g_settings.cmd_next_id = 1;
 	if (!cmd_grow(g_settings.ncmd + 1))
 		return NULL;
-	rbx_cmd *c = &g_settings.cmd[g_settings.ncmd - 1];
-	c->id = g_settings.cmd_next_id++;
-	return c;
+	const int at = g_settings.ncmd_shown;
+	rbx_cmd c = g_settings.cmd[g_settings.ncmd - 1];
+	memmove(&g_settings.cmd[at + 1], &g_settings.cmd[at], (size_t)(g_settings.ncmd - 1 - at) * sizeof(rbx_cmd));
+	g_settings.cmd[at] = c;
+	g_settings.ncmd_shown++;
+	rbx_cmd *p = &g_settings.cmd[at];
+	p->id = g_settings.cmd_next_id++;
+	snprintf(p->game, sizeof(p->game), "%s", s_family);
+	return p;
 }
 void rbx_cmd_remove(int i)
 {
@@ -835,6 +857,8 @@ void rbx_cmd_remove(int i)
 		return;
 	memmove(&g_settings.cmd[i], &g_settings.cmd[i + 1], (size_t)(g_settings.ncmd - i - 1) * sizeof(rbx_cmd));
 	g_settings.ncmd--;
+	if (i < g_settings.ncmd_shown)
+		g_settings.ncmd_shown--;
 }
 rbx_cmd *rbx_cmd_by_id(int id)
 {
@@ -846,14 +870,16 @@ rbx_cmd *rbx_cmd_by_id(int id)
 static int read_cmd(const char *key, const char *val)
 {
 	const char *num = !strncmp(key, "cmdname", 7) ? key + 7 : !strncmp(key, "cmdseq", 6) ? key + 6 :
-		!strncmp(key, "cmdfr", 5) ? key + 5 : !strncmp(key, "cmdid", 5) ? key + 5 : NULL;
+		!strncmp(key, "cmdfr", 5) ? key + 5 : !strncmp(key, "cmdid", 5) ? key + 5 : !strncmp(key, "cmdgame", 7) ? key + 7 : NULL;
 	if (!num || num[0] < '0' || num[0] > '9')
 		return 0;
 	const int i = atoi(num);
 	if (!cmd_grow(i + 1))
 		return 1;
 	rbx_cmd *c = &g_settings.cmd[i];
-	if (key[3] == 'n')
+	if (key[3] == 'g')
+		snprintf(c->game, sizeof(c->game), "%s", val);
+	else if (key[3] == 'n')
 		snprintf(c->name, sizeof(c->name), "%s", val);
 	else if (key[3] == 's')
 		snprintf(c->seq, sizeof(c->seq), "%s", val);
@@ -880,6 +906,8 @@ static void write_cmds(FILE *f)
 	for (int i = 0; i < g_settings.ncmd; i++) {
 		const rbx_cmd *c = &g_settings.cmd[i];
 		fprintf(f, "cmdid%d=%d\ncmdname%d=%s\ncmdseq%d=%s\ncmdfr%d=%d\n", i, c->id, i, c->name, i, c->seq, i, c->frames);
+		if (c->game[0])
+			fprintf(f, "cmdgame%d=%s\n", i, c->game);
 	}
 }
 
@@ -901,6 +929,11 @@ void rbx_settings_load(void)
 		if (read_part(key, val)) continue;
 		else if (read_cmd(key, sval)) continue;
 		else if (!strcmp(key, "menu_confirm")) g_settings.menu_confirm = clampi(val, 0, RBX_CONFIRM_COUNT - 1);
+		else if (!strncmp(key, "hotkey", 6) && key[6] >= '0' && key[6] < '0' + RBX_HK_COUNT && !key[7]) {
+			const uint32_t m = (uint32_t)strtoul(sval, NULL, 0) & RBX_HK_KEYS;
+			if (__builtin_popcount(m) <= 2 && (m || key[6] != '0' + RBX_HK_MENU))   // (the menu's: never none)
+				g_settings.hotkey[key[6] - '0'] = m;
+		}
 		else if (!strcmp(key, "last_game")) snprintf(g_settings.last_game, sizeof(g_settings.last_game), "%s", sval);
 		else if (!strcmp(key, "language")) snprintf(g_settings.language, sizeof(g_settings.language), "%s", sval);
 		else if (!strcmp(key, "layout")) snprintf(g_settings.layout, sizeof(g_settings.layout), "%s", sval);
@@ -935,6 +968,7 @@ void rbx_settings_load(void)
 		else if (!strcmp(key, "snd_normalize")) g_settings.snd_normalize = val != 0;
 		else if (!strcmp(key, "snd_volume"))
 			g_settings.snd_volume = clampi(val, 0, RBX_VOLUME_MAX) / RBX_VOLUME_STEP * RBX_VOLUME_STEP;
+		else if (!strcmp(key, "theme_color")) g_settings.theme_color = clampi(val, -1, RBX_THEME_COUNT - 1);
 		else if (!strcmp(key, "theme_music")) g_settings.theme_music = val != 0;
 		else if (!strcmp(key, "theme_music_vol"))
 			g_settings.theme_music_vol = val < 0 ? -1 : clampi(val, 0, 100) / 10 * 10;
@@ -1063,6 +1097,44 @@ static int part_load(const char *path)
 	RBX_LOG("settings: %s", path);
 	return 1;
 }
+// older macros (no game) on the keys of any family's macro file: that family's (the folder read once, while there
+// are such macros); returns how many were given a family
+static int legacy_owners(void)
+{
+	static int done;
+	int any = 0, took = 0;
+	for (int i = 0; i < g_settings.ncmd && !any; i++)
+		any = !g_settings.cmd[i].game[0];
+	if (done || !any)
+		return 0;
+	done = 1;
+	const SceUID d = sceIoDopen(GAME_CFG_DIR);
+	if (d < 0)
+		return 0;
+	SceIoDirent e;
+	while (sceIoDread(d, &e) > 0) {
+		const size_t n = strlen(e.d_name), sl = sizeof("_macro.cfg") - 1;
+		if (n <= sl || n - sl >= 16 || strcmp(e.d_name + n - sl, "_macro.cfg"))
+			continue;
+		char fam[16], p[128], key[32], sval[32];
+		snprintf(fam, sizeof(fam), "%.*s", (int)(n - sl), e.d_name);
+		snprintf(p, sizeof(p), GAME_CFG_DIR "%s", e.d_name);
+		FILE *f = fopen(p, "r");
+		if (!f)
+			continue;
+		while (read_kv(f, key, sizeof(key), sval, sizeof(sval))) {
+			const char *dot = strchr(key, '.');
+			rbx_cmd *c = !strncmp(dot ? dot + 1 : key, "cmd_", 4) ? rbx_cmd_by_id(atoi(sval)) : NULL;
+			if (c && !c->game[0]) {
+				snprintf(c->game, sizeof(c->game), "%s", fam);
+				took++;
+			}
+		}
+		fclose(f);
+	}
+	sceIoDclose(d);
+	return took;
+}
 // the family's macro keys. Without its file the ones in use stay (an older <set>_keys.cfg's: written to the family's
 // file at the next save)
 static void macro_load(void)
@@ -1082,6 +1154,20 @@ static void macro_load(void)
 	}
 	fclose(f);
 	RBX_LOG("settings: macro keys %s", p);
+	// an older macro (made before macros had a game) on one of this family's keys: this family's from now on
+	int took = 0;
+	for (int i = 0; i < RBX_PROFILES; i++)
+		for (int k = 0; k < RBX_KEY_COUNT; k++) {
+			rbx_cmd *c = g_settings.port[i].cmdk[k] ? rbx_cmd_by_id(g_settings.port[i].cmdk[k]) : NULL;
+			if (c && !c->game[0]) {
+				snprintf(c->game, sizeof(c->game), "%s", s_family);
+				took++;
+			}
+		}
+	if (took) {
+		RBX_LOG("settings: %d older macros now %s's", took, s_family);
+		rbx_settings_save();
+	}
 }
 // the family's macro keys to its file (removed when there are none)
 static void macro_save(void)
@@ -1129,6 +1215,11 @@ static void game_apply(void)
 	// <set>_keys.cfg at the next save)
 	s_keys_on = keys_load();
 	macro_load();
+	if (legacy_owners()) {
+		RBX_LOG("settings: older macros given the families whose keys play them");
+		rbx_settings_save();
+	}
+	rbx_cmd_view();
 }
 
 void rbx_settings_load_game(const char *set)
@@ -1213,6 +1304,8 @@ void rbx_settings_save(void)
 	global_take();
 	write_part(f, &s_global, 1);
 	fprintf(f, "menu_confirm=%d\n", g_settings.menu_confirm);
+	for (int i = 0; i < RBX_HK_COUNT; i++)
+		fprintf(f, "hotkey%d=0x%x\n", i, (unsigned)g_settings.hotkey[i]);
 	// Cheats (start stage, infinite health) are not saved: every launch starts with them off
 	if (g_settings.last_game[0])
 		fprintf(f, "last_game=%s\n", g_settings.last_game);
@@ -1229,6 +1322,8 @@ void rbx_settings_save(void)
 	if (!g_settings.clone_pick)
 		fprintf(f, "clone_pick=0\n");
 	fprintf(f, "snd_normalize=%d\nsnd_volume=%d\n", g_settings.snd_normalize, g_settings.snd_volume);
+	if (g_settings.theme_color >= 0)
+		fprintf(f, "theme_color=%d\n", g_settings.theme_color);
 	fprintf(f, "theme_music=%d\ntheme_music_vol=%d\ntheme_sfx=%d\nlist_marquee=%d\nsnap_fit=%d\n", g_settings.theme_music,
 		g_settings.theme_music_vol, g_settings.theme_sfx, g_settings.list_marquee, g_settings.snap_fit);
 #ifdef RBX_ENABLE_LOG

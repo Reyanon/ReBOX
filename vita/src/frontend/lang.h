@@ -6,9 +6,9 @@
 #define RBX_FRONTEND_LANG_H
 
 typedef struct {
-	char code[8];       // "kor"
-	char name[32];      // in the language itself: "한국어"
-	char english[32];   // its English name, the order of the list: "Korean"
+	char code[8];       // "fra"
+	char name[32];      // in the language itself: "Français"
+	char english[32];   // its English name, the order of the list: "French"
 } rbx_lang;
 
 void rbx_lang_init(void);                // (start) the missing files installed, the languages found, g_settings.language used

@@ -9,6 +9,9 @@
 #include "sh2.h"
 #include <string.h>
 
+int sh2_jit_timing;   // (a driver's stats, sh2.h)
+uint64_t sh2_jit_us, sh2_jit_nblk, sh2_jit_nflush;
+
 #define SH_T     0x00000001u
 #define SH_S     0x00000002u
 #define SH_I     0x000000f0u
@@ -45,6 +48,7 @@
 static uint16_t *s_s2j_hook;   // (by page: its hook slot + 1, 0 = not hooked; NULL = no page hooked)
 static void s2j_write(sh2_t *c, uint32_t a, uint32_t v, int size);
 static void s2j_invalidate(sh2_t *c);   // (the blocks thrown away, the hooked pages' write entries put back)
+static void s2j_map_change(sh2_t *c, uint32_t start, uint32_t end);   // (sh2_map: the blocks that depend on it go)
 static void s2j_forget(sh2_t *c);       // (the same, the CPU's tables not touched: sh2_init clears them)
 static uint8_t *s2j_hooked_host(const sh2_t *c, uint32_t pg);
 #define SH2_HOOK_W(a, v, size) do { if (UNLIKELY(s_s2j_hook != NULL) && s_s2j_hook[PAGE(a)]) { \
@@ -314,7 +318,7 @@ int sh2_map(sh2_t *c, uint32_t start, uint32_t end, void *mem, uint32_t size, in
 	if (size == 0) size = end - start + 1;
 	if (size & 0xfff) return -1;
 #ifdef SH2_JIT
-	s2j_invalidate(c);   // (the blocks and the hooked pages go with the old map)
+	s2j_map_change(c, start, end);   // (the blocks and the hooked pages go when code came from the range)
 #endif
 	for (uint32_t a = start, off = 0; ; a += 0x1000) {
 		uint8_t *p = mem ? (uint8_t *)mem + off : NULL;

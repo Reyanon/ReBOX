@@ -43,6 +43,9 @@ extern volatile uint8_t rbx_prof_cur;
 // "profpc": the samples of the JIT's activity counted by block)
 extern volatile uint32_t rbx_prof_pc;
 extern int rbx_prof_pc_on;
+// (where the sampler reads that address: rbx_prof_pc, or a core's own variable it keeps anyway: ST-V's rstv_act_pc,
+// set at its init and given back at its exit)
+extern volatile uint32_t *volatile rbx_prof_pc_src;
 
 #ifdef RBX_PROF_CNT   // (testing, -DRBX_PROF_CNT: the marks counted, the harness prints them a frame at the exit)
 extern unsigned long long rbx_prof_cnt;

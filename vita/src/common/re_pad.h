@@ -68,6 +68,7 @@ int re_pad_vitacontrol_on(void);
 // VitaControl runs now (since the last restart). Found out by loading RePad, which refuses to start beside it (if
 // RePad then starts, it is told to stand aside at once)
 int re_pad_vitacontrol_running(void);
+void re_pad_set_latch(int on); // menus: a poll also counts keys pressed and let go since the last poll
 void re_pad_poll(void);  // once a frame: reads the ports the players use (and looks for new controllers twice a second)
 
 void re_pad_set_source(int player, int src);

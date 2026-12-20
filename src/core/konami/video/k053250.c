@@ -1,5 +1,5 @@
-/*  Konami 053250 LVC, ported to C from MAME src/mame/konami/k053250.cpp (BSD-3-Clause, copyright-holders:
-    Olivier Galibert). See k053250.h.
+/*  Konami 053250 LVC, ported to C from MAME src/mame/konami/k053250.cpp and k053250_ps.cpp (the Pirate Ship version)
+    (BSD-3-Clause, copyright-holders: Olivier Galibert). See k053250.h.
     This file is part of ReBOX. GPL-2.0-or-later.
 */
 #include "k053250.h"
@@ -36,9 +36,12 @@ void k053250_exit(k053250_t *k)
 	k->unpacked = NULL;
 }
 
+void k053250_set_ps(k053250_t *k) { k->ps = 1; }
+
 void k053250_reset(k053250_t *k)
 {
-	memset(k->ram, 0, sizeof(k->ram));
+	if (!k->ps)   // (k053250ps_device::device_reset keeps its RAM)
+		memset(k->ram, 0, sizeof(k->ram));
 	k->page = 0;
 	k->frame = -1;
 	memset(k->regs, 0, sizeof(k->regs));
@@ -51,7 +54,7 @@ void k053250_reg_w(k053250_t *k, int offset, uint16_t data, uint16_t mem_mask, i
 	offset &= 7;
 	if (!(mem_mask & 0x00ff))
 		return;
-	if (offset == 4 && !(data & 2) && (k->regs[4] & 2) && frame != k->frame) {   // (dma(1): once a frame)
+	if (!k->ps && offset == 4 && !(data & 2) && (k->regs[4] & 2) && frame != k->frame) {   // (dma(1): once a frame)
 		k->frame = frame;
 		memcpy(&k->ram[k->page ? 0x2800 : 0x2000], &k->ram[0], 0x1000);
 		k->page ^= 1;
@@ -87,7 +90,8 @@ int k053250_state(k053250_t *k, void *ctx, int load)
 
 void k053250_snap(const k053250_t *k, k053250_snap_t *s)
 {
-	memcpy(s->lines, &k->ram[k->page ? 0x2800 : 0x2000], sizeof(s->lines));   // (m_buffer[m_page])
+	// (m_buffer[m_page]; the Pirate Ship version: m_buffer[0], the RAM itself)
+	memcpy(s->lines, &k->ram[k->ps ? 0 : k->page ? 0x2800 : 0x2000], sizeof(s->lines));
 	memcpy(s->regs, k->regs, sizeof(s->regs));
 }
 
@@ -210,6 +214,8 @@ void k053250_draw_rows(const k053250_t *k, const k053250_snap_t *s, uint32_t *ds
 	}
 	if (ctrl & 0x04)
 		src_clipmask = 0;
+	if (k->ps)   // (k053250ps_device::draw: "scroll >= 0x500" always, the scroll not wrapped)
+		wrap500 = 1;
 	if (!(orientation & ORIENTATION_SWAP_XY)) {
 		line_start = y0;
 		line_end = y1;
@@ -244,6 +250,10 @@ void k053250_draw_rows(const k053250_t *k, const k053250_snap_t *s, uint32_t *ds
 			dst_wrapmask = ~0u;
 			passes = 1;
 		}
+	}
+	if (k->ps) {   // ("PJB - HOW IS THIS DETERMINED?": the source never clipped, after the passes were chosen)
+		src_clipmask = 0;
+		dst_wrapmask = ~0u;
 	}
 	linedata_offs *= 4;
 	linedata_offs &= 0x7ff;

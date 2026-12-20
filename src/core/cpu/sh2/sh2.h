@@ -141,6 +141,10 @@ struct sh2_s {
 	uint32_t idle_pc[4];
 	void (*idle)(sh2_t *c);
 	void *idle_user;
+	// idle_pc changed at any time (CPS3's learnt idle rounds), its loops' branches always backward (target <= the
+	// branch): the JIT tests a backward BT / BF taken or BRA against idle_pc as it runs instead of making its blocks
+	// again at each change (0: idle_pc set once, the blocks made again when it changes)
+	uint8_t idle_dyn;
 	// page table: host memory of each 4 KB page (NULL = callbacks). Layout: host-order 32-bit words (MAME's layout
 	// of a big-endian 32-bit space on a little-endian host): the guest byte at a is at base[(a & 0xfff) ^ 3], the
 	// word at base + ((a & 0xffe) ^ 2), the long at base + (a & 0xffc)
@@ -193,8 +197,11 @@ void sh2_post_load(sh2_t *c);
 // page holding translated code (its writes then go through the core); NULL = the callbacks
 uint8_t *sh2_wr_host(const sh2_t *c, uint32_t a);
 // the JIT's tables given back (a board's exit; the code memory stays the frontend's). ARM hosts: guest code translated
-// to host code (sh2_jit.inc, ADR-375); RBX_SH2_NOJIT=1: the interpreter only
+// to host code (sh2_jit.inc, CPS3's decrypted flash too); RBX_SH2_NOJIT=1: the interpreter only
 void sh2_release(void);
+// (stats for a driver: set sh2_jit_timing, read the JIT's compile time and blocks made so far; 0 without the JIT)
+extern int sh2_jit_timing;
+extern uint64_t sh2_jit_us, sh2_jit_nblk, sh2_jit_nflush;
 
 #ifdef __cplusplus
 }

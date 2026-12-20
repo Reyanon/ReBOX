@@ -29,10 +29,13 @@ void rbx_loading_title(const char *title);
 void rbx_loading_set(int permille);
 void rbx_loading_frame(void);
 void rbx_loading_progress(int permille); // set and draw at once
+void rbx_loading_stage(const char *text); // the stage line's text (translated) instead of the theme's; NULL: the theme's
 void rbx_loading_done(void);
 
 // 1 at the moment SELECT+START or PS is pressed (called every frame in the game)
 int rbx_menu_should_open(uint32_t buttons);
+uint32_t rbx_menu_open_keys(void);
+void rbx_menu_prepare(void);   // a game started: the menu drawn once unseen (its first open quick)   // the menu's shortcut keys (SCE_CTRL_* bits)
 
 typedef enum {
 	RBX_MENU_STAY,        // stay in menu

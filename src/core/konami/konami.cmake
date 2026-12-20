@@ -72,6 +72,7 @@ list(APPEND RBX_CORE_SOURCES
   ${RBX_KONAMI_DIR}/boards/quickpick5.c
   ${RBX_KONAMI_DIR}/boards/konmedal.c
   ${RBX_KONAMI_DIR}/boards/konmedal68k.c
+  ${RBX_KONAMI_DIR}/boards/piratesh.c
   ${RBX_KONAMI_DIR}/video/k007342.c
   ${RBX_KONAMI_DIR}/machine/k051733.c
   ${RBX_KONAMI_DIR}/video/k007121.c

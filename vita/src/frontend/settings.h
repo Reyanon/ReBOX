@@ -4,6 +4,11 @@
 #include <stdint.h>
 #include "frontend/command.h"
 
+// the shortcut keys: open the menu, quick save, quick load
+enum { RBX_HK_MENU, RBX_HK_SAVE, RBX_HK_LOAD, RBX_HK_COUNT };
+// the buttons a shortcut can use (the Vita's: d-pad, face buttons, L, R, SELECT, START)
+#define RBX_HK_KEYS 0x0000F3F9u
+
 // User settings (changed in the options screen, saved to ux0:data/rebox/settings.cfg; per-game DIP in <set>.cfg)
 
 enum {
@@ -189,6 +194,7 @@ typedef struct {
 	int border;                         // RBX_BORDER_*
 	int border_color;                   // RBX_BCOL_*
 	int menu_confirm;                   // RBX_CONFIRM_*
+	uint32_t hotkey[RBX_HK_COUNT];      // the shortcut keys (Settings > Shortcut keys): SCE_CTRL_* bits, one or two keys, 0 none
 	int start_stage;                    // 0 = Stage 1 ~ 6 = Final (rbx_core_set_start_stage)
 	rbx_port port[RBX_PROFILES]; // controls profiles: one per device (re_pad_profile), not per player
 	int pad_src[RBX_PORTS];             // RE_PAD_SRC_* of each player's controller (global only; 0 = Auto)
@@ -227,8 +233,10 @@ typedef struct {
 	rbx_cmd *cmd;                      // Controls > Commands (command.h; global only): the player's commands, ncmd of them,
 	int ncmd;                          // played by the ports' command keys (rbx_cmd_add / rbx_cmd_remove / rbx_cmd_by_id)
 	int cmd_next_id;
+	int ncmd_shown;                    // the macros of this game's family (and older ones with none): cmd[0..ncmd_shown-1]
 	// Settings > Theme (user 11-29; global only): the UI theme's music on / off and its volume (percent, step 10; -1 the
 	// theme's music_volume), its cursor sound on / off, the focused title's scrolling (RBX_MARQUEE_*)
+	int theme_color;   // Settings > Theme > Menu colors: -1 the theme's, else RBX_THEME_* (a theme with a palette of its own keeps it)
 	int theme_music;
 	int theme_music_vol;
 	int theme_sfx;
@@ -297,6 +305,7 @@ void rbx_settings_default_port(int port);
 // Controls > Commands: a new empty command at the end (NULL: no memory), command i taken away, a command by its id (NULL)
 rbx_cmd *rbx_cmd_add(void);
 void rbx_cmd_remove(int i);
+void rbx_cmd_view(void);   // the macros of this game's family (parent set) first: ncmd_shown of them
 rbx_cmd *rbx_cmd_by_id(int id);
 
 // Frames per turbo cycle (half pressed, half released)

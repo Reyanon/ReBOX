@@ -573,6 +573,7 @@
   "Cheats (not supported)": "Kody (nieobsługiwane)",
   "Cheats are not supported for %s": "Kody nie są obsługiwane w %s",
   "Frame skip": "Pomijanie klatek",
-  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Klatki są wykonywane, ale nie rysowane. Auto: gdy gra nie nadąża. 1 / 2: rysowana tylko co 2. / 3. klatka"
+  "Frames run but not drawn. Auto: when the game falls behind. 1 / 2: only every 2nd / 3rd frame drawn": "Klatki są wykonywane, ale nie rysowane. Auto: gdy gra nie nadąża. 1 / 2: rysowana tylko co 2. / 3. klatka",
+  "Preparing shaders": "Przygotowywanie shaderów"
  }
 }

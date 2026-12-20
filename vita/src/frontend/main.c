@@ -45,6 +45,10 @@
 #include "frontend/gamelist.h"
 #include "frontend/video.h"
 #include "frontend/core_api.h"
+#ifdef RBX_STV_GPU
+#include "stv/rbx_stv_gpu.h"
+#include "rbx_version.h"
+#endif
 #include "rbx_games.h"
 #include "platform/clock.h"
 #include "platform/hud.h"
@@ -289,6 +293,19 @@ static void jit_game_end(void)
 			sceKernelCloseVMDomain();
 	s_jit_opened_n = 0;
 }
+// a worker thread done writing code (the loader, after rbx_init): the domain it opened through jit_write_begin given
+// up, so the emulation thread can open it for its first block (ST-V's SH-2 dynarec clears its block table on the
+// loader, then compiles on the main thread)
+static void jit_thread_done(void)
+{
+	const SceUID me = sceKernelGetThreadId();
+	for (int i = 0; i < s_jit_opened_n; i++)
+		if (s_jit_opened[i] == me) {
+			sceKernelCloseVMDomain();
+			s_jit_opened[i] = s_jit_opened[--s_jit_opened_n];
+			return;
+		}
+}
 static void jit_write_end(void *code, unsigned size)
 {
 	if (size)   // (ReST-V ADR-175: a sync of length 0 powered the device off)
@@ -402,7 +419,7 @@ static void switchtest_load(void)
 #define SW_ACTIVE 0
 #endif
 
-// pick a game in the list (log builds: the dev loop's RBX_DATA_DIR rbx_game file runs that game once at start)
+// Pick a game, or consume the external launcher's one-shot ROM request on the first selection.
 static const rbx_game_found *choose_game(const char *notice)
 {
 	if (g_settings.show_list) { // (old options flag; the list is always shown now, so just clear it)
@@ -425,23 +442,32 @@ static const rbx_game_found *choose_game(const char *notice)
 		if (s_sw.done < s_sw.total)
 			goto sw_next;   // (the next set)
 	}
+#endif
 	static int autostart_done;
 	if (!autostart_done) {
 		autostart_done = 1;
 		FILE *f = fopen(RBX_DATA_DIR "rbx_game", "r");
 		if (f) {
 			static rbx_game_found found;
-			char want[24] = { 0 };
-			if (fgets(want, sizeof(want), f))
-				want[strcspn(want, "\r\n")] = 0;
-			fclose(f);
-			if (rbx_games_find(k_rom_dirs, ROM_DIRS, want, &found) == 0) {
+			char want[128];
+			size_t n = fread(want, 1, sizeof(want) - 1, f);
+			const int extra = fgetc(f);
+			int failed = ferror(f);
+			if (fclose(f) != 0)
+				failed = 1;
+			// Consume even an invalid request. Never silently truncate to another ROM's name.
+			const int consumed = remove(RBX_DATA_DIR "rbx_game") == 0;
+			if (!consumed || failed || extra != EOF || memchr(want, 0, n))
+				n = 0;
+			while (n && (want[n - 1] == '\r' || want[n - 1] == '\n'))
+				n--;
+			want[n] = 0;
+			if (n && rbx_games_find(k_rom_dirs, ROM_DIRS, want, &found) == 0) {
 				RBX_LOG("games: %s (rbx_game)", want);
 				return &found;
 			}
 		}
 	}
-#endif
 	const rbx_game_found *g = rbx_game_select(k_rom_dirs, ROM_DIRS, ROM_DIR, notice);
 	rbx_bgm_stop();   // (the list's music and the layout theme's pictures: not while a game runs)
 	rbx_video_list_images(NULL, NULL, NULL, NULL, NULL, 0);
@@ -454,11 +480,28 @@ typedef struct {
 	int pipelined, threaded, render_threaded;
 } fe_config;
 
+// the core's part of the loading bar: all of it, or an ST-V game's first 70%, the rest the GPU renderer's
+// start (its shaders preloaded, or compiled on a first run), as ReST-V
+static int s_load_span = 1000;
 static void load_progress(int permille, void *user)
 {
 	(void)user;
-	rbx_loading_set(permille);
+	rbx_loading_set(permille * s_load_span / 1000);
 }
+#ifdef RBX_STV_GPU
+// the GPU renderer's steps (main thread, between its shader compiles and preloads): the bar's last 30%, a frame drawn
+// at most every 33 ms (a preload of many cached variants calls this a hundred times in a second)
+static void stv_load_progress(int permille)
+{
+	static uint64_t last;
+	rbx_loading_set(s_load_span + permille * (1000 - s_load_span) / 1000);
+	const uint64_t now = rbx_time_us();
+	if (now - last >= 33000) {
+		last = now;
+		rbx_loading_frame();
+	}
+}
+#endif
 
 // The core init (ROM zip reading, graphics decoding) runs on this thread (CPU1, idle until the game starts); the main
 // thread only draws the loading screen, one frame per vblank, until it is done (as ReSys12 ADR-048)
@@ -485,6 +528,7 @@ static int load_thread(SceSize args, void *argp)
 	}
 #endif
 	s_ld.rc = rbx_init(&s_ld.cfg->c);
+	jit_thread_done();
 	__atomic_store_n(&s_ld.done, 1, __ATOMIC_RELEASE);
 	return sceKernelExitDeleteThread(0);
 }
@@ -702,6 +746,11 @@ static int run_game(const rbx_game_found *game)
 	RBX_LOG("game: %s", set);
 	// the loading screen first (the game's settings are read under it, written once the game is up)
 	rbx_loading_title(rbx_core_game_title(game->game));
+	s_load_span = 1000;
+#ifdef RBX_STV_GPU
+	if (rbx_stv_gpu_game(set))
+		s_load_span = 700;
+#endif
 	rbx_loading_progress(0);
 	rbx_settings_load_game(set);
 	HM("b_settings");
@@ -755,7 +804,7 @@ static int run_game(const rbx_game_found *game)
 #endif
 	(void)t_load;
 	HM("c_core");
-	rbx_loading_set(950);
+	rbx_loading_set(950 * s_load_span / 1000);
 	rbx_settings_save(); // remember last game (even without opening the menu)
 	// (the call outside RBX_LOG: release builds drop the macro and its arguments, and no cheats were read)
 	const int ncheats = rbx_core_cheats_load(RBX_DATA_DIR "cheats/");
@@ -780,12 +829,25 @@ static int run_game(const rbx_game_found *game)
 	rbx_menu_bench();
 #endif
 	HM("c4_bench");
+#ifdef RBX_STV_GPU
+	// ST-V on the GPU renderer, under the loading screen (ReST-V: its shaders are
+	// preloaded or compiled now, the bar's last 30%): no-op for other boards; a failure leaves the soft renderer
+	if (s_load_span < 1000) {
+		rbx_loading_stage("Preparing shaders");
+		if (rbx_stv_gpu_game_start(set, stv_load_progress) == 0)
+			RBX_LOG("stv: GPU renderer on");
+		rbx_loading_stage(NULL);
+	}
+#endif
 	rbx_loading_progress(1000);
 	rbx_loading_done();
 	HM("d_loaded");
 
 	if (rbx_video_init() != 0) {
 		snprintf(s_notice, sizeof(s_notice), T("%s did not start\nvideo init failed"), set);
+#ifdef RBX_STV_GPU
+		rbx_stv_gpu_game_end();
+#endif
 		rbx_video_fini();
 		rbx_core_exit();
 		jit_game_end();
@@ -820,6 +882,8 @@ static int run_game(const rbx_game_found *game)
 	s_drawn = 0;
 	s_fs_row = s_fs_none = 0;
 	int menu_open = 0, result = GAME_LIST;
+	re_pad_set_latch(0);   // (the game reads the keys as they are now)
+	rbx_menu_prepare();
 	pace_t pace;
 	pace_start(&pace);
 	RBX_LOG("pace: display %.3f Hz", pace.disp_mhz / 1000.0);
@@ -840,13 +904,14 @@ static int run_game(const rbx_game_found *game)
 #ifdef RBX_ENABLE_LOG
 		static uint64_t mt_open;   // (log builds: the menu's open time and its frames' parts)
 #endif
-		if (!menu_open && rbx_menu_should_open(buttons | (rbx_touch_menu_take() ? (SCE_CTRL_SELECT | SCE_CTRL_START) : 0))) {
+		if (!menu_open && rbx_menu_should_open(buttons | (rbx_touch_menu_take() ? rbx_menu_open_keys() : 0))) {
 #ifdef RBX_ENABLE_LOG
 			mt_open = rbx_time_us();
 #endif
 			rbx_present_drain();   // (ADR-195: the frames posted shown; the menu draws on this thread)
 			rbx_core_paused();     // (ADR-574: a driver's file writes that would stall play)
 			menu_open = 1;
+			re_pad_set_latch(1);   // (a short press during a slow menu frame still counts)
 			RBX_LOG("menu: open f%llu", (unsigned long long)emu_frames);
 			rbx_fps_hide(); // (it covered the menu, e.g. Done of the touch layout editor)
 			rbx_touch_overlay_update(1);
@@ -898,25 +963,102 @@ static int run_game(const rbx_game_found *game)
 				RBX_LOG("menu: result %d", (int)r);
 			if (r == RBX_MENU_CLOSE || r == RBX_MENU_RESET || r == RBX_MENU_LOAD) {
 				menu_open = 0;
+				re_pad_set_latch(0);
 				rbx_menu_hide();
 				rbx_video_apply_settings(); // (rotation, scanlines may have changed)
 				frame_buffer_apply(&cfg);   // (Display > Frame buffer may have changed)
 			}
 			continue;
 		}
-		// quick save SELECT+L, quick load SELECT+R (once per press)
+		// quick save, quick load: their shortcut keys (Settings > Shortcut keys; once per press)
 		{
 			static uint32_t prev;
-			const uint32_t qs = SCE_CTRL_SELECT | SCE_CTRL_LTRIGGER, ql = SCE_CTRL_SELECT | SCE_CTRL_RTRIGGER;
-			if ((buttons & qs) == qs && (prev & qs) != qs)
+			const uint32_t qs = g_settings.hotkey[RBX_HK_SAVE], ql = g_settings.hotkey[RBX_HK_LOAD];
+			if (qs && (buttons & qs) == qs && (prev & qs) != qs)
 				save_state(RBX_STATE_QUICK);
-			if ((buttons & ql) == ql && (prev & ql) != ql)
+			if (ql && (buttons & ql) == ql && (prev & ql) != ql)
 				load_state(&cfg, &emu_frames, RBX_STATE_QUICK);
 			prev = buttons;
 		}
 #ifdef RBX_AUTOPLAY
 #endif
 #ifdef RBX_ENABLE_LOG
+		// (testing: RBX_DATA_DIR "autoload" = a game started the normal way (rbx_game, NVRAM on, no switchtest) loads its
+		// quick save at frame 300, then plays it with switchtest's inputs: the user's path, measured)
+		if (!s_sw.active) {
+			static int al_on = -1;
+			static uint64_t al_f;
+			if (al_on < 0) {
+				SceIoStat ast;
+				al_on = sceIoGetstat(RBX_DATA_DIR "autoload", &ast) >= 0;
+			}
+			if (al_on) {
+				al_f++;
+				if (al_f == 300) {
+					load_state(&cfg, &emu_frames, RBX_STATE_QUICK);
+					RBX_LOG("autoload: quick save loaded, playing");
+				}
+				if (al_f > 300) {
+					s_play_set = set;
+					sw_play(al_f - 300);
+				}
+			}
+		}
+		// (testing: RBX_DATA_DIR "statetour" = "frames play" then state names (states/<set>_<name>.sav, only read): the game
+		// started with rbx_game loads each in turn at frame 300 and runs it that many frames, play 1 with sw_play's moves and
+		// shots; a line a state with the speed and the late frames, the first 120 frames after the load not counted)
+		if (!s_sw.active) {
+			static struct { char name[16][12]; int n, frames, play, at; uint64_t f, t0, last, late, late2, worst; } to = { .n = -1 };
+			if (to.n < 0) {
+				to.n = 0;
+				FILE *tf = fopen(RBX_DATA_DIR "statetour", "r");
+				if (tf) {
+					if (fscanf(tf, "%d %d", &to.frames, &to.play) == 2 && to.frames > 120)
+						while (to.n < 16 && fscanf(tf, "%11s", to.name[to.n]) == 1)
+							to.n++;
+					fclose(tf);
+				}
+			}
+			if (to.at < to.n) {
+				const uint64_t now = rbx_time_us();
+				static uint64_t wait;
+				if (wait < 300)
+					wait++;
+				else {
+					if (to.f == 0) {
+						char sp[160];
+						snprintf(sp, sizeof(sp), RBX_DATA_DIR "states/%s_%s.sav", set, to.name[to.at]);
+						const int rc = with_threads_stopped(&cfg, &emu_frames, sp);
+						RBX_LOG("tour: %s loaded rc %d", to.name[to.at], rc);
+					}
+					to.f++;
+					if (to.play) {
+						s_play_set = "tour";
+						sw_play(200 + to.f % 1000);   // (moves and shots, no coin or start: not the menus)
+						rbx_core_set_input(RBX_IN_P1_COIN, 0);
+						rbx_core_set_input(RBX_IN_P1_START, 0);
+					}
+					if (to.f == 120)
+						to.t0 = now, to.late = to.late2 = to.worst = 0;
+					else if (to.f > 120) {
+						const uint64_t d = now - to.last;
+						to.late += d > 25000;
+						to.late2 += d > 42000;
+						if (d > to.worst)
+							to.worst = d;
+					}
+					to.last = now;
+					if (to.f >= (uint64_t)to.frames) {
+						const uint64_t n = to.f - 120, us = now - to.t0;
+						RBX_LOG("tour: %s %d frames %d.%02d fps, late %d (3+ vsyncs %d), longest %d us", to.name[to.at], (int)n,
+							(int)(n * 1000000 / us), (int)(n * 100000000 / us % 100), (int)to.late, (int)to.late2, (int)to.worst);
+						to.f = 0;
+						if (++to.at == to.n)
+							RBX_LOG("tour: done");
+					}
+				}
+			}
+		}
 		if (s_sw.active && s_sw.frames > 0 && s_sw.warmup > 0) { // (switchtest speed measurement from a saved point)
 			static char perf_path[160];
 			if (tframes == 0) {
@@ -1272,6 +1414,9 @@ static int run_game(const rbx_game_found *game)
 	free(audio);
 	rbx_audio_fini();
 	HM("i_audio");
+#ifdef RBX_STV_GPU
+	rbx_stv_gpu_game_end();   // (threads stopped, before the video and the core go)
+#endif
 	rbx_video_fini();
 	HM("j_video");
 	rbx_core_exit();
@@ -1406,11 +1551,15 @@ int main(int argc, char *argv[])
 			setenv("RBX_EPIC12_SCALAR", "1", 1);
 			RBX_LOG("epic12: NEON rows off (e12scalar)");
 		}
-		// (testing, ADR-125: "cps3dmaworker" = the CPS3 character DMA on the worker, not the emulation thread;
-		// "cps3newdma" = its branch-light decoder)
-		if (sceIoGetstat(RBX_DATA_DIR "cps3dmaworker", &st_e12) >= 0) {   // (the worker DMA is off by default since 11-20)
-			setenv("RBX_CPS3_DMA_WORKER", "1", 1);
-			RBX_LOG("cps3: character DMA on the worker (cps3dmaworker)");
+		// (testing: the CPS3 character DMA is on the CPU1 worker by default; "cps3dmainline" = on the emulation
+		// thread as before, "cps3nosplit" = big leftovers not split between the two)
+		if (sceIoGetstat(RBX_DATA_DIR "cps3dmainline", &st_e12) >= 0) {
+			setenv("RBX_CPS3_DMA_NOWORKER", "1", 1);
+			RBX_LOG("cps3: character DMA on the emulation thread (cps3dmainline)");
+		}
+		if (sceIoGetstat(RBX_DATA_DIR "cps3nosplit", &st_e12) >= 0) {
+			setenv("RBX_CPS3_NOSPLIT", "1", 1);
+			RBX_LOG("cps3: no split of big leftovers (cps3nosplit)");
 		}
 		// (ADR-130: "sh3jitold" = the CV1000 SH-3 JIT's code as before ADR-130, for an A/B)
 		if (sceIoGetstat(RBX_DATA_DIR "sh3jitold", &st_e12) >= 0) {
@@ -1537,6 +1686,9 @@ int main(int argc, char *argv[])
 	rbx_rom_dirs_refresh(NULL);
 	rbx_menu_init();
 	rbx_loading_prepare(); // (the loading screen's background, decoded once now rather than when a game is chosen)
+#ifdef RBX_STV_GPU
+	rbx_stv_gpu_cache_version(RBX_VERSION);   // (ST-V shaders: a new release starts its cache afresh)
+#endif
 #ifdef RBX_ENABLE_LOG
 	switchtest_load();
 	rbx_menu_cheat_test();

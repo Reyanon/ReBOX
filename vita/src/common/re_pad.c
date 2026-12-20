@@ -22,6 +22,10 @@ static int s_src[RE_PAD_PLAYERS];
 static int s_port[RE_PAD_PLAYERS];
 static int s_tv, s_changed;
 static unsigned s_polls;
+enum { LATCH_N = 8 };
+static int s_latch;                      // re_pad_set_latch: polls OR the samples since the last one
+static uint64_t s_ts[RE_PAD_PORTS];      // newest sample seen per port (latch mode)
+void re_pad_set_latch(int on) { s_latch = on; }
 
 static void clear(SceCtrlData *pad)
 {
@@ -470,10 +474,32 @@ void re_pad_poll(void)
 			continue;
 		}
 		int r;
-		if (i == 0 && !s_tv)
-			r = sceCtrlPeekBufferPositive(0, d, 1); // (the handheld's own L / R; plugins that add a controller to port 0)
-		else
-			r = sceCtrlPeekBufferPositiveExt2(i, d, 1);
+		if (s_latch) {
+			// (menus: every sample since the last poll, so a press shorter than a slow frame is not lost)
+			SceCtrlData b[LATCH_N];
+			r = i == 0 && !s_tv ? sceCtrlPeekBufferPositive(0, b, LATCH_N) : sceCtrlPeekBufferPositiveExt2(i, b, LATCH_N);
+			if (r > 0) {
+				int newest = 0;
+				uint32_t held = 0;
+				for (int k = 0; k < r; k++) {
+					if (b[k].timeStamp > b[newest].timeStamp)
+						newest = k;
+					if (b[k].timeStamp > s_ts[i])
+						held |= b[k].buttons;
+				}
+				const uint64_t prev = s_ts[i];
+				*d = b[newest];
+				s_ts[i] = d->timeStamp;
+				if (prev)
+					d->buttons |= held;
+			}
+		} else {
+			if (i == 0 && !s_tv)
+				r = sceCtrlPeekBufferPositive(0, d, 1); // (the handheld's own L / R; plugins that add a controller to port 0)
+			else
+				r = sceCtrlPeekBufferPositiveExt2(i, d, 1);
+			s_ts[i] = 0;
+		}
 		if (r < 0)
 			clear(d);
 		else if (i || s_tv)

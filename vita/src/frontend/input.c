@@ -438,14 +438,13 @@ static void map_player(int pl, const SceCtrlData *pad, uint32_t raw, uint32_t b,
 	rbx_core_set_input(s_dir_input[pl][2], left);
 	rbx_core_set_input(s_dir_input[pl][3], right);
 
-	// system combos are not passed to the game: SELECT+START options, SELECT+L quick save, SELECT+R quick load
+	// the shortcut keys are not passed to the game while held together (the menu, quick save, quick load)
 	uint32_t blocked = 0;
-	if ((raw & SCE_CTRL_SELECT) && (raw & SCE_CTRL_START))
-		blocked |= SCE_CTRL_SELECT | SCE_CTRL_START;
-	if ((raw & SCE_CTRL_SELECT) && (raw & SCE_CTRL_LTRIGGER))
-		blocked |= SCE_CTRL_SELECT | SCE_CTRL_LTRIGGER;
-	if ((raw & SCE_CTRL_SELECT) && (raw & SCE_CTRL_RTRIGGER))
-		blocked |= SCE_CTRL_SELECT | SCE_CTRL_RTRIGGER;
+	for (int h = 0; h < RBX_HK_COUNT; h++) {
+		const uint32_t hk = g_settings.hotkey[h];
+		if (hk && (raw & hk) == hk)
+			blocked |= hk;
+	}
 	uint32_t game = b & ~(blocked & ~cadd);   // (combo keys and macro keys: above)
 
 	// turbo: while the turbo key is held, the chosen game button is pressed only during the first half of each period.

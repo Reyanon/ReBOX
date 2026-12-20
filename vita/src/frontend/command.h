@@ -31,6 +31,7 @@ typedef struct {
 	char name[RBX_CMD_NAME];
 	char seq[RBX_CMD_SEQ];
 	int frames;   // each step's time, 1..RBX_CMD_FRAMES_MAX
+	char game[16];   // the game family it was made in (shown there only); "" an older one, shown in every game
 } rbx_cmd;
 
 typedef struct {

@@ -193,6 +193,7 @@ void rbx_present_stop(void)
 
 // --- the setting ---
 static int s_cv1k;        // the running game is a Cave CV1000 one (Auto = on)
+static int s_stv;         // a Sega ST-V one (Auto = on: a frame over 16.7 ms between shorter ones is not seen)
 static int s_eo2d;        // an Eolith Gradation 2D one (Auto = on, 2 frames: Fortress 2's shell bursts, ADR-596)
 static int s_force = -1;  // the data folder's runahead0 / runahead1 (testing): -1 none
 
@@ -200,6 +201,7 @@ void rbx_present_set_board(const char *board)
 {
 	s_cv1k = board && !strcmp(board, "Cave CV1000");
 	s_eo2d = board && !strcmp(board, "Eolith Gradation 2D");
+	s_stv = board && !strcmp(board, "Sega ST-V");
 }
 
 void rbx_present_check_files(void)
@@ -239,10 +241,10 @@ int rbx_present_wanted(void)
 {
 	if (s_force >= 0)
 		return s_force;
-	return g_settings.frame_buffer == RBX_FRAMEBUF_AUTO ? (s_cv1k || s_eo2d) : g_settings.frame_buffer == RBX_FRAMEBUF_ONE;
+	return g_settings.frame_buffer == RBX_FRAMEBUF_AUTO ? (s_cv1k || s_eo2d || s_stv) : g_settings.frame_buffer == RBX_FRAMEBUF_ONE;
 }
 
 const char *rbx_present_auto_text(void)
 {
-	return s_eo2d ? "Auto (2 frames)" : s_cv1k ? "Auto (1 frame)" : "Auto (Off)";
+	return s_eo2d ? "Auto (2 frames)" : s_cv1k || s_stv ? "Auto (1 frame)" : "Auto (Off)";
 }

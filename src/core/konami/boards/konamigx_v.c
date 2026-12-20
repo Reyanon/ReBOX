@@ -129,6 +129,13 @@ static int decode_tiles(const k056832_t *k)
 		inc = 8 * 8 * 6;
 		break;
 	}
+	case K056832_BPP_4PS: {   // charlayout4ps (piratesh)
+		static const int p[4] = { 8 * 2, 8 * 0, 8 * 3, 8 * 1 };
+		planes = 4; memcpy(po, p, sizeof(p));
+		for (int i = 0; i < 8; i++) yo[i] = i * 8 * 4;
+		inc = 8 * 8 * 4;
+		break;
+	}
 	case K056832_BPP_8LE: {   // charlayout8le: planes 0-3 from the second half (0x200000 bytes on), 4-7 from the first
 		static const int p[8] = { 0x200000 * 8 + 0, 0x200000 * 8 + 1, 0x200000 * 8 + 2, 0x200000 * 8 + 3, 0, 1, 2, 3 };
 		planes = 8; memcpy(po, p, sizeof(p)); xo = x4;
@@ -230,6 +237,12 @@ static int decode_sprites(const k055673_t *k)
 			inc = 128 * 8; total = k->rom_size / 128;
 		} else if (k->bpp == K055673_LAYOUT_RNG) {   // spritelayout2 (Run and Gun)
 			static const int p[4] = { 24, 16, 8, 0 };
+			static const int x[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 32, 33, 34, 35, 36, 37, 38, 39 };
+			planes = 4; memcpy(po, p, sizeof(p)); memcpy(xo, x, sizeof(x));
+			for (int i = 0; i < 16; i++) yo[i] = i * 64;
+			inc = 16 * 16 * 4; total = k->rom_size / (16 * 16 / 2);
+		} else if (k->bpp == K055673_LAYOUT_PS) {   // spritelayout5 (Pirate Ship)
+			static const int p[4] = { 24, 8, 16, 0 };
 			static const int x[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 32, 33, 34, 35, 36, 37, 38, 39 };
 			planes = 4; memcpy(po, p, sizeof(p)); memcpy(xo, x, sizeof(x));
 			for (int i = 0; i < 16; i++) yo[i] = i * 64;
@@ -1036,6 +1049,12 @@ void gx_pre_tilemap_opaque(int layer, int priority)
 }
 
 uint16_t *gx_pre_frame16(void) { return s_frame16; }
+static uint16_t *s_frame16_dual[2];   // (gx.pre_dual_w: the two screens' frames; s_frame16 the one drawn)
+void gx_pre_dual_side(int side)
+{
+	if (s_frame16_dual[0])
+		s_frame16 = s_frame16_dual[side & 1];
+}
 uint8_t *gx_pre_pri(void) { return s_pri; }
 
 void gx_pre_tilemap(int layer, int priority)
@@ -1513,12 +1532,18 @@ int gx_video_init(void)
 	if (decode_tiles(&gx.k56832) || decode_sprites(&gx.k55673))
 		return -1;
 	s_snap = (snap_t *)calloc(1, sizeof(snap_t));
-	s_frame = (uint32_t *)calloc((size_t)VIS_W_MAX * VIS_H_MAX, sizeof(uint32_t));
+	const size_t fw = gx.pre_dual_w && 2 * gx.pre_dual_w > VIS_W_MAX ? (size_t)(2 * gx.pre_dual_w) : VIS_W_MAX;
+	s_frame = (uint32_t *)calloc(fw * VIS_H_MAX, sizeof(uint32_t));
 	if (!s_snap || !s_frame)
 		return -1;
 	if (gx.mixmode == GX_MIXMODE_PRE) {   // (the pre-GX boards: bitmap_ind16 (or rgb32) and the priority bitmap)
 		if (!gx.pre_rgb && !(s_frame16 = (uint16_t *)calloc((size_t)VIS_W_MAX * VIS_H_MAX, sizeof(uint16_t))))
 			return -1;
+		if (!gx.pre_rgb && gx.pre_dual_w) {
+			s_frame16_dual[0] = s_frame16;
+			if (!(s_frame16_dual[1] = (uint16_t *)calloc((size_t)VIS_W_MAX * VIS_H_MAX, sizeof(uint16_t))))
+				return -1;
+		}
 		if (!(s_pri = (uint8_t *)calloc((size_t)VIS_W_MAX * VIS_H_MAX, 1)))
 			return -1;
 	}
@@ -1577,7 +1602,12 @@ void gx_video_exit(void)
 	free(s_sprites);
 	free(s_snap);
 	free(s_frame);
-	free(s_frame16);
+	if (s_frame16_dual[0]) {
+		free(s_frame16_dual[0]);
+		free(s_frame16_dual[1]);
+	} else
+		free(s_frame16);
+	s_frame16_dual[0] = s_frame16_dual[1] = NULL;
 	free(s_pri);
 	s_frame16 = NULL;
 	s_pri = NULL;
@@ -1602,6 +1632,8 @@ void gx_video_capture(void)
 			const uint16_t hi = *(const uint16_t *)(gx.palram + i * 4), lo = *(const uint16_t *)(gx.palram + i * 4 + 2);
 			const uint32_t c = ((uint32_t)hi << 16 | lo) & 0xffffff;
 			s->pal[i] = gx.pal_bgr ? (c & 0xff) << 16 | (c & 0xff00) | c >> 16 : c;   // (xBGR_888: bishi)
+			if (gx.pal_bgrx)   // (BGRx_888: piratesh)
+				s->pal[i] = (uint32_t)(lo & 0xff00) << 8 | (uint32_t)(hi & 0xff) << 8 | hi >> 8;
 		}
 	memcpy(s->spriteram, gx.k55673.ram, sizeof(s->spriteram));   // (objdma 0: the sprite RAM itself)
 	memcpy(s->k55555, gx.k55555, sizeof(s->k55555));
@@ -1644,7 +1676,8 @@ static void pre_render(uint8_t *out16, int pitch)
 	const int n = s_pal_n;
 	s_tc_gen++;
 	s_tc_side = 0;
-	if (gx.pre_bands > 1) {   // (recorded, then drawn in bands)
+	if (gx.pre_dual_w) {   // (two screens: the output first, then this frame's screen drawn; see gx_pre_dual_side)
+	} else if (gx.pre_bands > 1) {   // (recorded, then drawn in bands)
 		s_npops = 0;
 		s_prec = 1;
 		gx.pre_draw();
@@ -1699,6 +1732,24 @@ static void pre_render(uint8_t *out16, int pitch)
 			s_pre_pens565[i] = (uint16_t)((c >> 8 & 0xf800) | (c >> 5 & 0x07e0) | (c >> 3 & 0x001f));
 		}
 	}
+	if (gx.pre_dual_w) {   // (out16, else s_frame two screens wide)
+		const int dw = gx.pre_dual_w;
+		for (int y = 0; y < VIS_H; y++)
+			for (int s = 0; s < 2; s++) {
+				const uint16_t *srow = s_frame16_dual[s] + y * VIS_W + gx.pre_dual_x[s];
+				if (out16) {
+					uint16_t *o = (uint16_t *)(out16 + (size_t)y * (size_t)pitch) + s * dw;
+					for (int x = 0; x < dw; x++)
+						o[x] = s_pre_pens565[srow[x]];
+				} else {
+					uint32_t *o = s_frame + y * 2 * dw + s * dw;
+					for (int x = 0; x < dw; x++)
+						o[x] = s_pre_pens[srow[x]];
+				}
+			}
+		gx.pre_draw();
+		return;
+	}
 	if (out16) {
 		for (int y = 0; y < VIS_H; y++) {
 			uint16_t *o = (uint16_t *)(out16 + (size_t)y * (size_t)pitch);
@@ -1712,6 +1763,7 @@ static void pre_render(uint8_t *out16, int pitch)
 		s_frame[i] = s_pre_pens[s_frame16[i]];
 }
 
+#define OUT_W (gx.pre_dual_w ? 2 * gx.pre_dual_w : VIS_W)   // (the output's width: two screens with pre_dual_w)
 void gx_render(void)
 {
 	// (the pens at this frame's contrast: recomputed when the palette or the contrast changed)
@@ -1757,15 +1809,15 @@ void gx_render(void)
 	if (rbx_video.out) {
 		for (int y = 0; y < VIS_H; y++) {
 			uint8_t *o = (uint8_t *)rbx_video.out + (size_t)y * (size_t)rbx_video.out_pitch;
-			const uint32_t *srow = s_frame + y * VIS_W;
+			const uint32_t *srow = s_frame + y * OUT_W;
 			if (c565)
-				for (int x = 0; x < VIS_W; x++)
+				for (int x = 0; x < OUT_W; x++)
 					((uint16_t *)o)[x] = (uint16_t)((srow[x] >> 8 & 0xf800) | (srow[x] >> 5 & 0x07e0) | (srow[x] >> 3 & 0x001f));
 			else if (rbx_video.out_bpp == 4)
-				for (int x = 0; x < VIS_W; x++)
+				for (int x = 0; x < OUT_W; x++)
 					((uint32_t *)o)[x] = rbx_video.out_color((int)(srow[x] >> 16) & 0xff, (int)(srow[x] >> 8) & 0xff, (int)srow[x] & 0xff);
 			else
-				for (int x = 0; x < VIS_W; x++)
+				for (int x = 0; x < OUT_W; x++)
 					((uint16_t *)o)[x] = (uint16_t)rbx_video.out_color((int)(srow[x] >> 16) & 0xff, (int)(srow[x] >> 8) & 0xff, (int)srow[x] & 0xff);
 		}
 		rbx_video.out_done = 1;
@@ -1773,8 +1825,8 @@ void gx_render(void)
 	}
 	for (int y = 0; y < VIS_H; y++) {
 		uint16_t *d = rbx_video.bitmap + y * rbx_video.pitch;
-		const uint32_t *srow = s_frame + y * VIS_W;
-		for (int x = 0; x < VIS_W; x++)
+		const uint32_t *srow = s_frame + y * OUT_W;
+		for (int x = 0; x < OUT_W; x++)
 			d[x] = (uint16_t)((srow[x] >> 8 & 0xf800) | (srow[x] >> 5 & 0x07e0) | (srow[x] >> 3 & 0x001f));
 	}
 }
