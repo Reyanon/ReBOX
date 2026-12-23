@@ -665,7 +665,14 @@ static rbx_zip *open_7z(FILE *fp, const char *path)
 	if (stat(path, &st))
 		memset(&st, 0, sizeof(st));
 	snprintf(s->stamp, sizeof(s->stamp), "rbx7z %llu %lld %s", (unsigned long long)st.st_size, (long long)st.st_mtime, path);
-	snprintf(s->base, sizeof(s->base), "%s", base_name(path));
+	const char *name_in_path = base_name(path);
+#ifdef __vita__
+	// Vita paths at the root of a mount may omit the slash after the mount name.
+	const char *mount_end = strchr(name_in_path, ':');
+	if (mount_end)
+		name_in_path = mount_end + 1;
+#endif
+	snprintf(s->base, sizeof(s->base), "%s", name_in_path);
 	const size_t bl = strlen(s->base);
 	if (bl > 3 && s->base[bl - 3] == '.' && tolower((unsigned char)s->base[bl - 2]) == '7' &&
 	    tolower((unsigned char)s->base[bl - 1]) == 'z')

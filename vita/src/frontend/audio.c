@@ -248,6 +248,7 @@ static int audio_thread(SceSize args, void *argp)
 }
 
 static int32_t s_drc_err;
+static int32_t s_drc_bias;  // clock correction in ppm * 256
 static int s_block = 1;   // (ADR-180: 0 = the gain a pair at a time as before, "feaudold")
 static volatile int32_t s_drc_ppm;
 // The output port and thread live as long as the app (in-app game switching): each game only starts the ring over.
@@ -262,6 +263,7 @@ static void ring_restart(void)
 	}
 	s_tail = s_head;
 	s_drc_err = 0;
+	s_drc_bias = 0;
 	s_drc_ppm = 0;
 	s_underruns = s_overflows = 0;
 	rbx_resample_init();
@@ -416,7 +418,7 @@ static void stage_drain(void)
 		const struct stage_chunk *ch = &s_chunk[r & (STAGE_CHUNKS - 1)];
 		const uint32_t n = ch->n, at = ch->at & STAGE_MASK;
 		const uint32_t n0 = STAGE_PAIRS - at < n ? STAGE_PAIRS - at : n;   // (then round to the start)
-		memcpy(tmp, s_stage + at, n0 * 4);
+		memcpy(tmp, s_stage + at * 2, n0 * 4);
 		memcpy(tmp + n0 * 2, s_stage, (n - n0) * 4);
 		push_mix(tmp, (int)n, ch->step);
 		__atomic_store_n(&s_sr, ch->at + n, __ATOMIC_RELEASE);
@@ -433,9 +435,20 @@ void rbx_audio_push(const int16_t *samples, int frames)
 	if (staged)   // (the samples waiting to be made: about as many pairs out)
 		fill += (int32_t)(s_sw - __atomic_load_n(&s_sr, __ATOMIC_ACQUIRE));
 
-	// track the error slowly so pitch doesn't wobble (1/16 low-pass)
-	s_drc_err += (((fill - s_drc_target) << 8) - s_drc_err) >> 4;
-	int32_t ppm = (int32_t)((int64_t)(s_drc_err >> 8) * DRC_MAX_PPM / DRC_TARGET);
+	// Track jitter slowly (1/16 low-pass). Integrate the clock mismatch so a steady
+	// rate difference does not permanently consume the buffer's safety margin.
+	s_drc_err += (((fill - s_drc_target) * 256) - s_drc_err) >> 4;
+	const int32_t proportional = (int32_t)((int64_t)(s_drc_err >> 8) * DRC_MAX_PPM / DRC_TARGET);
+	int32_t bias = s_drc_bias + (s_drc_err >> 8);  // 1/256 ppm per pair per push
+	if (bias > DRC_MAX_PPM * 256) bias = DRC_MAX_PPM * 256;
+	if (bias < -DRC_MAX_PPM * 256) bias = -DRC_MAX_PPM * 256;
+	const int32_t proposed = proportional + (bias >> 8);
+	// Stop winding up at the rate limit; allow error in the other direction to unwind it.
+	if ((proposed >= -DRC_MAX_PPM && proposed <= DRC_MAX_PPM) ||
+	    (proposed > DRC_MAX_PPM && s_drc_err < 0) ||
+	    (proposed < -DRC_MAX_PPM && s_drc_err > 0))
+		s_drc_bias = bias;
+	int32_t ppm = proportional + (s_drc_bias >> 8);
 	if (ppm > DRC_MAX_PPM) ppm = DRC_MAX_PPM;
 	if (ppm < -DRC_MAX_PPM) ppm = -DRC_MAX_PPM;
 	s_drc_ppm = ppm;
@@ -457,7 +470,7 @@ void rbx_audio_push(const int16_t *samples, int frames)
 		return;
 	}
 	const uint32_t at = sw & STAGE_MASK, n0 = STAGE_PAIRS - at < (uint32_t)frames ? STAGE_PAIRS - at : (uint32_t)frames;
-	memcpy(s_stage + at, samples, n0 * 4);
+	memcpy(s_stage + at * 2, samples, n0 * 4);
 	memcpy(s_stage, samples + n0 * 2, ((uint32_t)frames - n0) * 4);
 	struct stage_chunk *ch = &s_chunk[cw & (STAGE_CHUNKS - 1)];
 	ch->at = sw;

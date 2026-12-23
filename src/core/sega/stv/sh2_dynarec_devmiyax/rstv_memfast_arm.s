@@ -2,8 +2,9 @@
   ReST-V: fast memory helpers for the devmiyax ARM dynarec. This file is part of ReBOX. GPL-2.0-or-later.
   The block templates call the getmem and setmem pointers through function pointers (r0 = address, r1 = value).
   These handle the high work RAM region 0x06000000-0x060FFFFF (and its cache-through mirror 0x26000000) directly, send on-chip module
-  addresses (0xFFFFFE00-) straight to Onchip* (as MappedMemory* does), and tail-call the
-  original C functions (memGetX and memSetX in DynarecSh2CInterface.cpp) for everything else.
+  addresses (0xFFFFFE00-) straight to Onchip* (as MappedMemory* does), handle purge-region
+  accesses without memory effects, and tail-call the original C functions (memGetX and memSetX
+  in DynarecSh2CInterface.cpp) for the remaining regions.
   Stores also go to the C function when the 32-byte chunk holds compiled code (rstv_code_chunk),
   so self-modifying code is still caught by setDirty exactly as before.
   HighWram layout is T2 (16-bit native words): long = word-swapped, byte = address ^ 1.
@@ -42,6 +43,21 @@
   cmp r12, #0x05E
   beq 5f
 .endif
+  @ Purge regions (address >> 29 == 2 or 5): all-ones reads, discarded stores,
+  @ no wait cycles, as MappedMemory*. DIE HARD clears these before DMA uploads.
+  lsr r3, r0, #29
+  cmp r3, #2
+  cmpne r3, #5
+.ifc \slow,memGetByte
+  moveq r0, #0xFF
+.endif
+.ifc \slow,memGetWord
+  movweq r0, #0xFFFF
+.endif
+.ifc \slow,memGetLong
+  mvneq r0, #0
+.endif
+  bxeq lr
   cmn r0, #0x200
   bcc \slow
   bfc r0, #9, #23

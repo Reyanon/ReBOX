@@ -415,10 +415,13 @@ static void draw_marquee(void)
 // Settings, then the data folder's artwork/. The view fitted to the screen keeping its shape; the game picture goes
 // where its screens are, the pictures over it (a bezel) or under it. A folder with the picture but no usable layout
 // (an empty default.lay, bezel.png only): the picture over the whole view, the game at its own shape in the middle
+typedef struct { int x0, y0, x1, y1; } ArtHole;
+
 static struct {
 	int n, auto_screen;
 	vita2d_texture *tex[RBX_LAY_IMAGES];
 	int over[RBX_LAY_IMAGES];
+	ArtHole hole[RBX_LAY_IMAGES];
 	float x[RBX_LAY_IMAGES], y[RBX_LAY_IMAGES], w[RBX_LAY_IMAGES], h[RBX_LAY_IMAGES];
 	float sx, sy, sw, sh;   // the screens on the Vita screen
 	float vx, vy, vw, vh;   // the view on the Vita screen (auto_screen: the game picture fitted to it)
@@ -434,8 +437,43 @@ static void free_lay(void)
 	memset(&s_lay, 0, sizeof(s_lay));
 }
 
+// Find a transparent opening through the center of a bezel. Leave a texel at
+// each edge so skipping the opening also preserves bilinear filtering.
+static ArtHole bezel_hole(const uint8_t *pixels, int w, int h)
+{
+	ArtHole best = { 0 };
+	int left = 0, right = w, area = 0;
+	const int mid = w / 2;
+	for (int y = 0; y <= (h - 1) / 2; y++) {
+		const int rows[] = { (h - 1) / 2 - y, h / 2 + y };
+		for (int i = 0; i < 2; i++) {
+			const uint8_t *p = pixels + (size_t)rows[i] * w * 4;
+			if (p[mid * 4 + 3])
+				return best;
+			for (int x = mid - 1; x >= left; x--)
+				if (p[x * 4 + 3]) {
+					left = x + 1;
+					break;
+				}
+			for (int x = mid + 1; x < right; x++)
+				if (p[x * 4 + 3]) {
+					right = x;
+					break;
+				}
+		}
+		const int width = right - left - 2, height = rows[1] - rows[0] - 1;
+		if (width <= 0)
+			break;
+		if (height > 0 && width * height > area && width * height >= w * h / 8) {
+			best = (ArtHole){ left + 1, rows[0] + 1, right - 1, rows[1] };
+			area = width * height;
+		}
+	}
+	return best;
+}
+
 // a picture of the layout (dir/file), scaled to w x h on the CPU (the Bezel Project's are 1920 x 1080)
-static vita2d_texture *lay_texture(const char *dir, const char *file, int w, int h)
+static vita2d_texture *lay_texture(const char *dir, const char *file, int w, int h, ArtHole *hole)
 {
 	char path[320];
 	snprintf(path, sizeof(path), "%s%s", dir, file);
@@ -451,6 +489,8 @@ static vita2d_texture *lay_texture(const char *dir, const char *file, int w, int
 		for (int y = 0; y < h; y++)
 			memcpy(d + (size_t)y * stride, px + (size_t)y * w * 4, (size_t)w * 4);
 		vita2d_texture_set_filters(t, SCE_GXM_TEXTURE_FILTER_LINEAR, SCE_GXM_TEXTURE_FILTER_LINEAR);
+		if (hole)
+			*hole = bezel_hole(px, w, h);
 	}
 	if (px != src)
 		free(px);
@@ -510,7 +550,8 @@ static int load_lay(const char *dir, const char *name)
 			continue;
 		if (tw > 1920) tw = 1920;   // (larger than the screen: drawn scaled)
 		if (th > 1088) th = 1088;
-		vita2d_texture *t = lay_texture(d, lay.img[i].file, tw, th);
+		ArtHole *hole = lay.img[i].over ? &s_lay.hole[s_lay.n] : NULL;
+		vita2d_texture *t = lay_texture(d, lay.img[i].file, tw, th, hole);
 		if (!t) {
 			RBX_LOG("video: artwork %s%s not loaded", d, lay.img[i].file);
 			continue;
@@ -669,6 +710,25 @@ static void pic_rect(float *px, float *py, float *pw, float *ph, int lay)
 }
 
 static void draw_crosshairs(void);
+static void draw_layout_art(int i)
+{
+	vita2d_texture *tex = s_lay.tex[i];
+	const int w = vita2d_texture_get_width(tex), h = vita2d_texture_get_height(tex);
+	const float x = s_lay.x[i], y = s_lay.y[i], sx = s_lay.w[i] / w, sy = s_lay.h[i] / h;
+	const unsigned int tint = art_tint();
+	const ArtHole hole = s_lay.hole[i];
+	if (!hole.x1) {
+		vita2d_draw_texture_tint_scale(tex, x, y, sx, sy, tint);
+		return;
+	}
+
+	vita2d_draw_texture_tint_part_scale(tex, x, y, 0, 0, w, hole.y0, sx, sy, tint);
+	vita2d_draw_texture_tint_part_scale(tex, x, y + hole.y1 * sy, 0, hole.y1, w, h - hole.y1, sx, sy, tint);
+	vita2d_draw_texture_tint_part_scale(tex, x, y + hole.y0 * sy, 0, hole.y0, hole.x0, hole.y1 - hole.y0, sx, sy, tint);
+	vita2d_draw_texture_tint_part_scale(tex, x + hole.x1 * sx, y + hole.y0 * sy, hole.x1, hole.y0,
+		w - hole.x1, hole.y1 - hole.y0, sx, sy, tint);
+}
+
 static void draw_scaled(vita2d_texture *tex)
 {
 	float x, y, w, h;
@@ -682,9 +742,7 @@ static void draw_scaled(vita2d_texture *tex)
 	if (lay) {
 		for (int i = 0; i < s_lay.n; i++)
 			if (!s_lay.over[i])
-				vita2d_draw_texture_tint_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
-					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]),
-					art_tint());
+				draw_layout_art(i);
 	} else
 		draw_border();
 	int vx, vy, vw, vh;   // (the part of the buffer drawn: Display > Monitor, Crop)
@@ -703,9 +761,7 @@ static void draw_scaled(vita2d_texture *tex)
 	if (lay)
 		for (int i = 0; i < s_lay.n; i++)
 			if (s_lay.over[i])
-				vita2d_draw_texture_tint_scale(s_lay.tex[i], s_lay.x[i], s_lay.y[i],
-					s_lay.w[i] / vita2d_texture_get_width(s_lay.tex[i]), s_lay.h[i] / vita2d_texture_get_height(s_lay.tex[i]),
-					art_tint());
+				draw_layout_art(i);
 	draw_crosshairs();
 }
 

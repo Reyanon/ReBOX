@@ -44,6 +44,7 @@ extern "C" {
 #if defined(RSTV)
 #include "../sh2int.h"
 #include "../stv.h"
+#include "../vdp2.h"
 #endif
 static void rstv_trace_pc(u32 pc, u32 pr, const char *how); // diag (pctrap / RSTV_CHTRACE)
 static void rstv_trace_flush(void);
@@ -3323,9 +3324,41 @@ static int rstv_cpy8_check(u32 pc)
   return x | m << 4 | n << 8 | c << 12 | r << 16;
 }
 
-// counted 32-bit fill loop head (any game; cottonbm's boss: 0601033C, 20-30% of some frames):
-//   mov.l Rv,@Rn / add #1,Rc / add #4,Rn / cmp/ge Rr,Rc / bf (loop)
-// registers v | n << 4 | c << 8 | r << 12, -1 if not that code
+// Four predecrement long stores, dt and bf/s back to the first store (diehard 0601729A / 060172B4).
+// Registers v | d << 4 | c << 8; every store, including the delay slot, must match.
+static int rstv_fill4_check(u32 pc)
+{
+  const u32 a = pc & 0xFFFFF;
+  if ((pc & 0x0FF00000) != 0x06000000 || (pc & 1) || a + 12 > 0x100000)
+    return -1;
+  const u16 w = T2ReadWord(HighWram, a);
+  const int d = (w >> 8) & 15, v = (w >> 4) & 15;
+  const u16 dt = T2ReadWord(HighWram, a + 6);
+  const int c = (dt >> 8) & 15;
+  if ((w & 0xF00F) != 0x2006 || (dt & 0xF0FF) != 0x4010 ||
+      d == v || d == c || v == c || T2ReadWord(HighWram, a + 2) != w ||
+      T2ReadWord(HighWram, a + 4) != w || T2ReadWord(HighWram, a + 8) != 0x8FFA ||
+      T2ReadWord(HighWram, a + 10) != w)
+    return -1;
+  return v | d << 4 | c << 8;
+}
+
+static int rstv_dhcmds_check(u32 pc)
+{
+  const u32 a = pc & 0xFFFFF;
+  if ((pc & 0x0FF00000) != 0x06000000 || (pc & 1) || a + 46 > 0x100000)
+    return 0;
+  static const u16 words[] = { 0x6351, 0x337c, 0x2e31, 0x8551, 0x81e1, 0x8552, 0x81e2,
+    0x8553, 0x81e3, 0x8554, 0x81e4, 0x6093, 0x63f2, 0x7e10, 0x7901, 0x4000,
+    0x7301, 0x4210, 0x2f32, 0x73ff, 0x0b35, 0x8fe9, 0x7510 };
+  for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+    if (T2ReadWord(HighWram, a + i * 2) != words[i])
+      return 0;
+  return 1;
+}
+
+// Counted long fill: mov.l Rv,@Rn / add #1,Rc / add #4,Rn / cmp/ge Rr,Rc / bf (loop).
+// Registers v | n << 4 | c << 8 | r << 12, -1 if not that code.
 static int rstv_fill32c_check(u32 pc)
 {
   const u32 a = pc & 0xFFFFF;
@@ -3412,7 +3445,8 @@ static int rstv_hle_nosplit(u32 addr)
   for (int k = 0; k < rstv_hle_n; k++)
     if (rstv_hle[k].pc == addr)
       return rstv_hle[k].kind == RSTV_HLE_FILL8D || rstv_hle[k].kind == RSTV_HLE_CPY8D || rstv_hle[k].kind == RSTV_HLE_FILLW2 ||
-        rstv_hle[k].kind == RSTV_HLE_CPYW2 || rstv_hle[k].kind == RSTV_HLE_DHVTX; // (ReBOX too)
+        rstv_hle[k].kind == RSTV_HLE_CPYW2 || rstv_hle[k].kind == RSTV_HLE_DHVTX ||
+        rstv_hle[k].kind == RSTV_HLE_FILL4 || rstv_hle[k].kind == RSTV_HLE_DHCMDS;
   return 0;
 }
 static int rstv_loop2_kind(u32 pc)
@@ -3453,6 +3487,135 @@ static int rstv_loop2_plain(u32 a, u32 n)
     if (rstv_code_chunk[c])
       return 0;
   return 1;
+}
+
+// Run only taken iterations. The final bf/s and its delay-slot store remain in the original block.
+// VDP2 stores retain the mapped write callbacks and their wait cycles. Other devices fall back.
+static u32 rstv_fill4_run(u32 pc, u32 *R, u32 *sr, u32 left)
+{
+  const int rg = rstv_fill4_check(pc);
+  if (rg < 0 || left <= 7)
+    return 0;
+  const int v = rg & 15, d = (rg >> 4) & 15, c = (rg >> 8) & 15;
+  if (R[c] <= 1 || R[c] > 0x10000 || (R[d] & 3))
+    return 0;
+  const u32 last = R[d] - 4, b = last & 0x0FFFFFFF;
+  const int vram = b >= 0x05E00000 && b < 0x05F00000;
+  const int cram = b >= 0x05F00000 && b < 0x05F01000;
+  if ((last >> 29) <= 1 && !(R[d] & 15) && (vram || cram)) {
+    // Stay inside one 64 KB VRAM window (one wait rate), or the physical 4 KB color RAM.
+    // The scanline and VRAM arbitration registers cannot change inside this SH-2 slice.
+    if (rstv_slave_on)
+      return 0;
+    const int wait = !vram ? 0 : yabsys.LineCount >= yabsys.VBlankLineCount ? 2 :
+      (b & 0xF0000) < 0x40000 ? Vdp2External.cpu_cycle_a : Vdp2External.cpu_cycle_b;
+    if (wait < 0 || wait > 0x10000)
+      return 0;
+    const u32 per = 7 + 4 * (u32)wait;
+    u32 n = (left - 1) / per;
+    if (n >= R[c]) n = R[c] - 1;
+    const u32 window = ((last & (vram ? 0xFFFF : 0xFFF)) + 4) / 16;
+    if (n > window) n = window;
+    if (!n)
+      return 0;
+    for (u32 i = 0; i < n * 4; i++) {
+      u32 cycles = 0;
+      R[d] -= 4;
+      MappedMemoryWriteLong(R[d], R[v], &cycles);
+    }
+    R[c] -= n;
+    *sr &= ~1u;
+    return n * per;
+  }
+  u32 n = (left - 1) / 7;
+  if (n >= R[c]) n = R[c] - 1;
+  const u32 bytes = n * 16, a = R[d] - bytes;
+  if (R[d] < bytes || ((a >> 20) != 0x060 && (a >> 20) != 0x002) ||
+      ((a >> 20) == 0x002 && rstv_low_code))
+    return 0;
+  u32 off;
+  u8 *mem = rstv_hle_mem(a, bytes, &off);
+  const u32 code = pc & 0xFFFFF;
+  if (!mem || !rstv_loop2_plain(a, bytes) ||
+      (mem == HighWram && off < code + 12 && off + bytes > code))
+    return 0;
+  // Descending stores preserve the SH-2 order, including nonzero fill values.
+  for (u32 i = bytes; i; i -= 4)
+    T2WriteLong(mem, off + i - 4, R[v]);
+  R[d] = a;
+  R[c] -= n;
+  *sr &= ~1u;
+  return n * 7;
+}
+
+static u8 *rstv_dhcmds_mem(u32 a, u32 n, int wr, u32 pc, u32 *off)
+{
+  if ((a >> 20) != 0x060 && (a >> 20) != 0x002)
+    return NULL;
+  u8 *m = rstv_hle_mem(a, n, off);
+  if (!m || (wr && ((m == LowWram && rstv_low_code) || !rstv_loop2_plain(a, n))))
+    return NULL;
+  const u32 code = pc & 0xFFFFF;
+  if (wr && m == HighWram && *off < code + 46 && *off + n > code)
+    return NULL;
+  return m;
+}
+
+// Preserve the order of record, stack and index writes, including overlap. Device memory falls back.
+// Plain cartridge sources use T1 words and include the five read waits per record.
+// The final iteration stays in the original block.
+static u32 rstv_dhcmds_run(u32 pc, u32 *R, u32 *sr, u32 left)
+{
+  if (!rstv_dhcmds_check(pc) || left <= 24 || R[2] <= 1 || R[2] > 0x10000 ||
+      ((R[5] | R[14] | R[11]) & 1) || (R[15] & 3))
+    return 0;
+  const u32 bank = R[5] & 0x0FF00000;
+  const int cart = (R[5] >> 29) <= 1 && bank >= 0x02000000 && bank < 0x04000000;
+  const u32 per = 24 + (cart && bank == 0x02000000 ? 5 * 24 : 0);
+  u32 n = (left - 1) / per;
+  if (n >= R[2]) n = R[2] - 1;
+  if (cart && n > (0x100000 - (R[5] & 0xFFFFF)) / 16)
+    n = (0x100000 - (R[5] & 0xFFFFF)) / 16;
+  if (!n) return 0;
+  const u64 index = (u64)R[11] + (u64)R[9] * 2;
+  if ((u64)R[9] + n > 0x80000000u || index + n * 2 > 0x100000000ULL)
+    return 0;
+  u32 so, d, sp, ix;
+  u8 *src;
+  if (cart) {
+    src = rstv_cart_rom();
+    so = R[5] & 0x1FFFFFF;
+  } else {
+    src = rstv_dhcmds_mem(R[5], n * 16, 0, pc, &so);
+  }
+  u8 *dst = rstv_dhcmds_mem(R[14], n * 16, 1, pc, &d);
+  u8 *stack = rstv_dhcmds_mem(R[15], 4, 1, pc, &sp);
+  u8 *indices = rstv_dhcmds_mem((u32)index, n * 2, 1, pc, &ix);
+  if (!src || !dst || !stack || !indices)
+    return 0;
+  for (u32 i = 0; i < n; i++) {
+    R[3] = (u32)(s32)(s16)(cart ? T1ReadWord(src, so) : T2ReadWord(src, so)) + R[7];
+    T2WriteWord(dst, d, (u16)R[3]);
+    for (u32 j = 2; j <= 8; j += 2) {
+      R[0] = (u32)(s32)(s16)(cart ? T1ReadWord(src, so + j) : T2ReadWord(src, so + j));
+      T2WriteWord(dst, d + j, (u16)R[0]);
+    }
+    R[0] = R[9];
+    R[3] = T2ReadLong(stack, sp);
+    R[14] += 16;
+    R[9]++;
+    R[0] <<= 1;
+    R[3]++;
+    R[2]--;
+    T2WriteLong(stack, sp, R[3]);
+    R[3]--;
+    T2WriteWord(indices, ix + i * 2, (u16)R[3]);
+    R[5] += 16;
+    so += 16;
+    d += 16;
+  }
+  *sr &= ~1u;
+  return n * per;
 }
 
 // ReBOX: diehard's master vertex loop, head 060175AE, back edge bf/s at 06017664 (r8 = count, r9 = input:
@@ -3649,8 +3812,8 @@ static int rstv_divls_check(u32 pc)
   return 1;
 }
 
-// the cache purge by lines in its two forms (any game): 1 = do-while (fhboxers), 2 = while (pblbeach), 0 = no.
-// mov.l @(lit), r3 / r2 with the literals 1FFFFFF0 and 40000000, then the exact loop. Checked on every call (15 words)
+// Cache purge by lines: 1 = do-while (fhboxers), 2 = while (pblbeach),
+// 3 = reordered while (DIE HARD), 0 = no. Check the literals and exact loop on every call.
 static int rstv_purge_check(u32 pc)
 {
   const u32 a = pc & 0xFFFFF;
@@ -3659,14 +3822,22 @@ static int rstv_purge_check(u32 pc)
   u16 w[15];
   for (int i = 0; i < 15; i++)
     w[i] = T2ReadWord(HighWram, a + i * 2);
-  if ((w[0] & 0xFF00) != 0xD300 || (w[1] & 0xFF00) != 0xD200)
+  if ((w[0] & 0xFF00) != 0xD300)
     return 0;
-  const u32 l3 = ((pc + 4) & ~3u) + (w[0] & 0xFF) * 4, l2 = ((pc + 6) & ~3u) + (w[1] & 0xFF) * 4;
+  const int reordered = w[1] == 0x2439 && (w[2] & 0xFF00) == 0xD200;
+  if (!reordered && (w[1] & 0xFF00) != 0xD200)
+    return 0;
+  const int load2 = reordered ? 2 : 1;
+  const u32 l3 = ((pc + 4) & ~3u) + (w[0] & 0xFF) * 4;
+  const u32 l2 = ((pc + 4 + load2 * 2) & ~3u) + (w[load2] & 0xFF) * 4;
   if ((l3 & 0xFFFFF) + 4 > 0x100000 || (l2 & 0xFFFFF) + 4 > 0x100000 ||
       T2ReadLong(HighWram, l3 & 0xFFFFF) != 0x1FFFFFF0u || T2ReadLong(HighWram, l2 & 0xFFFFF) != 0x40000000u)
     return 0;
   static const u16 f1[10] = { 0x2439, 0x242b, 0x6643, 0x365c, 0xe700, 0x2472, 0x7410, 0x3462, 0x8bfb, 0x000b };
   static const u16 f2[12] = { 0x2439, 0x242b, 0x6743, 0x375c, 0x3472, 0x8d04, 0xe600, 0x2462, 0x7410, 0x3472, 0x8bfb, 0x000b };
+  static const u16 f3[12] = { 0x242b, 0x6643, 0x365c, 0x3462, 0x8d04, 0xe500, 0x2452, 0x7410, 0x3462, 0x8bfb, 0x000b, 0x0009 };
+  if (reordered)
+    return !memcmp(w + 3, f3, sizeof(f3)) ? 3 : 0;
   if (!memcmp(w + 2, f1, sizeof(f1)))
     return 1;
   if (!memcmp(w + 2, f2, sizeof(f2)))
@@ -3809,6 +3980,7 @@ static int rstv_hle_detect_body(u32 pc, int lzb_only)
   else if (w0 == 0x2fe6) kind = rstv_lz_check(pc) ? RSTV_HLE_LZ : 0;
   else if (w0 == 0x6372) kind = rstv_bss_check(pc) ? RSTV_HLE_BSSCLR : 0;
   else if (w0 == 0x6362) kind = rstv_bss2_check(pc) ? RSTV_HLE_BSSCLR2 : 0;
+  else if (w0 == 0x6351) kind = rstv_dhcmds_check(pc) ? RSTV_HLE_DHCMDS : 0;
   else if (w0 == 0x62f2) kind = rstv_delay_check(pc) ? RSTV_HLE_DELAY : 0;
   else if ((w0 & 0xF00F) == 0x2008) kind = rstv_delayr_check(pc) >= 0 ? RSTV_HLE_DELAYR :
     w0 == 0x2008 && (rstv_cpy8_on & 4) && rstv_divls_check(pc) ? RSTV_HLE_DIVLS : 0; //
@@ -3819,6 +3991,7 @@ static int rstv_hle_detect_body(u32 pc, int lzb_only)
   else if (w0 == 0x4710 && rstv_lzb_at(pc) == 1) kind = RSTV_HLE_LZB;     // its loop head (a slice went on)
   else if ((w0 & 0xF0FF) == 0x4010) kind = rstv_delaydt_check(pc) >= 0 ? RSTV_HLE_DELAYDT : 0;
   else if ((w0 & 0xF00F) == 0x6005) kind = rstv_cpy16_check(pc) >= 0 ? RSTV_HLE_CPY16 : 0;
+  else if ((w0 & 0xF00F) == 0x2006) kind = rstv_fill4_check(pc) >= 0 ? RSTV_HLE_FILL4 : 0;
   else if ((w0 & 0xF00F) == 0x2002 && (rstv_cpy8_on & 2)) kind = rstv_fill32c_check(pc) >= 0 ? RSTV_HLE_FILL32C : 0;
   else if ((w0 & 0xF00F) == 0x6004 && (rstv_cpy8_on & 1)) kind = rstv_cpy8_check(pc) >= 0 ? RSTV_HLE_CPY8 : 0;
   else if ((w0 & 0xFF00) == 0xD300) kind = rstv_purge_check(pc) ? RSTV_HLE_PURGE : 0;
@@ -3827,7 +4000,8 @@ static int rstv_hle_detect_body(u32 pc, int lzb_only)
   if (kind != RSTV_HLE_LZ && kind != RSTV_HLE_BSSCLR && kind != RSTV_HLE_BSSCLR2 && kind != RSTV_HLE_DELAY && kind != RSTV_HLE_DELAYR && kind != RSTV_HLE_DELAYR2 &&
       kind != RSTV_HLE_MEMMOVE2 && kind != RSTV_HLE_DELAYDT && kind != RSTV_HLE_CPY16 && kind != RSTV_HLE_PURGE && kind != RSTV_HLE_LZB &&
       kind != RSTV_HLE_CPY8 && kind != RSTV_HLE_FILL32C && kind != RSTV_HLE_DIVLS && kind != RSTV_HLE_FILL8D &&
-      kind != RSTV_HLE_CPY8D && kind != RSTV_HLE_FILLW2 && kind != RSTV_HLE_CPYW2 && !rstv_hle_match(pc, &rstv_hle_sig[kind]))
+      kind != RSTV_HLE_CPY8D && kind != RSTV_HLE_FILLW2 && kind != RSTV_HLE_CPYW2 &&
+      kind != RSTV_HLE_FILL4 && kind != RSTV_HLE_DHCMDS && !rstv_hle_match(pc, &rstv_hle_sig[kind]))
     return 0;
   for (int k = 0; k < rstv_hle_n; k++) // (found before: detected again after a recompile)
     if (rstv_hle[k].pc == pc && rstv_hle[k].kind == kind)
@@ -3871,6 +4045,115 @@ extern "C" void rstv_dyn_game_reset(void)
 static inline u32 rstv_hw_rd(u32 a) { return T2ReadLong(HighWram, a & 0xFFFFF); }
 static inline void rstv_hw_wr(u32 a, u32 v) { T2WriteLong(HighWram, a & 0xFFFFF, v); }
 static inline int rstv_hw_in(u32 a, u32 n) { return (a & 0x0FF00000) == 0x06000000 && (a >> 29) <= 1 && (a & 0xFFFFF) + n <= 0x100000; }
+
+// fhboxers's backward byte copy, restricted to iterations inside this SH-2 slice.
+// The final iteration and copies involving other address spaces run normally.
+static u32 rstv_fhcopy_run(u32 *R, u32 *sr, u32 left)
+{
+  if (rstv_slave_on || R[6] > 0x10000 || R[5] >= R[6] || R[6] - R[5] <= 1)
+    return 0;
+  const u32 per = 9 + ((R[0] & 0x20000000u) ? 2 : 0);
+  u32 n = left ? (left - 1) / per : 0;
+  if (n >= R[6] - R[5]) n = R[6] - R[5] - 1;
+  if (!n || ((R[0] - n) & 0xDFF00000u) != 0x06000000u || !rstv_hw_in(R[0] - n, n))
+    return 0;
+  const u32 dst = R[13] - n;
+  if ((dst & 0xDFF80000u) != 0x05C00000u ||
+      (dst & 0x7FFFF) + n > 0x80000)
+    return 0;
+  const u32 src = R[0] - n;
+  u8 value = 0;
+  for (u32 i = n; i-- > 0;) {
+    value = T2ReadByte(HighWram, (src & 0xFFFFF) + i);
+    T1WriteByte(Vdp1Ram, (dst & 0x7FFFF) + i, value);
+  }
+  R[0] = src;
+  R[5] += n;
+  R[3] = (u32)(s32)(s8)value;
+  R[13] = dst;
+  rstv_hle_notify(dst, n);
+  *sr &= ~1u;
+  return n * per;
+}
+
+// decathlt's bounded byte poll. Only the positive-byte loop path is batched.
+// Device reads stay in the recompiler. No other SH-2
+// can update work RAM inside this slice when the separate slave thread is off.
+static u32 rstv_dcpoll_run(u32 *R, u32 *sr, u32 left)
+{
+  const u32 a = R[1];
+  if (rstv_slave_on || (a & 0xDFF00000u) != 0x06000000u || !R[6] || R[6] > 0xFFFF)
+    return 0;
+  const u32 value = T2ReadByte(HighWram, a & 0xFFFFF);
+  if (value & 0x80)
+    return 0;
+  // mov.b, cmp/pz, bt, add, extu.w, tst, bf: 1+1+3+1+1+1+3.
+  const u32 per = 11 + ((a & 0x20000000u) ? 2 : 0);
+  // The recompiler charges BF three cycles on both paths. Keep its timing at
+  // the loop exit too, so batching cannot move the next device access earlier.
+  const u32 last = R[6] * per;
+  if (left > last) {
+    R[2] = value;
+    R[6] = 0;
+    *sr |= 1u;
+    return last;
+  }
+  u32 n = left ? (left - 1) / per : 0;
+  if (n >= R[6]) n = R[6] - 1;
+  if (!n)
+    return 0;
+  R[2] = value;
+  R[6] -= n;
+  *sr &= ~1u; // tst sees a nonzero count at every taken bf
+  return n * per;
+}
+
+// decathlt's inactive record path. Active records run normally.
+static u32 rstv_dcscan_run(u32 *R, u32 *sr, u32 left)
+{
+  if (rstv_slave_on || R[9] > 31 || R[14] > 31)
+    return 0;
+  u32 used = 0;
+  while (R[9] < 32) {
+    const u32 a = R[13];
+    if ((a & 0xDFF00000u) != 0x06000000u)
+      break;
+    const u32 per = (R[9] == 31 ? 20 : 21) + ((a & 0x20000000u) ? 2 : 0);
+    if (left <= used || left - used <= per || (T2ReadByte(HighWram, a & 0xFFFFF) & 0x80))
+      break;
+    R[0] = (R[14] + 1) & 31;
+    R[9]++;
+    R[2] = 32;
+    R[3] = R[9];
+    R[14] = R[0];
+    R[13] = (R[14] << 5) + R[8] + R[12];
+    *sr = (*sr & ~1u) | (R[9] == 32);
+    used += per;
+  }
+  return used;
+}
+
+// Decathlete's descending table search. Nonzero entries and device reads stay
+// in the recompiler. Stop before the current slice or work RAM boundary.
+static u32 rstv_dczeros_run(u32 *R, u32 *sr, u32 left)
+{
+  if (rstv_slave_on)
+    return 0;
+  u32 used = 0;
+  for (;;) {
+    const u32 a = R[8];
+    if ((a & 0xDFF00003u) != 0x06000000u)
+      break;
+    const u32 per = 6 + ((a & 0x20000000u) ? 2 : 0);
+    if (left <= used || left - used <= per || T2ReadLong(HighWram, a & 0xFFFFF))
+      break;
+    R[6] = 0;
+    R[8] -= 4;
+    *sr |= 1u;
+    used += per;
+  }
+  return used;
+}
 
 // the SGL vertex loop. Software pipelined: each pass computes z (row 2), starts the 64/32 division
 // (DVDNTH = [r15 + 4], DVSR = max(z, r8), DVDNTL = [r15]), projects the previous vertex x, y with the previous
@@ -6274,22 +6557,121 @@ int DynarecSh2::RstvHle(int kind)
     return 0;
 #if !defined(__vita__)
   {
-    // harness: RSTV_HLEMASK=bits of kinds to run natively, RSTV_HLELOG=1 prints each call
-    static int mask = -2, log = 0;
+    // harness: RSTV_HLEMASK selects kinds below 32; RSTV_HLESKIP_KIND excludes any one kind.
+    // RSTV_HLELOG_KIND limits call logging.
+    static int mask = -2, log = 0, log_kind = 0, skip_kind = 0;
     if (mask == -2) {
       const char *e = getenv("RSTV_HLEMASK");
       mask = e ? (int)strtol(e, NULL, 0) : -1;
       log = getenv("RSTV_HLELOG") != NULL;
+      const char *k = getenv("RSTV_HLELOG_KIND");
+      log_kind = k ? atoi(k) : 0;
+      const char *skip = getenv("RSTV_HLESKIP_KIND");
+      skip_kind = skip ? atoi(skip) : 0;
     }
-    if (kind < 32 && !(((unsigned)mask >> kind) & 1))
+    if (kind == skip_kind || (kind < 32 && !(((unsigned)mask >> kind) & 1)))
       return 0;
-    if (log)
-      printf("hle f%d k%d pc %08x r4 %08x r5 %08x r6 %08x r7 %08x pr %08x r13 %08x r14 %08x\n", (int)yabsys.frame_count, kind,
+    if (log && (!log_kind || kind == log_kind))
+      printf("hle f%d k%d pc %08x r4 %08x r5 %08x r6 %08x r7 %08x pr %08x r13 %08x r14 %08x"
+        " r2 %08x r9 %08x r11 %08x r15 %08x left %d\n", (int)yabsys.frame_count, kind,
         GET_PC(), GetGenRegPtr()[4], GetGenRegPtr()[5], GetGenRegPtr()[6], GetGenRegPtr()[7], GET_PR(), GetGenRegPtr()[13],
-        GetGenRegPtr()[14]);
+        GetGenRegPtr()[14], GetGenRegPtr()[2], GetGenRegPtr()[9], GetGenRegPtr()[11], GetGenRegPtr()[15],
+        (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]));
   }
 #endif
   const u32 pc = GET_PC();
+  if (kind == RSTV_HLE_DCZEROS) {
+    static const RstvCodeSig sig = { 4, 0x94AB8296u, -1, -1 };
+    static unsigned gen;
+    if (pc != 0x0605F740 || !rstv_hle_checked(&gen, pc, &sig) ||
+        (GET_SR() & 0xF0) < GET_ICOUNT())
+      return 0;
+    const s32 left = (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]);
+    u32 sr = GET_SR();
+#if !defined(__vita__)
+    const u32 before = GetGenRegPtr()[8];
+#endif
+    const u32 cycles = left > 0 ? rstv_dczeros_run(GetGenRegPtr(), &sr, (u32)left) : 0;
+    if (!cycles)
+      return 0;
+    SET_SR(sr);
+    SET_PC(pc);
+    m_pDynaSh2->SysReg[4] += cycles;
+#if !defined(__vita__)
+    rstv_hlechk_hits = (before - GetGenRegPtr()[8]) / 4;
+#endif
+    rstv_hle_runs++;
+    return 1;
+  }
+  if (kind == RSTV_HLE_FHCOPY) {
+    static const RstvCodeSig sig = { 6, 0x22BA8151u, -1, -1 };
+    static unsigned gen;
+    if (pc != 0x0604BD2E || !rstv_hle_checked(&gen, pc, &sig) ||
+        (GET_SR() & 0xF0) < GET_ICOUNT())
+      return 0;
+    const s32 left = (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]);
+    u32 sr = GET_SR();
+#if !defined(__vita__)
+    const u32 before = GetGenRegPtr()[5];
+#endif
+    const u32 cycles = left > 0 ? rstv_fhcopy_run(GetGenRegPtr(), &sr, (u32)left) : 0;
+    if (!cycles)
+      return 0;
+    SET_SR(sr);
+    SET_PC(pc);
+    m_pDynaSh2->SysReg[4] += cycles;
+#if !defined(__vita__)
+    rstv_hlechk_hits = GetGenRegPtr()[5] - before;
+#endif
+    rstv_hle_runs++;
+    return 1;
+  }
+  if (kind == RSTV_HLE_DCSCAN) {
+    static const RstvCodeSig sig = { 96, 0x6B8BBFC0u, -1, -1 };
+    static unsigned gen;
+    if (pc != 0x0601C2B8 || !rstv_hle_checked(&gen, pc, &sig) ||
+        (GET_SR() & 0xF0) < GET_ICOUNT())
+      return 0;
+    const s32 left = (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]);
+    u32 sr = GET_SR();
+#if !defined(__vita__)
+    const u32 before = GetGenRegPtr()[9];
+#endif
+    const u32 cycles = left > 0 ? rstv_dcscan_run(GetGenRegPtr(), &sr, (u32)left) : 0;
+    if (!cycles)
+      return 0;
+    SET_SR(sr);
+    SET_PC(GetGenRegPtr()[9] == 32 ? 0x0601C378 : pc);
+    m_pDynaSh2->SysReg[4] += cycles;
+#if !defined(__vita__)
+    rstv_hlechk_hits = GetGenRegPtr()[9] == 32 ? 1 : GetGenRegPtr()[9] - before;
+#endif
+    rstv_hle_runs++;
+    return 1;
+  }
+  if (kind == RSTV_HLE_DCPOLL) {
+    static const RstvCodeSig sig = { 15, 0x9048BA62u, -1, -1 };
+    static unsigned gen;
+    if (pc != 0x0601C7EA || !rstv_hle_checked(&gen, pc, &sig) ||
+        (GET_SR() & 0xF0) < GET_ICOUNT())
+      return 0;
+    const s32 left = (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]);
+    u32 sr = GET_SR();
+#if !defined(__vita__)
+    const u32 before = GetGenRegPtr()[6];
+#endif
+    const u32 cycles = left > 0 ? rstv_dcpoll_run(GetGenRegPtr(), &sr, (u32)left) : 0;
+    if (!cycles)
+      return 0;
+    SET_SR(sr);
+    SET_PC(GetGenRegPtr()[6] == 0 ? 0x0601C808 : pc);
+    m_pDynaSh2->SysReg[4] += cycles;
+#if !defined(__vita__)
+    rstv_hlechk_hits = GetGenRegPtr()[6] == 0 ? 1 : before - GetGenRegPtr()[6];
+#endif
+    rstv_hle_runs++;
+    return 1;
+  }
   if (kind == RSTV_HLE_RSGVTX) {
     static unsigned g;
     if (!rstv_hle_checked(&g, pc, &rstv_rsg_vtx_sig)) {
@@ -6638,6 +7020,59 @@ int DynarecSh2::RstvHle(int kind)
     rstv_hle_runs++;
     return 1;
   }
+  if (kind == RSTV_HLE_SMVTX) {
+    // smleague 0606073E..060607AB: transform and project one vertex. Keep the
+    // loop boundary so interrupts and the other SH-2 can run between vertices.
+    static const RstvCodeSig sig = { 57, 0x52b27039u, -1, -1 };
+    static unsigned gen;
+    if (pc != 0x0606073E || !rstv_hle_checked(&gen, pc, &sig))
+      return 0;
+    u32 *R = GetGenRegPtr();
+    const u32 m = R[6], v = R[10], o = R[11] + 16;
+    if ((GET_SR() & 2) || (GET_SR() & 0xF0) < GET_ICOUNT() ||
+        (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]) < 82 || R[14] != 0xFFFFFF00u ||
+        !rstv_hw_in(m - 32, 48) || !rstv_hw_in(v, 12) || !rstv_hw_in(o, 16) ||
+        ((m | v | o) & 0xE0000003u))
+      return 0;
+    if (rstv_ro_overlap(o, 16, m - 32, 48) || rstv_ro_overlap(o, 16, v, 12))
+      return 0;
+    // Add unsigned products to retain the SH-2's wrapping 64-bit accumulator.
+    u64 mac = 0;
+    for (int k = 0; k < 3; k++)
+      mac += (u64)((s64)(s32)rstv_hw_rd(m + 4 * k) * (s32)rstv_hw_rd(v + 4 * k));
+    const u32 r1 = (u32)(mac >> 32);
+    u32 z = (u32)(mac >> 16) + rstv_hw_rd(m + 12);
+    OnchipWriteLong(0x110, (u32)(s32)(s16)(R[12] >> 16));
+    if ((s32)z < (s32)R[8])
+      z = R[8];
+    OnchipWriteLong(0x100, z);
+    OnchipWriteLong(0x114, R[12] << 16);
+    mac = 0;
+    for (int k = 0; k < 3; k++)
+      mac += (u64)((s64)(s32)rstv_hw_rd(m - 16 + 4 * k) * (s32)rstv_hw_rd(v + 4 * k));
+    rstv_hw_wr(o + 12, z);
+    const u32 x = (u32)(mac >> 16) + rstv_hw_rd(m - 4);
+    mac = (u64)((s64)(s32)rstv_hw_rd(m - 32) * (s32)rstv_hw_rd(v));
+    mac += (u64)((s64)(s32)rstv_hw_rd(m - 28) * (s32)rstv_hw_rd(v + 4));
+    rstv_hw_wr(o + 8, x);
+    mac += (u64)((s64)(s32)rstv_hw_rd(m - 24) * (s32)rstv_hw_rd(v + 8));
+    const u32 r2 = rstv_hw_rd(m - 20), r0 = (u32)(mac >> 32);
+    const u32 y = (u32)(mac >> 16) + r2;
+    rstv_hw_wr(o + 4, y);
+    const u32 q = ctx_->onchip.DVDNTL;
+    const u32 px = (u32)((u64)((s64)(s32)x * (s32)q) >> 32);
+    mac = (u64)((s64)(s32)(y << 1) * (s32)q);
+    const u32 py = (u32)(mac >> 32), packed = (py << 16) | (px & 0xFFFF);
+    R[0] = r0; R[1] = r1; R[2] = r2; R[3] = q; R[4] = py; R[5] = packed;
+    R[9]--; R[10] = v + 12; R[11] = o;
+    SET_MACH(py); SET_MACL((u32)mac);
+    SET_SR((GET_SR() & ~1u) | (R[9] == 0));
+    rstv_hle_notify(o, 16);
+    SET_PC(pc + 0x6E); // bf/s and its store remain in the recompiler
+    m_pDynaSh2->SysReg[4] += 79; // 55 instructions, nine mac.l (3), two dmuls.l (4)
+    rstv_hle_runs++;
+    return 1;
+  }
   if (kind == RSTV_HLE_FHPROJ) {
     static unsigned gp[2];
     const int b = pc == 0x060EB500;
@@ -6824,6 +7259,7 @@ int DynarecSh2::RstvHle(int kind)
     // ends between blocks. Form 1 (do-while, fhboxers): 7 + 6 for the first block with the first line, 6 per line
     // (self loop at +14), 3 for the rts ending the last block. Form 2 (while, pblbeach): 8 to the bt/s, 7 for the
     // block at +16 (mov #0, r6 and the first line), 6 per line (self loop at +18), 3 for the rts; no line: 10 + 3.
+    // Form 3 has the same blocks as form 2, with r6 as the end and r5 as the zero store value.
     const int form = rstv_purge_check(pc);
     if (!form)
       return 0;
@@ -6831,6 +7267,8 @@ int DynarecSh2::RstvHle(int kind)
     const u32 a0 = (R[4] & 0x1FFFFFF0u) | 0x40000000u, end = a0 + R[5];
     if (end < a0)
       return 0;
+    if (form == 3 && end > 0x60000000u)
+      return 0; // A range crossing out of the purge area needs the original memory accesses.
     const u32 ex = m_pDynaSh2->exitcount, c0 = m_pDynaSh2->SysReg[4];
     u32 cnt, k, n, head;
     R[2] = 0x40000000u; R[3] = 0x1FFFFFF0u;
@@ -6840,13 +7278,14 @@ int DynarecSh2::RstvHle(int kind)
       R[6] = end; R[7] = 0;
     } else {
       n = (R[5] + 15) >> 4;
-      R[7] = end;
+      const int end_reg = form == 3 ? 6 : 7, zero_reg = form == 3 ? 5 : 6;
+      R[end_reg] = end;
       // a slice that ends after the first block is left to the SH-2 code: resuming at the delay slot (+16) or the rts
       // after a native stop cost one cycle less than after the compiled branch (ARM harness: pblbeach diverged)
       if (c0 + (n ? 8 : 10) >= ex)
         return 0;
       if (!n) { // bt/s taken (10), the rts block (3)
-        R[6] = 0; R[4] = a0;
+        R[zero_reg] = 0; R[4] = a0;
         SET_SR(GET_SR() | 1u);
         SET_PC(GET_PR());
         m_pDynaSh2->SysReg[4] = c0 + 13;
@@ -6854,7 +7293,7 @@ int DynarecSh2::RstvHle(int kind)
         return 1;
       }
       cnt = c0 + 8 + 7; k = 1; head = pc + 18;
-      R[6] = 0;
+      R[zero_reg] = 0;
     }
     while (k < n && cnt < ex) {
       cnt += 6;
@@ -6867,6 +7306,10 @@ int DynarecSh2::RstvHle(int kind)
       cnt += 3;
     } else {
       SET_SR(GET_SR() & ~1u);
+#if !defined(__vita__)
+      // The interpreter reaches this head once before the first store, then after each line.
+      rstv_hlechk_hits = (int)k + 1;
+#endif
       SET_PC(head);
     }
 #if !defined(__vita__)
@@ -7280,6 +7723,43 @@ int DynarecSh2::RstvHle(int kind)
     rstv_hlechk_hits = (int)n; // (RSTV_HLECHK: the interpreter runs to the n-th return to the loop head)
 #endif
     rstv_hle_items[0] += n;
+    rstv_hle_runs++;
+    return 1;
+  }
+  if (kind == RSTV_HLE_DHCMDS) {
+    const s32 left = (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]);
+    u32 sr = GET_SR();
+#if !defined(__vita__)
+    const u32 before = GetGenRegPtr()[2];
+#endif
+    const u32 cycles = left > 0 ? rstv_dhcmds_run(pc, GetGenRegPtr(), &sr, (u32)left) : 0;
+    if (!cycles)
+      return 0;
+    SET_SR(sr);
+    SET_PC(pc);
+    m_pDynaSh2->SysReg[4] += cycles;
+#if !defined(__vita__)
+    rstv_hlechk_hits = before - GetGenRegPtr()[2];
+#endif
+    rstv_hle_runs++;
+    return 1;
+  }
+  if (kind == RSTV_HLE_FILL4) {
+    const s32 left = (s32)(m_pDynaSh2->exitcount - m_pDynaSh2->SysReg[4]);
+    u32 sr = GET_SR();
+#if !defined(__vita__)
+    const int rg = rstv_fill4_check(pc);
+    const u32 before = rg < 0 ? 0 : GetGenRegPtr()[(rg >> 8) & 15];
+#endif
+    const u32 cycles = left > 0 ? rstv_fill4_run(pc, GetGenRegPtr(), &sr, (u32)left) : 0;
+    if (!cycles)
+      return 0;
+    SET_SR(sr);
+    SET_PC(pc);
+    m_pDynaSh2->SysReg[4] += cycles;
+#if !defined(__vita__)
+    rstv_hlechk_hits = before - GetGenRegPtr()[(rg >> 8) & 15];
+#endif
     rstv_hle_runs++;
     return 1;
   }
@@ -7828,7 +8308,9 @@ inline int DynarecSh2::Execute(){
           const u64 rstv_h0 = RSTV_PROF_TF(); // fine only: hundreds of calls a frame
 #if !defined(__vita__)
           if (rstv_hlechk < 0) { rstv_hlechk = getenv("RSTV_HLECHK") ? atoi(getenv("RSTV_HLECHK")) : 0; if (rstv_hlechk > 0) rstv_hle_stub_on = 0; } // every call through here
-          const int rstv_hok = (rstv_hlechk > 0 && (rstv_hlechk_n++ % (unsigned)rstv_hlechk) == 0) ? RstvHleCheck(rstv_hle[k].kind) :
+          static const int rstv_check_kind = getenv("RSTV_HLECHK_KIND") ? atoi(getenv("RSTV_HLECHK_KIND")) : 0;
+          const int rstv_hok = (rstv_hlechk > 0 && (!rstv_check_kind || rstv_check_kind == rstv_hle[k].kind) &&
+            (rstv_hlechk_n++ % (unsigned)rstv_hlechk) == 0) ? RstvHleCheck(rstv_hle[k].kind) :
             RstvHle(rstv_hle[k].kind);
 #else
           const int rstv_hok = RstvHle(rstv_hle[k].kind);

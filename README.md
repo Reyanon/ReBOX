@@ -1022,12 +1022,14 @@ handheld Vita) or VitaControl (when that plugin is installed).
 
 ### External launchers
 
-To start a game directly, write its ROM set name (for example, `diehard`, without a path or `.zip`)
-to `ux0:data/rebox/rbx_game`, close the file, then launch ReBOX (`RBOX00001`).
-The file may end with LF or CRLF and must be shorter than 128 bytes, including line endings.
+To start a game directly, write one ROM set name (`diehard`) or one full Vita archive path
+(`uma0:/Arcade ROMs/diehard.zip`) to `ux0:data/rebox/rbx_game`, close the file, then launch ReBOX (`RBOX00001`).
+A full path can point outside the configured ROM folders and must use the set name as the archive filename,
+with a `.zip` or `.7z` extension. ReBOX looks for parent and BIOS ROMs alongside the archive first, then in the
+configured ROM folders. The request may end with LF or CRLF and must be shorter than 512 bytes including line endings.
 This works in release builds as well as development builds.
 
-ReBOX checks the request once at startup and deletes it before looking up the ROM in the configured folders.
+ReBOX checks the request once at startup and deletes it before looking up the ROM.
 An invalid request, a missing ROM, or failure to delete the request opens the normal game list.
 Returning from the game opens the list, and the next normal launch also opens the list.
 Launchers should finish writing the request before starting ReBOX; requests written while it is running

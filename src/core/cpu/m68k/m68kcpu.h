@@ -2118,8 +2118,12 @@ INLINE void m68ki_exception_interrupt(uint int_level)
 	CPU_INT_CYCLES += CYC_EXCEPTION[vector];
 
 #if !M68K_EMULATE_INT_ACK
-	/* Automatically clear IRQ if we are not using an acknowledge scheme */
-	CPU_INT_LEVEL = 0;
+	/* ReBOX: keep an acknowledged level 7 asserted until the board updates it.
+	 * Clearing it before the hook invents a new NMI edge when a timed pulse
+	 * remains high, recursively entering this function (Conny coin input).
+	 * Unhooked pulses and levels 1-6 retain their auto-clear behaviour. */
+	if (int_level != 7 || !rbx_m68k_int_hook)
+		CPU_INT_LEVEL = 0;
 	/* ReBOX: tell the board which level was taken (HOLD_LINE sources are cleared) */
 	if (rbx_m68k_int_hook)
 		rbx_m68k_int_hook((int)int_level);

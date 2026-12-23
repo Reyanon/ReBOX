@@ -2395,31 +2395,7 @@ static void draw_nbg_lines(FrameSet *s, int L, void *v, int n)
 // cell quads (NbgQuad) -> packed vertices in s_qvtx, palette banks they reach
 static void quads_to_vtx(const NbgQuad *qs, int n, int cn, uint32_t *bk)
 {
-	int16_t *d = s_qvtx;
-	uint32_t base_bk[4] = { 0, 0, 0, 0 };
-	for (int k = 0; k < n; k++) {
-		const NbgQuad *q = &qs[k];
-		if (cn <= 2) {
-			const unsigned bank = (unsigned)(q->palbase >> 4) & 127;
-			base_bk[bank >> 5] |= 1u << (bank & 31);
-		}
-		const int16_t xs[4] = { q->x0, q->x1, q->x0, q->x1 }, ys[4] = { q->y0, q->y0, q->y1, q->y1 };
-		const int16_t us[4] = { q->u0, q->u1, q->u0, q->u1 }, vs[4] = { q->v0, q->v0, q->v1, q->v1 };
-		for (int j = 0; j < 4; j++, d += 8) {
-			d[0] = xs[j]; d[1] = ys[j]; d[2] = us[j]; d[3] = vs[j];
-			d[4] = (int16_t)q->palbase; d[5] = q->prio; d[6] = q->scf; d[7] = 0;
-		}
-	}
-	bk[0] = bk[1] = bk[2] = bk[3] = 0;
-	if (cn <= 2) {
-		const int nb16 = cn == 0 ? 1 : cn == 1 ? 16 : 128;
-		for (unsigned b = 0; b < 128; b++)
-			if (base_bk[b >> 5] & (1u << (b & 31)))
-				for (int j = 0; j < nb16; j++) {
-					const unsigned bank = (b + (unsigned)j) & 127;
-					bk[bank >> 5] |= 1u << (bank & 31);
-				}
-	}
+	nbgq_pack_vertices(qs, n, cn, s_qvtx, bk);
 }
 
 static uint32_t bank_hash(const uint32_t *bk)
@@ -3637,16 +3613,7 @@ static void prep_b(FrameSet *s, u8 *front, u64 tp)
 							d[4] = (int16_t)q->palbase; d[5] = q->prio; d[6] = q->scf; d[7] = 0;
 						}
 					}
-					if (pal_cells) {
-						// banks one cell can reach from its start: 16 colours 1, 256 colours 16, 2048 colours all
-						const int nb16 = c->colornumber == 0 ? 1 : c->colornumber == 1 ? 16 : 128;
-						for (unsigned b = 0; b < 128; b++)
-							if (base_bk[b >> 5] & (1u << (b & 31)))
-								for (int j = 0; j < nb16; j++) {
-									const unsigned bank = (b + (unsigned)j) & 127;
-									bk[bank >> 5] |= 1u << (bank & 31);
-								}
-					}
+					nbgq_palette_banks(base_bk, c->colornumber, bk);
 					const u64 tqb2 = RSTV_PROF_T();
 					s_stats.t_qfill += tqb2 - tqb1;
 					if (n > 0)
@@ -3957,6 +3924,10 @@ static int s_rbg_reg_key = -1; // pending registration (registered at submit)
 static int rbg_flat_ok(const RstvRotCapture *rc)
 {
 	if (!s_rbg_flat_on || !s_rbg_spec || s_rbg_dbg || rc->isbitmap || (rc->two_maps && !s_rbg_pages_b))
+		return 0;
+	// Tecmo's soccer games corrupt the floor on Vita with two full-size map-order textures.
+	// Keep those maps on the GPU using the shared page atlas and separate page tables.
+	if (rc->two_maps && rc->mapw == 4096 && rc->maph == 4096)
 		return 0;
 	const int base = (rc->colornumber > 2 ? 2 : 0) | (rc->transparencyenable ? 4 : 0) |
 		((rc->specialcolormode & 3) << 3) | ((rc->alpha & 0xFF) != 63 ? 32 : 0) | 256;
@@ -5029,7 +5000,7 @@ int gvdp2_init(void)
 			sceKernelCreateThread("rstv_prep", prep_worker, 65, 0x40000, 0, SCE_KERNEL_CPU_MASK_USER_2, NULL) : -1;
 		if (t >= 0 && sceKernelStartThread(t, 0, NULL) >= 0)
 			s_prep_thread_ok = 1;
-			s_submit_thr = !file_exists_q("ux0:data/rebox/stv/nosubmitthr");
+		s_submit_thr = !file_exists_q("ux0:data/rebox/stv/nosubmitthr");
 	}
 	s_shot_async = file_exists_q("ux0:data/rebox/stv/shotasync");
 	RBX_LOG("gvdp2: prep worker %s", s_prep_thread_ok ? "on" : "off");

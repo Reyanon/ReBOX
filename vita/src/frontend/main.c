@@ -7,6 +7,8 @@
 #include <string.h>
 #include <strings.h>
 #include <malloc.h>
+#include <ctype.h>
+#include <sys/stat.h>
 
 #include <psp2/appmgr.h>
 #include <psp2/ctrl.h>
@@ -50,6 +52,7 @@
 #include "rbx_version.h"
 #endif
 #include "rbx_games.h"
+#include "rbx.h"
 #include "platform/clock.h"
 #include "platform/hud.h"
 #include "platform/log.h"
@@ -420,6 +423,38 @@ static void switchtest_load(void)
 #endif
 
 // Pick a game, or consume the external launcher's one-shot ROM request on the first selection.
+static rbx_game_found s_autostart_game;
+static char s_autostart_archive[512];
+
+static int autostart_resolve(const char *request)
+{
+	const char *mount = strchr(request, ':');
+	if (!mount)
+		return rbx_games_find(k_rom_dirs, ROM_DIRS, request, &s_autostart_game);
+	if (mount == request || strspn(request, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") !=
+	    (size_t)(mount - request) || strpbrk(mount + 1, ":\\\r\n"))
+		return -1;
+	const char *file = strrchr(mount + 1, '/');
+	file = file ? file + 1 : mount + 1;
+	const char *ext = strrchr(file, '.');
+	char set[64];
+	if (!ext || ext == file || (size_t)(ext - file) >= sizeof(set) ||
+	    (strcasecmp(ext, ".zip") && strcasecmp(ext, ".7z")))
+		return -1;
+	const size_t n = (size_t)(ext - file);
+	for (size_t i = 0; i < n; i++)
+		set[i] = (char)tolower((unsigned char)file[i]);
+	set[n] = 0;
+	const int game = rbx_game_find(set);
+	struct stat st;
+	if (game < 0 || stat(request, &st) != 0 || !S_ISREG(st.st_mode))
+		return -1;
+	s_autostart_game = (rbx_game_found){ .game = game, .present = 1,
+		.supported = !(rbx_game_flags(game) & RBX_GF_UNSUPPORTED) };
+	memcpy(s_autostart_archive, request, strlen(request) + 1);
+	return 0;
+}
+
 static const rbx_game_found *choose_game(const char *notice)
 {
 	if (g_settings.show_list) { // (old options flag; the list is always shown now, so just clear it)
@@ -446,10 +481,9 @@ static const rbx_game_found *choose_game(const char *notice)
 	static int autostart_done;
 	if (!autostart_done) {
 		autostart_done = 1;
-		FILE *f = fopen(RBX_DATA_DIR "rbx_game", "r");
+		FILE *f = fopen(RBX_DATA_DIR "rbx_game", "rb");
 		if (f) {
-			static rbx_game_found found;
-			char want[128];
+			char want[sizeof(s_autostart_archive)];
 			size_t n = fread(want, 1, sizeof(want) - 1, f);
 			const int extra = fgetc(f);
 			int failed = ferror(f);
@@ -462,9 +496,9 @@ static const rbx_game_found *choose_game(const char *notice)
 			while (n && (want[n - 1] == '\r' || want[n - 1] == '\n'))
 				n--;
 			want[n] = 0;
-			if (n && rbx_games_find(k_rom_dirs, ROM_DIRS, want, &found) == 0) {
+			if (n && autostart_resolve(want) == 0) {
 				RBX_LOG("games: %s (rbx_game)", want);
-				return &found;
+				return &s_autostart_game;
 			}
 		}
 	}
@@ -757,6 +791,7 @@ static int run_game(const rbx_game_found *game)
 	fe_config cfg = {
 		.c = {
 			.set = set,
+			.rom_archive = game == &s_autostart_game && s_autostart_archive[0] ? s_autostart_archive : NULL,
 			.rom_dirs = k_rom_dirs,   // (kept as they are until the game ends: rbx_rom_dirs_refresh runs between games)
 			.rom_dir_count = ROM_DIRS,
 			.sample_rate = RBX_AUDIO_RATE,

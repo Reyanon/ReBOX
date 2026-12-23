@@ -58,8 +58,11 @@ static void *gpu_alloc(SceKernelMemBlockType type, unsigned size, SceGxmMemoryAt
 	if (uid < 0)
 		return NULL;
 	void *mem = NULL;
-	sceKernelGetMemBlockBase(uid, &mem);
-	if (sceGxmMapMemory(mem, size, attr) < 0) {
+	int r = sceKernelGetMemBlockBase(uid, &mem);
+	if (r >= 0 && mem)
+		r = sceGxmMapMemory(mem, size, attr);
+	if (r < 0 || !mem) {
+		RBX_LOG("gx: GPU memory setup failed (%08x, %u bytes)", r, size);
 		sceKernelFreeMemBlock(uid);
 		return NULL;
 	}
@@ -75,11 +78,15 @@ static void *usse_alloc(unsigned size, int fragment, unsigned *offset)
 	if (uid < 0)
 		return NULL;
 	void *mem = NULL;
-	sceKernelGetMemBlockBase(uid, &mem);
-	if (fragment)
-		sceGxmMapFragmentUsseMemory(mem, size, offset);
-	else
-		sceGxmMapVertexUsseMemory(mem, size, offset);
+	int r = sceKernelGetMemBlockBase(uid, &mem);
+	if (r >= 0 && mem)
+		r = fragment ? sceGxmMapFragmentUsseMemory(mem, size, offset)
+		             : sceGxmMapVertexUsseMemory(mem, size, offset);
+	if (r < 0 || !mem) {
+		RBX_LOG("gx: %s USSE memory setup failed (%08x, %u bytes)", fragment ? "fragment" : "vertex", r, size);
+		sceKernelFreeMemBlock(uid);
+		return NULL;
+	}
 	return mem;
 }
 

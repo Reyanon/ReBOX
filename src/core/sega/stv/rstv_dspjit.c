@@ -153,6 +153,11 @@ static void decode(Step *d, u64 w)
 	d->masa = inst.part.masa; d->adreb = inst.part.adreb; d->nxadr = inst.part.nxadr;
 }
 
+static int uses_shift_output(const Step *d)
+{
+	return d->ewt || d->twt || d->frcl || d->mwt || (d->adrl && d->sh0 && d->sh1);
+}
+
 // pending memory operation at a step: 0 none, 1 read (float), 2 read (nofl), 3 write
 static void simulate(const Step *st, int n, int *rp, int *wp, u8 *op)
 {
@@ -217,9 +222,11 @@ static int build(const ScspDsp *dsp)
 
 	for (int i = 0; i < n; i++) {
 		const Step *d = &st[i];
-		const int needF = d->ewt || d->twt || d->frcl || d->mwt || (d->adrl && d->sh0 && d->sh1);
-		const int needT = !d->xsel || (!d->zero && !d->bsel);
-		const int needI = d->xsel || (d->adrl && !(d->sh0 && d->sh1));
+		const int needF = uses_shift_output(d);
+		// A product only feeds the next step's shift input. Keep the last one for the saved DSP state.
+		const int needP = i == n - 1 || uses_shift_output(&st[i + 1]) || (!st[i + 1].zero && st[i + 1].bsel);
+		const int needT = needP && (!d->xsel || (!d->zero && !d->bsel));
+		const int needI = (needP && d->xsel) || (d->adrl && !(d->sh0 && d->sh1));
 		const int needA = op[i + 1] != 0; // the next step (or sample) reads / writes at this step's address
 		// inputs
 		if (d->ira & 0x20) {
@@ -245,7 +252,7 @@ static int build(const ScspDsp *dsp)
 			sbfx(R1, R1, 0, 24);
 		}
 		// Y input (before YRL and FRCL change its sources)
-		switch (d->ysel) {
+		if (needP) switch (d->ysel) {
 		case 0: sbfx(R2, R7, 0, 13); break;
 		case 1: ldrh_imm(R2, R11, OFF(coef) + 2 * d->coef); sbfx(R2, R2, 0, 13); break;
 		case 2: sbfx(R2, R6, 11, 13); break;
@@ -278,19 +285,21 @@ static int build(const ScspDsp *dsp)
 				mov_sh(R7, R3, SH_LSR, 11);
 		}
 		// product = (sext13(Y) * X) >> 12, shift_reg = (product + SGA) & 0x3FFFFFF
-		smull(R12, LR, R2, d->xsel ? R0 : R1);
-		mov_sh(R12, R12, SH_LSR, 12);
-		dp_reg(AL, OP_ORR, R12, R12, LR, SH_LSL, 20);
-		if (i == n - 1) {
-			str_imm(R12, R11, OFF(product));
-			mov_sh(LR, LR, SH_ASR, 12);
-			str_imm(LR, R11, OFF(product) + 4);
+		if (needP) {
+			smull(R12, LR, R2, d->xsel ? R0 : R1);
+			mov_sh(R12, R12, SH_LSR, 12);
+			dp_reg(AL, OP_ORR, R12, R12, LR, SH_LSL, 20);
+			if (i == n - 1) {
+				str_imm(R12, R11, OFF(product));
+				mov_sh(LR, LR, SH_ASR, 12);
+				str_imm(LR, R11, OFF(product) + 4);
+			}
+			if (d->zero)
+				mov_reg(R5, R12);
+			else
+				dp_reg(AL, d->negb ? OP_SUB : OP_ADD, R5, R12, d->bsel ? R5 : R1, SH_LSL, 0);
+			ubfx(R5, R5, 0, 26);
 		}
-		if (d->zero)
-			mov_reg(R5, R12);
-		else
-			dp_reg(AL, d->negb ? OP_SUB : OP_ADD, R5, R12, d->bsel ? R5 : R1, SH_LSL, 0);
-		ubfx(R5, R5, 0, 26);
 		if (d->iwt)
 			str_imm(R8, R11, OFF(mems) + 4 * d->iwa);
 		// the read / write started by an earlier step

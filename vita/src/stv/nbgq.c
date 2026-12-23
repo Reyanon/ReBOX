@@ -1,4 +1,4 @@
-// From ReST-V vita/src/video/nbgq.c (the ReST-V project), unchanged but for include paths.
+// Adapted from ReST-V vita/src/video/nbgq.c.
 // This file is part of ReBOX. GPL-2.0-or-later.
 // NBG cell quad generation and character atlas. Math follows the same rules as vidsoft Vdp2DrawScroll
 // (the same decode as shade() in tools/harness/nbgcheck.c, done per cell).
@@ -21,6 +21,60 @@ int nbgq_supported(const RstvLayerCapture *c)
 {
 	// 16/256 color palette, RGB555 (RGB555 uses the same RGB atlas as RBG0)
 	return c->colornumber <= 1 || c->colornumber == 3;
+}
+
+void nbgq_palette_banks(const uint32_t base[4], int colornumber, uint32_t banks[4])
+{
+	uint32_t b[4] = { 0, 0, 0, 0 };
+	if (colornumber <= 2) {
+		memcpy(b, base, sizeof(b));
+		if (colornumber == 2) {
+			const uint32_t all = (b[0] | b[1] | b[2] | b[3]) ? UINT32_MAX : 0;
+			b[0] = b[1] = b[2] = b[3] = all;
+		} else if (colornumber == 1) {
+			// Expand offsets 0..15 by rotating the 128-bit set by 1, 2, 4, then 8.
+			for (unsigned shift = 1; shift <= 8; shift <<= 1) {
+				const uint32_t last = b[3];
+				for (int i = 3; i > 0; i--)
+					b[i] |= (b[i] << shift) | (b[i - 1] >> (32 - shift));
+				b[0] |= (b[0] << shift) | (last >> (32 - shift));
+			}
+		}
+	}
+	memcpy(banks, b, sizeof(b));
+}
+
+void nbgq_pack_vertices(const NbgQuad *quads, int n, int colornumber, int16_t *vertices, uint32_t banks[4])
+{
+	uint32_t base[4] = { 0, 0, 0, 0 };
+#ifdef __ARM_NEON
+	static const uint8_t corners[4][8] = {
+		{ 0, 1, 2, 3, 8, 9, 10, 11 }, { 4, 5, 2, 3, 12, 13, 10, 11 },
+		{ 0, 1, 6, 7, 8, 9, 14, 15 }, { 4, 5, 6, 7, 12, 13, 14, 15 }
+	};
+#endif
+	for (int k = 0; k < n; k++) {
+		const NbgQuad *q = &quads[k];
+		if (colornumber <= 2) {
+			const unsigned bank = (unsigned)(q->palbase >> 4) & 127;
+			base[bank >> 5] |= 1u << (bank & 31);
+		}
+#ifdef __ARM_NEON
+		const uint8x8x2_t xyuv = { { vld1_u8((const uint8_t *)q), vld1_u8((const uint8_t *)q + 8) } };
+		const uint16_t attributes[4] = { q->palbase, q->prio, q->scf, 0 };
+		const uint8x8_t attr = vreinterpret_u8_u16(vld1_u16(attributes));
+		for (int j = 0; j < 4; j++, vertices += 8)
+			vst1q_u8((uint8_t *)vertices, vcombine_u8(vtbl2_u8(xyuv, vld1_u8(corners[j])), attr));
+#else
+		const int16_t xs[4] = { q->x0, q->x1, q->x0, q->x1 }, ys[4] = { q->y0, q->y0, q->y1, q->y1 };
+		const int16_t us[4] = { q->u0, q->u1, q->u0, q->u1 }, vs[4] = { q->v0, q->v0, q->v1, q->v1 };
+		for (int j = 0; j < 4; j++, vertices += 8) {
+			vertices[0] = xs[j]; vertices[1] = ys[j]; vertices[2] = us[j]; vertices[3] = vs[j];
+			vertices[4] = (int16_t)q->palbase; vertices[5] = q->prio; vertices[6] = q->scf; vertices[7] = 0;
+		}
+#endif
+	}
+	nbgq_palette_banks(base, colornumber, banks);
 }
 
 typedef struct {

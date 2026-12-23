@@ -82,18 +82,29 @@ static const RstvHleHook fhboxers_hle[] = { { 0x060EB284, RSTV_HLE_FHVTX }, { 0x
 	{ 0x0604D8D4, RSTV_HLE_FHRLE }, // sprite decoder (cart ROM -> VDP1 RAM)
 	{ 0x0604BCF8, RSTV_HLE_FHMOVE }, { 0x0604BD40, RSTV_HLE_FHSET }, // byte memmove / memset
 	{ 0, 0 } }; // 060EB4A4 (RSTV_HLE_FHPROJ) not hooked: slower on the device
+// 0604BD2E (RSTV_HLE_FHCOPY) awaits a device performance comparison.
 static const RstvHleHook vfremix_hle[] = { { 0x060247F2, RSTV_HLE_VFVTX }, { 0x06024CA2, RSTV_HLE_VFVTX }, { 0, 0 } };
 // ReBOX: diehard's vertex loop heads (master 060175AE..06017666, the slave's copy 060177D4..0601788A), run for
 // the cycles the recompiled loop has
-static const RstvHleHook diehard_hle[] = { { 0x060175AE, RSTV_HLE_DHVTX }, { 0x060177D4, RSTV_HLE_DHVTX }, { 0, 0 } };
+static const RstvHleHook diehard_hle[] = {
+  { 0x060175AE, RSTV_HLE_DHVTX }, { 0x060177D4, RSTV_HLE_DHVTX },
+  { 0x0601729A, RSTV_HLE_FILL4 }, { 0x060172B4, RSTV_HLE_FILL4 },
+  { 0x06019124, RSTV_HLE_DHCMDS }, { 0, 0 }
+};
 // ReBOX: rsgun's projection of one point (about 400 calls a frame)
 static const RstvHleHook rsgun_hle[] = { { 0x0606750C, RSTV_HLE_RSGVTX }, { 0x060403C4, RSTV_HLE_RSGSPR }, { 0x060404C6, RSTV_HLE_RSGSPR },
 	{ 0x060404F8, RSTV_HLE_RSGSPR }, { 0, 0 } };
+static const RstvHleHook smleague_hle[] = { { 0x0606073E, RSTV_HLE_SMVTX }, { 0, 0 } };
+static const RstvHleHook decathlt_hle[] = {
+  { 0x0601C7EA, RSTV_HLE_DCPOLL }, { 0x0601C2B8, RSTV_HLE_DCSCAN },
+  { 0x0605F740, RSTV_HLE_DCZEROS }, { 0, 0 }
+};
 static const struct { const char *set; const RstvHleHook *hle; } s_extra_hle[] = { { "vfremix", vfremix_hle }, { "vfkids", vfkids_hle }, { "fhboxers", fhboxers_hle },
 	{ "twsoc98", twcup98_hle }, /* clone of twcup98: the same SGL modules (sampled: S06063332, S060631DE, M0605CDA8) */
 	{ "ffreveng", ffreveng_hle }, { "ffrevng10", ffrevng10_hle },
 	{ "elandore", elandore_hle }, { "znpwfv", znpwfv_hle }, { "znpwfvt", znpwfv_hle },
-	{ "diehard", diehard_hle }, { "rsgun", rsgun_hle },
+	{ "diehard", diehard_hle }, { "rsgun", rsgun_hle }, { "smleague", smleague_hle },
+	{ "decathlt", decathlt_hle },
 	{ NULL, NULL } };
 
 static const StvGame s_games[] = {

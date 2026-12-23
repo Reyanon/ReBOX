@@ -40,7 +40,14 @@ enum { RSTV_HLE_NONE, RSTV_HLE_MEMMOVE, RSTV_HLE_MEMSET8, RSTV_HLE_FILL16, RSTV_
 	RSTV_HLE_FILL8D, RSTV_HLE_CPY8D, RSTV_HLE_FILLW2, RSTV_HLE_CPYW2, // (ReBOX: these four)
 	RSTV_HLE_DHVTX, // (ReBOX: diehard's vertex loop)
 	RSTV_HLE_RSGVTX, // (ReBOX: rsgun's point projection)
-	RSTV_HLE_RSGSPR }; // (ReBOX: rsgun's sprite set-up, three stretches)
+	RSTV_HLE_RSGSPR, // (ReBOX: rsgun's sprite set-up, three stretches)
+	RSTV_HLE_SMVTX, // smleague vertex transform, one loop iteration
+	RSTV_HLE_FILL4, // four predecrement long stores per counted iteration
+	RSTV_HLE_DHCMDS, // work RAM command records and their index list
+	RSTV_HLE_DCPOLL, // counted work RAM byte poll
+	RSTV_HLE_DCSCAN, // inactive work RAM command records
+	RSTV_HLE_FHCOPY, // slice-limited backward copy to VDP1 RAM
+	RSTV_HLE_DCZEROS }; // descending zero entries in work RAM
 typedef struct RstvHleHook {
 	u32 pc;
 	int kind;

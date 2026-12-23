@@ -1,4 +1,4 @@
-// From ReST-V vita/src/video/nbgq.h (the ReST-V project), unchanged but for include paths.
+// Adapted from ReST-V vita/src/video/nbgq.h.
 // This file is part of ReBOX. GPL-2.0-or-later.
 #ifndef RSTV_NBGQ_H
 #define RSTV_NBGQ_H
@@ -30,6 +30,10 @@ int nbgq_supported(const RstvLayerCapture *c);
 
 // fills out with quads. Returns count, -1 if over max (caller draws with the pixel shader)
 int nbgq_build(const RstvLayerCapture *c, int w, int h, const uint8_t *vram, NbgQuad *out, int max, int flags);
+// Palette banks reached by cells starting in base (16-colour bank units, wrapping at 128).
+void nbgq_palette_banks(const uint32_t base[4], int colornumber, uint32_t banks[4]);
+// Four XYUV/palette/priority vertices per quad; vertices must hold n * 32 shorts.
+void nbgq_pack_vertices(const NbgQuad *quads, int n, int colornumber, int16_t *vertices, uint32_t banks[4]);
 // nbgq_track != 0 -> nbgq_build marks the VRAM 4KB pages it reads (pattern names and characters)
 extern int nbgq_track;
 extern uint32_t nbgq_track_pages[4];

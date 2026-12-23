@@ -137,7 +137,7 @@ static struct {
 	// PIC (md_boot_mcu_state)
 	uint8_t mcu_porta, mcu_portc, in_lsb, in_msb, out_lsb, out_msb;
 	// Conny: the coin NMI, the 3 in 1 bank
-	int32_t nmi_lines;
+	int32_t nmi_lines;        // positive: pending pulse; negative: acknowledged pulse, counting back to zero
 	uint8_t coin_prev, coin_imp, gamebank;
 	uint32_t rnd;
 	uint32_t frame;
@@ -290,9 +290,20 @@ static void update_irq(void)
 }
 static void int_taken(int level)
 {
+	if (level == 7 && t->nmi_lines > 0)
+		t->nmi_lines = -t->nmi_lines;
 	if (level == 6 || level == 4)
 		c2vdp_ack_md();
 	update_irq();
+}
+
+static void conny_nmi_tick(void)
+{
+	if (t->nmi_lines > 0) {
+		if (--t->nmi_lines == 0)
+			update_irq();
+	} else if (t->nmi_lines < 0)
+		t->nmi_lines++;
 }
 
 static void mt_sync_pages(void);
@@ -1649,8 +1660,7 @@ static void md_frame(void)
 		}
 		if (s_mcu)
 			pic16c5x_execute(&s_pic, rbx_line_cycles(&t->pic_frac, PIC_CLOCK, FRAME_MHZ, LINES));
-		if (t->nmi_lines > 0 && --t->nmi_lines == 0)
-			update_irq();
+		conny_nmi_tick();
 		const uint32_t pc = (uint32_t)rbx_line_cycles(&t->psg_frac, PSG_CLOCK, FRAME_MHZ, LINES);
 		int m = sn76496_render(&s_psg, pc, psg, 256);   // (psg[] kept zero between lines: cleared after use)
 		if (s_map == MAP_MEGAPLAY) {   // (the BIOS VDP's PSG, the same clock: added into the same samples)

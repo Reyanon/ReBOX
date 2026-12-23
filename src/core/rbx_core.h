@@ -101,6 +101,7 @@ typedef struct {
 	// may be given: the Vita's CDRAM)
 	void *(*big_alloc)(size_t size, int last);
 	void (*big_free)(void *p);
+	const char *rom_archive;        // exact archive for the requested set, NULL = search rom_dirs
 } rbx_config;
 
 int rbx_init(const rbx_config *cfg);   // 0 = ok, else see rbx_error(). Every call after the first starts from the

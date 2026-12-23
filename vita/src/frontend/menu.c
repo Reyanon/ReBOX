@@ -7525,7 +7525,18 @@ void rbx_fps_hide(void)
 }
 
 static uint32_t s_fps_frame_no; // frames shown since the game started (test builds show it)
-void rbx_fps_reset_frames(void) { s_fps_frame_no = 0; }
+#ifdef RBX_ENABLE_LOG
+static unsigned s_fps_samples, s_fps_nominal_samples;
+static uint64_t s_fps_sample_us, s_fps_nominal_us;
+#endif
+void rbx_fps_reset_frames(void)
+{
+	s_fps_frame_no = 0;
+#ifdef RBX_ENABLE_LOG
+	s_fps_samples = s_fps_nominal_samples = 0;
+	s_fps_sample_us = s_fps_nominal_us = 0;
+#endif
+}
 void rbx_fps_tick(int ran, float target_hz)
 {
 	// game frames per second, over the last 0.5 s (a game slower than the display: its own rate, ADR-211)
@@ -7536,6 +7547,22 @@ void rbx_fps_tick(int ran, float target_hz)
 	s_fps_frame_no += ran > 0 ? (uint32_t)ran : 0;
 	if (now - s_fps_t0 >= 500000) {
 		s_fps = s_fps_frames * 1000000.0f / (float)(now - s_fps_t0);
+#ifdef RBX_ENABLE_LOG
+		// Use the same half-second samples and rounding as the release FPS display.
+		const uint64_t elapsed = now - s_fps_t0;
+		++s_fps_samples;
+		s_fps_sample_us += elapsed;
+		if ((int)(s_fps + 0.5f) == 60) {
+			++s_fps_nominal_samples;
+			s_fps_nominal_us += elapsed;
+		}
+		if (s_fps_samples == 20) {
+			RBX_LOG("fps samples: nominal %u/%u, time %llu/%llu us", s_fps_nominal_samples, s_fps_samples,
+				(unsigned long long)s_fps_nominal_us, (unsigned long long)s_fps_sample_us);
+			s_fps_samples = s_fps_nominal_samples = 0;
+			s_fps_sample_us = s_fps_nominal_us = 0;
+		}
+#endif
 		s_fps_frames = 0;
 		s_fps_t0 = now;
 	}

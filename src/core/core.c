@@ -717,6 +717,7 @@ int rbx_game_general(int i, int g)
 
 // ---- logging / errors ----
 static rbx_config s_cfg;
+static char s_archive_dir[512];
 static char s_error[256];
 
 uint64_t rbx_clock_us(void) { return s_cfg.time_us ? s_cfg.time_us() : 0; }
@@ -801,7 +802,15 @@ void rbx_fail(const char *fmt, ...)
 const char *rbx_error(void) { return s_error; }
 const char *rbx_nvram_dir(void) { return s_cfg.nvram_dir; }
 const char *rbx_cache_dir(void) { return s_cfg.cache_dir; }
-const char *rbx_rom_dir(int i) { return i >= 0 && i < s_cfg.rom_dir_count ? s_cfg.rom_dirs[i] : NULL; }
+const char *rbx_rom_dir(int i)
+{
+	if (s_archive_dir[0] && i >= 0) {
+		if (i == 0)
+			return s_archive_dir;
+		i--;
+	}
+	return i >= 0 && i < s_cfg.rom_dir_count ? s_cfg.rom_dirs[i] : NULL;
+}
 
 // ---- running game state ----
 static const rbx_game *s_game;
@@ -1661,9 +1670,12 @@ static void free_regions(void)
 static rbx_zip *open_set_zip(const char *set)
 {
 	char path[512];
-	for (int d = 0; d < s_cfg.rom_dir_count; d++) {
+	const char *dir;
+	for (int d = 0; (dir = rbx_rom_dir(d)); d++) {
 		for (int x = 0; x < 2; x++) {   // (a .zip first, then a .7z)
-			snprintf(path, sizeof(path), "%s%s%s", s_cfg.rom_dirs[d], set, x ? ".7z" : ".zip");
+			const int n = snprintf(path, sizeof(path), "%s%s%s", dir, set, x ? ".7z" : ".zip");
+			if (n < 0 || (size_t)n >= sizeof(path))
+				continue;
 			rbx_zip *z = rbx_zip_open(path);
 			if (z)
 				return z;
@@ -2028,7 +2040,14 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 	// zips: the set, then its parent chain; a parent that is no game of ours is a BIOS set (neogeo, pgm): its zip too,
 	// the chain's end (split sets: the BIOS files only there, issue #9)
 	s_nzips = 0;
-	if (s_user_zip) {   // (a user's set: its own zip first, a must; a file of the table there by name: rom_find)
+	if (s_cfg.rom_archive) {
+		rbx_zip *z = rbx_zip_open(s_cfg.rom_archive);
+		if (!z) {
+			rbx_fail("cannot open ROM archive: %s", s_cfg.rom_archive);
+			return -1;
+		}
+		s_zips[s_nzips++] = z;
+	} else if (s_user_zip) {   // (a user's set: its own zip first, a must; a file of the table there by name: rom_find)
 		rbx_zip *z = open_set_zip(s_user_zip);
 		if (!z) {
 			rbx_fail("%s.zip not found", s_user_zip);
@@ -2037,7 +2056,7 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 		s_zips[s_nzips++] = z;
 	}
 	for (const rbx_game *p = g; p && s_nzips < MAX_ZIPS;) {
-		rbx_zip *z = open_set_zip(p->set);
+		rbx_zip *z = s_cfg.rom_archive && !s_user_zip && p == g ? NULL : open_set_zip(p->set);
 		if (z)
 			s_zips[s_nzips++] = z;
 		const rbx_game *up = p->parent ? find_game(p->parent) : NULL;
@@ -3945,6 +3964,17 @@ int rbx_init(const rbx_config *cfg)
 	rbx_bios_set(cfg->neogeo_bios);   // (after fresh_core: the choice is the frontend's, not the first game's)
 	rbx_cheat_cpu_reset();   // (the CPUs the driver sets up offer their spaces again: the first is the main one)
 	s_cfg = *cfg;
+	s_archive_dir[0] = 0;
+	if (cfg->rom_archive) {
+		const char *sep = strrchr(cfg->rom_archive, '/');
+		if (!sep)
+			sep = strchr(cfg->rom_archive, ':');
+		if (sep && (size_t)(sep - cfg->rom_archive) + 1 < sizeof(s_archive_dir)) {
+			const size_t n = (size_t)(sep - cfg->rom_archive) + 1;
+			memcpy(s_archive_dir, cfg->rom_archive, n);
+			s_archive_dir[n] = 0;
+		}
+	}
 	rbx_zip_set_cache_dir(s_cfg.cache_dir);   // (.7z sets extracted there)
 	for (unsigned i = RBX_PA_CPU; i < RBX_PROF_IDS; i++)   // (the last game's CPU and driver names gone)
 		s_prof_names[i] = NULL;
