@@ -34,6 +34,7 @@
 #include "gen/blockade.inc"
 #include "gen/deniam.inc"
 #include "gen/turbo.inc"
+#include "gen/model2.inc"
 
 extern const rbx_driver rbx_drv_segas16a;
 extern const rbx_driver rbx_drv_segas16b;
@@ -61,6 +62,7 @@ extern const rbx_driver rbx_drv_angelkds;
 extern const rbx_driver rbx_drv_blockade;
 extern const rbx_driver rbx_drv_deniam;
 extern const rbx_driver rbx_drv_turbo;
+extern const rbx_driver rbx_drv_model2;
 
 static const rbx_board_tab s_boards[] = {
 	{ segas16a_games, SEGAS16A_GAME_COUNT, &rbx_drv_segas16a },
@@ -92,9 +94,10 @@ static const rbx_board_tab s_boards[] = {
 	{ blockade_games, BLOCKADE_GAME_COUNT, &rbx_drv_blockade },
 	{ deniam_games, DENIAM_GAME_COUNT, &rbx_drv_deniam },
 	{ turbo_games, TURBO_GAME_COUNT, &rbx_drv_turbo },
+	{ model2_games, MODEL2_GAME_COUNT, &rbx_drv_model2 },
 };
 
-static const char *const s_groups[] = { "System 16", "X-Board", "Y-Board", "System 24", "System 32", "Out Run", "System 1", "System C", "Mega Drive", "System E", "VIC Dual", "Zaxxon", "G80", "Misc", "ST-V" };
+static const char *const s_groups[] = { "System 16", "X-Board", "Y-Board", "System 24", "System 32", "Out Run", "System 1", "System C", "Mega Drive", "System E", "VIC Dual", "Zaxxon", "G80", "Misc", "ST-V", "Model 2" };
 
 static int group(const rbx_game *g)
 {
@@ -114,7 +117,7 @@ static int group(const rbx_game *g)
 	       || strcmp(g->board, "Sega Angel Kids") == 0
 	       || strcmp(g->board, "Sega Z80-3D") == 0
 	       || strcmp(g->board, "Deniam 16") == 0 ? 13
-	     : strcmp(g->board, "Sega ST-V") == 0 ? 14 : 0;
+	     : strcmp(g->board, "Sega ST-V") == 0 ? 14 : strcmp(g->board, "Sega Model 2") == 0 ? 15 : 0;
 }
 
 static int board_order(const char *board)

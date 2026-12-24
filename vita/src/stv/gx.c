@@ -37,6 +37,7 @@
 static SceGxmContext *s_ctx;
 static SceGxmShaderPatcher *s_patcher;
 static SceGxmRenderTarget *s_rt_tex;
+static SceGxmRenderTarget *s_slots[32];   // (by slot number: gx_begin may replace one)
 static volatile unsigned int *s_notif;
 static unsigned int s_submitted;   // frames ended with at least one scene (gx_frame_end)
 static int s_frame_scenes;         // scenes in the frame being built
@@ -248,6 +249,8 @@ unsigned gx_lpddr_kb(unsigned *n)
 	return s_lpddr_kb;
 }
 
+static int slot_scenes(int slot) { return slot == 7 || slot == 8 || slot == 28 ? 8 : 1; }
+
 GxTex *gx_tex(int w, int h, int fmt, int linear, int rt)
 {
 	GxTex *t = (GxTex *)calloc(1, sizeof(GxTex));
@@ -303,16 +306,15 @@ GxTex *gx_tex(int w, int h, int fmt, int linear, int rt)
 			SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, t->w, h, t->w, t->data);
 		// rt = slot number (1..31): textures in the same slot share a render target (1 scene per slot per frame).
 		// Slots: 1~5 batch layers, 6 composite output, 7/8 VDP1, 9~13 layer cache, 14+ planes
-		static SceGxmRenderTarget *slots[32];
 		const int slot = rt & 31;
-		if (!slots[slot]) {
+		if (!s_slots[slot]) {
 			// (the VDP1 framebuffers 7/8 and their snapshot 28 are begun again after every snapshot: several scenes a frame)
-			const int rr = make_rt(t->w, h, slot == 7 || slot == 8 || slot == 28 ? 8 : 1, &slots[slot]);
+			const int rr = make_rt(t->w, h, slot_scenes(slot), &s_slots[slot]);
 			RBX_LOG("gx: render target slot %d %dx%d -> %08x", slot, t->w, h, rr);
 			if (rr < 0)
-				slots[slot] = s_rt_tex;
+				s_slots[slot] = s_rt_tex;
 		}
-		t->target = slots[slot];
+		t->target = s_slots[slot];
 	}
 	return t;
 }
@@ -621,26 +623,56 @@ void gx_frame_end(void)
 }
 
 // scenes are only offscreen (texture targets): vita2d draws the screen. Call between gx_lock and gx_unlock
-void gx_begin(GxTex *target)
+// 0, or a negative error: no scene is open then, and what was meant to be drawn is not in the texture
+static int begin_scene(GxTex *t)
+{
+	return sceGxmBeginScene(s_ctx, 0, t->target, NULL, NULL, NULL, &t->surf, NULL);
+}
+int gx_begin(GxTex *target)
 {
 	ensure_frame();
 	if (!target || !target->target) {
 		RBX_LOG("gx: begin without a texture target");
-		return;
+		return -1;
 	}
-	int r = sceGxmBeginScene(s_ctx, 0, target->target, NULL, NULL, NULL, &target->surf, NULL);
+	const int slot = target->rt & 31;
+	if (s_slots[slot])
+		target->target = s_slots[slot];   // (replaced since this texture was made)
+	int r = begin_scene(target);
 	if (r < 0) {
 		// the driver has no room for the scene: once more when the GPU is idle. Without a scene nothing may be drawn
 		const int first = r;
 		sceGxmFinish(s_ctx);
-		r = sceGxmBeginScene(s_ctx, 0, target->target, NULL, NULL, NULL, &target->surf, NULL);
+		r = begin_scene(target);
+		// still refused with the GPU idle: the render target itself no longer works (seen after game switches: every
+		// scene of a slot failed, its layer kept the previous game's picture). Made again, the idle GPU does not use it
+		int step = 2;
+		if (r < 0 && target->target != s_rt_tex) {
+			SceGxmRenderTarget *rt = NULL;
+			const int made = make_rt(target->w, target->h, slot_scenes(slot), &rt);
+			if (made >= 0) {
+				sceGxmDestroyRenderTarget(target->target);
+				target->target = s_slots[slot] = rt;
+				r = begin_scene(target);
+				step = 3;
+			} else
+				RBX_LOG("gx: render target slot %d not made again: %08x", slot, made);
+		}
+		if (r < 0 && target->target != s_rt_tex && target->w <= RT_W && target->h <= RT_H) {
+			SceGxmRenderTarget *own = target->target;
+			target->target = s_rt_tex;   // (the shared one, for this scene only)
+			r = begin_scene(target);
+			step = 4;
+			if (r < 0)
+				target->target = own;
+		}
 		static int logged;
 		if (logged < 40) {
 			logged++;
-			RBX_LOG("gx: begin scene (texture %dx%d, slot %d) %08x, again %08x", target->w, target->h, target->rt, first, r);
+			RBX_LOG("gx: begin scene (texture %dx%d, slot %d) %08x, try %d: %08x", target->w, target->h, target->rt, first, step, r);
 		}
 		if (r < 0)
-			return;
+			return r;
 	}
 	// textures with their own render target use their full size
 	const int w = (target->target != s_rt_tex || target->w < RT_W) ? target->w : RT_W;
@@ -652,6 +684,7 @@ void gx_begin(GxTex *target)
 	sceGxmSetFrontDepthFunc(s_ctx, SCE_GXM_DEPTH_FUNC_ALWAYS);
 	sceGxmSetFrontDepthWriteEnable(s_ctx, SCE_GXM_DEPTH_WRITE_DISABLED);
 	s_in_scene = 1;
+	return 0;
 }
 
 void gx_end(void)

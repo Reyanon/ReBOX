@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Arcade board emulator for PlayStation Vita</b><br>
-  MAME drivers ported to C &middot; version 1.2.0 &middot; <!--n:sets-->8470<!--/n--> sets, <!--n:drivers-->600<!--/n--> MAME drivers
+  MAME drivers ported to C &middot; version 1.4.0 &middot; <!--n:sets-->8493<!--/n--> sets, <!--n:drivers-->601<!--/n--> MAME drivers
 </p>
 
 <div align="center">
@@ -54,8 +54,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 ## 2. Highlights
 
 **Core**
-- Board drivers ported from MAME 0.289, from 8-bit classics and vector games up to CPS3, Neo Geo, Sega System 32 and
-  Y-Board, Cave CV1000, PGM, PGM2, Seibu SPI, Kaneko Super Nova, Incredible Technologies 32-bit, the Hyperstone E1
+- Board drivers ported from MAME 0.289, from 8-bit classics and vector games up to CPS3, Neo Geo, Sega System 32,
+  Y-Board and Model 2A, Cave CV1000, PGM, PGM2, Seibu SPI, Kaneko Super Nova, Incredible Technologies 32-bit, the Hyperstone E1
   boards, the Williams 6809 boards, Bally Midway MCR and the Midway T / Wolf / Y units (see
   [Supported Boards](#3-supported-boards)).
 - PlayStation-based boards: Sony ZN-1 / ZN-2 (Capcom, Raizing, Tecmo, Taito, ...) and Namco System 10 / 11 / 12 (Tekken 3,
@@ -90,8 +90,8 @@ and no errors that affect play. Every frame is emulated and drawn.
 
 ## 3. Supported Boards
 
-ReBOX runs **<!--n:sets-->8470<!--/n--> sets**, parents and clones (<!--n:parents-->2443<!--/n--> parents), from
-the drivers of <!--n:drivers-->600<!--/n--> MAME source files: about <!--n:pct-->41<!--/n-->% of
+ReBOX runs **<!--n:sets-->8493<!--/n--> sets**, parents and clones (<!--n:parents-->2451<!--/n--> parents), from
+the drivers of <!--n:drivers-->601<!--/n--> MAME source files: about <!--n:pct-->41<!--/n-->% of
 the <!--n:working-->20554<!--/n--> arcade sets that work in MAME 0.289.
 
 Click a maker to open its boards. The columns:
@@ -193,7 +193,7 @@ that are not ported yet, greyed out.
 
 </details>
 
-<details><summary><b>Sega</b> — 864 sets, 28 boards</summary>
+<details><summary><b>Sega</b> — 887 sets, 29 boards</summary>
 
 | Board | Sets | Ported |
 |---|---:|---:|
@@ -208,6 +208,7 @@ that are not ported yet, greyed out.
 | X-Board | 39 | 92% |
 | G80 (Raster, Vector) | 28 | 100% |
 | System 24 | 25 | 71% |
+| Model 2 | 23 | 42% |
 | Y-Board | 20 | 95% |
 | Z80-3D | 12 | 100% |
 | Zaxxon | 12 | 100% |
@@ -716,8 +717,8 @@ the FPS shown, your firmware and the plugins in `ur0:tai/config.txt`.
 
 ## 4. Download
 
-Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.2.0**; 1.0.0 was the first
-full release; the next releases are 1.3.0, 1.4.0, ..., with fixes between them numbered 1.2.1, 1.2.2, ...
+Prebuilt binaries are published on the [Releases](../../releases) page. The current version is **1.4.0**; 1.0.0 was the first
+full release; the next releases are 1.5.0, 1.6.0, ..., with fixes between them numbered 1.4.1, 1.4.2, ...
 
 | File | Platform | Contents |
 |---|---|---|

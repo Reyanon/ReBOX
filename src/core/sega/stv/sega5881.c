@@ -804,3 +804,30 @@ int sega5881_state(FILE *fp, int save)
 	return 0;
 }
 #undef ST_
+
+// the same as one block, for a board of ReBOX's own (Model 2A): io = rbx_state_io
+#define ST_(x) do { memcpy(save ? b + n : (uint8_t *)&(x), save ? (uint8_t *)&(x) : b + n, sizeof(x)); n += sizeof(x); } while (0)
+static size_t state_block(uint8_t *b, int save)
+{
+	size_t n = 0;
+	int which = line_buffer == line_b;
+	ST_(key); ST_(buffer); ST_(line_a); ST_(line_b); ST_(which);
+	line_buffer = which ? line_b : line_a;
+	line_buffer_prev = which ? line_a : line_b;
+	ST_(prot_cur_address); ST_(subkey); ST_(dec_hist); ST_(dec_header); ST_(enc_ready);
+	ST_(buffer_pos); ST_(line_buffer_pos); ST_(line_buffer_size); ST_(buffer_bit); ST_(buffer_bit2);
+	ST_(buffer2); ST_(buffer2a);
+	ST_(block_size); ST_(block_pos); ST_(block_numlines); ST_(done_compression);
+	return n;
+}
+#undef ST_
+int sega5881_state_io(void *ctx, int load, int (*io)(void *ctx, const char *name, void *p, uint32_t size))
+{
+	static uint8_t b[sizeof(buffer) + sizeof(line_a) + sizeof(line_b) + 256];
+	const uint32_t n = (uint32_t)state_block(b, 1);
+	if (io(ctx, "sega5881", b, n))
+		return -1;
+	if (load)
+		state_block(b, 0);
+	return 0;
+}

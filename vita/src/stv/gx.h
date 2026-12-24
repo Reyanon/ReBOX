@@ -73,7 +73,7 @@ GxProg *gx_prog_bin(const void *vgxp, const void *fgxp, const GxAttr *attrs, int
 // frame: gx_frame_begin (fence wait) -> scenes (gx_begin/gx_end, under gx_lock) -> gx_frame_end
 void gx_frame_begin(void);
 void gx_frame_end(void);
-void gx_begin(GxTex *target);  // a texture render target only
+int gx_begin(GxTex *target);   // a texture render target only; negative: no scene, nothing gets drawn
 void gx_end(void);
 void gx_finish(void);          // takes gx_lock itself (recursive)
 void gx_lock(void);

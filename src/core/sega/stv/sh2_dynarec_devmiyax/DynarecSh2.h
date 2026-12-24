@@ -109,6 +109,15 @@ struct addrs {
     }
     data()[n_++] = v;
   }
+  // once each: two overlapping blocks compiled in turn are not each other's last entry, and added at every compile the
+  // list grew until its 16-bit capacity wrapped to 0 (heap overwritten; ReST-V issue 11)
+  void add(u32 v) {
+    const u32 *d = data();
+    for (u32 i = n_; i > 0; i--)
+      if (d[i - 1] == v)
+        return;
+    push_back(v);
+  }
   void clear() { n_ = 0; }
   void remove(u32 v) {
     u32 *d = data();

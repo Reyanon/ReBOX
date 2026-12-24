@@ -4144,7 +4144,8 @@ static void gpu_submit(FrameSet *s, int oi, int on_worker)
 		u64 tgl = RSTV_PROF_T();
 		if (s->pl_on[L] && s->pl_n[L] >= 0) {
 			// pass 1: the plane changed -> its cell quads
-			gx_begin(s_plane[L]);
+			if (gx_begin(s_plane[L]) < 0)
+				s_plane_valid[L] = 0;   // (not drawn: again with the next frame)
 			if (s->pl_cn[L] > 0) {
 				gx_use(s_prog_clear);
 				gx_draw(SCE_GXM_PRIMITIVE_TRIANGLES, s->pl_cv[L], s_qidx, s->pl_cn[L] * 6);
@@ -4184,7 +4185,8 @@ static void gpu_submit(FrameSet *s, int oi, int on_worker)
 		// 5.2 -> 3.4 ms a frame); the rotated, perspective-scaled floor hides the halved columns
 		const int rbg_half = L == 4 && rstv_rbg_half != 2 &&
 			s_rbg_halftex && s_prog_pcopy && !s->pl_on[L];
-		gx_begin(rbg_half ? s_rbg_halftex : tgt);
+		if (gx_begin(rbg_half ? s_rbg_halftex : tgt) < 0)
+			s_lvalid[L] = 0;   // (nothing drawn: the cached layer still holds an older picture)
 		if (s->bq_on[L]) {
 			// bitmap line runs over its converted texture
 			clear_target();

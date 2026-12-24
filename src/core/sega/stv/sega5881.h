@@ -12,5 +12,6 @@ void sega5881_set_addr_high(uint16_t data);
 void sega5881_set_subkey(uint16_t data);
 #include <stdio.h>
 int sega5881_state(FILE *fp, int save); // ReST-V save state
+int sega5881_state_io(void *ctx, int load, int (*io)(void *ctx, const char *name, void *p, uint32_t size));   // (ReBOX's)
 
 #endif

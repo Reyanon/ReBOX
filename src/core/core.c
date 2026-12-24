@@ -2307,7 +2307,7 @@ static int load_roms(const rbx_game *g, const rbx_driver *drv)
 			break;
 		case RBX_ROM_COPY: {
 			int sr = (int)(l->value >> 24);
-			uint32_t so = l->value & 0xffffff;
+			uint32_t so = (l->value & 0xffffff) | l->crc << 24;
 			if (so + l->length <= s_reg_size[sr] && l->offset + l->length <= rsize)
 				memmove(reg + l->offset, s_reg_data[sr] + so, l->length);
 			break;

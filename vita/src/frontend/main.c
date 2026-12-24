@@ -49,6 +49,7 @@
 #include "frontend/core_api.h"
 #ifdef RBX_STV_GPU
 #include "stv/rbx_stv_gpu.h"
+#include "m2/m2gpu.h"
 #include "rbx_version.h"
 #endif
 #include "rbx_games.h"
@@ -629,9 +630,23 @@ static int with_threads_stopped(const fe_config *cfg, uint64_t *emu_frames, cons
 // it posts are the render thread's)
 // Take screenshot (issue #27): the menu away, the paused game alone a moment, its frame saved (the menu is not in it:
 // the game's own picture), then the menu back with the file's path, or the failure, in a toast
+// the Model 2 renderer takes the GXM lock on the render thread: a frame is waited for before vita2d's scene takes it
+// (the other boards: draw_rendered waits, as ever)
+static void m2_wait(const fe_config *cfg, uint64_t n)
+{
+#ifdef RBX_STV_GPU
+	if (cfg->render_threaded && rbx_m2gpu_on())
+		rbx_video_wait_rendered(n);
+#else
+	(void)cfg;
+	(void)n;
+#endif
+}
+
 static void take_screenshot(const fe_config *cfg, const char *set, uint64_t drawn)
 {
 	rbx_menu_hide();
+	m2_wait(cfg, drawn);
 	for (int i = 0; i < 8; i++) {
 		vita2d_start_drawing();
 		vita2d_clear_screen();
@@ -873,6 +888,12 @@ static int run_game(const rbx_game_found *game)
 			RBX_LOG("stv: GPU renderer on");
 		rbx_loading_stage(NULL);
 	}
+	if (rbx_m2gpu_game(rbx_game_board(rbx_running_game()))) {   // (Sega Model 2: its own renderer, else the CPU draws)
+		rbx_loading_stage("Preparing shaders");
+		if (rbx_m2gpu_start() != 0)
+			RBX_LOG("m2gpu: not started, the CPU draws");
+		rbx_loading_stage(NULL);
+	}
 #endif
 	rbx_loading_progress(1000);
 	rbx_loading_done();
@@ -882,6 +903,7 @@ static int run_game(const rbx_game_found *game)
 		snprintf(s_notice, sizeof(s_notice), T("%s did not start\nvideo init failed"), set);
 #ifdef RBX_STV_GPU
 		rbx_stv_gpu_game_end();
+		rbx_m2gpu_end();
 #endif
 		rbx_video_fini();
 		rbx_core_exit();
@@ -963,6 +985,7 @@ static int run_game(const rbx_game_found *game)
 #ifdef RBX_ENABLE_LOG
 			const uint64_t m2 = rbx_time_us();
 #endif
+			m2_wait(&cfg, s_drawn);
 			vita2d_start_drawing();
 			vita2d_clear_screen();
 			if (cfg.render_threaded)
@@ -1346,6 +1369,7 @@ static int run_game(const rbx_game_found *game)
 			rbx_prof_set(RBX_PA_SWAP);
 			rbx_present_post(shown);
 		} else {
+			m2_wait(&cfg, shown);
 			vita2d_start_drawing();
 			vita2d_clear_screen();
 			if (cfg.render_threaded)
@@ -1451,6 +1475,7 @@ static int run_game(const rbx_game_found *game)
 	HM("i_audio");
 #ifdef RBX_STV_GPU
 	rbx_stv_gpu_game_end();   // (threads stopped, before the video and the core go)
+	rbx_m2gpu_end();
 #endif
 	rbx_video_fini();
 	HM("j_video");

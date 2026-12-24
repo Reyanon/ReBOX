@@ -27,7 +27,7 @@ typedef struct {
 	uint32_t offset, length, crc;
 	uint8_t group, skip, reverse;   // ROMX_LOAD layout: bytes per group, bytes skipped after a group, byte order reversed
 	                                // (reverse 2 / 3: ROM_NIBBLE, ROM_SHIFT_NIBBLE_LO / HI)
-	uint32_t value;                 // FILL value, COPY (source region << 24 | source offset)
+	uint32_t value;                 // FILL value, COPY (source region << 24 | source offset, its bits over 24 in crc)
 } rbx_rom_load;
 #define RBX_REGION_INVERT 0x01      // ROMREGION_INVERT: the region's bytes inverted once its loads are done
 typedef struct { const char *name; uint32_t size; uint8_t fill, flags; } rbx_rom_region;

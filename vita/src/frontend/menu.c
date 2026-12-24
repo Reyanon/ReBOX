@@ -2193,7 +2193,8 @@ static int cat_list(int *k)
 	k[n++] = CAT_DISPLAY;
 	k[n++] = CAT_SOUND;
 	k[n++] = CAT_CONTROLS;
-	k[n++] = CAT_MACROS;
+	if (!s_list_mode)
+		k[n++] = CAT_MACROS;   // (the macros are a game's)
 	if (!s_list_mode && dips_open())
 		k[n++] = CAT_DIPS;
 	if (!s_list_mode && any_cheats())
@@ -2288,7 +2289,7 @@ static void list_options_open(void)
 	s_page = PAGE_DISPLAY;   // (no Quick menu in the list; its first category)
 	s_sel = s_main_sel = 0;
 	s_side = 1;
-	if (s_lo_page < 0 || s_lo_page == PAGE_MAIN)
+	if (s_lo_page < 0 || s_lo_page == PAGE_MAIN || page_cat(s_lo_page) == CAT_MACROS)
 		return;
 	s_side = 0;
 	s_main_sel = s_lo_main < main_rows() ? s_lo_main : 0;
@@ -3291,7 +3292,7 @@ static void change(int dir)
 #define TE_ROW_DUP (RBX_TKEY_COUNT + 2)
 #define TE_ROW_DEL (RBX_TKEY_COUNT + 3)
 #define TE_GRID_ROWS 9
-#define TE_POP_N (TE_GRID_ROWS + 4) // rows of the window
+#define TE_POP_N (TE_GRID_ROWS + 4 - s_list_mode) // rows of the window (no Macro row in the list: they are a game's)
 static const int te_grid[2][TE_GRID_ROWS] = {
 	{ RBX_KEY_CROSS, RBX_KEY_CIRCLE, RBX_KEY_SQUARE, RBX_KEY_TRIANGLE, RBX_TKEY_UP, RBX_TKEY_DOWN, RBX_TKEY_LEFT, RBX_TKEY_RIGHT,
 	  RBX_TKEY_MENU },
@@ -3300,14 +3301,17 @@ static int te_item_at(int col, int row) // the item at a column and row (-1: non
 {
 	if (row < 0 || row >= TE_POP_N)
 		return -1;
-	return row < TE_GRID_ROWS ? te_grid[col & 1][row] : TE_ROW_COMBO + (row - TE_GRID_ROWS);
+	if (row < TE_GRID_ROWS)
+		return te_grid[col & 1][row];
+	const int i = TE_ROW_COMBO + (row - TE_GRID_ROWS);
+	return s_list_mode && i >= TE_ROW_CMD ? i + 1 : i;
 }
 static void te_item_pos(int item, int *col, int *row)
 {
 	*col = 0;
 	*row = 0;
 	if (item >= TE_ROW_COMBO) {
-		*row = TE_GRID_ROWS + (item - TE_ROW_COMBO);
+		*row = TE_GRID_ROWS + (item - TE_ROW_COMBO) - (s_list_mode && item > TE_ROW_CMD);
 		return;
 	}
 	for (int c = 0; c < 2; c++)
@@ -3439,7 +3443,8 @@ static void te_pop_open(int i)
 		return;
 	te_pop = i;
 	te_cpop = 0;
-	te_pop_sel = RBX_TKEY_IS_COMBO(a->key) ? TE_ROW_COMBO : RBX_TKEY_IS_CMD(a->key) ? TE_ROW_CMD : a->key;
+	te_pop_sel = RBX_TKEY_IS_COMBO(a->key) ? TE_ROW_COMBO
+		: RBX_TKEY_IS_CMD(a->key) ? (s_list_mode ? TE_ROW_COMBO : TE_ROW_CMD) : a->key;
 }
 static void te_pop_apply(int row)
 {

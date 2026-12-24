@@ -218,6 +218,7 @@ if(RBX_STV_GPU)
   target_sources(${PROJECT_NAME} PRIVATE
     src/stv/gx.c
     src/stv/gxlock.c
+    src/m2/m2gpu.c
     src/stv/stv_video.c
     src/stv/v1gpu.c
     src/stv/nbgq.c
@@ -313,6 +314,13 @@ if(RBX_STV_GPU)
     list(APPEND RBX_VPK_DEPS "${f}")
   endforeach()
 endif()
+# the Model 2 renderer's shaders, likewise (its own cache from a device: ux0:data/rebox/m2_shaders)
+file(GLOB RBX_M2_SHADER_PACK CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/m2_shader_pack/*.gxp")
+foreach(f ${RBX_M2_SHADER_PACK})
+  get_filename_component(n "${f}" NAME)
+  list(APPEND RBX_VPK_ADD_ARGS -a "${f}=m2_shaders/${n}")
+  list(APPEND RBX_VPK_DEPS "${f}")
+endforeach()
 foreach(f ${RBX_SCE_SYS_FILES})
   list(APPEND RBX_VPK_ADD_ARGS -a "${CMAKE_SOURCE_DIR}/${f}=${f}")
   list(APPEND RBX_VPK_DEPS "${CMAKE_SOURCE_DIR}/${f}")
